@@ -7,6 +7,8 @@ import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, us
 import { Camera, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { NoteWords } from '../notes/NoteBox';
+import { NotePictureView } from '../notes/NotePictureView';
+import { notePictures } from '../../../shared/note-pictures';
 import { LectureShot } from '../notes/StudyNoteContent';
 import type { StudyNoteEditorHandle } from '../../libs/note-editor-handle';
 import { registerCloseGuard } from '../../utils/close-guard';
@@ -15,7 +17,7 @@ import { clockTime, type Lecture } from '../../../shared/lectures';
 import { noteHashtags, studyLinkText, studyNoteHeading } from '../../../shared/study-notes';
 
 const DRAFT_PREFIX = 'lecture.note.draft.v1:';
-interface Draft { text: string; at: number | null; shot?: string }
+interface Draft { text: string; at: number | null; /** The picture, as the note names it; its file's name in a draft from before KEY-831. */ shot?: string }
 const EMPTY: Draft = { text: '', at: null };
 
 /** The time of the note: it goes with the lecture until the first word is written. */
@@ -36,7 +38,7 @@ export interface LectureNoteLineHandle { /** Goes to the line; with a moment, th
 
 export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
   ref?: React.Ref<LectureNoteLineHandle>; lecture: Lecture; media: React.RefObject<HTMLVideoElement | null>; /** The book the lecture goes with. */ workId: string;
-  /** Takes the picture that is on the screen, and says what it is kept as. */ onShot: () => Promise<{ id: string; at: number } | null>;
+  /** Takes the picture that is on the screen, and says how a note names it. */ onShot: () => Promise<{ words: string; at: number } | null>;
 }) {
   const { t } = useThemeLanguage();
   const editor = useRef<StudyNoteEditorHandle>(null);
@@ -68,8 +70,9 @@ export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
     draftRef.current = EMPTY; setDraft(EMPTY); setState(null);
     try {
       const label = `${lecture.title} · ${clockTime(at)}`;
+      const picture = current.shot && notePictures(current.shot).length ? current.shot : '';
       const saved = await window.electronAPI.studyNotes.save({
-        title: studyNoteHeading(text) || label, content: `${studyLinkText(lectureTarget(lecture.id, at, current.shot), label, !!current.shot)}\n\n${text}`,
+        title: studyNoteHeading(text) || label, content: `${picture ? `${studyLinkText(lectureTarget(lecture.id, at), label)}\n\n${picture}` : studyLinkText(lectureTarget(lecture.id, at, current.shot), label, !!current.shot)}\n\n${text}`,
         aliases: [], tags: noteHashtags(text), ...(workId ? { workId } : {}),
       });
       if (!draftRef.current.text && !draftRef.current.shot) await window.electronAPI?.settings?.set?.(DRAFT_PREFIX + lecture.id, null)?.catch(() => {});
@@ -102,7 +105,7 @@ export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
     try {
       const taken = await onShot();
       if (!taken) return;
-      put({ ...draftRef.current, shot: taken.id, at: taken.at });
+      put({ ...draftRef.current, shot: taken.words, at: taken.at });
       editor.current?.focus();
     } catch { setState('shot-failed'); }
   };
@@ -119,10 +122,10 @@ export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) (document.activeElement as HTMLElement | null)?.blur(); }}>
     <div className="flex items-start gap-3 py-2 pe-2.5 ps-4">
       <Stamp key={lecture.path} media={media} at={draft.at} />
-      {draft.shot && <span data-lecture-line-shot={draft.shot} className="relative w-20 shrink-0 pt-1 [&_img]:!my-0"><LectureShot shot={draft.shot} />
+      {draft.shot && <span data-lecture-line-shot className="relative w-20 shrink-0 pt-1 [&_img]:!my-0">{notePictures(draft.shot)[0] ? <NotePictureView picture={{ ...notePictures(draft.shot)[0], caption: '' }} /> : <LectureShot shot={draft.shot} />}
         <button type="button" onClick={() => put({ ...draftRef.current, shot: undefined, at: draftRef.current.text.trim() ? draftRef.current.at : null })} aria-label={t('lectureShotRemove')} title={t('lectureShotRemove')} className="absolute -end-1.5 -top-0.5 grid size-5 place-items-center rounded-full bg-text text-surface"><X className="size-3" aria-hidden="true" /></button></span>}
       <div data-lecture-note-editor className="flex min-w-0 flex-1">{words}</div>
-      <button type="button" data-lecture-take-shot disabled={lecture.kind === 'audio'} onClick={() => void picture()} aria-label={t('lectureTakeShot')} title={t('lectureTakeShot')} className="grid size-9 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40"><Camera className="size-[18px]" aria-hidden="true" /></button>
+      <button type="button" data-lecture-take-shot hidden={lecture.kind === 'audio'} onClick={() => void picture()} aria-label={t('lectureTakeShot')} title={t('lectureTakeShot')} className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-[15px] text-text-muted [&[hidden]]:hidden hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><Camera className="size-[18px]" aria-hidden="true" /><span className="max-sm:hidden">{t('lectureShotNote')}</span></button>
     </div>
     {(state === 'failed' || state === 'shot-failed') && <p role="alert" className="px-4 pb-2 text-sm text-danger">{t(state === 'failed' ? 'noteBoxNotSaved' : 'lectureShotFailed')}</p>}
     <p role="status" className="sr-only">{state === 'saved' ? t('noteBoxSaved') : ''}</p>

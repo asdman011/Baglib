@@ -382,6 +382,7 @@ export function registerCourseIpc(): void {
   });
   ipcMain.handle('courses:view-snapshot', event => { authorize(event); return embed.snapshot(); });
   ipcMain.handle('courses:view-selection', event => { authorize(event); return embed.selection(); });
+  ipcMain.handle('courses:view-frame', event => { authorize(event); return embed.frame(); });
 
   ipcMain.handle('courses:snapshot', event => {
     authorize(event);

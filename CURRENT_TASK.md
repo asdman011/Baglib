@@ -1,3 +1,14 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-830, KEY-831: highlighter options on the colour button, folded lecture lists, picture notes; a real Coursera lesson checked
+
+- **Request (user, 2026-12-26):** options of the highlighter only on the dock's colour button; press a highlight with the highlighter in hand; slanted lines after about 15 degrees; the new note box for drawn highlights; fold a series, two rows and Show more; a picture note while watching, also seen in Notes; open a Coursera lesson.
+- **KEY-830:** `ToolDockInk.tsx` replaces `MarkerDrawer.tsx`; `line-marker.ts` (`opacity`, `wordOpacity`, `wordThickness`, `strokeIsFree`, `wordInkOf`); `PdfMarkupLayer`, `PdfNativeViewer`, `PdfMarkPopover`, `ReaderComments`, `ReaderToolDock`, `FullPageBookReader`.
+- **KEY-831:** `LectureHome`, `lecture-list.ts`, `LectureNoteLine`, `LectureColumn`, `LecturePage`; `coursera-embed.ts` (`frame`), `courses:view-frame`; `CourseraView`, `CourseNoteBox`, `NoteBox` (`insert`). Fault mended: lecture pictures were code in the Notes screen; they are now ordinary note pictures, and older notes are changed once when notes are first read (`study-notes.ts`, `shotsAsPictures`). `lectures:save-shot` is gone. No database change.
+- **Checked:** both type checks, both builds, the whole suite (3862 pass; in the last run the KEY-355 speed test missed its limit under load and passes alone 3 of 3); `line-marker-live`, `lecture-page-live`, `course-note-live` in en light, ar dark (all three) and narrow.
+- **Coursera with the user's account (KEY-824, KEY-831):** a finished lecture opened, played, played on beside the note; the picture had no popup in it; the test note was removed, the other 145 notes are the same. Nothing submitted.
+- **Not tried:** a Coursera quiz or reading page; full screen on Coursera. Bringing older lecture pictures along is unit-tested only: the user's library had no such note.
+- **Clean-up:** the four old builds the user named were deleted (D: 14 GB back).
+- **Jira:** KEY-830, KEY-831 created; Done after the push.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — after 37310c0b: Coursera tried in the real library with the user's account
 
 - **Request:** the user allowed a test with their account. Look only; nothing was submitted or changed on Coursera.

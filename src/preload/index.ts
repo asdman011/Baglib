@@ -1391,7 +1391,6 @@ export const API = {
     saveDuration: (id, seconds) => ipcRenderer.invoke('lectures:save-duration', id, seconds),
     embeddedCover: id => ipcRenderer.invoke('lectures:embedded-cover', id),
     saveCoverFrame: (id, png) => ipcRenderer.invoke('lectures:save-cover-frame', id, png),
-    saveShot: (id, png) => ipcRenderer.invoke('lectures:save-shot', id, png),
     shotsDirectory: () => ipcRenderer.invoke('lectures:shots-directory'),
   } satisfies import('../shared/lectures').LecturesAPI,
   transcription: {
@@ -1459,6 +1458,7 @@ export const API = {
     viewOpen: url => ipcRenderer.invoke('courses:view-open', url),
     viewSnapshot: () => ipcRenderer.invoke('courses:view-snapshot'),
     viewSelection: () => ipcRenderer.invoke('courses:view-selection'),
+    viewFrame: () => ipcRenderer.invoke('courses:view-frame'),
     onViewState: listener => {
       const handler = (_event: Electron.IpcRendererEvent, state: import('../shared/courses').CourseraViewState) => listener(state);
       ipcRenderer.on('courses:view-state', handler);

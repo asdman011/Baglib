@@ -7,7 +7,7 @@ import { MessageSquare } from 'lucide-react';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import type { PdfEmbeddedMark } from '../../../shared/pdf-owned-annotations';
 import { isShapeTool, parseShapeMark, shapeFromDrag, type MarkupTool, type Point, type ShapeMark } from '../../../shared/pdf-markup';
-import { DEFAULT_MARKER, MARKER_INK, markerCorners, markerFromStroke, markerSize, MARKER_SIZE, type GreyStrip, type MarkerPrefs } from '../../../shared/line-marker';
+import { DEFAULT_MARKER, MARKER_INK, markerCorners, markerFromStroke, markerSize, MARKER_SIZE, MIN_STROKE, strokeIsFree, type GreyStrip, type MarkerPrefs } from '../../../shared/line-marker';
 import { HIGHLIGHT_COLOR_HEX } from './PdfNativeViewer';
 
 /**
@@ -25,6 +25,8 @@ export interface PdfMarkupContextValue {
   onCreate: (mark: ShapeMark) => void;
   /** A click on a saved shape or pin: the reader opens it. */
   onOpen: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
+  /** The comment of a drawn line, opened from its sign. */
+  onOpenComment?: (item: KnowledgeItemDTO, at: { x: number; y: number }) => void;
   /** Inline on-page text box editing state & callbacks. */
   editingTextId?: string | null;
   onStartEditText?: (id: string | null) => void;
@@ -206,6 +208,7 @@ export function PdfMarkupLayer({ pageNumber, items, wordless = false, dark = fal
   // KEY-822: the highlighter draws on a page without words. The picture is read once, when the stroke begins.
   const [stroke, setStroke] = useState<{ start: Point; end: Point; free: boolean } | null>(null);
   const strip = useRef<GreyStrip | null>(null);
+  const pressed = useRef(false);
   const inking = wordless && context?.tool === 'highlight';
   const markerPrefs = context?.marker ?? DEFAULT_MARKER;
   const inkOf = (from: Point, to: Point, free: boolean) => {
@@ -219,7 +222,7 @@ export function PdfMarkupLayer({ pageNumber, items, wordless = false, dark = fal
       event.preventDefault(); event.stopPropagation();
       const page = surface.current?.getBoundingClientRect(), now = inkOf(stroke.start, stroke.end, stroke.free);
       const size = markerPrefs.fit && now?.thickness && page ? now.thickness / 100 * page.width : markerPrefs.size;
-      context?.onMarker?.({ size: markerSize(size + (event.deltaY < 0 ? MARKER_SIZE.step : -MARKER_SIZE.step)), fit: false });
+      context?.onMarker?.({ ...markerPrefs, size: markerSize(size + (event.deltaY < 0 ? MARKER_SIZE.step : -MARKER_SIZE.step)), fit: false });
     };
   });
   useEffect(() => {
@@ -236,6 +239,12 @@ export function PdfMarkupLayer({ pageNumber, items, wordless = false, dark = fal
   const point = (event: React.PointerEvent): Point => {
     const box = surface.current!.getBoundingClientRect();
     return { x: ((event.clientX - box.left) / box.width) * 100, y: ((event.clientY - box.top) / box.height) * 100 };
+  };
+  const sizes = () => { const box = surface.current!.getBoundingClientRect(); return { number: pageNumber, width: box.width, height: box.height }; };
+  /** KEY-830: the saved mark under the highlighter: a press on it opens it, as with the selecting tool. */
+  const markUnder = (event: React.MouseEvent) => {
+    const id = document.elementsFromPoint(event.clientX, event.clientY).find(element => element.closest('[data-mark-id]'))?.closest('[data-mark-id]')?.getAttribute('data-mark-id');
+    return id ? items.find(item => item.id === id) : undefined;
   };
   const preview = drag ? shapeFromDrag(context.tool, pageNumber, drag.start, drag.end, context.color) : null;
   const open = (item: KnowledgeItemDTO) => (event: React.MouseEvent) => { event.stopPropagation(); context.onOpen(item, { x: event.clientX, y: event.clientY }); };
@@ -269,6 +278,10 @@ export function PdfMarkupLayer({ pageNumber, items, wordless = false, dark = fal
       style={{ left: `${mark.box.x}%`, top: `${mark.box.y}%`, width: `${mark.shape === 'measure' ? Math.max(mark.box.width, 12) : mark.box.width}%`, minHeight: mark.shape === 'measure' ? undefined : `${mark.box.height}%`, borderColor: hex(mark.color), fontFamily: mark.shape === 'stamp' ? 'Noto Naskh Arabic, serif' : undefined }}>
       {mark.shape === 'measure' ? measurementLabel(mark, lang) : item.noteContent || context.labels.textBox}
     </button>)}
+    {/* A drawn line with a comment has its sign at the line's end. */}
+    {drawn.filter(({ item }) => item.noteContent?.trim()).map(({ item, mark }) => <button key={item.id} type="button" data-comment-icon={item.id} aria-label={context.labels.pin} title={context.labels.pin} onClick={event => { event.stopPropagation(); context.onOpenComment?.(item, { x: event.clientX, y: event.clientY }); }}
+      className="absolute z-[41] flex size-5 -translate-x-1/2 -translate-y-full cursor-pointer items-center justify-center rounded-full rounded-bl-none border-2 border-white text-white shadow-md" style={{ left: `${Math.min(98, mark.box.x + mark.box.width)}%`, top: `${Math.max(3, mark.box.y)}%`, backgroundColor: hex(mark.color) }}>
+      <MessageSquare size={10} aria-hidden="true" /></button>)}
     {marks.filter(({ mark }) => mark.shape === 'pin').map(({ item, mark }) => {
       const counts = context.threadCounts[item.id];
       const open_ = counts?.open ?? 0;
@@ -323,9 +336,24 @@ export function PdfMarkupLayer({ pageNumber, items, wordless = false, dark = fal
       }}
       onPointerCancel={() => setDrag(null)} />}
     {inking && <div ref={surface} data-pdf-draw-surface="marker" title={context.labels.markerHint} className="absolute inset-0 z-[40] cursor-crosshair touch-none"
-      onPointerDown={event => { if (event.button !== 0) return; event.preventDefault(); const at = point(event); strip.current = greyStrip(surface.current?.parentElement ?? null, at.y); setStroke({ start: at, end: at, free: event.shiftKey }); event.currentTarget.setPointerCapture?.(event.pointerId); }}
-      onPointerMove={event => { if (stroke) setStroke({ ...stroke, end: point(event), free: event.shiftKey }); }}
-      onPointerUp={event => { if (!stroke) return; const mark = inkOf(stroke.start, point(event), event.shiftKey); setStroke(null); strip.current = null; if (mark) context.onCreate(mark); }}
+      onPointerDown={event => { if (event.button !== 0) return; event.preventDefault(); const at = point(event); strip.current = greyStrip(surface.current?.parentElement ?? null, at.y); pressed.current = false; setStroke({ start: at, end: at, free: event.shiftKey }); event.currentTarget.setPointerCapture?.(event.pointerId); }}
+      onPointerMove={event => {
+        if (!stroke) { event.currentTarget.style.cursor = markUnder(event) ? 'pointer' : ''; return; }
+        const end = point(event); setStroke({ ...stroke, end, free: event.shiftKey || strokeIsFree(sizes(), stroke.start, end, stroke.free) });
+      }}
+      onPointerUp={event => {
+        if (!stroke) return;
+        const end = point(event), page = sizes();
+        pressed.current = Math.hypot((end.x - stroke.start.x) / 100 * page.width, (end.y - stroke.start.y) / 100 * page.height) < MIN_STROKE;
+        const mark = pressed.current ? null : inkOf(stroke.start, end, event.shiftKey || strokeIsFree(page, stroke.start, end, stroke.free));
+        setStroke(null); strip.current = null; if (mark) context.onCreate(mark);
+      }}
+      onClick={event => {
+        // The end of a stroke is a click too. A press on no mark of BagLib's goes on to the page, which knows the file's own.
+        const item = pressed.current ? markUnder(event) : undefined;
+        if (!pressed.current || item) event.stopPropagation();
+        if (item) context.onOpen(item, { x: event.clientX, y: event.clientY });
+      }}
       onPointerCancel={() => { setStroke(null); strip.current = null; }} />}
   </>;
 }

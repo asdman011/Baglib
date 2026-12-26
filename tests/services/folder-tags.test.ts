@@ -288,7 +288,7 @@ describe('Digital and lecture folder import tagging (KEY-694)', () => {
       await writeFile(mp3, Buffer.concat([Buffer.from([73, 68, 51, 3, 0, 0, 0, 0, 0, 0]), Buffer.from('lec1')]));
       await writeFile(code, 'x = 1', 'utf8');
 
-      const lectureLib = new LectureLibrary(db, dir);
+      const lectureLib = new LectureLibrary(db);
       const workRepo = new SqliteWorkRepository(db);
       const added = await lectureLib.add([root]);
       assert.equal(added.length, 1);

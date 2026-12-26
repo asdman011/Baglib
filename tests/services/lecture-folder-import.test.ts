@@ -23,7 +23,7 @@ async function fixture(run: (context: { directory: string; db: Database.Database
     await writeFile(filename, Buffer.concat([Buffer.from([73, 68, 51, 3, 0, 0, 0, 0, 0, 0]), Buffer.from(String(++counter))]));
     return filename;
   };
-  try { await run({ directory, db, file, library: new LectureLibrary(db, directory), series: new LectureSeriesRepository(db) }); }
+  try { await run({ directory, db, file, library: new LectureLibrary(db), series: new LectureSeriesRepository(db) }); }
   finally { db.close(); await rm(directory, { recursive: true, force: true }); }
 }
 

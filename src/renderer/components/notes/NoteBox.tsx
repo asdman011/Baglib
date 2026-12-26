@@ -60,7 +60,7 @@ export function NoteWords({ ref, value, onChange, label, placeholder, autoFocus,
   </div>;
 }
 
-export interface NoteBoxHandle { flush: () => Promise<boolean>; focus: () => void }
+export interface NoteBoxHandle { flush: () => Promise<boolean>; focus: () => void; /** Puts a block, such as a picture, into the words. */ insert: (block: string) => void }
 export interface NoteBoxProps extends Pick<React.HTMLAttributes<HTMLElement>, 'children'> {
   ref?: React.Ref<NoteBoxHandle>;
   /** Names of the box in the page, for the guides and the checks. */
@@ -115,6 +115,7 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
   const cards = useNoteCards(() => card);
 
   const emptiedRef = useRef(onEmptied);
+  const putRef = useRef<(words: string) => void>(() => {});
   const [fresh] = useState(!words.trim());
   const [keeper] = useState(() => new WordsKeeper(save, setState));
   useEffect(() => { keeper.use(save); emptiedRef.current = onEmptied; });
@@ -135,7 +136,7 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
     const guard = registerCloseGuard(async () => { await keeper.flush(); return true; });
     return () => { window.removeEventListener('blur', now); document.removeEventListener('visibilitychange', hidden); guard(); now(); if (fresh && keeper.kept && !textRef.current.trim()) emptiedRef.current?.(); };
   }, [keeper, fresh]);
-  useImperativeHandle(ref, () => ({ flush: () => keeper.flush(), focus: () => editor.current?.focus() }), [keeper]);
+  useImperativeHandle(ref, () => ({ flush: () => keeper.flush(), focus: () => editor.current?.focus(), insert: block => putRef.current(block) }), [keeper]);
 
   // Beside the words, once its size is known; it stays inside the window as it grows, and never grows over the words above it.
   const placeRef = useRef(place);
@@ -196,16 +197,21 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
   /** What was said goes into the note, also when the box was closed while it was being recorded. */
   const recorded = ({ id }: { id: string }) => {
     setRecording(false);
-    const block = `${textRef.current.trim() ? '\n' : ''}![[voice:${id}|${t('voiceBlockTitle')}]]\n`;
+    put(`![[voice:${id}|${t('voiceBlockTitle')}]]`);
+  };
+  /** A block on lines of its own; also when the editor is not there yet, or not any more. */
+  const put = (words: string) => {
+    const block = `${textRef.current.trim() ? '\n' : ''}${words}\n`;
     if (editor.current) editor.current.insert(block);
     else { write(textRef.current + block); void keeper.flush(); }
   };
+  useEffect(() => { putRef.current = put; });
   /** One press records; the next one ends it. */
   const record = () => {
     const stop = box.current?.querySelector<HTMLButtonElement>('[data-voice-stop-btn]');
     if (stop) stop.click(); else setRecording(value => !value);
   };
-  const addPictures = async (files: File[]) => { const found = await pictures.asMarkdown(files); if (found) editor.current?.insert(`${textRef.current.trim() ? '\n' : ''}${found}\n`); };
+  const addPictures = async (files: File[]) => { const found = await pictures.asMarkdown(files); if (found) put(found); };
   const keys = (event: React.KeyboardEvent) => {
     if (event.altKey && !event.ctrlKey && !event.metaKey && onTone && /^Digit[1-5]$/u.test(event.code)) { event.preventDefault(); event.stopPropagation(); onTone(NOTE_TONES[Number(event.code.at(-1)) - 1].id); return; }
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !(event.target as Element).closest('[data-note-reply]')) { event.preventDefault(); event.stopPropagation(); void openNotes(); }

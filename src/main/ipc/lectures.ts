@@ -15,7 +15,7 @@ const library = (event: IpcMainInvokeEvent) => {
   if (!frame || frame !== event.sender.mainFrame) throw new Error('invalid-request');
   const url = new URL(frame.url);
   if (url.username || url.password || !(url.protocol === 'app:' && url.hostname === '-' || url.protocol === 'file:' && !url.hostname || url.origin === 'http://localhost:3000')) throw new Error('invalid-request');
-  return new LectureLibrary(getDatabase(), shots());
+  return new LectureLibrary(getDatabase());
 };
 const lectureId = (id: unknown) => {
   if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/u.test(id)) throw new Error('invalid-request');
@@ -106,6 +106,5 @@ export function registerLectureIpc(): void {
   ipcMain.handle('lectures:progress', (event, id: unknown) => library(event).progress(lectureId(id)));
   ipcMain.handle('lectures:save-progress', (event, id: unknown, progress: unknown) => library(event).saveProgress(lectureId(id), validProgress(progress)));
   ipcMain.handle('lectures:save-duration', (event, id: unknown, seconds: unknown) => library(event).saveDuration(lectureId(id), seconds));
-  ipcMain.handle('lectures:save-shot', (event, id: unknown, png: unknown) => library(event).saveShot(lectureId(id), typeof png === 'string' ? png : ''));
   ipcMain.handle('lectures:shots-directory', event => { library(event); return shots(); });
 }

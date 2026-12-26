@@ -1,11 +1,12 @@
 import { studyLinks, type StudyNote } from '../../../shared/study-notes';
+import { notePictures, type NotePicture } from '../../../shared/note-pictures';
 import { lectureNoteParts } from '../../../shared/lecture-note';
 import type { SubtitleCue } from '../../../shared/subtitles';
 import type { LectureSection } from '../../../shared/lectures';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 
 /** A note at its moment in a lecture. */
-export interface LectureNote { note: StudyNote; seconds: number; /** The picture of the moment it was written with. */ shot?: string; words: string; /** Its words can be changed in their place; any other note is edited in Notes. */ simple: boolean }
+export interface LectureNote { note: StudyNote; seconds: number; /** The picture of the moment it was written with. */ shot?: string; picture?: NotePicture; words: string; /** Its words can be changed in their place; any other note is edited in Notes. */ simple: boolean }
 
 /** The notes that name this lecture, by moment. A note that names several moments stands at each of them. */
 export function notesOfLecture(notes: readonly StudyNote[], lectureId: string): LectureNote[] {
@@ -17,7 +18,7 @@ export function notesOfLecture(notes: readonly StudyNote[], lectureId: string): 
       if (!Number.isFinite(seconds) || seen.has(seconds)) return [];
       seen.add(seconds);
       const words = parts ? parts.words : note.content.replace(new RegExp(`!?\\[\\[(?:[^:\\]|]+::)?media:${lectureId}:[^\\]]+\\]\\]\\s*`, 'gu'), '');
-      return [{ note, seconds, shot: shot || undefined, words: words.trim(), simple: !!parts }];
+      return [{ note, seconds, shot: shot || undefined, picture: parts ? notePictures(parts.moment)[0] : undefined, words: words.trim(), simple: !!parts }];
     });
   }).sort((first, second) => first.seconds - second.seconds);
 }

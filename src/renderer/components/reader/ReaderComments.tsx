@@ -13,7 +13,7 @@ import { openStudyNote } from '../../utils/study-navigation';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { cite } from '../../libs/source-facts';
 import { around, type Area } from '../../../shared/beside';
-import { markPage } from '../../../shared/pdf-markup';
+import { markPage, parseShapeMark } from '../../../shared/pdf-markup';
 import { colorKeys } from './ReaderMarkupBar';
 import { COMMENT_COLORS, COMMENT_STATUSES, DEFAULT_COMMENT_COLOR, commentPlace, noteAsComment, patchLocation, type CommentStatus } from '../../../shared/reader-comments';
 import type { CommentThread } from '../../../shared/comment-threads';
@@ -56,6 +56,8 @@ interface Props {
 
 /** `key` is the box a new comment was begun in: it goes on being that box once the comment is kept. */
 type Open = Record<string, { x: number; y: number; pinned: boolean; reply?: number; key?: string }>;
+/** KEY-830: a drawn line's note is its comment: it opens in the same box, but the line stays when the words go. */
+const drawnLine = (item: KnowledgeItemDTO) => { const mark = parseShapeMark(item.location); return mark?.shape === 'marker' ? mark : null; };
 const PAGE = '.pdf-page-container, [data-reader-text]';
 const draftKey = (draft: KnowledgeItemDTO) => `${COMMENT_DRAFT}:${draft.createdAt}`;
 
@@ -104,7 +106,7 @@ export function ReaderComments({ ref, items, draft, draftAt, onDraft, onSaved, o
       if (event.buttons || !under[0]?.closest('.pdf-page-container, [data-reader-text]')) { setHover(null); return; }
       const mark = under.find(element => element.closest('[data-mark-id]'))?.closest<HTMLElement>('[data-mark-id]');
       const item = mark && latest.current.items.find(entry => entry.id === mark.dataset.markId);
-      if (!mark || !item || latest.current.open[item.id] || !commentPlace(item)) { setHover(null); return; }
+      if (!mark || !item || latest.current.open[item.id] || !(commentPlace(item) || drawnLine(item) && item.noteContent?.trim())) { setHover(null); return; }
       const box = mark.getBoundingClientRect();
       setHover(current => current?.id === item.id ? current : { id: item.id, x: Math.max(box.left, Math.min(event.clientX, box.right)), y: box.bottom + 4 });
     };
@@ -229,7 +231,7 @@ function HoverNote({ item, x, y }: { item: KnowledgeItemDTO; x: number; y: numbe
     const size = box.current?.getBoundingClientRect();
     if (size) setPlace({ left: Math.max(8, Math.min(x, window.innerWidth - size.width - 8)), top: y + size.height > window.innerHeight - 8 ? Math.max(8, y - size.height - 34) : y });
   }, [x, y, item.noteContent]);
-  const color = commentPlace(item)?.color ?? DEFAULT_COMMENT_COLOR;
+  const color = (commentPlace(item) ?? drawnLine(item))?.color ?? DEFAULT_COMMENT_COLOR;
   return createPortal(<div ref={box} role="tooltip" data-comment-hover={item.id} dir={dir} style={{ left: place?.left ?? x, top: place?.top ?? y, visibility: place ? 'visible' : 'hidden', borderColor: toneFill(color) }}
     className="pointer-events-none fixed z-[1001] max-w-[16rem] rounded border bg-surface-raised px-3 py-2 text-xs leading-relaxed text-main shadow-lg">
     <b className="block">{t('commentYou')}</b>
@@ -257,7 +259,7 @@ function CommentWindow({ item, place, save, onClose, onPinned, onWritten, onKept
   const { t, lang } = useThemeLanguage();
   const { books } = useWorkspaceLibrary();
   const { openLink } = useOpenStudyLink();
-  const own = commentPlace(item);
+  const own = commentPlace(item), line = drawnLine(item);
   // An older comment may have a note of its own beside it (the expanded view until KEY-821); its words are kept in both.
   const { notes, loading } = useStudyNotes({ enabled: Boolean(own?.noteId) });
   const note = own?.noteId ? notes.find(entry => entry.id === own.noteId) : undefined;
@@ -325,20 +327,20 @@ function CommentWindow({ item, place, save, onClose, onPinned, onWritten, onKept
 
   return <NoteBox label={t('commentOne')} cite={cite(target, t('commentOne'), { lang, t, books })} place={find}
     marks={{ 'data-comment-window': item.id }}
-    words={note?.content ?? item.noteContent ?? ''} save={keep} onEmptied={onDelete} onClose={onClose} onPinned={onPinned}
+    words={note?.content ?? item.noteContent ?? ''} save={keep} onEmptied={line ? () => void save(current.current, { text: '' }) : onDelete} onClose={onClose} onPinned={onPinned}
     onOpenNotes={words => openStudyNote(current.current.id === COMMENT_DRAFT ? { content: [studyLinkText(target, passage.slice(0, 80) || t('commentOne')), words].filter(Boolean).join('\n\n') } : { id: noteRef.current?.id ?? current.current.id })}
-    tone={own?.color ?? DEFAULT_COMMENT_COLOR} onTone={color => { if (item.id === COMMENT_DRAFT) onTone?.(color); else void save(current.current, { place: { color } }).then(saved => { current.current = saved; }, () => setFailed(true)); }}
+    tone={(own ?? line)?.color ?? DEFAULT_COMMENT_COLOR} onTone={color => { if (item.id === COMMENT_DRAFT) onTone?.(color); else void save(current.current, { place: { color } }).then(saved => { current.current = saved; }, () => setFailed(true)); }}
     badge={own && own.status !== 'none' && <span data-comment-status={own.status} className="truncate rounded-full bg-text/7 px-2 text-[13px] text-text-muted">{t(STATUS_KEYS[own.status])}</span>}
     card={{ kind: 'book', ref: target, label: cite(target, '', { lang, t, books }), workId: item.workId ?? undefined }} passage={passage} voiceOwner={item.id === COMMENT_DRAFT ? undefined : `note:${item.id}`}
     autoFocus={!place.reply}
     more={[
       ...(item.id === COMMENT_DRAFT ? [] : [
         { id: 'comment-window-reply', label: t('commentsReply'), icon: <MessageSquareReply className="size-4" />, onClick: () => setReplying(true) },
-        { id: 'comment-window-status', label: t('commentSetStatus'), icon: <Check className="size-4" />, children: statusItems(item) },
+        ...(line ? [] : [{ id: 'comment-window-status', label: t('commentSetStatus'), icon: <Check className="size-4" />, children: statusItems(item) }]),
         { id: 'comment-window-panel', label: t('commentOpenPanel'), icon: <PanelRight className="size-4" />, onClick: onOpenPanel },
       ]),
       { id: 'comment-window-default', label: t('commentMakeDefault'), icon: <Palette className="size-4" />, onClick: onDefault },
-      { id: 'comment-window-delete', label: t('delete'), icon: <Trash2 className="size-4" />, danger: true, onClick: onDelete },
+      { id: 'comment-window-delete', label: t('delete'), icon: <Trash2 className="size-4" />, danger: true, onClick: line ? () => { void save(current.current, { text: '' }).then(onClose, () => setFailed(true)); } : onDelete },
     ]}>
     {(entries.length > 0 || replying) && <div className="border-t border-border/70 px-3.5 pb-2 pt-2">
       {entries.map(entry => <div key={entry.id} data-comment-entry={entry.id} className="group pb-1.5">

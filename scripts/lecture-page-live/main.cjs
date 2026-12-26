@@ -7,7 +7,7 @@ assert.equal(path.dirname(directory), path.resolve('.baglib-data'));
 const root = before ? path.resolve(before) : path.resolve(__dirname, '../..');
 app.setPath('userData', directory); app.setAppPath(root);
 for (const name of ['showOpenDialog', 'showSaveDialog', 'showMessageBox']) dialog[name] = async () => ({ canceled: true, filePaths: [], response: 1 });
-const { folder, audio, names, said } = JSON.parse(fs.readFileSync(path.join(directory, 'files.json'), 'utf8')), name = `${lang}-${dark ? 'dark' : 'light'}${narrow ? '-narrow' : ''}`;
+const { folder, audio, names, said, many } = JSON.parse(fs.readFileSync(path.join(directory, 'files.json'), 'utf8')), name = `${lang}-${dark ? 'dark' : 'light'}${narrow ? '-narrow' : ''}`;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 let started = false, failures = 0;
 app.on('browser-window-created', (_, win) => {
@@ -15,7 +15,7 @@ app.on('browser-window-created', (_, win) => {
   const errors = [];
   win.webContents.on('console-message', event => { if (event.level === 'error') errors.push(event.message.slice(0, 200)); });
   const js = code => win.webContents.executeJavaScript(code, true).catch(error => { throw Error(error.message + ': ' + code.slice(0, 200)); });
-  const until = async (code, label, tries = 80) => { for (let i = 0; i < tries; i++) { try { const value = await js(code); if (value) return value; } catch {} await pause(150); } throw Error('Timeout: ' + label); };
+  const until = async (code, label, tries = 80) => { for (let i = 0; i < tries; i++) { try { const value = typeof code === 'function' ? await code() : await js(code); if (value) return value; } catch {} await pause(150); } throw Error('Timeout: ' + label); };
   const check = (label, ok, more) => { if (!ok) failures++; console.log(ok ? 'PASS' : 'FAIL', name, label, more === undefined ? '' : JSON.stringify(more)); };
   const soon = async (label, code, tries = 40) => { let value; try { value = await until(code, label, tries); } catch { value = false; } check(label, !!value); return value; };
   const shot = async label => { win.webContents.invalidate(); await pause(400); fs.writeFileSync(path.join(evidence, `${before ? 'before-' : ''}${label}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
@@ -113,7 +113,7 @@ app.on('browser-window-created', (_, win) => {
     // A picture of the moment stands in the line, then in the note.
     await press('[data-lecture-take-shot]'); await soon('the picture stands in the line', "!!document.querySelector('[data-lecture-line-shot] img')");
     await win.webContents.insertText(ar ? 'هذه اللوحة' : 'This board'); await pause(400); await shot('picture'); await key('Enter');
-    await soon('and in the note', "!!document.querySelector('[data-lecture-note-item] img[data-lecture-shot]')?.naturalWidth", 60);
+    await soon('and in the note', "!!document.querySelector('[data-lecture-note-item] [data-note-picture] img')?.naturalWidth", 60);
     // Changed where it stands.
     await press('[data-lecture-tab=notes]'); check('My notes alone', await js("!document.querySelector('[data-transcript-cue]') && document.querySelectorAll('[data-lecture-note-item]').length === 4"));
     await press('[data-lecture-note-item] [data-lecture-note-words]'); await until("!!document.querySelector('[data-lecture-note-editing] .cm-content')", 'editing'); await key('End', ['control']);
@@ -144,6 +144,21 @@ app.on('browser-window-created', (_, win) => {
     await until("!!document.querySelector('[data-lecture-home]')", 'back again'); await js(`document.querySelector('[data-lecture-row="${talk.id}"] [data-lecture-select]').click()`);
     await soon('a lecture without a transcript says how to make one', "!!document.querySelector('[data-lecture-no-transcript]')"); await pause(900);
     check('sound only: a low bar', await js("document.querySelector('[data-lecture-controls]').getBoundingClientRect().height") < 200); await shot('audio');
+    // The picture is in the notes screen too.
+    await js(`window.electronAPI.studyNotes.list().then(all => { const n = all.find(n => n.content.includes('baglib-image:')); window.__shot = n?.id; return true; })`);
+    win.webContents.send('study:navigate', 'note:' + await js('window.__shot')); await soon('the picture is in the notes screen', async () => { for (const frame of win.webContents.mainFrame.framesInSubtree) if (frame !== win.webContents.mainFrame && await frame.executeJavaScript("(() => { const all = [], walk = n => { for (const e of n.querySelectorAll('*')) { if (e.tagName === 'IMG') all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } }; walk(document); return all.some(e => e.getClientRects().length && e.naturalWidth > 200); })()").catch(() => false)) return true; return false; }, 60); await pause(500); await shot('notes-log');
+    // A long series: two rows, then all of it, then none (KEY-831).
+    const long = await js(`window.electronAPI.lectures.addPaths(${JSON.stringify([many])}).then(all => all.filter(i => /\\.wav$/.test(i.path) && !/talk/.test(i.path)).length)`); check('thirty lectures are added', long === 30, long);
+    await reload(); await lectures(); if (await js("!document.querySelector('[data-lecture-home]')")) await press('[data-lecture-back-to-list]');
+    const all = await until("document.querySelector('[data-lecture-show-all]')?.dataset.lectureShowAll", 'a long series'), group = `[data-lecture-series="${all}"]`;
+    const cards = () => js(`document.querySelectorAll('${group} [data-lecture-row]').length`), rowsOf = () => js(`new Set([...document.querySelectorAll('${group} [data-lecture-row]')].map(e => Math.round(e.getBoundingClientRect().top))).size`);
+    await js(`document.querySelector('${group}').scrollIntoView({ block: 'start' })`); await pause(300);
+    check('a long series shows two rows', narrow ? await cards() <= 6 : await rowsOf() === 2 && await cards() === 8, [await cards(), await rowsOf()]); await shot('long');
+    await press('[data-lecture-show-all]'); await pause(300); check('Show more shows all of it', await cards() === 30);
+    await js("document.querySelector('[data-lecture-show-less]').click()"); await pause(300); check('and Show less the two rows', await cards() < 12);
+    await press(`[data-lecture-fold="${all}"]`); await pause(300); check('its title folds it', await cards() === 0 && await js(`!!document.querySelector('[data-lecture-fold="${all}"]')`)); await shot('folded');
+    await reload(); await lectures(); if (await js("!document.querySelector('[data-lecture-home]')")) await press('[data-lecture-back-to-list]'); await pause(500); check('it stays folded', await cards() === 0);
+    await js("document.querySelector('[data-lecture-search]').focus()"); await win.webContents.insertText('30'); await pause(600); check('a search looks into it', await cards() === 1);
     check('no errors in the page', errors.filter(text => !/ERR_|Failed to load resource/.test(text)).length === 0, errors.slice(0, 4));
     console.log(failures ? `FAIL ${failures} faults` : 'PASS all'); app.exit(failures ? 1 : 0);
   })().catch(async error => { console.log('FAIL', error.message); await shot('fault').catch(() => {}); app.exit(1); });

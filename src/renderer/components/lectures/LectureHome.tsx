@@ -1,7 +1,7 @@
 'use client';
 /** KEY-823: all lectures. What was being heard stands first, in a large picture; under it each series in its order. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, FileAudio, FolderInput, FolderPlus, Folders, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ChevronDown, FileAudio, FolderInput, FolderPlus, Folders, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
 import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { ContextMenu } from '../ui/ContextMenu';
@@ -18,12 +18,12 @@ import { formatCoverUrl, localAssetUrl } from '../../utils/file-path-helper';
 import { clockTime, type Lecture } from '../../../shared/lectures';
 import type { LectureSeries } from '../../../shared/lecture-series';
 import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
-import { lectureGroups, lectureLength, lectureToGoOn, nextInSeries, type LectureGroup, type LectureOrder, type LectureShown } from './lecture-list';
+import { firstRows, lectureGroups, LECTURES_FOLDED_KEY, readFolded, lectureLength, lectureToGoOn, nextInSeries, type LectureGroup, type LectureOrder, type LectureShown } from './lecture-list';
 import { matches, notesOfLecture } from './lecture-notes';
 
 const LECTURE_DRAG_TYPE = 'application/x-baglib-lecture';
-/** A long series shows its first rows until it is asked for whole. */
-const FIRST = 12;
+/** As `.lecture-cards` lays them out. */
+const CARD = 260, GAP = 28;
 const field = 'h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base text-text';
 
 /** The length of a file, read without playing it. */
@@ -75,6 +75,24 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
   const [order, setOrder] = useState<LectureOrder>('series');
   const [shown, setShown] = useState<LectureShown>('all');
   const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
+  const [folded, setFolded] = useState<readonly string[]>(() => { try { return readFolded(localStorage.getItem(LECTURES_FOLDED_KEY)); } catch { return []; } });
+  const fold = (key: string) => {
+    const next = folded.includes(key) ? folded.filter(id => id !== key) : [...folded, key];
+    setFolded(next);
+    try { localStorage.setItem(LECTURES_FOLDED_KEY, JSON.stringify(next)); } catch { /* it is folded until the window closes */ }
+  };
+  // How many cards stand in a row: a long series shows two rows of them.
+  const [columns, setColumns] = useState(4);
+  const lists = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = lists.current;
+    if (!element) return;
+    const measure = () => { if (element.clientWidth) setColumns(Math.max(1, Math.floor((element.clientWidth + GAP) / (CARD + GAP)))); };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
   const [naming, setNaming] = useState<LectureSeries | 'new' | null>(null);
   const [picturing, setPicturing] = useState<LectureSeries | null>(null);
   const [failed, setFailed] = useState(false);
@@ -232,16 +250,24 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onR
             <span dir="auto" className="block break-words text-[17px]">{item.parts ? item.parts.map((part, place) => part.hit ? <mark key={place} className="rounded-sm bg-[#f0c33c]/45 text-inherit">{part.text}</mark> : <React.Fragment key={place}>{part.text}</React.Fragment>) : item.snippet.replace(/<\/?mark>/gu, '')}</span>
             <span className="text-[14.5px] text-citation">— <bdi>{byId.get(item.bookId)?.title}</bdi> · <bdi>{clockTime(Number(item.pageNumber) || 0)}</bdi></span></button></li>)}</ul></section>}
 
-        {groups.map(group => {
-          const key = group.series?.id ?? 'none', following = nextInSeries(group), all = whole.has(key) || searching || group.lectures.length <= FIRST + 2;
+        <div ref={lists}>{groups.map(group => {
+          const key = group.series?.id ?? 'none', following = nextInSeries(group), named = !!group.series || series.length > 0;
+          // What is searched for is never hidden.
+          const shut = named && !searching && folded.includes(key), first = searching ? group.lectures.length : firstRows(group.lectures.length, columns), long = first < group.lectures.length, all = !long || whole.has(key);
           return <section key={key} data-lecture-series={key} {...dropOn(key, dragged => void apply(api.series.assign(dragged, group.series?.id ?? null)))} className={`mb-12 rounded-xl last:mb-0 @max-[40rem]:mb-8 ${over === key ? 'outline-2 outline-offset-8 outline-focus' : ''}`}>
-            {(group.series || series.length > 0) && <div className="group/series mb-4 flex min-w-0 items-center gap-2"><h2 className="min-w-0 break-words font-display text-[23px] font-semibold leading-snug"><bdi>{group.series?.name ?? t('lectureNoSeries')}</bdi>{' '}
-              {group.total > 0 && <span className="ms-1 font-sans text-base font-normal text-text-muted [word-spacing:normal]">{t('lectureSeriesProgress', { finished: number(group.heard), total: number(group.total) })}</span>}</h2>
+            {named && <div className={`group/series flex min-w-0 items-center gap-2 ${shut ? '' : 'mb-4'}`}><h2 className="min-w-0 break-words font-display text-[23px] font-semibold leading-snug"><button type="button" data-lecture-fold={key} aria-expanded={!shut} disabled={searching} onClick={() => fold(key)} className="-ms-2 cursor-pointer rounded-lg px-2 py-0.5 text-start hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:hover:bg-transparent">
+              <ChevronDown aria-hidden="true" className={`me-1.5 inline size-5 text-text-muted transition-transform motion-reduce:transition-none ${shut ? 'ltr:-rotate-90 rtl:rotate-90' : ''}`} /><bdi>{group.series?.name ?? t('lectureNoSeries')}</bdi>{' '}
+              {group.total > 0 && <span className="ms-1 font-sans text-base font-normal text-text-muted [word-spacing:normal]">{t('lectureSeriesProgress', { finished: number(group.heard), total: number(group.total) })}</span>}</button></h2>
               {group.series && <Menu portal items={[]} onOpenMenu={() => seriesMenu(group.series!)} trigger={props => <button {...props} type="button" data-series-more-menu={group.series!.id} aria-label={`${t('lectureSeriesOptions')}: ${group.series!.name}`} title={t('lectureSeriesOptions')} className={BAR_ICON}><MoreHorizontal className="size-[18px]" aria-hidden="true" /></button>} />}</div>}
-            {group.lectures.length ? <ul className="lecture-cards">{(all ? group.lectures : group.lectures.slice(0, FIRST)).map(lecture => card(lecture, group, following))}</ul> : <p className="text-text-muted">{t('lectureSeriesEmpty')}</p>}
-            {!all && <button type="button" data-lecture-show-all={key} onClick={() => setWhole(current => new Set([...current, key]))} className="mt-5 h-9 cursor-pointer rounded-lg border border-border px-4 hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus">{t('lectureShowWhole', { count: number(group.lectures.length) })}</button>}
+            {!shut && (group.lectures.length ? <ul className="lecture-cards">{(all ? group.lectures : group.lectures.slice(0, first)).map(lecture => card(lecture, group, following))}</ul> : <p className="text-text-muted">{t('lectureSeriesEmpty')}</p>)}
+            {/* The next row fades out under the button: there is more. */}
+            {!shut && !all && <div className="relative mt-7 h-28 overflow-hidden" data-lecture-more-below>
+              <div inert aria-hidden="true" className="lecture-cards blur-[2px] [mask-image:linear-gradient(to_bottom,rgb(0_0_0/.55),transparent)]">{group.lectures.slice(first, first + columns).map(lecture => <Picture key={lecture.id} lecture={lecture} cover={covers.get(lecture.id)} />)}</div>
+              <button type="button" data-lecture-show-all={key} onClick={() => setWhole(current => new Set([...current, key]))} className="absolute inset-x-0 bottom-3 mx-auto h-10 w-fit cursor-pointer rounded-[10px] border border-border bg-surface px-5 font-medium shadow-md hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-focus">{t('lectureShowMore', { count: number(group.lectures.length - first) })}</button>
+            </div>}
+            {!shut && long && all && <button type="button" data-lecture-show-less={key} onClick={event => { const section = event.currentTarget.closest('section'); setWhole(current => new Set([...current].filter(id => id !== key))); requestAnimationFrame(() => section?.scrollIntoView({ block: 'nearest' })); }} className="mx-auto mt-6 block h-10 cursor-pointer rounded-[10px] border border-border px-5 font-medium hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus">{t('lectureShowLess')}</button>}
           </section>;
-        })}
+        })}</div>
         {!nothing && loaded && groups.length === 0 && found.length === 0 && !waiting && <p data-lecture-nothing className="text-text-muted">{t('lectureNothingFound')}</p>}
       </div>
     </div>

@@ -6,6 +6,7 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { ContextMenu } from '../ui/ContextMenu';
 import { NoteWords } from '../notes/NoteBox';
+import { NotePictureView } from '../notes/NotePictureView';
 import { LectureShot, StudyNoteContent } from '../notes/StudyNoteContent';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
@@ -62,7 +63,7 @@ function NoteCard({ entry, lectureId, notes, onSeek }: { entry: LectureNote; lec
   const [editing, setEditing] = useState(false);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [failed, setFailed] = useState(false);
-  const { note, seconds, shot, words, simple } = entry, target = `note:${note.id}`;
+  const { note, seconds, shot, picture, words, simple } = entry, target = `note:${note.id}`;
   const refresh = () => { window.dispatchEvent(new CustomEvent('baglib:notes-changed')); };
   const items: MenuItemProps[] = [
     ...(simple ? [{ id: 'note-edit', label: t('lectureEditNote'), icon: <Pencil className="size-4" />, onClick: () => setEditing(true), marks: { 'data-lecture-note-edit': true } }] : []),
@@ -78,7 +79,7 @@ function NoteCard({ entry, lectureId, notes, onSeek }: { entry: LectureNote; lec
       <button type="button" data-lecture-note-more aria-haspopup="menu" aria-expanded={!!menuAt} aria-label={t('commentMore')} title={t('commentMore')} onClick={event => { const area = event.currentTarget.getBoundingClientRect(); setMenuAt({ x: area.left, y: area.bottom + 4 }); }}
         className="-my-1 grid size-7 place-items-center rounded-md text-text-muted opacity-0 hover:bg-text/7 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover/note:opacity-100"><MoreHorizontal className="size-4" aria-hidden="true" /></button>
     </div>
-    {shot && <button type="button" onClick={() => onSeek(seconds)} className="block w-full [&_img]:!my-1.5 [&_img]:!max-h-52" aria-label={t('lectureShotOf', { time: clockTime(seconds) })}><LectureShot shot={shot} /></button>}
+    {(shot || picture) && <button type="button" onClick={() => onSeek(seconds)} className="block w-full [&_img]:!my-1.5 [&_img]:!max-h-52" aria-label={t('lectureShotOf', { time: clockTime(seconds) })}>{picture ? <NotePictureView picture={{ ...picture, caption: '' }} /> : <LectureShot shot={shot!} />}</button>}
     {editing && simple ? <NoteEditing note={note} lectureId={lectureId} onDone={() => setEditing(false)} />
       : <div data-lecture-note-words onClick={event => { if (simple && !(event.target as Element).closest('a, button, img, audio') && window.getSelection()?.isCollapsed !== false) setEditing(true); }} className={`text-[17px] ${simple ? 'cursor-text' : 'line-clamp-6'}`}><StudyNoteContent short content={words} notes={notes} onOpen={open} t={t} /></div>}
     {failed && <p role="alert" className="text-sm text-danger">{t('studyActionFailed')}</p>}

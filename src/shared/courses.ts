@@ -93,6 +93,8 @@ export interface CourseraViewState {
   attached: boolean;
   signedIn: boolean;
 }
+/** What the lecture shows now, as a PNG in base64, and its moment; without a lecture on the page, the page itself. */
+export interface CourseraFrame { png: string; at: number | null; url: string; title: string }
 export interface CourseraClip { text: string; url: string; title: string }
 
 export interface CoursesAPI {
@@ -122,6 +124,7 @@ export interface CoursesAPI {
   /** A still image (data URL) of the page for while the live view is hidden. */
   viewSnapshot(): Promise<string | null>;
   viewSelection(): Promise<CourseraClip>;
+  viewFrame(): Promise<CourseraFrame | null>;
   onViewState(listener: (state: CourseraViewState) => void): () => void;
 }
 

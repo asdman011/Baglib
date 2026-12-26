@@ -69,7 +69,7 @@ test('order, completion and autoplay survive a database restart and next selecti
     const initial = setup(filename); db = initial.db;
     const group = initial.series.create('Course'); initial.ids.forEach(id => initial.series.assign(id, group.id));
     initial.series.reorder(group.id, [...initial.ids].reverse()); initial.series.update(group.id, { autoplayNext: true });
-    new LectureLibrary(db, directory).saveProgress(initial.ids[2], { position: 95, rate: 1, completed: true });
+    new LectureLibrary(db).saveProgress(initial.ids[2], { position: 95, rate: 1, completed: true });
     db.close(); db = new Database(filename);
     const rows = new LectureSeriesRepository(db).list();
     assert.equal(rows[0].autoplayNext, true); assert.equal(rows[0].items[0].completed, true);

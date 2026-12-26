@@ -58,13 +58,14 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
   const textMark = !embeddedFreeText && (embedded !== null || kind === 'highlight' || kind === 'underline' || kind === 'strike');
   const [tab, setTab] = useState<'content' | 'comments'>(kind === 'pin' ? 'comments' : 'content');
   // KEY-827: a highlight opens as a small bar under it (comment, colour, delete); its other actions are in the right-click menu.
-  const [compact, setCompact] = useState((textMark || mark?.shape === 'marker') && !embedded && !initialContext);
+  const [compact] = useState((textMark || mark?.shape === 'marker') && !embedded && !initialContext);
 
   useEffect(() => {
-    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [onClose]);
+    // The small bar takes the key for itself, so that a tool in the hand is not put away with it (KEY-830).
+    const key = (event: KeyboardEvent) => { if (event.key !== 'Escape') return; if (compact) event.stopPropagation(); onClose(); };
+    window.addEventListener('keydown', key, compact);
+    return () => window.removeEventListener('keydown', key, compact);
+  }, [onClose, compact]);
 
   useEffect(() => {
     const onScroll = (event: Event) => {
@@ -165,15 +166,13 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
         : markKindKeys[kind] || 'markKindNote';
 
   if(contextAt) return <ActionMenu portal surface="mark" t={t} anchor={contextAt} onClose={()=>{setContextAt(null);if(!contextChosen.current)onClose();}} handlers={{
-    edit: () => {contextChosen.current=true;setTab('content');},
+    edit: () => {contextChosen.current=true;if(mark?.shape === 'marker') onComment?.(item);else setTab('content');},
     makeCard: onMakeCard && textMark && (item.quotedText || item.noteContent) ? () => {contextChosen.current=true;onMakeCard(item, contextAt);} : undefined,
-    comment: () => {contextChosen.current=true;setTab('comments');},
+    comment: () => {contextChosen.current=true;if(onComment && (textMark || mark?.shape === 'marker')) onComment(item);else setTab('comments');},
     colors: mark?.shape === 'stamp' ? undefined : {children:HIGHLIGHT_COLORS.map(color=>({id:color.id,label:t(colorKeys[color.id]),icon:<span className="inline-block size-3 rounded-full" style={{backgroundColor:color.hex}} />,onClick:()=>{contextChosen.current=true;return save({color:color.id});}}))},
     delete: () => {contextChosen.current=true;return remove();},
   }} />;
-  // A comment on marked words is a comment of its own; a drawn line has no words, so its comments are its own threads.
-  if (compact) return <HighlightBar item={item} at={at} color={activeColor} failed={failed} t={t} onShow={onSaved} onKeep={(location, color) => save({ location, color })} onDelete={() => void remove()}
-    onComment={() => { if (onComment && !mark) onComment(item); else { setTab('comments'); setCompact(false); } }} />;
+  if (compact) return <HighlightBar item={item} at={at} color={activeColor} failed={failed} t={t} onShow={onSaved} onKeep={(location, color) => save({ location, color })} onDelete={() => void remove()} onComment={() => onComment?.(item)} />;
 
   return (
     <div

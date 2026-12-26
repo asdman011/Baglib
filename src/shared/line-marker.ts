@@ -1,13 +1,17 @@
-import type { Box, Point, ShapeMark } from './pdf-markup';
+import { OPACITY_RANGE, WORD_OPACITY, WORD_THICKNESS, type Box, type Point, type ShapeMark } from './pdf-markup';
 
 /**
  * KEY-822: the drawn highlighter, for pages without text. A stroke is always a straight band. On print it is fitted to
  * the line of print it touches (its height and its slight tilt); where no line is found (drawings, tables, very dark
  * scans) it stays a plain level band of the chosen thickness.
  */
-export interface MarkerPrefs { /** Thickness on screen, in pixels. */ size: number; fit: boolean }
+export interface MarkerPrefs {
+  /** Thickness on screen, in pixels. */ size: number; fit: boolean; opacity: number;
+  /** KEY-830: the same for highlights on words; thickness in percent of the words' height. */
+  wordOpacity: number; wordThickness: number;
+}
 export const MARKER_SIZE = { least: 6, most: 44, step: 2 };
-export const DEFAULT_MARKER: MarkerPrefs = { size: 26, fit: true };
+export const DEFAULT_MARKER: MarkerPrefs = { size: 26, fit: true, opacity: 1, wordOpacity: WORD_OPACITY, wordThickness: 100 };
 export const MARKER_STORAGE_KEY = 'baglib.reader.marker.v1';
 /** The marker's inks: laid over the scan as real ink is, so they are lighter than the colours of marks on words. */
 export const MARKER_INK: Record<string, string> = { amber: '#f7d55a', emerald: '#7fd3a9', rose: '#f3a3b5', sky: '#8cc8f0', violet: '#bfa2f2' };
@@ -16,7 +20,11 @@ export const markerSize = (size: number) => Math.round(Math.max(MARKER_SIZE.leas
 export function parseMarkerPrefs(raw: string | null | undefined): MarkerPrefs {
   try {
     const value = JSON.parse(raw || '{}') as Partial<MarkerPrefs>;
-    return { size: typeof value.size === 'number' && Number.isFinite(value.size) ? markerSize(value.size) : DEFAULT_MARKER.size, fit: value.fit !== false };
+    const within = (at: unknown, range: { least: number; most: number }, usual: number) => typeof at === 'number' && at >= range.least && at <= range.most ? at : usual;
+    return {
+      size: typeof value.size === 'number' && Number.isFinite(value.size) ? markerSize(value.size) : DEFAULT_MARKER.size, fit: value.fit !== false,
+      opacity: within(value.opacity, OPACITY_RANGE, 1), wordOpacity: within(value.wordOpacity, OPACITY_RANGE, WORD_OPACITY), wordThickness: within(value.wordThickness, WORD_THICKNESS, 100),
+    };
   } catch { return { ...DEFAULT_MARKER }; }
 }
 
@@ -75,9 +83,19 @@ export function findPrintLine(strip: GreyStrip, x0: number, x1: number, y: numbe
   return { middle: row + top + (above + below) / 2 - reach, tilt: best!.tilt, height: tall };
 }
 
+/** What a new highlight on words keeps of the chosen ink; nothing when it is the usual one. */
+export const wordInkOf = (prefs: MarkerPrefs) => ({ ...(prefs.wordOpacity !== WORD_OPACITY ? { opacity: prefs.wordOpacity } : {}), ...(prefs.wordThickness !== 100 ? { thickness: prefs.wordThickness } : {}) });
+
 /** What a stroke needs to know of the page it is on. */
 export interface MarkerPage { number: number; /** Size on screen, in pixels. */ width: number; height: number }
 export const MIN_STROKE = 6;
+/** Degrees off level at which a stroke is let go of the line of print, and under which it is held again. */
+export const FREE_ANGLE = { from: 15, back: 11 };
+/** KEY-830: whether the hand has clearly left the level. The first pixels say nothing of the direction. */
+export function strokeIsFree(page: MarkerPage, start: Point, end: Point, was = false): boolean {
+  const across = Math.abs(end.x - start.x) / 100 * page.width, down = Math.abs(end.y - start.y) / 100 * page.height;
+  return Math.hypot(across, down) >= 24 && Math.atan2(down, across) * 180 / Math.PI >= (was ? FREE_ANGLE.back : FREE_ANGLE.from);
+}
 
 /** The mark a stroke makes. Points are percentages of the page. Null when it is too short to be meant. */
 export function markerFromStroke(page: MarkerPage, start: Point, end: Point, color: string, prefs: MarkerPrefs, free: boolean, strip: GreyStrip | null): ShapeMark | null {
@@ -85,9 +103,11 @@ export function markerFromStroke(page: MarkerPage, start: Point, end: Point, col
   let from = { x: inside(start.x), y: inside(start.y) }, to = { x: inside(end.x), y: free ? inside(end.y) : inside(start.y) };
   if (Math.hypot((to.x - from.x) / 100 * page.width, (to.y - from.y) / 100 * page.height) < MIN_STROKE) return null;
   let thickness = prefs.size / page.width * 100;
-  if (!free && prefs.fit && strip) {
-    const line = findPrintLine(strip, from.x / 100 * strip.width, to.x / 100 * strip.width, from.y / 100 * strip.pageHeight);
-    if (line) {
+  if (prefs.fit && strip) {
+    // A free line keeps its own way, and is as tall as the print where it began.
+    const line = findPrintLine(strip, from.x / 100 * strip.width, (free ? from.x : to.x) / 100 * strip.width, from.y / 100 * strip.pageHeight);
+    if (line && free) thickness = line.height / strip.width * 100;
+    else if (line) {
       to = { x: to.x, y: (line.middle + line.tilt * (to.x - from.x) / 100 * strip.width) / strip.pageHeight * 100 };
       from = { x: from.x, y: line.middle / strip.pageHeight * 100 };
       thickness = line.height / strip.width * 100;
@@ -95,7 +115,7 @@ export function markerFromStroke(page: MarkerPage, start: Point, end: Point, col
   }
   if (!free && from.x > to.x) [from, to] = [to, from];
   const mark = { page: page.number, shape: 'marker' as const, color: MARKER_INK[color] ? color : 'amber', from: { x: two(from.x), y: two(inside(from.y)) }, to: { x: two(to.x), y: two(inside(to.y)) }, thickness: two(thickness), ratio: Math.round(page.height / page.width * 10000) / 10000 };
-  return { ...mark, box: markerBox(mark) };
+  return { ...mark, box: markerBox(mark), ...(prefs.opacity < 1 ? { opacity: prefs.opacity } : {}) };
 }
 
 type Band = { from: Point; to: Point; /** Percent of the page's width. */ thickness: number; /** The page's height for a width of one. */ ratio: number };

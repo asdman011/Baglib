@@ -116,7 +116,7 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - A drawn line is a `note` item whose location has `shape: "marker"`, two points, `thickness` (percent of the page's width) and `ratio` (page height for a width of one). No database change. It is in the marks list and the history as "Drawn highlight", and takes a note, comments, a colour and removal.
 - It is written into the PDF and into exported copies since KEY-827, see below.
 - Fitting (`shared/line-marker.ts`): the part of the page's picture round the stroke is read once in grey when the stroke begins. The tilt (up to about 1.4 degrees) with the sharpest rows is taken, then the row of print nearest to the hand, up to blank paper or the thin place between two close lines. Not sure (drawings, tables, dark scans): a level band of the chosen thickness.
-- The drawer (`MarkerDrawer.tsx`) opens beside the dock, away from the page where there is room. The colour button folds it. In a narrow window it lies on the page, so choosing a colour or drawing folds it.
+- The drawer beside the dock is gone since KEY-830: everything is on the colour button, see below.
 - The highlighter stays in the hand after a drawn line, also without the lock: a passage takes several lines.
 - Also mended: a pressed shape on a page got a thick stretched frame.
 - Live check: `node scripts/line-marker-live/run.mjs en|ar [dark] [narrow]`.
@@ -126,9 +126,16 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - `HighlightBar.tsx`, opened by `PdfMarkPopover` for marks on words and for drawn lines. It opens **only** by pressing the highlight itself: no longer after a highlight is made (KEY-651 did that), nor when a selection ends on one. The mark's other actions (make a card, the details) are in its right-click menu.
 - The colour button opens the five colours, opacity and thickness. A change is drawn at once and kept 350 ms after the last move. The bar's place is measured once, so it does not move under the hand.
 - Opacity and thickness are in the mark's `location` (no database change): `opacity` 0.1 to 1; `thickness` is percent of the page's width for a drawn line, and percent of the words' height (30 to 160) for a highlight on words. In books that are not PDFs a highlight has only a colour. Underline and strike-out have no thickness.
-- The comment button on words begins a comment in the note box; on a drawn line, which has no words, it opens the line's comments.
+- The comment button on words begins a comment in the note box; on a drawn line it opens the line's own note in the same box (KEY-830).
 - In the PDF a drawn line is a `/Highlight` annotation with four corners (so a slant stays a slant), `/CA` and an appearance in the page's own ink. A highlight on words whose opacity was never changed is written exactly as before, so no file is rewritten because of this.
 - Live check: `scripts/line-marker-live`, which now also reads the saved file with another PDF program (`render.py`).
+
+### The highlighter's colour button, pressing, slanted lines (KEY-830, 2026-12-26)
+- Asked by the user. The dock's colour button opens one panel (`ToolDockInk.tsx`): colours, a sample, opacity, thickness, and on a page without text "Fit the print". It never opens by itself; a press elsewhere or Escape closes it.
+- The choices are kept in `baglib.reader.marker.v1` (`opacity`, `wordOpacity`, `wordThickness` beside `size` and `fit`). A new highlight stores them in its location only when they differ from the usual ones, so files are written as before.
+- With the highlighter in the hand a press (under 6 px of movement) on a mark opens it; on nothing it does nothing. On words the page's own press does the same. Escape closes the small bar before it puts the tool away.
+- A stroke is level until the hand is 15 degrees off, after at least 24 px; then it is a free line, and level again under 11 degrees, so it does not flicker (`strokeIsFree`). Shift still makes it free at once. A free line is as tall as the print where it began.
+- The comment of a drawn line is that line's own `noteContent`, opened in `CommentWindow`. Emptying or deleting it there takes away the words, not the line. A line with words has a small sign at its end. `commentPlace` stays null for it, so it is not listed or written to the PDF twice.
 
 ### The lectures (KEY-823, 2026-12-26)
 - **One lecture:** the video, the sentence being said, and one line to write in. Beside it one column: what is said, with your notes after their sentences, or your notes alone. Everything else is in the ⋯ menu. The two layouts (study and overlay) and the list beside the player are gone.
@@ -141,6 +148,12 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - In a window under 820 px the video is at the top, then the line, then the column; the large sentence is left out, because the column shows it.
 - Back and forward ten seconds and the small window moved to the ⋯ menu; the keys J, L, K, F, M, C and the arrows work as before. The sound slider shows when the pointer is on its button.
 - Live check: `node scripts/lecture-page-live/run.mjs en|ar [dark] [narrow]`.
+
+### Folded series, Show more, picture notes (KEY-831, 2026-12-26)
+- The title of a series folds its lectures (`baglib.lectures.folded.v1`). A search shows what it finds in folded series too.
+- A long series shows two rows, as many cards as fit the window; the next row fades out under "Show more". A list only one card longer is shown whole.
+- "Picture note" is a named button in the lecture's line and in the bar over a course. On a course page the largest visible video is captured without the black at its sides (the whole page when there is none); the picture and a link to its moment (`?t=`) go into the open note of that page, or a new one.
+- **Fault found and mended:** a lecture's picture was named as `![[media:…:shot|…]]`, which only the lecture page could draw; the Notes screen showed the code. A picture is now an ordinary picture of the note, after the link to its moment. Notes from before are changed once, at the first reading of the notes (`shotsAsPictures`); the old files stay and the note's history has the old text.
 
 ### The note box beside a course (KEY-824, 2026-12-26)
 - **The trial:** the course page is a live view over BagLib's own windows, so a box cannot lie on it. It works beside it: the page becomes narrower (344 px), or shorter in a window under 768 px, and the box stands in the room that is left. The page stays live and a lecture plays on. This is what was built.

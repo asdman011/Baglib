@@ -96,7 +96,7 @@ test('embedded artwork is stored on direct import and lazily for an existing Wor
   try {
     const filePath = await mediaFile('art.mp3', png);
     const works = new SqliteWorkRepository(db);
-    const added = await new LectureLibrary(db, directory).add([filePath]);
+    const added = await new LectureLibrary(db).add([filePath]);
     assert.equal(works.getById(added[0].id)!.coverImage, coverPath);
     works.addBook({ id: 'legacy-art', title: 'Legacy', bookType: 'digital', filePath, digitalFormat: 'mp3', workType: 'podcast' });
     assert.equal(await new MediaCoverService(db).embedded('legacy-art'), coverPath);

@@ -1,3 +1,5 @@
+import { replacePictures } from './note-pictures';
+
 /** Notes taken on an online course, kept as BagLib notes (KEY-507). */
 export const COURSE_NOTES_SETTING = 'courses.coursera.notes.v1';
 
@@ -47,6 +49,11 @@ const clock = (value: number): string => {
 export const courseNoteMoment = (start: number | null, end: number | null): string =>
   start === null ? '' : end !== null && end > start ? `${clock(start)}–${clock(end)}` : clock(start);
 
+/** The page of a lecture at a moment of it. */
+export function courseMomentUrl(url: string, seconds: number): string {
+  try { const address = new URL(url); address.searchParams.set('t', String(Math.max(0, Math.trunc(seconds)))); return address.href.replace(/\(/gu, '%28').replace(/\)/gu, '%29'); } catch { return url; }
+}
+
 /** A page of a course on Coursera, opened in BagLib's own Coursera tab. */
 export function isCourseraPage(url: string): boolean {
   try { const address = new URL(url); return address.protocol === 'https:' && address.hostname === 'www.coursera.org' && !address.username; } catch { return false; }
@@ -67,6 +74,8 @@ export function splitCourseNote(content: string): { lead: string; words: string;
   const found = /^((?:>[^\n]*\n)*— \[[^\]\n]*\]\((https?:\/\/[^)\s]+)\))(?:\s*\n|$)/u.exec(content);
   return found ? { lead: found[1], words: content.slice(found[0].length).trim(), url: found[2] } : null;
 }
+/** What the user wrote in such a note, without its pictures and their moments (KEY-831). */
+export const courseNoteOwnWords = (words: string): string => replacePictures(words, () => '').replace(/^\[▶[^\n]*$/gmu, '').trim();
 const pageOf = (url: string): string => { try { const address = new URL(url); return address.origin + address.pathname.replace(/\/$/u, ''); } catch { return ''; } };
 /** Whether a note was written beside this page. */
 export const courseNoteOfPage = (content: string, url: string): boolean => {

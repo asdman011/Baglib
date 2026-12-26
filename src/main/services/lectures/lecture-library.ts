@@ -4,7 +4,7 @@ import { extractFolderTags, IMPORT_FOLDER_TAGS_SETTING } from '../../../shared/f
 import type { Database } from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, stat, writeFile } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
 import { LECTURE_EXTENSIONS, lectureKind, type Lecture, type LectureProgress, type LectureSection } from '../../../shared/lectures';
@@ -16,12 +16,11 @@ import { readSections } from './media-sections';
 const LIBRARY_KEY = 'media.lectures.v1';
 /** Seconds by lecture, as the player read them. */
 const DURATIONS_KEY = 'media.lecture-durations.v1';
-const MAX_SHOT_BYTES = 12 * 1024 * 1024;
 
 /** Lecture Works use the approved Work → Edition → Source model. Existing settings retain user sections. */
 export class LectureLibrary {
   private settings: SqliteSettingsRepository;
-  constructor(private db: Database, private shots: string) { this.settings = new SqliteSettingsRepository(db); }
+  constructor(private db: Database) { this.settings = new SqliteSettingsRepository(db); }
 
   list(): Lecture[] {
     const legacy = this.settings.get<Lecture[]>(LIBRARY_KEY) ?? [];
@@ -184,17 +183,5 @@ export class LectureLibrary {
     const durations = this.settings.get<Record<string, number>>(DURATIONS_KEY) ?? {};
     const value = Math.round(seconds);
     if (durations[id] !== value) this.settings.set(DURATIONS_KEY, { ...durations, [id]: value });
-  }
-
-  /** A video frame from the renderer, kept beside the profile and referenced by id from notes. */
-  async saveShot(id: string, png: string): Promise<string> {
-    this.find(id);
-    const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/u.exec(png);
-    const bytes = match ? Buffer.from(match[1], 'base64') : null;
-    if (!bytes || bytes.length < 8 || bytes.length > MAX_SHOT_BYTES || bytes.readUInt32BE(0) !== 0x89504e47) throw new Error('invalid-request');
-    const shot = randomUUID();
-    await mkdir(this.shots, { recursive: true });
-    await writeFile(path.join(this.shots, `${shot}.png`), bytes);
-    return shot;
   }
 }

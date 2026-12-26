@@ -217,7 +217,7 @@ export function registerStudyAssistantIpc(): void {
           }
           const media = /^media:([0-9a-f-]{36})(?::(\d+))?/u.exec(target);
           if (media) {
-            const lecture = new LectureLibrary(db, '').list().find(item => item.id === media[1]);
+            const lecture = new LectureLibrary(db).list().find(item => item.id === media[1]);
             if (!lecture) return [];
             const loaded = await new LectureSubtitles(db).load(lecture.id, lecture.path).catch(() => null);
             const cues = loaded?.cues ?? [];

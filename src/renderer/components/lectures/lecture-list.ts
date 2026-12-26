@@ -50,3 +50,15 @@ export function lectureLength(seconds: number, lang: string): string {
   const minutes = Math.max(1, Math.round(seconds / 60)), hours = Math.floor(minutes / 60);
   return [hours && unit(hours, 'hour'), (minutes % 60 || !hours) && unit(minutes % 60, 'minute')].filter(Boolean).join(lang === 'ar' ? ' و' : ' ');
 }
+
+/** The two rows a long list shows at first; a list that is hardly longer is shown whole. */
+export function firstRows(total: number, columns: number): number {
+  const first = Math.max(columns * 2, 3);
+  return total > first + 1 ? first : total;
+}
+
+export const LECTURES_FOLDED_KEY = 'baglib.lectures.folded.v1';
+/** The series whose lectures are folded away under their title. */
+export function readFolded(raw: string | null): string[] {
+  try { const value: unknown = JSON.parse(raw ?? '[]'); return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []; } catch { return []; }
+}

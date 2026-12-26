@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, Library, ListTodo, Loader2, PenLine, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, ExternalLink, Library, ListTodo, Loader2, PenLine, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { CourseNoteBox, type CourseNoteRequest } from './CourseNoteBox';
 import { CourseNotes } from './CourseNotes';
 import { PathwaysTabs } from './PathwaysTabs';
-import { courseSlugOf } from '../../../shared/course-notes';
+import { courseMomentUrl, courseNoteMoment, courseSlugOf } from '../../../shared/course-notes';
+import { keepPicture } from '../../libs/note-pictures';
 import { COURSES_SYNCED, CoursesLeft, refreshCourseraInBackground, unfinishedCourses, useCourseSnapshot } from './CoursesLeft';
 import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, CoursesAPI } from '../../../shared/courses';
 
@@ -24,7 +25,7 @@ const BESIDE = '[data-note-window], .cm-tooltip, [data-baglib-menu]';
 const meets = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 const EMPTY: CourseraViewState = { url: '', title: '', canGoBack: false, canGoForward: false, loading: true, attached: false, signedIn: false };
-const tool = 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-main hover:bg-subtle disabled:opacity-40 disabled:hover:bg-transparent';
+const tool = 'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 max-md:px-1 py-1.5 text-sm text-main hover:bg-subtle disabled:opacity-40 disabled:hover:bg-transparent';
 
 function sameBounds(a: CourseraViewBounds | null, b: CourseraViewBounds | null): boolean {
   return Boolean(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height) || (!a && !b);
@@ -141,6 +142,25 @@ export function CourseraView() {
     setNoting({ id: crypto.randomUUID(), text: picked.text.trim(), url: picked.url || state.url, title: picked.title || state.title });
   };
 
+  /** KEY-831: what the lecture shows now goes into the note, with its moment; the lecture plays on. */
+  const [taking, setTaking] = useState(false);
+  const picture = async () => {
+    if (!api || taking) return;
+    setTaking(true);
+    try {
+      const frame = await api.viewFrame();
+      if (!frame) throw new Error('no-picture');
+      const bytes = Uint8Array.from(atob(frame.png), char => char.charCodeAt(0));
+      const moment = courseNoteMoment(frame.at, null);
+      const kept = await keepPicture(new File([bytes], 'lecture.png', { type: 'image/png' }), moment);
+      const url = frame.url || state.url, title = frame.title || state.title;
+      const picture = { id: crypto.randomUUID(), words: frame.at === null ? kept : `${kept}\n[▶ ${moment}](${courseMomentUrl(url, frame.at)})` };
+      setLeftOpen(false);
+      // Into the note that is open on this page, else into a new one.
+      setNoting(current => current && current.url === url ? { ...current, picture } : { id: crypto.randomUUID(), text: '', url, title, picture });
+    } catch { setMessage(t('lectureShotFailed')); } finally { setTaking(false); }
+  };
+
   const syncProgress = async () => {
     if (!api) return;
     setSyncing(true);
@@ -173,7 +193,7 @@ export function CourseraView() {
         <button type="button" className={tool} onClick={() => command(state.loading ? 'stop' : 'reload')} aria-label={t(state.loading ? 'courseraStop' : 'courseraReload')} title={t(state.loading ? 'courseraStop' : 'courseraReload')} data-coursera-reload>
           {state.loading ? <X className="size-4" /> : <RotateCw className="size-4" />}
         </button>
-        <button type="button" className={tool} onClick={() => command('home')} title={t('courseraHome')} data-coursera-home>
+        <button type="button" className={`${tool} hidden shrink-0 whitespace-nowrap md:inline-flex`} onClick={() => command('home')} title={t('courseraHome')} data-coursera-home>
           {t('courseraHome')}
         </button>
         <div className="flex-1 min-w-0 px-2 flex items-center gap-2" aria-live="polite">
@@ -183,6 +203,9 @@ export function CourseraView() {
         </div>
         <button type="button" disabled={!state.url} onClick={() => void write()} title={t('courseraNoteHint')} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50" data-coursera-note>
           <PenLine className="size-4" aria-hidden="true" />{t('courseraNote')}
+        </button>
+        <button type="button" disabled={!state.url || taking} onClick={() => void picture()} aria-label={t('lectureShotNote')} title={t('courseraShotHint')} className={`${tool} shrink-0 cursor-pointer border border-border`} data-coursera-shot>
+          <Camera className="size-4" aria-hidden="true" /><span className="hidden lg:inline">{t('lectureShotNote')}</span>
         </button>
         <button type="button" className={tool} onClick={() => { const slug = courseSlugOf(state.url); void api.notes().then(saved => setNotesOf(Object.entries(saved.courses).find(([, course]) => course.slug === slug)?.[0] ?? ''), () => setNotesOf('')); }} title={t('courseNotesTitle')} aria-label={t('courseNotesTitle')} data-coursera-course-notes>
           <Library className="size-4" />

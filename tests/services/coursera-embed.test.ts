@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeBounds, toWindowBounds } from '../../src/main/services/courses/coursera-embed';
+import { readFilm, sanitizeBounds, toWindowBounds } from '../../src/main/services/courses/coursera-embed';
 import { SINGLE_INSTANCE_VIEWS, WORKSPACE_VIEWS } from '../../src/shared/workspace-tabs';
+import { courseMomentUrl } from '../../src/shared/course-notes';
 import { classifyCourseraWindowUrl } from '../../src/main/services/courses/coursera-personal';
 
 // KEY-461: Coursera inside a BagLib tab.
@@ -31,4 +32,12 @@ test('the embedded view keeps the sign-in allow-list: Coursera and its sign-in p
   assert.equal(classifyCourseraWindowUrl('https://example.com/'), 'external');
   assert.equal(classifyCourseraWindowUrl('file:///C:/Windows'), 'deny');
   assert.equal(classifyCourseraWindowUrl('javascript:alert(1)'), 'deny');
+});
+
+test('KEY-831: the place of a lecture is taken from the page only as sound numbers, and its moment goes into the address', () => {
+  assert.deepEqual(readFilm({ x: 10, y: 0, width: 640, height: 360, at: 65.4, more: 'x' }), { x: 10, y: 0, width: 640, height: 360, at: 65.4 });
+  assert.equal(readFilm({ x: 0, y: 0, width: 640, height: 360, at: Number.NaN })?.at, 0);
+  for (const bad of [null, 'x', {}, { x: -1, y: 0, width: 10, height: 10 }, { x: 0, y: 0, width: 0, height: 10 }, { x: 0, y: 0, width: 1e9, height: 10 }, { x: '0', y: 0, width: 10, height: 10 }]) assert.equal(readFilm(bad), null);
+  assert.equal(courseMomentUrl('https://www.coursera.org/learn/a/lecture/b?t=3&x=1', 65.4), 'https://www.coursera.org/learn/a/lecture/b?t=65&x=1');
+  assert.equal(courseMomentUrl('https://www.coursera.org/learn/a(b)', 0), 'https://www.coursera.org/learn/a%28b%29?t=0');
 });

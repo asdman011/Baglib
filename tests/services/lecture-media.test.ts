@@ -60,14 +60,14 @@ test('legacy conversion is idempotent and preserves ids, sections, progress, sub
   const settings = new SqliteSettingsRepository(db);
   settings.set('media.lectures.v1', [{ id, title: 'Old lecture', path: 'D:/missing.mp4', kind: 'video', sections: [{ title: 'Section', start: 12 }], sectionSource: 'user', addedAt: '2020-01-01' }]);
   settings.set('media.lecture-subtitles.v1', { [id]: 'D:/choice.srt' });
-  const service = new LectureLibrary(db, 'D:/shots');
+  const service = new LectureLibrary(db);
   try {
     new SqliteWorkRepository(db).addBook({title:'Lecture transcript PDF',workType:'lecture',bookType:'digital',digitalFormat:'PDF',filePath:'D:/transcript.pdf'});
     assert.equal(isLectureFormat('PDF'), false); assert.equal(isLectureFormat('MP4'), true);
     assert.equal(service.list().length, 1);
     assert.equal(service.list()[0].id, id);
     service.saveProgress(id, { position: 12, rate: 1.5, completed: false });
-    assert.equal(new LectureLibrary(db, 'D:/shots').list().length, 1);
+    assert.equal(new LectureLibrary(db).list().length, 1);
     assert.equal(service.list()[0].sections[0].start, 12);
     assert.equal(service.progress(id)?.position, 12);
     assert.equal((settings.get('media.lecture-subtitles.v1') as Record<string, string>)[id], 'D:/choice.srt');
@@ -98,7 +98,7 @@ test('media validator and normal import pipeline create a lecture Work with a sp
     assert.equal(work?.workType, 'lecture'); assert.equal(work?.speaker, 'أحمد Smith'); assert.equal(work?.recordingDate, '2026-11-13');
     assert.equal(work?.publicationYear, undefined); assert.equal(work?.digitalFormat, 'mp3');
     assert.equal((await pipeline.importFile({ filePath: filename, duplicateAction: 'skip', skipExactDuplicatesOnly: true })).skipped, true);
-    assert.equal(new LectureLibrary(db, directory).list()[0].id, result.workId);
+    assert.equal(new LectureLibrary(db).list()[0].id, result.workId);
   } finally { db.close(); await rm(directory, { recursive: true, force: true }); }
 });
 
@@ -109,7 +109,7 @@ test('missing file detection, relinking preserves notes and position, and remove
     const original = path.join(directory, 'درس 1.mp3');
     const moved = path.join(directory, 'moved', "درس 'العلم' “١” #1 %20.mp3");
     await writeFile(original, id3());
-    const service = new LectureLibrary(db, directory);
+    const service = new LectureLibrary(db);
     const [added] = await service.add([original]);
     assert.ok(added);
     assert.equal(service.list()[0].missing, false);

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lectureGroups, lectureLength, lectureToGoOn, nextInSeries } from '../../src/renderer/components/lectures/lecture-list';
+import { filedShots, lectureNoteParts, shotsAsPictures } from '../../src/shared/lecture-note';
+import { courseNoteOwnWords } from '../../src/shared/course-notes';
+import { firstRows, lectureGroups, readFolded, lectureLength, lectureToGoOn, nextInSeries } from '../../src/renderer/components/lectures/lecture-list';
 import { lectureRows, matches, notesOfLecture, saidAt, timelineParts } from '../../src/renderer/components/lectures/lecture-notes';
 import type { Lecture } from '../../src/shared/lectures';
 import type { LectureSeries } from '../../src/shared/lecture-series';
@@ -65,4 +67,25 @@ test('KEY-823: going on: the last one heard, or the one after it', () => {
 test('KEY-823: lengths in the words and numbers of the language', () => {
   assert.equal(lectureLength(20, 'en'), '1 min'); assert.equal(lectureLength(72 * 60, 'en'), '1 hr 12 min'); assert.equal(lectureLength(3600, 'en'), '1 hr');
   assert.match(lectureLength(18 * 60, 'ar'), /١٨/u);
+});
+
+test('KEY-831: a long series shows two rows, and one that is hardly longer is shown whole', () => {
+  assert.deepEqual([[100, 4], [100, 1], [9, 4], [10, 4], [3, 4], [0, 4]].map(([total, columns]) => firstRows(total, columns)), [8, 3, 9, 8, 3, 0]);
+  assert.deepEqual([null, '["a","b"]', '{"a":1}', 'nonsense', '["a",2]'].map(readFolded), [[], ['a', 'b'], [], [], ['a']]);
+});
+
+test('KEY-831: a picture of a lecture is a picture of its note, also in notes from before', () => {
+  const old = `![[media:${ONE}:34:${SHOT}|A talk · 0:34]]\n\nThis board`;
+  assert.deepEqual(filedShots(old), [SHOT]);
+  assert.equal(shotsAsPictures(old, () => undefined), old, 'its file is gone: nothing changes');
+  const now = shotsAsPictures(old, () => ({ id: 'pic1', width: 640, height: 360 }));
+  assert.equal(now, `[[media:${ONE}:34|A talk · 0:34]]\n\n![0:34|640x360](baglib-image:pic1)\n\nThis board`);
+  assert.equal(shotsAsPictures(now, () => ({ id: 'other', width: 1, height: 1 })), now, 'only once');
+  const parts = lectureNoteParts(now, ONE)!;
+  assert.equal(parts.words, 'This board');
+  assert.equal(parts.moment + parts.words, now, 'the words are edited, the picture stays');
+  const [entry] = notesOfLecture([{ id: 'n', title: '', content: now, aliases: [], tags: [], createdAt: '', updatedAt: '' } as StudyNote], ONE);
+  assert.deepEqual([entry.seconds, entry.picture?.id, entry.shot, entry.words, entry.simple], [34, 'pic1', undefined, 'This board', true]);
+  assert.equal(lectureNoteParts(`[[media:${ONE}:3|x]]\n\nonly words`, ONE)?.words, 'only words');
+  assert.equal(courseNoteOwnWords('![0:01|64x36](baglib-image:a)\n[▶ 0:01](https://www.coursera.org/learn/a?t=1)\nmy words'), 'my words');
 });

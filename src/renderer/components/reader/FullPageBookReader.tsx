@@ -104,7 +104,7 @@ import { useOpenFiles } from './useOpenFiles';
 // KEY-749: reading mode's bar loads the first time reading mode is turned on.
 const ReaderReadingPill = React.lazy(() => import('./ReaderReadingPill').then(module => ({ default: module.ReaderReadingPill })));
 import { PdfMarkupProvider } from './PdfMarkupLayer';
-import { DEFAULT_MARKER, MARKER_STORAGE_KEY, parseMarkerPrefs, type MarkerPrefs } from '../../../shared/line-marker';
+import { DEFAULT_MARKER, MARKER_STORAGE_KEY, parseMarkerPrefs, wordInkOf, type MarkerPrefs } from '../../../shared/line-marker';
 import { PdfMarkPopover } from './PdfMarkPopover';
 import { HighlightToCardPopover, type HighlightToCardTarget } from './HighlightToCardPopover';
 import { deriveCardMarkIds, detectPassageLocale } from '../../../shared/highlight-to-card';
@@ -2703,6 +2703,7 @@ const SourceBookReader: React.FC = () => {
         page: pdfSelection.pageNumber, rects: pdfSelection.rects, text: words || pdfSelection.text, color: mark.color,
         // Underline and strike-out are highlights drawn differently (Wave 9.1); a plain highlight stores no style.
         ...(mark.style ? { style: mark.style } : {}), ...(mark.comment ? { comment: true } : {}),
+        ...(!mark.style && !mark.comment ? wordInkOf(markerPrefs) : {}),
       });
     }
     return String(safePage);
@@ -2829,6 +2830,9 @@ const SourceBookReader: React.FC = () => {
     if (commentPlace(item) && commentsRef.current) { setOpenMark(null); commentsRef.current.open(item, at); return; }
     setOpenMark(previous => ({ item, at, request: (previous?.request ?? 0) + 1 }));
   }, []);
+
+  /** KEY-830: the comment of a drawn line is its own note, in the same box as every comment. */
+  const openLineComment = useCallback((item: KnowledgeItemDTO, at: { x: number; y: number }) => { setOpenMark(null); commentsRef.current?.open(item, at); }, []);
 
   // KEY-651: Load existing review cards for this book to derive highlight card marks (no schema change).
   useEffect(() => {
@@ -4213,7 +4217,7 @@ const SourceBookReader: React.FC = () => {
       {!focusMode && !readingMode && activeBook?.filePath && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
         color={activeHighlightColor} onColor={setActiveHighlightColor} locked={markupLocked} onToggleLock={toggleMarkupLock}
         allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
-        marker={markupTool === 'highlight' && wordlessPages.has(readingPage) && !isReflowable && !isDocx ? { prefs: markerPrefs, onPrefs: saveMarkerPrefs } : null}
+        ink={!isReflowable && !['underline', 'strike'].includes(markupTool) ? { drawn: wordlessPages.has(readingPage) && !isDocx, prefs: markerPrefs, onPrefs: saveMarkerPrefs } : null}
         onShowShortcuts={() => setShowReaderShortcuts(true)} dir={workspaceDir} t={t} />}
 
       {/* Zen Corner Hotspots */}
@@ -5232,6 +5236,7 @@ const SourceBookReader: React.FC = () => {
                     }, () => { setShowToast(t('feedbackActionFailed')); });
                   },
                   onOpen: (item, at) => { refreshMarkCounts(); openAnyMark(item, at); },
+                  onOpenComment: openLineComment,
                 }}>
                 <React.Suspense fallback={null}>
                 <PdfWorkstationPanel
@@ -5478,7 +5483,7 @@ const SourceBookReader: React.FC = () => {
             setKnowledgeItems((previous) => previous.map((item) => (item.id === saved.id ? saved : item)));
             setOpenMark((current) => (current ? { ...current, item: saved } : current));
           }}
-          onComment={item => { const place = item.location.startsWith('{') ? item.location : JSON.stringify({ page: markPage(item.location) ?? readingPage, text: item.quotedText }); beginComment(patchLocation(place, { comment: true, color: commentColor(), style: undefined, embedded: undefined, pdfAnnotationId: undefined, author: undefined, colorHex: undefined, text: item.quotedText || undefined }), openMark.at, item.quotedText); }}
+          onComment={item => { if (markKind(item) === 'marker') { openLineComment(item, openMark.at); return; } const place = item.location.startsWith('{') ? item.location : JSON.stringify({ page: markPage(item.location) ?? readingPage, text: item.quotedText }); beginComment(patchLocation(place, { comment: true, color: commentColor(), style: undefined, opacity: undefined, thickness: undefined, embedded: undefined, pdfAnnotationId: undefined, author: undefined, colorHex: undefined, text: item.quotedText || undefined }), openMark.at, item.quotedText); }}
           onImportEmbedded={async item => {
             if (!activeBook?.id || !window.electronAPI?.knowledge?.save) return null;
             let parsed: Record<string, unknown> = {};

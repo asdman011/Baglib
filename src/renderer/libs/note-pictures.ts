@@ -19,7 +19,7 @@ async function pictureId(bytes: ArrayBuffer): Promise<string> {
 }
 
 /** Keeps a picture file; gives the Markdown that names it. */
-export async function keepPicture(file: File): Promise<string> {
+export async function keepPicture(file: File, caption = ''): Promise<string> {
   const bytes = await file.arrayBuffer();
   const image = new Image();
   const url = URL.createObjectURL(file);
@@ -30,7 +30,7 @@ export async function keepPicture(file: File): Promise<string> {
     width = image.naturalWidth; height = image.naturalHeight;
   } finally { URL.revokeObjectURL(url); }
   const id = await window.electronAPI.researchEditor.blobs.set(await pictureId(bytes), { bytes: new Uint8Array(bytes), type: file.type });
-  return pictureText({ id, caption: '', width, height });
+  return pictureText({ id, caption, width, height });
 }
 
 // Pictures never change under their id, so each is read once while it is shown.

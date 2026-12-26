@@ -29,7 +29,10 @@ const audio = path.join(directory, 'media', 'talk.wav'), rate = 8000, bytes = ra
 head.write('RIFF', 0); head.writeUInt32LE(36 + bytes, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
 head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(bytes, 40);
 fs.writeFileSync(audio, Buffer.concat([head, Buffer.alloc(bytes, 128)]));
-fs.writeFileSync(path.join(directory, 'files.json'), JSON.stringify({ folder, audio, names, said }));
+// A long series: thirty names of that sound file (KEY-831).
+const many = path.join(directory, 'media', ar ? 'سلسلة طويلة' : 'A long series'); fs.mkdirSync(many);
+for (let index = 1; index <= 30; index++) fs.linkSync(audio, path.join(many, `${index}. ${ar ? 'الدرس' : 'Lesson'} ${index}.wav`));
+fs.writeFileSync(path.join(directory, 'files.json'), JSON.stringify({ folder, audio, names, said, many }));
 const env = { ...process.env, BAGLIB_DATA_DIR: directory, BAGLIB_LECTURE_DIR: directory, BAGLIB_LECTURE_EVIDENCE: evidence, BAGLIB_LECTURE_ARGS: JSON.stringify({ lang, dark: process.argv.includes('dark'), narrow: process.argv.includes('narrow') }), BAGLIB_RENDERER: 'export' };
 delete env.ELECTRON_RUN_AS_NODE;
 const code = await new Promise(resolve => {

@@ -76,7 +76,7 @@ for (const lang of ['ar', 'en'] as const) {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
     };
-    const globals = {
+    const globals = { ResizeObserver: class { observe() {} disconnect() {} },
       window,
       document: window.document,
       localStorage,

@@ -73,16 +73,13 @@ test('the lecture library keeps position and rate, and removing a lecture keeps 
     const file = path.join(folder, 'درس.mp3');
     writeFileSync(file, id3([{ id: 'a', startMs: 0, title: 'بداية' }]));
     writeFileSync(path.join(folder, 'notes.txt'), 'x');
-    const library = new LectureLibrary(db, path.join(folder, 'shots'));
+    const library = new LectureLibrary(db);
     const [lecture] = await library.add([file, path.join(folder, 'notes.txt'), file]);
     assert.deepEqual([lecture.title, lecture.kind, lecture.sectionSource, lecture.sections.length], ['درس', 'audio', 'file', 1]);
     assert.equal(library.list().length, 1);
     library.saveProgress(lecture.id, { position: 42.5, rate: 1.5, completed: false });
     assert.deepEqual(library.progress(lecture.id), { position: 42.5, rate: 1.5, completed: false });
     assert.equal(library.update(lecture.id, { sections: [] }).sectionSource, 'none');
-    const shot = await library.saveShot(lecture.id, `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(8)]).toString('base64')}`);
-    assert.ok(readFileSync(path.join(folder, 'shots', `${shot}.png`)).length > 0);
-    await assert.rejects(library.saveShot(lecture.id, 'data:image/png;base64,AAAA'), /invalid-request/);
     library.remove(lecture.id);
     assert.deepEqual([library.list().length, library.progress(lecture.id)], [0, null]);
     assert.ok(readFileSync(file).length > 0);

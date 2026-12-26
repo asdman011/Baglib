@@ -9,9 +9,11 @@ app.setPath('userData', directory); app.setAppPath(root); shell.openExternal = a
 for (const name of ['showOpenDialog', 'showSaveDialog', 'showMessageBox']) dialog[name] = async () => ({ canceled: true, filePaths: [], response: 1 });
 const text = ar ? { title: 'العمران البشري', words: 'العصبية رابطة تجمع أهل البلد الواحد.', more: 'يقرأ الدارس الفصل ثم يكتب بجانبه سطرًا واحدًا.', note: 'أقارن هذا بما قرأت #تاريخ' } : { title: 'Human civilisation', words: 'Asabiyyah is the bond that holds a people together.', more: 'Read the chapter, then write one line beside it.', note: 'Compare this with what I read #history' };
 const page = title => `<!doctype html><html lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}"><meta charset="utf-8"><title>${title} | Coursera</title><body style="font:19px/1.8 'Segoe UI',sans-serif;margin:40px;color:#1f1f1f"><h1>${title}</h1><p id="lesson">${text.words}</p><p>${text.more}</p><p id="tick">0</p><script>setInterval(()=>{tick.textContent=+tick.textContent+1},100)</script></body></html>`;
+// A lecture that is drawn here: no file, no network.
+const filmPage = `<!doctype html><meta charset="utf-8"><title>${text.title} 3 | Coursera</title><body style="margin:30px;font:19px sans-serif"><video id="v" muted autoplay style="width:640px;height:400px;background:#000"></video><div id="hint" style="position:absolute;left:60px;top:80px;width:300px;height:90px;background:#f00">Is this video too quiet?</div><p>Under the lecture</p><script>const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');setInterval(()=>{g.fillStyle='#0a7d5c';g.fillRect(0,0,640,360);g.fillStyle='#fff';g.font='60px sans-serif';g.fillText('Board '+Math.floor(v.currentTime),200,200)},60);v.srcObject=c.captureStream(20);v.play()</script>`;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms)), name = `${lang}-${dark ? 'dark' : 'light'}${narrow ? '-narrow' : ''}`;
 let started = false, failures = 0;
-const server = http.createServer((request, response) => { const lesson = /^\/learn\/(a|b)/u.exec(request.url); if (request.url.startsWith('/api')) { response.writeHead(403); response.end('{}'); return; } response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); response.end(page(lesson ? `${text.title}${lesson[1] === 'b' ? ' 2' : ''}` : 'My learning')); });
+const server = http.createServer((request, response) => { const lesson = /^\/learn\/(a|b)/u.exec(request.url); if (request.url.startsWith('/api')) { response.writeHead(403); response.end('{}'); return; } response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); response.end(request.url.startsWith('/learn/film') ? filmPage : page(lesson ? `${text.title}${lesson[1] === 'b' ? ' 2' : ''}` : 'My learning')); });
 app.on('browser-window-created', (_, win) => {
   if (started) return; started = true;
   const errors = [];
@@ -48,6 +50,7 @@ app.on('browser-window-created', (_, win) => {
     await open('a'); await select();
     if (before) { await js("document.querySelector('[data-coursera-clip]').click()"); await pause(6000); await shot('course'); return app.exit(0); }
 
+    const bar = await js("(() => { const all = [...document.querySelector('[data-coursera-view] [role=toolbar]').children].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect()); return [Math.min(...all.map(r => r.left)), Math.max(...all.map(r => r.right)), innerWidth].map(Math.round); })()"); check('the bar fits in the window', bar[0] >= 0 && bar[1] <= bar[2], bar);
     const wide = view().getBounds();
     await press('[data-coursera-note]');
     await until("!!document.querySelector('[data-course-note-box] .cm-content')", 'the box');
@@ -93,6 +96,18 @@ app.on('browser-window-created', (_, win) => {
     await open('b'); await press('[data-coursera-note]'); await pause(500);
     check('another page has no notes of this one', await js("!document.querySelector('[data-course-note-earlier]')"));
     await key('Escape'); await pause(500); check('an empty box leaves nothing', await box() === '' && (await notes()).length === 1);
+    // KEY-831: a picture of the lecture, with its moment, in a note; a second one goes into the same note.
+    await open('film'); await until(() => course.executeJavaScript('v.currentTime > 1.2'), 'the lecture plays');
+    await press('[data-coursera-shot]'); await soon('a picture of the lecture is in a note by itself', async () => (await notes()).some(n => /!\[0:0\d\|\d+x\d+\]\(baglib-image:/.test(n.content) && /\[▶ 0:0\d\]\(http[^)]*\/learn\/film\?t=\d+\)/.test(n.content)));
+    const size = /\|(\d+)x(\d+)\]/.exec((await notes()).find(n => n.content.includes('baglib-image')).content); check('only the lecture, in its shape', Math.abs(size[1] / size[2] - 16 / 9) < .03, size.slice(1));
+    const red = await js(`(async () => { const id = ${JSON.stringify(/baglib-image:([^)]+)/.exec((await notes()).find(n => n.content.includes('baglib-image')).content)[1])}, v = await window.electronAPI.researchEditor.blobs.get(id), b = await createImageBitmap(new Blob([new Uint8Array(v.bytes)], { type: v.type })), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, b.width, b.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60) n++; return n; })()`);
+    check('what lies over the lecture is not in the picture, and is there again', red === 0 && await course.executeJavaScript("getComputedStyle(hint).visibility === 'visible' && !document.querySelector('[data-baglib-away]')"), red);
+    await soon('it is seen in the box', "[...document.querySelectorAll('[data-course-note-box] img')].some(e => e.naturalWidth > 200)");
+    check('the lecture plays on, and one can write', await course.executeJavaScript('!v.paused') && await live() && await js("!!document.activeElement.closest('[data-course-note-box]')"));
+    await win.webContents.insertText('Q5 words'); await pause(1200); await shot('film');
+    await press('[data-coursera-shot]'); await soon('the next picture goes into the same note', async () => { const film = (await notes()).filter(n => n.content.includes('baglib-image')); return film.length === 1 && film[0].content.split('baglib-image').length === 3 && film[0].content.includes('Q5 words'); });
+    await js("document.querySelector('[data-course-note-box] [data-note-close]').click()"); await pause(300);
+    win.webContents.send('study:navigate', 'note:' + (await notes()).find(n => n.content.includes('baglib-image')).id); await soon('and it is in the notes screen', async () => { for (const frame of win.webContents.mainFrame.framesInSubtree) if (frame !== win.webContents.mainFrame && await frame.executeJavaScript("(() => { const all = [], walk = n => { for (const e of n.querySelectorAll('*')) { if (e.tagName === 'IMG') all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } }; walk(document); return all.some(e => e.getClientRects().length && e.naturalWidth > 200); })()").catch(() => false)) return true; return false; }, 60); await pause(500); await shot('notes-log');
     check('no errors in the page', errors.filter(line => !/ERR_|Failed to load resource/.test(line)).length === 0, errors.slice(0, 4));
     console.log(failures ? `FAIL ${failures} faults` : 'PASS all'); app.exit(failures ? 1 : 0);
   })().catch(error => { console.log('FAIL', error.message); app.exit(1); });

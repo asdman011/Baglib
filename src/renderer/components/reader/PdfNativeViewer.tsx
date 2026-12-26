@@ -614,7 +614,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
         event.currentTarget.toggleAttribute('data-over-mark', Boolean(hit && (hit.baglib || hit.embedded)));
       }}
       onClick={event => {
-        if (event.detail > 1 || (event.target as Element).closest('button, a, input, textarea, [data-pdf-draw-surface]') || window.getSelection()?.toString().trim()) return;
+        if (event.detail > 1 || (event.target as Element).closest('button, a, input, textarea, [data-pdf-draw-surface]:not([data-pdf-draw-surface="marker"])') || window.getSelection()?.toString().trim()) return;
         const hit = markAt(event);
         if (!hit.baglib && hit.embedded?.kind === 'freetext' && markupContext?.onAdoptFreeText) {
           event.stopPropagation();

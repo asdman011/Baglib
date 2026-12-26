@@ -36,7 +36,6 @@ export interface LecturesAPI {
   saveDuration(id: string, seconds: number): Promise<void>;
   embeddedCover(id: string): Promise<string | null>;
   saveCoverFrame(id: string, png: string): Promise<string | null>;
-  saveShot(id: string, png: string): Promise<string>;
   shotsDirectory(): Promise<string>;
 }
 

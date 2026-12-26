@@ -1,6 +1,6 @@
 import { exportableStudyNotes } from '../../shared/study-note-export';
 import { SqliteKnowledgeRepository } from '../database/repositories/knowledge.repository';
-import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +11,7 @@ import { exportFolderName, exportNotesAsMarkdown } from '../../shared/markdown-e
 import { getDatabase, getDatabasePath } from '../database/connection';
 import { researchEditorAssets } from '../services/research-editor-assets';
 import { MAX_PICTURE_BYTES, pictureText, pictureTypeOf } from '../../shared/note-pictures';
+import { filedShots, shotsAsPictures } from '../../shared/lecture-note';
 import { LocalPictures, keepPictures, pictureIdOf, pictureSize, picturesOfNotes, type PictureFile } from '../services/note-pictures';
 import { wordLayout } from '../../shared/word-export';
 import { translations } from '../../renderer/translations';
@@ -58,7 +59,26 @@ export function registerStudyNotesIpc(): void {
   const changed = (payload?: { action: 'save'; note: StudyNote } | { action: 'remove'; id: string }) => {
     for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('study-notes:changed', payload);
   };
-  ipcMain.handle('study-notes:list', () => service().list());
+  /** KEY-831: once, the pictures of lectures that notes name by their file become pictures of the note. The files stay. */
+  let shotsKept: Promise<void> | undefined;
+  const keepLectureShots = async () => {
+    for (const note of service().list()) {
+      const shots = filedShots(note.content);
+      if (!shots.length) continue;
+      const found = new Map<string, PictureFile>();
+      for (const shot of shots) {
+        const bytes = await readFile(path.join(app.getPath('userData'), 'lecture-shots', `${shot}.png`)).catch(() => null);
+        if (bytes) found.set(shot, { id: pictureIdOf(bytes), name: `${shot}.png`, type: 'image/png', bytes, ...pictureSize(bytes) });
+      }
+      if (!found.size) continue;
+      await keepPictures(found.values(), assets());
+      service().save({ ...note, content: shotsAsPictures(note.content, shot => found.get(shot)), expectedRevision: note.revision });
+    }
+  };
+  ipcMain.handle('study-notes:list', async () => {
+    await (shotsKept ??= keepLectureShots().catch(error => { console.warn('Lecture pictures were not brought into their notes:', error); }));
+    return service().list();
+  });
   ipcMain.handle('study-notes:save', (_, input: StudyNoteInput) => {
     const note = service().save(input);
     const voiceIds = extractVoiceIdsFromMarkdown(note.content);

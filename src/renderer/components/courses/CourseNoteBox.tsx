@@ -3,16 +3,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { NoteBox } from '../notes/NoteBox';
+import { NoteBox, type NoteBoxHandle } from '../notes/NoteBox';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 import { openStudyNote } from '../../utils/study-navigation';
-import { courseNoteLead, courseNoteOfPage, coursePageName, splitCourseNote } from '../../../shared/course-notes';
+import { courseNoteLead, courseNoteOfPage, courseNoteOwnWords, coursePageName, splitCourseNote } from '../../../shared/course-notes';
 import { noteHashtags, studyNoteExcerpt, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import type { Area } from '../../../shared/beside';
 
 /** What a note beside a course is about: the page, and the words that were selected on it. */
-export interface CourseNoteRequest { id: string; text: string; url: string; title: string }
+export interface CourseNoteRequest { id: string; text: string; url: string; title: string; /** A picture of the lecture to put in, once for each time it is asked for. */ picture?: { id: string; words: string } }
 
 /**
  * KEY-824: the note box beside a course. The course's page is a live view that covers BagLib's own windows, so the page
@@ -32,6 +32,15 @@ function Box({ id, note, others, request, column, page, onChoose, onClose }: {
   const { t, lang } = useThemeLanguage();
   const removeWithUndo = useUndoFeedback();
   const [opened] = useState(note);
+  const box = useRef<NoteBoxHandle>(null);
+  const placed = useRef<string | null>(null);
+  useEffect(() => {
+    const picture = request.picture;
+    if (!picture || placed.current === picture.id) return;
+    // The editor is drawn just after the box.
+    const timer = setTimeout(() => { placed.current = picture.id; box.current?.insert(picture.words); box.current?.focus(); void box.current?.flush(); }, 60);
+    return () => clearTimeout(timer);
+  }, [request.picture]);
   const cite = coursePageName(request.title) || t('courseraTitle');
   const lead = opened ? splitCourseNote(opened.content)!.lead : courseNoteLead(request.text, cite, request.url);
   const revision = useRef<number>(opened?.revision ?? 0);
@@ -41,9 +50,9 @@ function Box({ id, note, others, request, column, page, onChoose, onClose }: {
   const whole = (words: string) => `${lead}\n\n${words}`;
   const save = async (words: string) => {
     // A title the user gave in Notes stays; one that was the note's first words goes on being that.
-    const before = live ? studyNoteHeading(splitCourseNote(live.content)?.words ?? '') : '';
+    const before = live ? studyNoteHeading(courseNoteOwnWords(splitCourseNote(live.content)?.words ?? '')) : '';
     const own = live && live.title !== before && live.title !== cite ? live.title : '';
-    const saved = await window.electronAPI.studyNotes.save({ id, title: own || studyNoteHeading(words) || cite, content: whole(words), aliases: live?.aliases ?? [], tags: [...new Set([...(live?.tags ?? []), ...noteHashtags(words)])], workId: live?.workId, expectedRevision: revision.current });
+    const saved = await window.electronAPI.studyNotes.save({ id, title: own || studyNoteHeading(courseNoteOwnWords(words)) || cite, content: whole(words), aliases: live?.aliases ?? [], tags: [...new Set([...(live?.tags ?? []), ...noteHashtags(words)])], workId: live?.workId, expectedRevision: revision.current });
     revision.current = saved.revision ?? 0;
     window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', note: saved } }));
   };
@@ -59,7 +68,7 @@ function Box({ id, note, others, request, column, page, onChoose, onClose }: {
   };
   const date = (value: string) => { try { return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium' }).format(new Date(value)); } catch { return ''; } };
 
-  return <NoteBox docked label={t('notePanelTitle')} cite={cite} help={request.text && !opened ? { text: request.text.replace(/\s+/gu, ' ') } : null} place={place} host={column} level={40}
+  return <NoteBox ref={box} docked label={t('notePanelTitle')} cite={cite} help={request.text && !opened ? { text: request.text.replace(/\s+/gu, ' ') } : null} place={place} host={column} level={40}
     words={live ? splitCourseNote(live.content)?.words ?? '' : ''} marks={{ 'data-course-note-box': id }}
     save={save} onEmptied={() => void remove()} onClose={onClose}
     onOpenNotes={words => openStudyNote(revision.current ? { id } : { content: whole(words) })}

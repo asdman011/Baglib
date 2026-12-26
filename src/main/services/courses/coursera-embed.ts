@@ -240,6 +240,52 @@ export class CourseraEmbed {
     return { text, url: this.safeUrl(contents.getURL()), title: contents.getTitle().slice(0, 300) };
   }
 
+  /** KEY-831: the picture the lecture shows now, taken only when the user asks for it. What lies over it (buttons, hints) is out of sight for that instant. */
+  async frame(): Promise<{ png: string; at: number | null; url: string; title: string } | null> {
+    const contents = this.view?.webContents;
+    if (!contents || contents.isDestroyed() || !this.attached) return null;
+    let film: { x: number; y: number; width: number; height: number; at: number } | null = null;
+    try {
+      film = readFilm(await contents.executeJavaScript(`(() => {
+        const seen = [...document.querySelectorAll('video')].map(video => {
+          const box = video.getBoundingClientRect();
+          // The film inside its frame, without the black at its sides.
+          const scale = video.videoWidth && video.videoHeight ? Math.min(box.width / video.videoWidth, box.height / video.videoHeight) : 0;
+          const width = scale ? video.videoWidth * scale : box.width, height = scale ? video.videoHeight * scale : box.height;
+          const left = Math.max(0, box.left + (box.width - width) / 2), top = Math.max(0, box.top + (box.height - height) / 2);
+          const right = Math.min(innerWidth, box.left + (box.width + width) / 2), bottom = Math.min(innerHeight, box.top + (box.height + height) / 2);
+          return { video, x: left, y: top, width: right - left, height: bottom - top, at: video.currentTime };
+        }).filter(film => film.width > 120 && film.height > 80);
+        const film = seen.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        if (!film) return null;
+        for (const element of document.body.querySelectorAll('*')) {
+          if (element.contains(film.video)) continue;
+          const box = element.getBoundingClientRect();
+          if (element !== film.video && box.left < film.x + film.width && box.right > film.x && box.top < film.y + film.height && box.bottom > film.y) element.setAttribute('data-baglib-away', '');
+        }
+        return { x: film.x, y: film.y, width: film.width, height: film.height, at: film.at };
+      })()`, false));
+    } catch { film = null; }
+    let away = '';
+    try {
+      if (film) {
+        away = await contents.insertCSS('[data-baglib-away] { visibility: hidden !important; transition: none !important; }');
+        // Two frames, so that it is really gone from the picture; a page in the background draws none.
+        await contents.executeJavaScript('Promise.race([new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))), new Promise(done => setTimeout(done, 200, true))])', false);
+      }
+      const zoom = contents.getZoomFactor();
+      const image = await (film ? contents.capturePage({ x: Math.round(film.x * zoom), y: Math.round(film.y * zoom), width: Math.round(film.width * zoom), height: Math.round(film.height * zoom) }) : contents.capturePage());
+      if (image.isEmpty()) return null;
+      const size = image.getSize();
+      return { png: (size.width > 1920 ? image.resize({ width: 1920 }) : image).toPNG().toString('base64'), at: film ? film.at : null, url: this.safeUrl(contents.getURL()), title: contents.getTitle().slice(0, 300) };
+    } catch { return null; } finally {
+      if (film && !contents.isDestroyed()) {
+        if (away) await contents.removeInsertedCSS(away).catch(() => undefined);
+        await contents.executeJavaScript("for (const element of document.querySelectorAll('[data-baglib-away]')) element.removeAttribute('data-baglib-away'); true", false).catch(() => undefined);
+      }
+    }
+  }
+
   /** Only http(s) URLs go back to the renderer, without credentials. */
   private safeUrl(raw: string): string {
     try {
@@ -290,4 +336,14 @@ export class CourseraEmbed {
   get webContents(): WebContents | null {
     return this.view && !this.view.webContents.isDestroyed() ? this.view.webContents : null;
   }
+}
+
+/** The place of the lecture as the page says it: a page is not trusted, so only sound numbers are used. */
+export function readFilm(value: unknown): { x: number; y: number; width: number; height: number; at: number } | null {
+  const film = value as Record<'x' | 'y' | 'width' | 'height' | 'at', unknown> | null;
+  if (!film || typeof film !== 'object') return null;
+  const { x, y, width, height, at } = film;
+  const sound = (part: unknown, least: number): part is number => typeof part === 'number' && Number.isFinite(part) && part >= least && part <= 20_000;
+  if (!sound(x, 0) || !sound(y, 0) || !sound(width, 1) || !sound(height, 1)) return null;
+  return { x, y, width, height, at: typeof at === 'number' && Number.isFinite(at) && at >= 0 ? at : 0 };
 }

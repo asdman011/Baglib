@@ -14,7 +14,7 @@ for (const lang of ['ar', 'en'] as const) {
       const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
       const storage = new Map([['baglib-lang', lang]]);
       const localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) };
-      const globals = { window, document: window.document, localStorage, React, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+      const globals = { ResizeObserver: class { observe() {} disconnect() {} }, window, document: window.document, localStorage, React, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
       const previous = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
       for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
       const tracks = Object.assign([], { addEventListener() {}, removeEventListener() {} });
@@ -63,7 +63,7 @@ test('switching lectures before progress loads never overwrites saved position w
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
   const storage = new Map([['baglib-lang', 'ar']]);
   const localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) };
-  const globals = { window, document: window.document, localStorage, React, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
+  const globals = { ResizeObserver: class { observe() {} disconnect() {} }, window, document: window.document, localStorage, React, CustomEvent: window.CustomEvent, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true };
   const previous = new Map(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const tracks = Object.assign([], { addEventListener() {}, removeEventListener() {} });

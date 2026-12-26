@@ -23,6 +23,7 @@ import { LectureColumn, type LectureTab } from './LectureColumn';
 import { LectureContinueNext } from './LectureContinueNext';
 import { LectureBookDialog, LectureSectionsDialog } from './LectureDialogs';
 import { LectureMediaControls } from './LectureMediaControls';
+import { keepPicture } from '../../libs/note-pictures';
 import { LectureNoteLine, type LectureNoteLineHandle } from './LectureNoteLine';
 import { notesOfLecture, saidAt } from './lecture-notes';
 
@@ -150,7 +151,10 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     canvas.width = element.videoWidth; canvas.height = element.videoHeight;
     canvas.getContext('2d')!.drawImage(element, 0, 0);
     const at = element.currentTime;
-    return { id: await api.saveShot(lecture.id, canvas.toDataURL('image/png')), at };
+    const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('no-picture');
+    // Kept as every picture of a note is, so that the Notes screen, the exports and the backup have it too (KEY-831).
+    return { words: await keepPicture(new File([png], 'lecture.png', { type: 'image/png' }), clockTime(at)), at };
   };
   const relink = async () => {
     try {
