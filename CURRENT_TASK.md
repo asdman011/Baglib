@@ -1,3 +1,11 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — after 37310c0b: Coursera tried in the real library with the user's account
+
+- **Request:** the user allowed a test with their account. Look only; nothing was submitted or changed on Coursera.
+- **Seen (KEY-824):** signed in, My learning opens in BagLib; the note box opens beside the page, holds the selected words, keeps the note with its source, and gives the room back when closed. The test note was removed; the other 144 notes are the same (the removed one may still be in the trash).
+- **Not tried:** a lesson or a video, as opening one could change the course's progress.
+- **Clean-up (KEY-829):** the note box and first book checks were run in English, passed, and left no profile behind.
+- **Jira:** KEY-827, KEY-828, KEY-829 Done.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-827 / KEY-828 / KEY-829: the small bar of a highlight, drawn highlights in the PDF; the toolbar at the edge; checks clean up
 
 - **Request:** the user, with a picture: highlights written into the PDF; three small buttons under a pressed highlight (comment, colour, delete) with thickness and opacity; only on a press on the highlight itself; every check cleans up after itself; the reader's toolbar at the far edge of the window, free to be left beside or over the page; touch and pen as a task for after version one.
