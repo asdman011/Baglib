@@ -1,8 +1,8 @@
 'use client';
 /**
  * KEY-384: state for the app-wide assistant, kept above the views so the conversation and the attached sources stay
- * when the user moves between tabs. A view can register what is open on it (the editor: the chapter, its selection
- * and "insert into chapter"); anything can open the assistant with sources attached.
+ * when the user moves between tabs. A view can register what is open on it (a note: its text, the selection
+ * and "put it in the note"); anything can open the assistant with sources attached.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatAction, ChatSourceRef } from '../../../shared/assistant-chat';
@@ -10,9 +10,9 @@ import type { AIResearchToolType } from '../../../shared/types/ai';
 import type { ResearchAiCitation } from '../../../shared/research-ai';
 
 export interface AssistantPage {
-  /** Shown as the context chip, for example the chapter title. */
+  /** Shown as the context chip: the note's title. */
   label: string;
-  chapterId?: string;
+  noteId: string;
   selectedText?: () => string;
   insert?: (text: string) => Promise<unknown>;
   /** Saves pending edits so the request reads the latest text. */

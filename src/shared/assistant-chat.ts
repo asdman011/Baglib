@@ -1,6 +1,6 @@
 /**
  * KEY-384: the app-wide assistant. A natural multi-turn chat, available on every tab, grounded in whatever the user
- * attaches (notes, ayahs, hadith, book pages) and in the open chapter when the editor is the page. Sources are used
+ * attaches (notes, ayahs, hadith, book pages) and in the note that is open. Sources are used
  * and cited when they are relevant; when they do not cover a question the assistant still answers from general
  * knowledge and says so, but never invents Quran or hadith wording or attributes a quote to a source.
  */
@@ -24,8 +24,8 @@ export interface ChatRequest {
   /** The conversation so far, oldest first, ending with the user's new message (empty for a quick action). */
   messages: ChatTurn[];
   sources: ChatSourceRef[];
-  /** The manuscript chapter open in the editor, used as context with the sources it cites. */
-  chapterId?: string;
+  /** The note open on the page, used as context with the sources it links to (KEY-837; it was the Editor's chapter). */
+  noteId?: string;
   selection?: string;
   action?: ChatAction;
   lang: 'ar' | 'en';
@@ -39,17 +39,17 @@ export interface ChatRequest {
 export type ChatError = 'invalid-request' | 'ai-disabled' | 'learning-mode-off' | 'permission-denied' | 'busy' | 'not-configured' | 'needs-selection' | 'missing-source' | ProviderErrorCode;
 export type ChatResponse = { ok: true; text: string; citations: ResearchAiCitation[]; sourceCount: number; isTranslation?: boolean } | { ok: false; error: ChatError; detail?: string };
 
-export const CHAT_LIMITS = { turns: 12, turn: 4000, sources: 20, selection: 8000, chapter: 20000, sourceText: 4000, total: 60000 };
+export const CHAT_LIMITS = { turns: 12, turn: 4000, sources: 20, selection: 8000, note: 20000, sourceText: 4000, total: 60000 };
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const clip = (value: string, max: number) => (value.length > max ? value.slice(0, max) + ' …' : value);
-const TARGET = /^(note|quran|sunnah|book|poetry|media|manuscript):[^\s]{1,400}$/u;
+const TARGET = /^(note|quran|sunnah|book|poetry|media):[^\s]{1,400}$/u;
 
 export function validateChatRequest(input: unknown): ChatRequest | 'invalid-request' | 'needs-selection' {
   if (!object(input)) return 'invalid-request';
-  const { messages, sources, chapterId, selection, action, lang, allowRemote } = input;
+  const { messages, sources, noteId, selection, action, lang, allowRemote } = input;
   if ((lang !== 'ar' && lang !== 'en') || typeof allowRemote !== 'boolean' || !Array.isArray(messages) || !Array.isArray(sources)) return 'invalid-request';
   if (action !== undefined && !CHAT_ACTIONS.includes(action as ChatAction)) return 'invalid-request';
-  if (chapterId !== undefined && (typeof chapterId !== 'string' || !chapterId || chapterId.length > 200)) return 'invalid-request';
+  if (noteId !== undefined && (typeof noteId !== 'string' || !noteId || noteId.length > 200)) return 'invalid-request';
   if (selection !== undefined && typeof selection !== 'string') return 'invalid-request';
   if (sources.length > CHAT_LIMITS.sources) return 'invalid-request';
   const turns: ChatTurn[] = [];
@@ -99,7 +99,7 @@ export function validateChatRequest(input: unknown): ChatRequest | 'invalid-requ
   }
   const clean: ChatRequest = {
     messages: turns, sources: refs, lang, allowRemote,
-    ...(typeof chapterId === 'string' && chapterId ? { chapterId } : {}),
+    ...(typeof noteId === 'string' && noteId ? { noteId } : {}),
     ...(typeof selection === 'string' && selection.trim() ? { selection: clip(selection.trim(), CHAT_LIMITS.selection) } : {}),
     ...(action ? { action: action as ChatAction } : {}),
     ...(isAiLearningModule(input.module) ? { module: input.module } : {}),
@@ -126,18 +126,18 @@ const ACTIONS: Record<ChatAction, string> = {
   review: 'Review {target} for language, clarity and consistency. Give concrete suggestions, quoting the words to change.',
 };
 
-export function buildChatPrompt(input: { request: ChatRequest; sources: ResearchAiSource[]; chapter?: { title: string; text: string }; page?: string }): { systemPrompt: string; userPrompt: string } {
-  const { request, sources, chapter } = input;
+export function buildChatPrompt(input: { request: ChatRequest; sources: ResearchAiSource[]; note?: { title: string; text: string } }): { systemPrompt: string; userPrompt: string } {
+  const { request, sources, note } = input;
   const language = request.lang === 'ar' ? 'Arabic' : 'English';
   let budget = CHAT_LIMITS.total;
   const take = (text: string, max: number) => { const piece = clip(text, Math.max(0, Math.min(max, budget))); budget -= piece.length; return piece; };
-  const chapterBlock = chapter ? `<CHAPTER title="${chapter.title.replace(/"/g, "'")}">\n${take(chapter.text.trim(), CHAT_LIMITS.chapter) || '(empty chapter)'}\n</CHAPTER>` : '';
+  const noteBlock = note ? `<NOTE title="${note.title.replace(/"/g, "'")}">\n${take(note.text.trim(), CHAT_LIMITS.note) || '(empty note)'}\n</NOTE>` : '';
   const sourceBlock = sources.map(source => `[${source.n}] ${source.label} (${source.ref})\n${take(source.text, CHAT_LIMITS.sourceText)}`).join('\n\n');
   const actionsBlock = formatExecutedActionsBlock(request.actionHistory);
   const systemPrompt = [
     'You are the assistant in BagLib, an Islamic studies library. Talk with the user naturally, like a knowledgeable study partner: answer what they ask, follow up on earlier turns, and keep answers clear and concise. Do not greet, introduce yourself or name the app; go straight to the answer.',
     `Reply in ${language} unless the user writes in another language or asks for a translation.`,
-    sources.length || chapter ? 'The user shared the material below. Use it first. When a statement relies on a numbered source, cite it right after the statement as [1] or [2][3]. Only cite numbers from the list.' : 'The user has not shared any material for this conversation.',
+    sources.length || note ? 'The user shared the material below. Use it first. When a statement relies on a numbered source, cite it right after the statement as [1] or [2][3]. Only cite numbers from the list.' : 'The user has not shared any material for this conversation.',
     ...(actionsBlock || sources.length
       ? ['Any books or sources in <SOURCES> or <EXECUTED_ACTIONS> are available in this session; never claim you lack access to a book that is attached or was just used in an action.']
       : []),
@@ -149,7 +149,7 @@ export function buildChatPrompt(input: { request: ChatRequest; sources: Research
     CITED_ANSWER_RULING_POLICY,
     'Be careful with rulings: mention differences of opinion where they exist.',
     'Use plain text: short paragraphs or "- " lists, no Markdown headings.',
-    ...(chapterBlock ? ['', chapterBlock] : []),
+    ...(noteBlock ? ['', noteBlock] : []),
     ...(sourceBlock ? ['', '<SOURCES>', sourceBlock, '</SOURCES>'] : []),
     ...(actionsBlock ? ['', actionsBlock] : []),
   ].join('\n');
@@ -157,10 +157,10 @@ export function buildChatPrompt(input: { request: ChatRequest; sources: Research
   const transcript = history.length ? 'Conversation so far:\n' + history.map(turn => `${turn.role === 'user' ? 'User' : 'Assistant'}: ${turn.text}`).join('\n') + '\n\n' : '';
   let ask: string;
   if (request.action) {
-    const target = request.selection ? `the selected passage:\n<PASSAGE>\n${request.selection}\n</PASSAGE>\n` : chapter ? 'the chapter' : sources.length ? 'the shared material' : 'the topic of our conversation';
+    const target = request.selection ? `the selected passage:\n<PASSAGE>\n${request.selection}\n</PASSAGE>\n` : note ? 'the open note' : sources.length ? 'the shared material' : 'the topic of our conversation';
     ask = ACTIONS[request.action].replace('{target}', target).replace('{other}', request.lang === 'ar' ? 'English' : 'Arabic');
-    const note = request.messages[request.messages.length - 1];
-    if (note?.role === 'user') ask += `\nFocus: ${note.text}`;
+    const focus = request.messages[request.messages.length - 1];
+    if (focus?.role === 'user') ask += `\nFocus: ${focus.text}`;
   } else {
     ask = request.messages[request.messages.length - 1].text;
     if (request.selection) ask += `\n\n(Selected text: "${request.selection}")`;

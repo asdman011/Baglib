@@ -80,7 +80,6 @@ test('KEY-679: every screen maps to a valid settings section and openScreenSetti
     assert.equal(calls[screens.indexOf('reader')].section, 'reader');
     assert.equal(calls[screens.indexOf('quran')].section, 'quran');
     assert.equal(calls[screens.indexOf('sunnah')].section, 'sunnah');
-    assert.equal(calls[screens.indexOf('notes-editor')].section, 'notes');
     assert.equal(calls[screens.indexOf('cards')].section, 'cards');
     assert.equal(calls[screens.indexOf('courses')].section, 'courses');
     assert.equal(calls[screens.indexOf('feed')].section, 'feed');

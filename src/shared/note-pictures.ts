@@ -12,6 +12,8 @@ const everyPicture = () => new RegExp(NOTE_PICTURE_SOURCE, 'gu');
 export const SHOT_PICTURE = /^lecture-shot~([0-9a-f-]{36})~(\d{1,6})~([0-9a-f-]{36})$/iu;
 export const shotPicture = (lecture: string, seconds: string, shot: string) => `lecture-shot~${lecture}~${seconds}~${shot}`;
 export const MAX_PICTURE_BYTES = 25 * 1024 * 1024;
+/** KEY-837: a file of another kind, attached to a note that is kept whole. */
+export const MAX_NOTE_FILE_BYTES = 100 * 1024 * 1024;
 
 const unescaped = (text: string) => text.replace(/\\([\\[\]|()])/gu, '$1');
 

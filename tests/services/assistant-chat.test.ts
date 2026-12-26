@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { buildChatPrompt, validateChatRequest, type ChatRequest } from '../../src/shared/assistant-chat';
 import { runAssistantChat } from '../../src/main/services/ai/assistant-chat';
-import { ManuscriptRepository } from '../../src/main/database/repositories/manuscript.repository';
+import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
+import { StudyNotesService } from '../../src/main/services/study-notes';
 import { migrations } from '../../src/main/database/migrations';
 import { runMigrations } from '../../src/main/database/migrator';
-import { insertBlockIntoManuscriptSnapshot } from '../../src/shared/manuscript-snapshot';
-import { emptySourceProps } from '../../src/shared/research-editor-sources';
 import type { AISettings } from '../../src/shared/types/ai';
 
 const base = (extra: Partial<ChatRequest> = {}) => ({ messages: [{ role: 'user', text: 'ما التشبيه البليغ؟' }], sources: [], lang: 'ar', allowRemote: true, ...extra });
@@ -36,31 +35,28 @@ test('buildChatPrompt talks naturally, uses sources first, allows general knowle
   const bare = buildChatPrompt({ request, sources: [] });
   assert.match(bare.systemPrompt, /has not shared any material/);
   assert.doesNotMatch(bare.systemPrompt, /<SOURCES>/);
-  const action = buildChatPrompt({ request: validateChatRequest({ ...base(), messages: [], action: 'translate', selection: 'نص', lang: 'ar' }) as ChatRequest, sources: [], chapter: { title: 'الفصل', text: 'نص الفصل' } });
-  assert.match(action.systemPrompt, /<CHAPTER title="الفصل">\nنص الفصل/);
+  const action = buildChatPrompt({ request: validateChatRequest({ ...base(), messages: [], action: 'translate', selection: 'نص', lang: 'ar' }) as ChatRequest, sources: [], note: { title: 'الفصل', text: 'نص الفصل' } });
+  assert.match(action.systemPrompt, /<NOTE title="الفصل">\nنص الفصل/);
   assert.match(action.userPrompt, /Translate the selected passage:\n<PASSAGE>\nنص\n<\/PASSAGE>\n into English/);
 });
 
-test('runAssistantChat reads sources and the chapter itself, honours consent, and cites only listed sources', async () => {
+test('runAssistantChat reads the open note and the sources it links to, honours consent, and cites only listed sources', async () => {
   const db = new Database(':memory:');
   runMigrations(db, migrations);
   try {
-    const repo = new ManuscriptRepository(db);
-    const ms = repo.create('بحث', 'research');
-    const doc = repo.createDocument(ms.id, 'الفصل الأول');
-    repo.save({ id: doc.id, snapshot: insertBlockIntoManuscriptSnapshot(repo.document(doc.id).snapshot, 'ayah', { ...emptySourceProps(), url: 'quran:hafs:2:255', label: 'البقرة ٢٥٥', text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ' }).snapshot });
+    const open = new StudyNotesService(new SqliteSettingsRepository(db), db).save({ title: 'باب التوحيد', content: '> ﴿اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ﴾\n>\n> — [[quran:hafs:2:255|البقرة ٢٥٥]]\n\nتعليقي على الآية', aliases: [], tags: [] });
     const settings = { enabled: true, remoteConsent: 'gemini', provider: 'gemini', geminiApiKey: 'k' } as AISettings;
     const resolved: string[] = [];
     const prompts: string[] = [];
     const deps = {
       db, settings,
-      resolve: async (target: string, label: string) => { resolved.push(target); return target === 'note:n1' ? [{ label, text: 'نص الملاحظة' }] : []; },
+      resolve: async (target: string, label: string) => { resolved.push(target); return target === 'note:n1' ? [{ label, text: 'نص الملاحظة' }] : target === 'quran:hafs:2:255' ? [{ label, text: 'الآية كاملة' }] : []; },
       complete: async (prompt: { systemPrompt: string }) => { prompts.push(prompt.systemPrompt); return 'الجواب [1] و[2] و[5]'; },
     };
-    const result = await runAssistantChat({ ...base(), chapterId: doc.id, sources: [{ target: 'note:n1', label: 'ملاحظتي' }, { target: 'note:gone', label: 'x' }] }, deps);
-    assert.deepEqual(resolved, ['note:n1', 'note:gone']);
-    assert.match(prompts[0], /<CHAPTER title="الفصل الأول">/);
-    assert.match(prompts[0], /\[1\] البقرة ٢٥٥ \(quran:hafs:2:255\)/);
+    const result = await runAssistantChat({ ...base(), noteId: open.id, sources: [{ target: 'note:n1', label: 'ملاحظتي' }, { target: 'note:gone', label: 'x' }] }, deps);
+    assert.deepEqual(resolved, ['quran:hafs:2:255', 'note:n1', 'note:gone']);
+    assert.match(prompts[0], /<NOTE title="باب التوحيد">[\s\S]*تعليقي على الآية/);
+    assert.match(prompts[0], /\[1\] البقرة ٢٥٥ \(quran:hafs:2:255\)\nالآية كاملة/);
     assert.match(prompts[0], /\[2\] ملاحظتي \(note:n1\)\nنص الملاحظة/);
     assert.deepEqual(result, { ok: true, text: 'الجواب [1] و[2] و', citations: [{ n: 1, ref: 'quran:hafs:2:255', label: 'البقرة ٢٥٥' }, { n: 2, ref: 'note:n1', label: 'ملاحظتي' }], sourceCount: 2 });
     assert.deepEqual(await runAssistantChat({ ...base(), allowRemote: false }, deps), { ok: false, error: 'permission-denied' });

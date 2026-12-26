@@ -1,6 +1,7 @@
 import { installCanvasLinks } from './canvas/links';
 import { MarkdownAdapter, HtmlAdapter, ImageProxyService } from '@blocksuite/affine/shared/adapters';
 import { getInlineEditorByModel } from '@blocksuite/affine/rich-text';
+import { addSiblingAttachmentBlocks } from '@blocksuite/affine/blocks/attachment';
 import { addSiblingImageBlocks } from '@blocksuite/affine/blocks/image';
 import { toggleLink } from '@blocksuite/affine/inlines/link';
 import { TextSelection } from '@blocksuite/affine/std';
@@ -936,7 +937,12 @@ async function mount() {
       const siblings = editor.doc.getParent(model)?.children ?? [];
       for (let next = siblings[siblings.indexOf(model) + 1]; next?.flavour === 'affine:image'; next = siblings[siblings.indexOf(model) + 1]) model = next;
       editor.doc.captureSync();
-      return (await addSiblingImageBlocks(std, files, model)).length > 0;
+      // KEY-837: any other file is attached, under the pictures.
+      const pictures = files.filter(file => file.type.startsWith('image/')), others = files.filter(file => !pictures.includes(file));
+      const added = pictures.length ? await addSiblingImageBlocks(std, pictures, model) : [];
+      const last = added.length ? editor.doc.getModelById(added[added.length - 1]) ?? model : model;
+      if (others.length) added.push(...await addSiblingAttachmentBlocks(std, others, last));
+      return added.length > 0;
     },
     replaceHashTag(tag: string) {
       const host = editor.querySelector('editor-host') as {

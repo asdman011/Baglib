@@ -19,7 +19,7 @@ const COLORS: Record<string, string> = {
   dashboard: 'bg-slate-600', planner: 'bg-indigo-600', statistics: 'bg-cyan-700',
   library: 'bg-sky-600', categories: 'bg-sky-800', lectures: 'bg-red-600',
   islamic: 'bg-green-800', quran: 'bg-emerald-600', sunnah: 'bg-teal-600', bayan: 'bg-rose-600', dictionary: 'bg-amber-600',
-  'notes-editor': 'bg-purple-800', notes: 'bg-violet-600', 'notes-boards': 'bg-pink-700', 'notes-cards': 'bg-fuchsia-600',
+  notes: 'bg-violet-600', 'notes-boards': 'bg-pink-700', 'notes-cards': 'bg-fuchsia-600',
   pathways: 'bg-orange-700',
   settings: 'bg-zinc-600', support: 'bg-zinc-600',
 };

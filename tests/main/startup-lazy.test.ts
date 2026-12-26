@@ -11,7 +11,7 @@ import { clearTodayCard, readLastTodayCard, readTodayCard, writeTodayCard } from
 const HEAVY = ['cheerio', 'linkedom', 'docx', 'js-mdict', '@extractus/feed-extractor', '@mozilla/readability', 'dns/promises'];
 // Workers are separate start files, so they may import these directly.
 // The Word exporters use docx directly; they themselves are only loaded when an export starts (checked below).
-const ALLOWED = new Set(['lazy-libs.ts', 'manuscript-export.service.ts', 'notes-docx.ts']);
+const ALLOWED = new Set(['lazy-libs.ts', 'notes-docx.ts']);
 
 function mainSources(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -38,7 +38,7 @@ describe('start-up loads heavy libraries lazily (KEY-740)', () => {
 
   it('the Word exporters are loaded when an export starts, not at start', () => {
     const offenders = mainSources(path.resolve('src/main'))
-      .filter(file => /^import (?!type )[^;]*from '[./]*(services\/)?(manuscript-export\.service|notes-docx)';/m.test(fs.readFileSync(file, 'utf8')))
+      .filter(file => /^import (?!type )[^;]*from '[./]*(services\/)?(notes-docx)';/m.test(fs.readFileSync(file, 'utf8')))
       .map(file => path.relative(process.cwd(), file));
     assert.deepEqual(offenders, []);
   });

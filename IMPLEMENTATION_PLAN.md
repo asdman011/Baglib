@@ -1,3 +1,7 @@
+## KEY-837, KEY-838, KEY-839 (2026-12-27, Claude Code): one place for notes, a clear quotation and comment, transcribing only when asked
+
+User's request: remove the Notes Editor first (KEY-837, built and checked); then research and test how a quotation and one's own comment are shown in Notes for every kind of comment, with only the page number and the book's name for a comment on a page (KEY-838); then no transcribing by itself, for recordings, comments and lectures, and a question when lectures are added (KEY-839). Details at the top of CURRENT_TASK.md and in `docs/features/feature - Notes log canvas.md`.
+
 ## KEY-836 (2026-12-26, Claude Code): Notes keeps all that the Notes Editor keeps
 
 Built and checked; the Editor stays until the user says to delete it. The comparison and what has to go with the Editor are in `docs/features/feature - Notes log canvas.md`; the checks and limits are at the top of CURRENT_TASK.md.

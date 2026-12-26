@@ -15,7 +15,7 @@ import { installExtensionWarningFilter } from './extension-warnings';
 installExtensionWarningFilter();
 import { editorDirectory, registerResearchEditorIpc, RESEARCH_EDITOR_AVAILABILITY_CHANNEL, RESEARCH_EDITOR_BLOB_READ_CHANNEL } from './ipc/research-editor';
 import { researchEditorFile } from './services/research-editor-serving';
-import { MANUSCRIPT_READ_ONLY_CHANNELS, registerManuscriptIpc } from './ipc/manuscripts';
+import { MANUSCRIPT_CHANNELS, registerManuscriptIpc } from './ipc/manuscripts';
 import { installEditorContextMenu } from './services/editor-context-menu';
 import { parseDeepLink, protocolRegistrationArgs } from '../shared/deep-link';
 import { errorMessage } from '../shared/errors';
@@ -745,7 +745,7 @@ addonHost.withAddon('transcription', () => {
 addonHost.withAddon('researchEditor', () => {
   registerManuscriptIpc();
   registerResearchEditorIpc(() => addonHost.isEnabled('researchEditor'));
-}, { alwaysOn: [RESEARCH_EDITOR_AVAILABILITY_CHANNEL, RESEARCH_EDITOR_BLOB_READ_CHANNEL, ...MANUSCRIPT_READ_ONLY_CHANNELS] });
+}, { alwaysOn: [RESEARCH_EDITOR_AVAILABILITY_CHANNEL, RESEARCH_EDITOR_BLOB_READ_CHANNEL, ...MANUSCRIPT_CHANNELS] });
 
 // Add-on background jobs (started after database initialization only when their add-on is enabled)
 let crxProtocolRegistered = false;

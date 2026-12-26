@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const assert = require('node:assert/strict');
+const { seedManuscript, paragraph } = require('../lib/old-writing.cjs');
 
 const directory = path.resolve(process.env.BAGLIB_LIVE_DIR);
 const evidence = process.env.BAGLIB_LIVE_EVIDENCE;
@@ -112,14 +113,14 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(1300, 900);
     win.show();
 
-    await until('!!window.electronAPI?.addons?.list && !!window.electronAPI?.writingExport?.exportZip && !!window.electronAPI?.manuscripts?.create && !!document.querySelector("[data-app-shell]")', 'boot');
+    await until('!!window.electronAPI?.addons?.list && !!window.electronAPI?.writingExport?.exportZip && !!window.electronAPI?.manuscripts?.list && !!document.querySelector("[data-app-shell]")', 'boot');
 
     await evaluate("window.electronAPI.settings.set('onboarding.v1', { seen: true })");
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
 
     // Seed Arabic + English notes (with picture + custom folder + 1 deleted note)
     // and Arabic + English research documents (with picture + 1 trashed manuscript)
-    await evaluate(`(async () => {
+    const picId = await evaluate(`(async () => {
       const pngBytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAA='), c => c.charCodeAt(0));
       const hashBuf = await crypto.subtle.digest('SHA-256', pngBytes);
       const bin = String.fromCharCode(...new Uint8Array(hashBuf));
@@ -152,48 +153,11 @@ app.on('browser-window-created', (_, win) => {
       });
       await window.electronAPI.studyNotes.remove(deletedNote.id);
 
-      const arMs = await window.electronAPI.manuscripts.create('دراسة بلاغية حية', 'book');
-      const arDoc = await window.electronAPI.manuscripts.createDocument(arMs.id, 'الفصل الأول: البلاغة');
-      const arSnap = JSON.parse(arDoc.snapshot);
-      arSnap.blocks.children[1].children = [
-        {
-          type: 'block',
-          id: 'p-live-ar',
-          flavour: 'affine:paragraph',
-          version: 1,
-          props: { type: 'text', text: { '$blocksuite:internal:text$': true, delta: [{ insert: 'بسم الله الرحمن الرحيم — نص البحث العربي.' }] } },
-          children: [],
-        },
-        {
-          type: 'block',
-          id: 'img-live-ar',
-          flavour: 'affine:image',
-          version: 1,
-          props: { sourceId: picId, caption: 'صورة المخطوط' },
-          children: [],
-        },
-      ];
-      await window.electronAPI.manuscripts.save({ id: arDoc.id, snapshot: JSON.stringify(arSnap) });
-
-      const enMs = await window.electronAPI.manuscripts.create('English Study Manuscript', 'research');
-      const enDoc = await window.electronAPI.manuscripts.createDocument(enMs.id, 'Chapter One');
-      const enSnap = JSON.parse(enDoc.snapshot);
-      enSnap.blocks.children[1].children = [
-        {
-          type: 'block',
-          id: 'p-live-en',
-          flavour: 'affine:paragraph',
-          version: 1,
-          props: { type: 'text', text: { '$blocksuite:internal:text$': true, delta: [{ insert: 'English manuscript body text for export verification.' }] } },
-          children: [],
-        },
-      ];
-      await window.electronAPI.manuscripts.save({ id: enDoc.id, snapshot: JSON.stringify(enSnap) });
-
-      const trashedMs = await window.electronAPI.manuscripts.create('Trashed Manuscript', 'book');
-      await window.electronAPI.manuscripts.createDocument(trashedMs.id, 'Trashed Chapter');
-      await window.electronAPI.manuscripts.trash(trashedMs.id);
+      return picId;
     })()`);
+    seedManuscript(app.getPath('userData'), { id: 'ms-ar', title: 'دراسة بلاغية حية', kind: 'book', documents: [{ id: 'doc-ar', title: 'الفصل الأول: البلاغة', blocks: [paragraph('p-live-ar', 'بسم الله الرحمن الرحيم — نص البحث العربي.'), { type: 'block', id: 'img-live-ar', flavour: 'affine:image', version: 1, props: { sourceId: picId, caption: 'صورة المخطوط' }, children: [] }] }] });
+    seedManuscript(app.getPath('userData'), { id: 'ms-en', title: 'English Study Manuscript', documents: [{ id: 'doc-en', title: 'Chapter One', blocks: [paragraph('p-live-en', 'English manuscript body text for export verification.')] }] });
+    seedManuscript(app.getPath('userData'), { id: 'ms-gone', title: 'Trashed Manuscript', kind: 'book', deleted: true, documents: [{ id: 'doc-gone', title: 'Trashed Chapter' }] });
 
     await win.loadURL('http://localhost:3000');
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-shell]')`, 'app-lang');
@@ -305,8 +269,8 @@ app.on('browser-window-created', (_, win) => {
       'remove confirm for researchEditor also shows data-kept text and Export a copy first',
       removeModalHasExport.hasExportFirst &&
         (lang === 'ar'
-          ? removeModalHasExport.message.includes('ملاحظاتك') && removeModalHasExport.message.includes('مستنداتك')
-          : removeModalHasExport.message.includes('notes') && removeModalHasExport.message.includes('documents')),
+          ? removeModalHasExport.message.includes('ملاحظاتك')
+          : removeModalHasExport.message.includes('notes')),
       removeModalHasExport,
     );
     await shot('remove-confirm');
@@ -319,66 +283,9 @@ app.on('browser-window-created', (_, win) => {
     await evaluate("document.querySelector('[data-addon-confirm-yes]').click()");
     await until("document.querySelector('[data-addon-card=\"researchEditor\"]')?.getAttribute('data-addon-enabled') === 'false'", 'editor-turned-off');
 
-    // 6. Verify editing channels refuse with addon-disabled while read-only channels work
-    const offChannelCheck = await evaluate(`(async () => {
-      const list = await window.electronAPI.manuscripts.list(false);
-      let createError = '';
-      try {
-        await window.electronAPI.manuscripts.create('Should Fail', 'book');
-      } catch (err) {
-        createError = String(err && err.message || err);
-      }
-      return { listCount: list.length, createError };
-    })()`);
-    check(
-      'while researchEditor is off, manuscripts:list answers and manuscripts:create refuses with addon-disabled',
-      offChannelCheck.listCount === 2 && offChannelCheck.createError.includes('addon-disabled'),
-      offChannelCheck,
-    );
-
-    // 7. Export a document from the read-only list while researchEditor is OFF
-    await until("!!document.querySelector('[data-research-export-docs-btn]')", 'export-docs-btn-visible');
-    await evaluate("document.querySelector('[data-research-export-docs-btn]').click()");
-    await until("!!document.querySelector('[data-research-readonly-list]') && !!document.querySelector('[data-research-readonly-export]')", 'readonly-list-open');
-    await shot('readonly-list');
-
-    // Select the Arabic document and open ResearchExportModal
-    await evaluate(`(() => {
-      const btn = [...document.querySelectorAll('[data-readonly-document]')].find(el => (el.textContent || '').includes('الفصل الأول'));
-      btn?.click();
-    })()`);
-    await pause(250);
-
-    const docExportTarget = path.join(exportDir, `single-doc-${lang}.md`);
-    nextSavePath = docExportTarget;
-    await evaluate("document.querySelector('[data-research-readonly-export]').click()");
-    await until("!!document.querySelector('#export-modal-title')", 'export-modal-open');
-
-    // Pick Markdown format and click Export
-    await evaluate(`(() => {
-      const buttons = [...document.querySelectorAll('[role="dialog"] button')];
-      const mdBtn = buttons.find(b => (b.textContent || '').includes('.md'));
-      mdBtn?.click();
-    })()`);
-    await pause(150);
-    await evaluate(`(() => {
-      const buttons = [...document.querySelectorAll('[role="dialog"] button')];
-      const goBtn = buttons.find(b => (b.textContent || '').includes('تصدير وحفظ') || (b.textContent || '').includes('Export & Save'));
-      goBtn?.click();
-    })()`);
-    await until(`(() => {
-      const dialogEl = document.querySelector('#export-modal-title')?.closest('[role="dialog"]');
-      const txt = dialogEl?.textContent || '';
-      return txt.includes('.md') && (txt.includes('بنجاح') || txt.toLowerCase().includes('success'));
-    })()`, 'single-doc-exported');
-    await shot('readonly-exported');
-
-    const exportedDocMd = fs.existsSync(docExportTarget) ? fs.readFileSync(docExportTarget, 'utf8') : '';
-    check(
-      'document exported from read-only list while researchEditor is off contains Arabic text',
-      exportedDocMd.includes('الفصل الأول: البلاغة') && exportedDocMd.includes('نص البحث العربي'),
-      { length: exportedDocMd.length },
-    );
+    // 6. What was written in the removed Notes Editor can still be read while the block editor is off, and nothing can write there.
+    const older = await evaluate("window.electronAPI.manuscripts.list().then(list => ({ count: list.length, can: Object.keys(window.electronAPI.manuscripts).sort() }))");
+    check('older documents are still read while the block editor is off, and only read', older.count === 2 && older.can.join() === 'documents,list', older);
 
     // 8. Narrow 360px RTL/LTR check (no horizontal overflow on Add-ons confirm)
     await evaluate(`(() => {

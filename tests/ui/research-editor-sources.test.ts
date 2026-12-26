@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { sourceMarkdownAst, sourceHtmlAst } from '../../research-editor/app/src/blocks/exporters';
 import { emptySourceProps, type ResearchSourceKind } from '../../src/shared/research-editor-sources';
-import { createResearchSourceSearch } from '../../src/renderer/components/research/source-search';
+import { createResearchSourceSearch } from '../../src/renderer/libs/source-search';
 import { initialManuscriptSnapshot, deriveManuscriptSnapshot } from '../../src/shared/manuscript-snapshot';
 import { ManuscriptRepository } from '../../src/main/database/repositories/manuscript.repository';
 import { migrations } from '../../src/main/database/migrations';

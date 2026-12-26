@@ -3,7 +3,7 @@ import { markAiGenerated } from '../../../shared/ai-principles';
 /**
  * KEY-384: the app-wide AI assistant: a floating button on every tab and a chat panel that keeps its conversation
  * while the user moves around. It talks naturally, uses what the user attaches (notes, ayahs, hadith, book pages)
- * and the open chapter in the editor, and cites them. Quick actions adapt to the page; flashcards keep the checked
+ * and the open note, and cites them. Quick actions adapt to the page; flashcards keep the checked
  * study-assistant pipeline with approval, and the full study tools stay one click away.
  */
 import React, { Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -38,7 +38,8 @@ const StudyAssistant = React.lazy(() => import('../notes/StudyAssistant').then(m
 const ExplainBack = React.lazy(() => import('../notes/ExplainBack').then(module => ({ default: module.ExplainBack })));
 
 type QuickAction = ChatAction | 'cards';
-const chapterActions: [QuickAction, TranslationKey][] = [['summarize', 'researchAiPromptSummarize'], ['rewrite', 'researchAiPromptRewrite'], ['translate', 'researchAiPromptTranslate'], ['outline', 'researchAiPromptOutline'], ['review', 'researchAiPromptReview']];
+/** Offered besides the others while a note is open: they work on the words chosen in it, or on all of it. */
+const noteActions: [QuickAction, TranslationKey][] = [['rewrite', 'researchAiPromptRewrite'], ['translate', 'researchAiPromptTranslate'], ['outline', 'researchAiPromptOutline'], ['review', 'researchAiPromptReview']];
 const studyActions: [QuickAction, TranslationKey][] = [['summarize', 'assistantActionSummarize'], ['explain', 'assistantActionExplain'], ['guide', 'assistantTaskGuide'], ['questions', 'assistantTaskQuestions'], ['terms', 'assistantTaskTerms'], ['cards', 'assistantTaskCards']];
 /** Reading tools, offered while a book is open (they were the reader's own side panel until KEY-516). */
 const readerTools: [AIResearchToolType, TranslationKey, typeof BookA][] = [['chat', 'aiToolChat', MessageSquare], ['contextual_dictionary', 'aiToolLexicon', BookA], ['structured_summary', 'aiToolSummary', FileText], ['biographical_tarajim', 'aiToolTarajim', UserCheck], ['inline_translation', 'aiToolTranslation', Languages]];
@@ -77,16 +78,15 @@ export function GlobalAssistant() {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<{ query: string; items: CorpusOption[] }>({ query: '', items: [] });
   const [lectures, setLectures] = useState<Array<{ id: string; title: string }>>([]);
-  const [manuscripts, setManuscripts] = useState<Array<{ id: string; title: string }>>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [studyTools, setStudyTools] = useState(false);
   const [explain, setExplain] = useState<ChatSourceRef | null>(null);
   const [actionsMode, setActionsMode] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
-  const chapter = usePage && page?.chapterId ? page : null;
-  const actions = chapter ? chapterActions : studyActions;
-  const activeModule = assistant.inRevisionOrTest ? 'revision' : chapter ? 'researchEditor' : moduleFromWorkspaceView(viewMode);
+  const openNote = usePage ? page : null;
+  const actions = openNote ? [...studyActions, ...noteActions] : studyActions;
+  const activeModule = assistant.inRevisionOrTest ? 'revision' : moduleFromWorkspaceView(viewMode);
   const learningMode = modeFor(activeModule, assistant.inRevisionOrTest);
 
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [messages, busy, open]);
@@ -94,7 +94,6 @@ export function GlobalAssistant() {
     if (!picker) return;
     let live = true;
     void window.electronAPI?.lectures?.list?.().then(list => { if (live && Array.isArray(list)) setLectures(list); }).catch(() => {});
-    void window.electronAPI?.manuscripts?.list?.(false).then(list => { if (live && Array.isArray(list)) setManuscripts(list); }).catch(() => {});
     return () => { live = false; };
   }, [picker]);
   useEffect(() => {
@@ -107,7 +106,6 @@ export function GlobalAssistant() {
   const bookHits = useMemo(() => (query.trim().length < 2 ? books.slice(0, 5) : books.filter(book => matchesStudyQuery(`${book.title} ${book.author ?? ''}`, query)).slice(0, 5)), [books, query]);
   const noteHits = useMemo(() => (query.trim().length < 2 ? notes.slice(0, 5) : notes.filter(note => matchesStudyQuery(`${note.title} ${note.content}`, query)).slice(0, 5)), [notes, query]);
   const lectureHits = useMemo(() => (query.trim().length < 2 ? lectures.slice(0, 4) : lectures.filter(lecture => matchesStudyQuery(lecture.title, query)).slice(0, 4)), [lectures, query]);
-  const manuscriptHits = useMemo(() => (query.trim().length < 2 ? manuscripts.slice(0, 4) : manuscripts.filter(ms => matchesStudyQuery(ms.title, query)).slice(0, 4)), [manuscripts, query]);
   const corpusHits = query.trim().length >= 2 && found.query === query.trim() ? found.items : [];
   const attach = (ref: ChatSourceRef) => setSources(current => (current.some(item => item.target === ref.target) || current.length >= 20 ? current : [...current, ref]));
   const push = (message: Message) => setMessages(current => [...current, message]);
@@ -175,14 +173,14 @@ export function GlobalAssistant() {
   };
 
   const run = async (text: string, action: QuickAction | undefined, label: string, allowRemote: boolean, options?: { revealFullAnswer?: boolean; attempt?: string; hintMessageId?: number }) => {
-    const selection = chapter?.selectedText?.() || undefined;
+    const selection = openNote?.selectedText?.() || undefined;
     if (!options?.revealFullAnswer) {
       push({ id: id(), role: 'user', text: action ? (text.trim() ? `${label}\n${text.trim()}` : label) + (selection && action !== 'outline' ? `\n«${selection.length > 140 ? selection.slice(0, 140) + '…' : selection}»` : '') : text.trim() });
     }
     if (!action && !options?.revealFullAnswer) setDraft('');
     setBusy(true);
     try {
-      await chapter?.flush?.();
+      await openNote?.flush?.();
       const actionHistory = buildActionHistory();
       const followUp = !action && !options?.revealFullAnswer ? matchActionFollowUp(text) : null;
       if (followUp) {
@@ -252,7 +250,7 @@ export function GlobalAssistant() {
       }
       if (action === 'cards') {
         const passages = sources.filter(ref => !ref.target.startsWith('note:') && passageKind(ref.target)).map(ref => ({ target: ref.target, label: ref.label }));
-        const noteIds = sources.filter(ref => ref.target.startsWith('note:')).map(ref => ref.target.slice(5).split('#')[0]);
+        const noteIds = [...new Set([...(openNote ? [openNote.noteId] : []), ...sources.filter(ref => ref.target.startsWith('note:')).map(ref => ref.target.slice(5).split('#')[0])])];
         if (!noteIds.length && !passages.length) { push({ id: id(), role: 'error', text: t('assistantCardsNeedSources') }); return; }
         const result = await window.electronAPI.studyAssistant.ask({
           task: 'cards', question: text.trim(), language: lang === 'ar' ? 'ar' : 'en', allowRemote, notes: noteIds, books: [], passages,
@@ -265,7 +263,7 @@ export function GlobalAssistant() {
       const history = messages.filter((message): message is Extract<Message, { role: 'user' | 'assistant' }> => message.role === 'user' || message.role === 'assistant').map(message => ({ role: message.role, text: message.text }));
       const result = await window.electronAPI.studyAssistant.chat({
         messages: [...history, ...(text.trim() ? [{ role: 'user' as const, text: text.trim() }] : [])],
-        sources, chapterId: chapter?.chapterId, selection, action, lang: lang === 'ar' ? 'ar' : 'en', allowRemote,
+        sources, noteId: openNote?.noteId, selection, action, lang: lang === 'ar' ? 'ar' : 'en', allowRemote,
         module: activeModule, inRevisionOrTest: assistant.inRevisionOrTest, revealFullAnswer: options?.revealFullAnswer, attempt: options?.attempt,
         ...(actionHistory.length > 0 ? { actionHistory } : {}),
       });
@@ -320,8 +318,8 @@ export function GlobalAssistant() {
   const openSource = (target: string) => void openLink(target).catch(() => {});
   const asNote = (message: Extract<Message, { role: 'assistant' }>) => [t('aiGeneratedMarker'), '', message.text, ...(message.citations.length ? ['', `## ${t('assistantSources')}`, ...message.citations.map(citation => `- [${citation.n}] [[${citation.ref}|${citation.label.replace(/[[\]|\r\n]/gu, ' ')}]]`)] : [])].join('\n') + '\n';
   const insert = async (message: Extract<Message, { role: 'assistant' }>) => {
-    if (!chapter?.insert) return;
-    await chapter.insert(markAiGenerated(answerForInsert(message.text, message.citations), t('aiGeneratedMarker')));
+    if (!openNote?.insert) return;
+    await openNote.insert(markAiGenerated(answerForInsert(message.text, message.citations), t('aiGeneratedMarker')));
     setMessages(current => current.map(item => (item.id === message.id && item.role === 'assistant' ? { ...item, inserted: true } : item)));
   };
   const addCard = async (message: CardsMessage, index: number) => {
@@ -461,7 +459,7 @@ export function GlobalAssistant() {
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
         {messages.length === 0 && !busy && <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-muted">
           <Bot className="size-8 text-primary opacity-70" />
-          <p className="max-w-[260px] leading-relaxed">{chapter ? t('researchAiSelectionHint') : t('assistantChatEmpty')}</p>
+          <p className="max-w-[260px] leading-relaxed">{openNote ? t('researchAiSelectionHint') : t('assistantChatEmpty')}</p>
         </div>}
         {messages.map(message => {
           if (message.role === 'action-plan') return <AiActionsPreviewCard key={message.id} message={message} t={t} onConfirm={(item, selections) => void confirmActionPlan(item, selections)} onCancel={cancelActionPlan} onUndo={item => void undoActionPlan(item)} onOpenOutput={(item, outPath) => void openActionOutput(item, outPath)} onShowOutputInFolder={(item, outPath) => void showActionOutputInFolder(item, outPath)} onAddOutputToLibrary={(item, outPath) => void addActionOutputToLibrary(item, outPath)} />;
@@ -528,7 +526,7 @@ export function GlobalAssistant() {
               </ol>}
               <p data-ai-principles-notice className="mt-2 text-[11px] leading-loose text-muted">{t('aiGeneratedMarker')} · {t('aiPrinciplesNotice')}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {chapter?.insert && <button type="button" disabled={message.inserted} onClick={() => void insert(message)} data-research-ai-insert className="inline-flex items-center gap-1 rounded-md border border-subtle px-2 py-1 hover:border-primary/40 disabled:opacity-60"><FilePlus2 className="size-3" />{message.inserted ? t('researchAiInserted') : t('researchAiInsert')}</button>}
+                {openNote?.insert && <button type="button" disabled={message.inserted} onClick={() => void insert(message)} data-research-ai-insert className="inline-flex items-center gap-1 rounded-md border border-subtle px-2 py-1 hover:border-primary/40 disabled:opacity-60"><FilePlus2 className="size-3" />{message.inserted ? t('researchAiInserted') : t('researchAiInsert')}</button>}
                 <button type="button" onClick={() => openStudyNote({ content: asNote(message) })} data-assistant-save-note className="inline-flex items-center gap-1 rounded-md border border-subtle px-2 py-1 hover:border-primary/40"><NotebookPen className="size-3" />{t('assistantSaveNote')}</button>
                 <button type="button" onClick={() => void navigator.clipboard?.writeText(answerForInsert(message.text, message.citations))} className="inline-flex items-center gap-1 rounded-md border border-subtle px-2 py-1 hover:border-primary/40"><Copy className="size-3" />{t('researchAiCopy')}</button>
               </div>
@@ -601,9 +599,6 @@ export function GlobalAssistant() {
             {noteHits.map(note => <li key={note.id}><button type="button" data-assistant-pick={`note:${note.id}`} onClick={() => { attach({ target: `note:${note.id}`, label: note.title || note.content.slice(0, 60) }); setPicker(false); setQuery(''); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-canvas">
               <NotebookPen className="size-3.5 shrink-0 text-muted" /><span dir="auto" className="truncate">{t('assistantSourceKindNote')} · {note.title || note.content.slice(0, 60)}</span>
             </button></li>)}
-            {manuscriptHits.map(ms => <li key={ms.id}><button type="button" data-assistant-pick={`manuscript:${ms.id}`} onClick={() => { attach({ target: `manuscript:${ms.id}`, label: ms.title }); setPicker(false); setQuery(''); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-canvas">
-              <FileText className="size-3.5 shrink-0 text-muted" /><span dir="auto" className="truncate">{t('assistantSourceKindManuscript')} · {ms.title}</span>
-            </button></li>)}
             {lectureHits.map(lecture => <li key={lecture.id}><button type="button" data-assistant-pick={`media:${lecture.id}`} onClick={() => { attach({ target: `media:${lecture.id}`, label: lecture.title }); setPicker(false); setQuery(''); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start hover:bg-canvas">
               <Headphones className="size-3.5 shrink-0 text-muted" /><span dir="auto" className="truncate">{t('assistantSourceKindLecture')} · {lecture.title}</span>
             </button></li>)}
@@ -611,7 +606,7 @@ export function GlobalAssistant() {
               {option.kind === 'poem' ? <Feather className="mt-0.5 size-3.5 shrink-0 text-muted" /> : <BookOpenText className="mt-0.5 size-3.5 shrink-0 text-muted" />}
               <span className="min-w-0"><b dir="auto" className="block">{t(option.kind === 'quran' ? 'studyLinkKindAyah' : option.kind === 'poem' ? 'assistantSourceKindPoem' : 'studyLinkKindHadith')} · {option.label}</b><span dir="auto" className="block truncate text-muted">{option.snippet}</span></span>
             </button></li>)}
-            {query.trim().length >= 2 && !bookHits.length && !noteHits.length && !manuscriptHits.length && !lectureHits.length && !corpusHits.length && (
+            {query.trim().length >= 2 && !bookHits.length && !noteHits.length && !lectureHits.length && !corpusHits.length && (
               <li className="px-2 py-2 text-center text-muted">{t('assistantNoSourcesMatch')}</li>
             )}
           </ul>

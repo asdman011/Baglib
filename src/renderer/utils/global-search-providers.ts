@@ -2,7 +2,7 @@
  * BagLib — Global Grouped Search Source Providers (KEY-581)
  *
  * Reuses BagLib's existing search engines (`searchSlashDatasets`, `searchCorpus`,
- * `searchLibraryFullText`, `searchSettings`, `searchAppCommands`, `manuscripts.search`,
+ * `searchLibraryFullText`, `searchSettings`, `searchAppCommands`,
  * `feed.listItems`) and adapts each into an independent parallel source for
  * `runGlobalGroupedSearch`.
  */
@@ -385,30 +385,6 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
         score: hit.score,
       }));
       return { items, totalCount: items.length };
-    },
-
-    manuscripts: async (query, { stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {
-      if (!scopeOn('manuscripts')) return { items: [] };
-      const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-      if (!api?.manuscripts?.search || query.trim().length < 2) return { items: [] };
-      const docs = await api.manuscripts.search(query);
-      if (stale() || !Array.isArray(docs)) return { items: [] };
-      const items: GlobalSearchResult[] = docs.slice(offset, offset + limit).map(doc => {
-        const fullText = (doc.plain_text || '').trim();
-        return {
-          id: `manuscripts:${doc.id}`,
-          source: 'manuscripts',
-          title: doc.title,
-          snippet: fullText,
-          target: `manuscript:${doc.id}`,
-          copyText: fullText.slice(0, 600) || doc.title,
-          citation: { kind: 'manuscript', title: doc.title },
-          insertText: fullText ? `> ${fullText.slice(0, 220)}\n> — ${doc.title}` : doc.title,
-          score: 100,
-          actionPayload: { id: doc.id },
-        };
-      });
-      return { items, totalCount: docs.length, hasMore: docs.length > offset + limit };
     },
 
     feed: async (query, { stale, limit = FETCH_LIMIT, offset = 0 }): Promise<GlobalSearchSourceOutput> => {

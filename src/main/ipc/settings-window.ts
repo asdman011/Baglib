@@ -39,7 +39,6 @@ const ALLOWED_VIEWS = new Set([
   'library',
   'reader',
   'notes',
-  'notes-editor',
   'cards',
   'quran',
   'sunnah',

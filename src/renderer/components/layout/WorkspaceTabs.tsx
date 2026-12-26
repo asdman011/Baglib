@@ -15,7 +15,6 @@ import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Plus, RotateCcw, Spark
 import { requestAssistant } from '../context/AssistantContext';
 import { TabScope, useTabs, useTabView, useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { formatTabsLinksWithAnnotations } from '../../utils/share-with-annotations';
-import { editorLeaveGuard } from '../../libs/editor-leave';
 import { activeTab, currentLocation, homeLocation, SINGLE_INSTANCE_VIEWS, TAB_GROUP_COLORS, type TabGroupColor, type TabLocation, type TabsState, type WorkspaceTab, type WorkspaceView } from '../../../shared/workspace-tabs';
 import {
   canOpenSideBySide, clickTab, copyLinksText, extendSelection, listableTargets, menuTargets,
@@ -40,36 +39,15 @@ import { historyShortcut, mouseHistoryButton, shortcutTarget, tabLabel, tabShort
 /** New tabs (+ and Ctrl+T) open at the end of the bar, like a browser. */
 const lastTabId = (state: TabsState): string | undefined => state.tabs[state.tabs.length - 1]?.id;
 
-/**
- * Closing a tab that holds the manuscript editor asks the editor first (it may have unsaved work). Other tabs
- * close at once. Only the focused tab's editor is mounted with a guard, so other tabs need no question.
- */
-function useGuardedClose() {
-  const { state, close, activate } = useTabs();
-  const closeOne = React.useCallback(async (id: string): Promise<boolean> => {
-    const tab = state.tabs.find(item => item.id === id);
-    // KEY-423 review: every manuscript tab, focused or in the background, has its own guard.
-    const guard = tab && currentLocation(tab).view === 'notes-editor' ? editorLeaveGuard(id) : undefined;
-    if (!guard) { close(id); return true; }
-    // A background tab is brought forward first, so its "unsaved changes" question is on screen.
-    if (id !== state.activeId) activate(id);
-    const allowed = await guard();
-    if (allowed) close(id);
-    return allowed;
-  }, [state, close, activate]);
+function useTabMoves() {
+  const { state, close } = useTabs();
   /**
-   * KEY-427 (WS-12 spike): moves a tab into a new window. A manuscript tab's unsaved-changes guard runs first. The
-   * tab closes here only after main confirms the new window holds it, so a failure never loses the tab.
+   * KEY-427 (WS-12 spike): moves a tab into a new window. The tab closes here only after main confirms the new window holds it, so a failure never loses the tab.
    */
   const moveOut = React.useCallback(async (id: string, position?: { x: number; y: number }): Promise<boolean> => {
     const tab = state.tabs.find(item => item.id === id);
     const windows = typeof window !== 'undefined' ? window.electronAPI?.workspaceWindow : undefined;
     if (!tab || !windows) return false;
-    const guard = currentLocation(tab).view === 'notes-editor' ? editorLeaveGuard(id) : undefined;
-    if (guard) {
-      if (id !== state.activeId) activate(id);
-      if (!(await guard())) return false;
-    }
     try {
       const transfer = buildTabTransfer(tab);
       const result = await windows.moveTab(position ? { ...transfer, position } : transfer);
@@ -79,14 +57,9 @@ function useGuardedClose() {
     }
     close(id, { skipClosed: true });
     return true;
-  }, [state, close, activate]);
-  const closeTab = React.useCallback((id: string) => { void closeOne(id); }, [closeOne]);
-  const closeMany = React.useCallback(async (ids: readonly string[]) => {
-    for (const id of ids) {
-      const closed = await closeOne(id);
-      if (!closed) break;
-    }
-  }, [closeOne]);
+  }, [state, close]);
+  const closeTab = React.useCallback((id: string) => close(id), [close]);
+  const closeMany = React.useCallback((ids: readonly string[]) => ids.forEach(id => close(id)), [close]);
   return { closeTab, closeMany, moveOut };
 }
 
@@ -99,7 +72,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
   const { state, open, activate, move, duplicate, reopenClosed, closedTabs, dispatchTabs, prefs, go } = useTabs();
   const focused = activeTab(state);
   const toast = useToastOptional();
-  const { closeTab, closeMany, moveOut } = useGuardedClose();
+  const { closeTab, closeMany, moveOut } = useTabMoves();
   const playing = usePlayingTabs();
   const quick = useQuickOpenData(state);
 
@@ -684,7 +657,7 @@ export function tabCommandEffect(state: TabsState, command: TabCommand): { kind:
 export function useWorkspaceTabShortcuts(): void {
   const { dir } = useThemeLanguage();
   const { state, open, activate, go, reopenClosed } = useTabs();
-  const { closeTab } = useGuardedClose();
+  const { closeTab } = useTabMoves();
   const latest = React.useRef({ state, dir, open, activate, go, reopenClosed, closeTab });
   React.useEffect(() => { latest.current = { state, dir, open, activate, go, reopenClosed, closeTab }; });
 

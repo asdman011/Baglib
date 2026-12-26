@@ -1,4 +1,4 @@
-// Live check for KEY-783 (hadith commentary tab) and KEY-784 (readable Editor buttons), in Arabic and English, light and dark.
+// Live check for KEY-783 (hadith commentary tab), in Arabic and English, light and dark.
 // Runs the built app off-screen with a throwaway profile and the local merged hadith data. Exit code 0 = passed.
 // Run: npx electron scripts/key783-784-live/main.cjs   (after npm run build)
 const { app } = require('electron');
@@ -36,22 +36,6 @@ async function run(win) {
     if (await js("document.documentElement.classList.contains('dark')") !== (theme === 'dark')) { await js(`document.documentElement.classList.toggle('dark', ${theme === 'dark'})`); }
     const at = `${lang} ${theme}`;
     check(`${at}: page language`, await js("document.documentElement.lang") === lang);
-    // Editor: the "create" button and its text colour.
-    await open('notes-editor');
-    const label = lang === 'en' ? 'New Manuscript' : 'مخطوط';
-    await until(`[...document.querySelectorAll('button')].some(b => (b.title + b.ariaLabel + b.textContent).includes('${label}'))`);
-    await js(`[...document.querySelectorAll('button')].find(b => (b.title + b.ariaLabel + b.textContent).includes('${label}')).click()`);
-    await until("!!document.querySelector('form button[type=submit], button.bg-primary.text-primary-contrast')");
-    const contrast = await js(`(() => {
-      const button = [...document.querySelectorAll('button.bg-primary')].find(b => b.className.includes('text-primary-contrast') && b.offsetWidth);
-      if (!button) return null;
-      const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      const light = colour => { canvas.fillStyle = colour; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0); };
-      const style = getComputedStyle(button), [a, b] = [light(style.color), light(style.backgroundColor)].sort((x, y) => y - x);
-      return { text: button.textContent, ratio: (a + .05) / (b + .05) };
-    })()`);
-    check(`${at}: Editor button is readable (4.5 or more)`, !!contrast && contrast.ratio >= 4.5, JSON.stringify(contrast));
-    await pause(300); await shot(`editor-${lang}`);
     // Sunnah: the commentary tab next to what the data holds.
     await open('sunnah');
     await until("!!document.querySelector('[data-reader-panel-toggle]')");

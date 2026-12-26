@@ -7,7 +7,6 @@ import { AIProviderService } from '../../src/main/services/ai/ai-provider.servic
 import { AIResearchService, DEFAULT_AI_SETTINGS } from '../../src/main/services/ai/ai-research.service';
 import { translationDestination } from '../../src/shared/translation-privacy';
 import { TranslationService } from '../../src/main/services/ai/translation.service';
-import { runResearchEditorAi } from '../../src/main/services/ai/research-editor-ai';
 import { createTestDatabase } from '../helpers/test-db';
 import { translations } from '../../src/renderer/translations';
 import { answerAsNote } from '../../src/shared/study-assistant';
@@ -47,8 +46,6 @@ test('legacy research and translation refuse disabled/unconsented remote calls b
     service.saveSettings({ ...DEFAULT_AI_SETTINGS, provider: 'openai', apiKey: 'stub-key', remoteConsent: undefined });
     await assert.rejects(service.executeTool({ bookTitle: 'Book', currentPage: 1, tool: 'chat' }), /permission-denied/);
     await assert.rejects(new TranslationService().translate({ text: 'Selected text' }, service.getSettings()), /permission-denied/);
-    const editor = await runResearchEditorAi({ documentId: 'missing', action: 'summarize', lang: 'ar' }, { db, settings: service.getSettings(), complete: async () => { called++; return ''; } });
-    assert.deepEqual(editor, { ok: false, error: 'permission-denied' });
     service.saveSettings({ enabled: false });
     await assert.rejects(service.executeTool({ bookTitle: 'Book', currentPage: 1, tool: 'chat' }), /ai-disabled/);
     assert.equal(called, 0);

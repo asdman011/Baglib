@@ -12,26 +12,17 @@ import { ManuscriptRepository } from '../../src/main/database/repositories/manus
 import { StudyNotesService } from '../../src/main/services/study-notes';
 import { researchEditorAssets } from '../../src/main/services/research-editor-assets';
 import { pictureIdOf } from '../../src/main/services/note-pictures';
-import {
-  exportWritingToZip,
-  runWritingExportJob,
-} from '../../src/main/services/writing-export.service';
+import { exportWritingToZip, runWritingExportJob } from '../../src/main/services/writing-export.service';
 import { extractZipEntry, readZipEntries } from '../../src/main/services/sync/zip-file';
 import { AddonStateService } from '../../src/main/services/addons';
 import { AddonHost, type IpcMainLike } from '../../src/main/services/addon-host';
-import { MANUSCRIPT_READ_ONLY_CHANNELS } from '../../src/main/ipc/manuscripts';
-import {
-  RESEARCH_EDITOR_AVAILABILITY_CHANNEL,
-  RESEARCH_EDITOR_BLOB_READ_CHANNEL,
-} from '../../src/main/ipc/research-editor';
+import { MANUSCRIPT_CHANNELS } from '../../src/main/ipc/manuscripts';
+import { RESEARCH_EDITOR_AVAILABILITY_CHANNEL, RESEARCH_EDITOR_BLOB_READ_CHANNEL } from '../../src/main/ipc/research-editor';
 import { ADDON_DISABLED_ERROR } from '../../src/shared/addons';
 import { initialManuscriptSnapshot } from '../../src/shared/manuscript-snapshot';
 import { pictureText } from '../../src/shared/note-pictures';
 import { NOTE_FOLDERS_SETTING } from '../../src/shared/notes-filing';
-import {
-  defaultWritingExportFilename,
-  type WritingExportProgress,
-} from '../../src/shared/writing-export';
+import { defaultWritingExportFilename, type WritingExportProgress } from '../../src/shared/writing-export';
 
 const SAMPLE_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAA=',
@@ -403,28 +394,11 @@ test('KEY-598: read-only manuscript channels stay on while researchEditor is off
       // Read-only & availability channels
       ipc.handle('manuscripts:list', () => [{ id: 'm1', title: 'كتاب' }]);
       ipc.handle('manuscripts:documents', () => [{ id: 'd1', title: 'فصل' }]);
-      ipc.handle('manuscripts:document', () => ({ id: 'd1', title: 'فصل', plain_text: 'نص' }));
-      ipc.handle('manuscripts:export', () => ({ format: 'markdown', filename: 'doc.md', content: '# فصل' }));
       ipc.handle(RESEARCH_EDITOR_AVAILABILITY_CHANNEL, () => host.isEnabled('researchEditor'));
       ipc.handle(RESEARCH_EDITOR_BLOB_READ_CHANNEL, () => ({ bytes: new Uint8Array([1]), type: 'image/png' }));
 
       // Mutating / editing channels
       for (const ch of [
-        'manuscripts:create',
-        'manuscripts:rename',
-        'manuscripts:trash',
-        'manuscripts:restore',
-        'manuscripts:createDocument',
-        'manuscripts:renameDocument',
-        'manuscripts:moveDocument',
-        'manuscripts:trashDocument',
-        'manuscripts:restoreDocument',
-        'manuscripts:save',
-        'manuscripts:checkpoint',
-        'manuscripts:restoreVersion',
-        'manuscripts:updateSettings',
-        'manuscripts:importNote',
-        'manuscripts:importMarkdown',
         'researchEditor.blob.set',
         'researchEditor.blob.delete',
       ]) {
@@ -435,7 +409,7 @@ test('KEY-598: read-only manuscript channels stay on while researchEditor is off
       alwaysOn: [
         RESEARCH_EDITOR_AVAILABILITY_CHANNEL,
         RESEARCH_EDITOR_BLOB_READ_CHANNEL,
-        ...MANUSCRIPT_READ_ONLY_CHANNELS,
+        ...MANUSCRIPT_CHANNELS,
       ],
     },
   );
@@ -444,28 +418,11 @@ test('KEY-598: read-only manuscript channels stay on while researchEditor is off
   // Read-only channels answer while researchEditor is off
   assert.deepEqual(invoke('manuscripts:list'), [{ id: 'm1', title: 'كتاب' }]);
   assert.deepEqual(invoke('manuscripts:documents'), [{ id: 'd1', title: 'فصل' }]);
-  assert.deepEqual(invoke('manuscripts:document'), { id: 'd1', title: 'فصل', plain_text: 'نص' });
-  assert.deepEqual(invoke('manuscripts:export'), { format: 'markdown', filename: 'doc.md', content: '# فصل' });
   assert.equal(invoke(RESEARCH_EDITOR_AVAILABILITY_CHANNEL), false);
   assert.ok(invoke(RESEARCH_EDITOR_BLOB_READ_CHANNEL));
 
   // Every editing/mutating channel refuses with exact 'addon-disabled'
   for (const ch of [
-    'manuscripts:create',
-    'manuscripts:rename',
-    'manuscripts:trash',
-    'manuscripts:restore',
-    'manuscripts:createDocument',
-    'manuscripts:renameDocument',
-    'manuscripts:moveDocument',
-    'manuscripts:trashDocument',
-    'manuscripts:restoreDocument',
-    'manuscripts:save',
-    'manuscripts:checkpoint',
-    'manuscripts:restoreVersion',
-    'manuscripts:updateSettings',
-    'manuscripts:importNote',
-    'manuscripts:importMarkdown',
     'researchEditor.blob.set',
     'researchEditor.blob.delete',
   ]) {

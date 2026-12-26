@@ -379,8 +379,9 @@ export function mapBoardToEdgelessSnapshot(
           id: `${options.documentId}-note`,
           flavour: 'affine:note',
           version: 1,
+          // The page is for reading only: it would lie on the canvas as a blank box behind the board.
           props: {
-            displayMode: 'both',
+            displayMode: 'doc',
           },
           children: [
             {

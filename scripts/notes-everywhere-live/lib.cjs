@@ -65,10 +65,15 @@ exports.start = ({ app, name, limit = 420_000, run }) => {
         return { tall: Math.max(0, ...[...(doc?.querySelectorAll('affine-table tr') ?? [])].map(e => e.getBoundingClientRect().height)), text: texts.join('').replace(/[\\u200b\\ufeff]/g, '').replace(/\\n+/g, '\\n').trim(), plain: plain ? plain.innerText : null, count, pictures, broken, row: row ? row.innerText.replace(/\\n+/g, ' / ') : null, head: document.querySelector('[data-note-head]')?.innerText.replace(/\\n+/g, ' / ') ?? null, voices: document.querySelectorAll('[data-voice-block]').length };
       })()`);
     };
+    /** Real files for a note, from tests/real-files: { name, type, data } with the bytes in base64. */
+    const realFile = (...parts) => { const file = path.join(root, 'tests/real-files', ...parts); return { name: path.basename(file), type: { '.jpg': 'image/jpeg', '.pdf': 'application/pdf' }[path.extname(file)], data: fs.readFileSync(file).toString('base64') }; };
+    const cover = () => lang === 'ar' ? realFile('cover-photos/ar/ar-alrisala-shafii.jpg') : realFile('cover-photos/en/en-1984-orwell.jpg');
+    /** Code that makes a File of one in the page. */
+    const fileOf = file => `new File([Uint8Array.from(atob('${file.data}'), c => c.charCodeAt(0))], ${JSON.stringify(file.name)}, { type: '${file.type}' })`;
     /** What must never be read by a person: code of a link, a picture, a recording, or Markdown signs. */
     const RAW = [['a table in code', /\|\s*:?-+:?\s*(?:\||$)/u], ['a link in code', /\[\[[^\]\n]*\]\]|\[\[(?:quran|sunnah|poetry|book|note|media|voice):/u], ['a picture in code', /baglib-image:|!\\?\[[^\]]*\]\(/u], ['a hidden sign', /baglib-link:|baglib-heading/u], ['Markdown signs', /\*\*\S|(^|\n)#{1,6} \S|(^|\n)> |==\S+==|~~\S|\\[[\]#*_]/u], ['HTML', /<\/?(?:u|b|i|br|div|span|mark|sup|a)\b[^>]*>/iu], ['a paragraph name', / \^[A-Za-z0-9-]{4,}/u], ['an id', /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/u]];
     const raw = text => RAW.filter(([, sign]) => sign.test(text ?? '')).map(([label]) => label);
-    const world = { win, js, until, shot, mouse, place, press, key, type, drag, go, notes, everything, ready, quran, look, raw, check, pause, lang, theme, root, profile, evidence, errors };
+    const world = { win, js, until, shot, mouse, place, press, key, type, drag, go, notes, everything, ready, quran, look, raw, realFile, cover, fileOf, check, pause, lang, theme, root, profile, evidence, errors };
     win.webContents.once('did-finish-load', () => run(world).catch(async error => { console.log('FAIL', error.message); failures.push('error'); await shot('fault').catch(() => {}); }).finally(() => { console.log(failures.length ? `FAILED ${failures.length}: ${failures.join(' | ')}` : 'ALL PASSED'); app.exit(failures.length ? 1 : 0); }));
   });
   require(path.join(root, require(path.join(root, 'package.json')).main));

@@ -8,7 +8,6 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { FileText } from 'lucide-react';
 import {
   ADDON_KINDS,
   ADDONS,
@@ -37,11 +36,6 @@ import {
   useWritingExport,
 } from './WritingExportAction';
 
-const ResearchDocumentsReadOnlyList = React.lazy(() =>
-  import('../research/ResearchDocumentsReadOnlyList').then(m => ({
-    default: m.ResearchDocumentsReadOnlyList,
-  }))
-);
 
 const KIND_HEADING_KEY: Record<AddonKind, TranslationKey> = {
   data: 'addonKindData',
@@ -104,7 +98,6 @@ export function FeaturesSettings() {
   const features = useFeatures();
   const [busyId, setBusyId] = useState<AddonId | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingToggleConfirmation | null>(null);
-  const [exportDocsModalOpen, setExportDocsModalOpen] = useState(false);
   const writingExport = useWritingExport(lang);
 
   const featureById = useMemo(
@@ -326,20 +319,6 @@ export function FeaturesSettings() {
                     </div>
 
                     {feature && <FeatureControls feature={feature} />}
-
-                    {addon.id === 'researchEditor' && !enabled && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          data-research-export-docs-btn
-                          onClick={() => setExportDocsModalOpen(true)}
-                        >
-                          <FileText className="me-1.5 size-3.5 shrink-0" aria-hidden="true" />
-                          <span>{t('researchEditorExportSavedDocs')}</span>
-                        </Button>
-                      </div>
-                    )}
                   </article>
                 );
               })}
@@ -442,24 +421,6 @@ export function FeaturesSettings() {
           </Modal>
         );
       })()}
-
-      {exportDocsModalOpen && (
-        <Modal
-          open
-          size="xl"
-          onClose={() => setExportDocsModalOpen(false)}
-          title={t('researchEditorExistingManuscripts')}
-        >
-          <div className="text-start" dir={dir} data-research-export-docs-modal>
-            <React.Suspense fallback={null}>
-              <ResearchDocumentsReadOnlyList
-                hideWhenEmpty={false}
-                previewBadgeKey="researchEditorDisabledPreviewNote"
-              />
-            </React.Suspense>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }

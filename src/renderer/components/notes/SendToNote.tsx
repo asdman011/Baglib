@@ -5,14 +5,15 @@ import { Plus } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { studyNoteExcerpt, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
-import { payloadNoteText, type SendToManuscriptPayload } from '../../../shared/manuscript-transfer';
+import { SEND_TO_MANUSCRIPT_EVENT, payloadNoteText, type SendToManuscriptPayload } from '../../../shared/manuscript-transfer';
+import { Modal } from '../ui/Modal';
 
 const LAST_NOTE_KEY = 'baglib:last-note-id';
 const lastNote = () => { try { return localStorage.getItem(LAST_NOTE_KEY); } catch { return null; } };
 const plain = (text: string) => normalizeArabicText(text).toLowerCase();
 
 /** KEY-836: an ayah, a hadith, verses or a quotation put at the end of a note, with a link back to where it is from. */
-export function SendToNote({ payload, onDone, onFailed }: { payload: SendToManuscriptPayload; onDone: (title: string) => void; onFailed: () => void }) {
+function SendToNote({ payload, onDone, onFailed }: { payload: SendToManuscriptPayload; onDone: (title: string) => void; onFailed: () => void }) {
   const { t } = useThemeLanguage();
   const [notes, setNotes] = useState<StudyNote[]>([]);
   const [query, setQuery] = useState('');
@@ -57,4 +58,28 @@ export function SendToNote({ payload, onDone, onFailed }: { payload: SendToManus
       </ul>
     </div>
   );
+}
+
+/** "Add to a note…" from the Quran, the Sunnah, poetry and books: a new note, or the end of one that is there. */
+export function SendToNoteDialog({ initialPayload }: { initialPayload?: SendToManuscriptPayload | null }) {
+  const { t } = useThemeLanguage();
+  const [payload, setPayload] = useState<SendToManuscriptPayload | null>(initialPayload ?? null);
+  const [failed, setFailed] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    const open = (event: Event) => { setFailed(false); setPayload((event as CustomEvent<SendToManuscriptPayload>).detail); };
+    window.addEventListener(SEND_TO_MANUSCRIPT_EVENT, open);
+    return () => window.removeEventListener(SEND_TO_MANUSCRIPT_EVENT, open);
+  }, []);
+  useEffect(() => { if (note === null) return; const timer = setTimeout(() => setNote(null), 4000); return () => clearTimeout(timer); }, [note]);
+  return <>
+    <Modal open={!!payload} onClose={() => setPayload(null)} title={t('noteSendTitle')}>
+      {payload && <div className="space-y-3 text-sm">
+        <p className="rounded-lg border border-border p-3 leading-loose" dir="auto">{payload.props.label}</p>
+        <SendToNote payload={payload} onDone={title => { setFailed(false); setPayload(null); setNote(title); }} onFailed={() => setFailed(true)} />
+        {failed && <p role="alert">{t('studySaveFailed')}</p>}
+      </div>}
+    </Modal>
+    {note !== null && <p role="status" data-note-sent className="fixed bottom-4 inset-x-4 z-[210] mx-auto w-fit max-w-[90vw] truncate rounded-xl border border-border bg-surface p-3 text-sm text-text shadow-lg">{t('noteSendDone')} <bdi>{note}</bdi></p>}
+  </>;
 }

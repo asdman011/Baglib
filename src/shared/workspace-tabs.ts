@@ -11,7 +11,7 @@ import { validStudyTarget } from './study-notes';
 /** The workspace's views. Mirrors `WorkspaceViewMode` in the renderer, kept here so the model stays shared. */
 export const WORKSPACE_VIEWS = [
   'islamic', 'statistics', 'dashboard', 'planner', 'pathways', 'lectures', 'quran', 'sunnah', 'bayan',
-  'library', 'feed', 'categories', 'reader', 'notes', 'notes-editor', 'cards', 'settings', 'coursera',
+  'library', 'feed', 'categories', 'reader', 'notes', 'cards', 'settings', 'coursera',
 ] as const;
 export type WorkspaceView = typeof WORKSPACE_VIEWS[number];
 
@@ -207,8 +207,12 @@ export function isNewEntry(current: TabLocation, next: Pick<TabLocation, 'view' 
   return current.view !== next.view || (current.target ?? '') !== (next.target ?? '');
 }
 
-/** Validates a location: an unknown view drops it, an invalid target is cleared but the view is kept. */
-export function sanitizeLocation(raw: unknown): TabLocation | undefined {
+/**
+ * Validates a location: an unknown view drops it, an invalid target is cleared but the view is kept. A tab saved while
+ * there was a Notes Editor (removed in KEY-837) opens the notes.
+ */
+export function sanitizeLocation(value: unknown): TabLocation | undefined {
+  const raw = isRecord(value) && value.view === 'notes-editor' ? { view: 'notes', title: '' } : value;
   if (!isRecord(raw) || !isView(raw.view)) return undefined;
   const location: TabLocation = { view: raw.view, title: cleanTitle(raw.title) };
   if (typeof raw.target === 'string' && validStudyTarget(raw.target)) location.target = raw.target;

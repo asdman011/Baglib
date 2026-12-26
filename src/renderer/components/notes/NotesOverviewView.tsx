@@ -30,7 +30,7 @@ import type { LectureSeries } from '../../../shared/lecture-series';
 import { NotesFolderTree, folderName } from './NotesFolderTree';
 import { useNoteFolders } from '../../hooks/useNoteFolders';
 import { noteFolderOf, noteFolderPath } from '../../../shared/notes-filing';
-import { EditorBringIn } from './EditorBringIn';
+import { EditorBringIn, hasOlderWriting } from './EditorBringIn';
 import { CanvasExportOption, CanvasPagesNote, NotesExportDialog, NotesImportDialog, savedCanvasChoice, useCanvasNotes, type CanvasPages } from './NotesTransferDialog';
 import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, resolveLectureFolder, isSavedAyahNote, sectionListsPath, withSectionLists } from '../../../shared/notes-tree';
 import { NoteDetailsPane, NoteDetailsPopover } from './NoteDetailsPane';
@@ -183,6 +183,19 @@ export const NotesOverviewView: React.FC = () => {
   if (foldersKnown && folder?.startsWith('my/') && !filing.known.includes(folder)) setFolderState(null);
   const [showEmpty, setShowEmpty] = useState(false);
   const [transfer, setTransfer] = useState<'export' | 'import' | 'editor' | null>(null);
+  // KEY-837: old boards and documents are offered only while there is one that is not a note yet.
+  const [olderWriting, setOlderWriting] = useState(false);
+  /** Notes that are drawn on: such a note is not an empty one, whatever little text it has. */
+  const [drawn, setDrawn] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => { if (filterMode === 'empty') void window.electronAPI?.studyNotes?.canvas?.ids?.().then(ids => setDrawn(new Set(ids)), () => {}); }, [filterMode, allNotes]);
+  useEffect(() => {
+    if (!researchEditorAvailable || loading || transfer === 'editor') return;
+    let live = true;
+    void hasOlderWriting(new Set(allNotes.map(note => note.id))).then(found => { if (live) setOlderWriting(found); });
+    return () => { live = false; };
+    // Asked when the screen opens and after something was brought in, not at every change of a note.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [researchEditorAvailable, loading, transfer]);
   const [tagFilter, setTagFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
   const [authorFilter, setAuthorFilter] = useState('');
@@ -407,7 +420,7 @@ export const NotesOverviewView: React.FC = () => {
         }
         if (filterMode === 'loose' && (note.workId || note.tags.length || studyLinks(note.content).length || linkedNotes.has(note.id))) return false;
         if (filterMode === 'broken' && !studyLinks(note.content).some(link => { const target = parseNoteTarget(link.target); return target && !noteIds.has(target.id); })) return false;
-        if (filterMode === 'empty' && !(note.content.trim() === note.title.trim() || !studyNoteExcerpt(note.content))) return false;
+        if (filterMode === 'empty' && (drawn.has(note.id) || !(note.content.trim() === note.title.trim() || !studyNoteExcerpt(note.content)))) return false;
         if (filterMode === 'book' && readingWork && note.workId !== readingWork) {
           return false;
         }
@@ -443,7 +456,7 @@ export const NotesOverviewView: React.FC = () => {
         return b.updatedAt.localeCompare(a.updatedAt);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes, folder, tagFilter, subjectFilter, authorFilter, filterMode, readingWork, anchor, debouncedQuery, bookById, openComments, sortOrder, lang, lectureSeries, filing, transcriptionEnabled, voiceTranscripts]);
+  }, [notes, drawn, folder, tagFilter, subjectFilter, authorFilter, filterMode, readingWork, anchor, debouncedQuery, bookById, openComments, sortOrder, lang, lectureSeries, filing, transcriptionEnabled, voiceTranscripts]);
   const allTags = useMemo(() => [...new Set(notesInFolder(notes, folder, lectureSeries, filing).flatMap(note => note.tags))].sort(), [notes, folder, lectureSeries, filing]);
   const folderBooks = useMemo(() => [...new Map(notesInFolder(notes, folder, lectureSeries, filing).flatMap(noteBooks).map(book => [book.id, book])).values()],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -796,7 +809,7 @@ export const NotesOverviewView: React.FC = () => {
   const screenItems: MenuItemProps[] = [
     { id: 'export', label: t('notesExport'), icon: <Download size={15} />, disabled: !filteredNotes.length, onClick: () => setTransfer('export') },
     { id: 'import', label: t('notesImport'), icon: <Upload size={15} />, onClick: () => setTransfer('import') },
-    ...(researchEditorAvailable ? [{ id: 'bring-in', label: t('editorBringIn'), icon: <FilePenLine size={15} />, onClick: () => setTransfer('editor') }] : []),
+    ...(olderWriting ? [{ id: 'bring-in', label: t('editorBringIn'), icon: <FilePenLine size={15} />, onClick: () => setTransfer('editor') }] : []),
     { id: 'settings', label: t('settingsForThisScreen'), icon: <Settings size={15} />, separator: true, onClick: () => openSettingsWindow({ section: SCREEN_SETTINGS_SECTION.notes }) },
   ];
   const alone = onlyNote && activeTab === 'notes' && !listsFolder && Boolean(activeNote || creatingNew);

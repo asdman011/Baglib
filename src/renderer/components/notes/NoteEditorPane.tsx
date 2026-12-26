@@ -57,10 +57,11 @@ import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { relationLabels } from '../../utils/relation-labels';
 import { searchCorpus } from '../../utils/corpus-lookup';
 import { collectionKeys } from '../../utils/sunnah-collections';
-import type { StudyNote } from '../../../shared/study-notes';
+import { studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import { cardsFromLine } from '../../../shared/note-cards';
 import { useToast } from '../ui/Toast';
 import { registerActiveNoteInserter } from '../../utils/active-note-insert';
+import { useAssistant } from '../context/AssistantContext';
 
 /** What only the open note can do: its document formats, and what goes into its text. */
 export interface NoteOwnActions { exports: MenuItemProps[]; more: MenuItemProps[] }
@@ -398,43 +399,57 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
   const saveRef = useRef(handleSave);
   saveRef.current = handleSave;
+  /** Text from elsewhere (an ayah, the assistant's answer) goes at the end of the note. */
+  const insertAtEnd = async (text: string) => {
+    if (!text) return;
+    const appendNext = (base: string) => {
+      const trimmedBase = base.trimEnd();
+      return `${trimmedBase}${trimmedBase ? '\n\n' : ''}${text.trim()}\n`;
+    };
+    if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
+      const current = (await frameText()) ?? contentRef.current;
+      const next = appendNext(current);
+      contentRef.current = next;
+      setContent(next);
+      setIsDirty(true);
+      keepNowRef.current();
+      void keeperRef.current.flush();
+      if (slotRef.current) await loadFrame(next);
+      return;
+    }
+    if (!useBlockSuite && editorRef.current) {
+      editorRef.current.insert(text, '', { spaced: true });
+      setIsDirty(true);
+      return;
+    }
+    const next = appendNext(contentRef.current);
+    contentRef.current = next;
+    setContent(next);
+    setIsDirty(true);
+    keepNowRef.current();
+    void keeperRef.current.flush();
+    if (useBlockSuite && slotRef.current) void loadFrame(next);
+  };
+  const insertAtEndRef = useRef(insertAtEnd);
+  insertAtEndRef.current = insertAtEnd;
+  useEffect(() => registerActiveNoteInserter({
+    id: `note-editor-pane:${note?.id || 'draft'}`,
+    title: note?.title || undefined,
+    insert: text => insertAtEndRef.current(text),
+  }), [note?.id, note?.title]);
+  // The assistant sees the open note and the words chosen in it, and can put its answer there (KEY-837, as in the Editor).
+  const registerPage = useAssistant().registerPage;
+  const inFront = tab?.isFocused ?? true;
+  const noteName = note ? note.title.trim() || studyNoteHeading(note.content) || t('dashScratchpadGeneralNote') : '';
   useEffect(() => {
-    return registerActiveNoteInserter({
-      id: `note-editor-pane:${note?.id || 'draft'}`,
-      title: note?.title || undefined,
-      insert: async (text: string) => {
-        if (!text) return;
-        const appendNext = (base: string) => {
-          const trimmedBase = base.trimEnd();
-          return `${trimmedBase}${trimmedBase ? '\n\n' : ''}${text.trim()}\n`;
-        };
-        if (useBlockSuite && quickNoteFrame.isReady(slotRef.current)) {
-          const current = (await frameText()) ?? contentRef.current;
-          const next = appendNext(current);
-          contentRef.current = next;
-          setContent(next);
-          setIsDirty(true);
-          keepNowRef.current();
-          void keeperRef.current.flush();
-          if (slotRef.current) await loadFrame(next);
-          return;
-        }
-        if (!useBlockSuite && editorRef.current) {
-          editorRef.current.insert(text, '', { spaced: true });
-          setIsDirty(true);
-          return;
-        }
-        const next = appendNext(contentRef.current);
-        contentRef.current = next;
-        setContent(next);
-        setIsDirty(true);
-        keepNowRef.current();
-        void keeperRef.current.flush();
-        if (useBlockSuite && slotRef.current) void loadFrame(next);
-      },
+    if (!note?.id || !inFront) return;
+    return registerPage({
+      label: noteName, noteId: note.id,
+      selectedText: () => useBlockSuite ? quickNoteFrame.selectedText(slotRef.current) : '',
+      insert: text => insertAtEndRef.current(text),
+      flush: async () => { await saveRef.current(); },
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id, note?.title, useBlockSuite]);
+  }, [note?.id, noteName, inFront, useBlockSuite, registerPage]);
   const keepCanvasRef = useRef(keepCanvas);
   keepCanvasRef.current = keepCanvas;
   const noteIdRef = useRef(note?.id);

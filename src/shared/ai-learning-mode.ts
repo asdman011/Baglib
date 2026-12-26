@@ -1,7 +1,7 @@
 /**
  * KEY-436: Shared Learning Mode resolver & hints prompt policy.
  *
- * Modules: revision (revision sessions & tests), reader, quran, sunnah, notes, researchEditor.
+ * Modules: revision (revision sessions & tests), reader, quran, sunnah, notes.
  * Modes:
  * - 'off': AI is disabled/hidden for this module.
  * - 'hints': AI gives hints and guiding questions rather than direct answers; full answer only after an attempt.
@@ -16,7 +16,6 @@ export const AI_LEARNING_MODULES = [
   'quran',
   'sunnah',
   'notes',
-  'researchEditor',
 ] as const;
 
 export type AiLearningModule = (typeof AI_LEARNING_MODULES)[number];
@@ -49,7 +48,6 @@ export function normalizeLearningModes(raw?: unknown): AiLearningModesMap {
     quran: isAiLearningMode(input.quran) ? input.quran : defaultLearningMode('quran'),
     sunnah: isAiLearningMode(input.sunnah) ? input.sunnah : defaultLearningMode('sunnah'),
     notes: isAiLearningMode(input.notes) ? input.notes : defaultLearningMode('notes'),
-    researchEditor: isAiLearningMode(input.researchEditor) ? input.researchEditor : defaultLearningMode('researchEditor'),
   };
 }
 
@@ -108,8 +106,6 @@ export function moduleFromWorkspaceView(
       return 'sunnah';
     case 'notes':
       return 'notes';
-    case 'notes-editor':
-      return 'researchEditor';
     case 'cards':
       return 'revision';
     default:

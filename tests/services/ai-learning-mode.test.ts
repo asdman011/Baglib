@@ -12,7 +12,6 @@ import {
   resolveLearningMode,
 } from '../../src/shared/ai-learning-mode';
 import { runAssistantChat } from '../../src/main/services/ai/assistant-chat';
-import { runResearchEditorAi } from '../../src/main/services/ai/research-editor-ai';
 import type { AISettings } from '../../src/shared/types/ai';
 
 function baseSettings(overrides: Partial<AISettings> = {}): AISettings {
@@ -50,7 +49,6 @@ test('normalizeLearningModes fills defaults and ignores invalid values', () => {
     quran: 'hints',
     sunnah: 'hints',
     notes: 'hints',
-    researchEditor: 'hints',
   });
 });
 
@@ -71,7 +69,6 @@ test('moduleFromWorkspaceView and moduleFromStudyTarget map views and targets', 
   assert.equal(moduleFromWorkspaceView('quran'), 'quran');
   assert.equal(moduleFromWorkspaceView('sunnah'), 'sunnah');
   assert.equal(moduleFromWorkspaceView('notes'), 'notes');
-  assert.equal(moduleFromWorkspaceView('notes-editor'), 'researchEditor');
   assert.equal(moduleFromWorkspaceView('dashboard'), undefined);
   assert.equal(moduleFromWorkspaceView('notes', { inRevisionOrTest: true }), 'revision');
 
@@ -138,19 +135,3 @@ test('runAssistantChat enforces revision learning mode (off -> hints -> full)', 
   }
 });
 
-test('runResearchEditorAi rejects when researchEditor learning mode is off', async () => {
-  const db = new Database(':memory:');
-  try {
-    const res = await runResearchEditorAi(
-      { documentId: 'doc-1', action: 'ask', question: 'Explain', lang: 'en' },
-      {
-        db,
-        settings: baseSettings({ learningModes: { researchEditor: 'off' } }),
-        complete: async () => 'Should not run',
-      }
-    );
-    assert.deepEqual(res, { ok: false, error: 'learning-mode-off' });
-  } finally {
-    db.close();
-  }
-});

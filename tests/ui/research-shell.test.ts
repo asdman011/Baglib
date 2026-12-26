@@ -1,11 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractDocumentHeadings, calculateDocumentStats } from '../../src/shared/manuscript-headings';
+import { extractDocumentHeadings } from '../../src/shared/manuscript-headings';
 import { MANUSCRIPT_TEMPLATES } from '../../src/shared/manuscript-templates';
 import { translations } from '../../src/renderer/translations';
-import { createResearchEditorHost } from '../../src/renderer/components/research/editor-host';
-import type { ManuscriptsAPI } from '../../src/shared/manuscripts';
-import type { ResearchEditorAssets, ResearchEditorSession } from '../../src/shared/research-editor';
 
 test('extractDocumentHeadings extracts page title and nested headings with correct levels', () => {
   const snapshot = JSON.stringify({
@@ -101,43 +98,6 @@ test('extractDocumentHeadings handles invalid or empty snapshots gracefully', ()
   assert.deepEqual(extractDocumentHeadings('{"blocks":{}}'), []);
 });
 
-test('calculateDocumentStats calculates word, char, paragraph and heading counts accurately', () => {
-  const plainText = `مقدمة في علوم المخطوطات والتحقيق.
-تحتوي هذه الصفحة على نصوص عربية وإنكليزية.
-
-Chapter 1: Critical edition of classical manuscripts.
-Discussion on variant readings and sigla.`;
-
-  const snapshot = JSON.stringify({
-    type: 'page',
-    meta: { id: 'd', title: 'T', createDate: 0, tags: [] },
-    blocks: {
-      type: 'block',
-      id: 'p',
-      flavour: 'affine:page',
-      props: { title: 'T' },
-      children: [
-        {
-          type: 'block',
-          id: 'n',
-          flavour: 'affine:note',
-          props: {},
-          children: [
-            { type: 'block', id: 'h1', flavour: 'affine:paragraph', props: { type: 'h1', text: 'Section 1' } },
-            { type: 'block', id: 'h2', flavour: 'affine:paragraph', props: { type: 'h2', text: 'Section 2' } },
-          ],
-        },
-      ],
-    },
-  });
-
-  const stats = calculateDocumentStats(plainText, snapshot);
-  assert.ok(stats.words >= 20);
-  assert.ok(stats.chars >= 120);
-  assert.equal(stats.paragraphs, 4); // 4 non-empty lines
-  assert.equal(stats.headings, 3); // page title + h1 + h2
-});
-
 test('MANUSCRIPT_TEMPLATES defines 4 scholarly templates with complete bilingual structure', () => {
   assert.equal(MANUSCRIPT_TEMPLATES.length, 4);
 
@@ -161,128 +121,3 @@ test('MANUSCRIPT_TEMPLATES defines 4 scholarly templates with complete bilingual
   }
 });
 
-test('AFFiNE shell translation keys are completely mirrored in Arabic and English', () => {
-  const shellKeys = [
-    'researchSidebarTitle',
-    'researchSearchDocs',
-    'researchAllDocs',
-    'researchFavourites',
-    'researchNoFavourites',
-    'researchOrganize',
-    'researchTemplates',
-    'researchTrash',
-    'researchImport',
-    'researchNewManuscript',
-    'researchNewChapter',
-    'researchAddToFavourites',
-    'researchRemoveFromFavourites',
-    'researchToggleSidebar',
-    'researchPageMode',
-    'researchEdgelessMode',
-    'researchDefaultToEdgeless',
-    'researchViewInfo',
-    'researchViewToc',
-    'researchViewHistory',
-    'researchDuplicate',
-    'researchExport',
-    'researchExportMarkdown',
-    'researchExportHtml',
-    'researchPresentation',
-    'researchToggleRightPanel',
-    'researchToolSelect',
-    'researchToolFrame',
-    'researchToolConnector',
-    'researchToolLink',
-    'researchToolText',
-    'researchToolPen',
-    'researchToolEraser',
-    'researchToolShapes',
-    'researchToolMindMap',
-    'researchToolKanban',
-    'researchZoomFit',
-    'researchZoomOut',
-    'researchZoomIn',
-    'researchTocTitle',
-    'researchNoHeadings',
-    'researchAiButton',
-    'researchAiTitle',
-    'researchAiSubtitle',
-    'researchAiPromptSummarize',
-    'researchAiPromptRewrite',
-    'researchAiPromptTranslate',
-    'researchAiPromptOutline',
-    'researchAiPromptReview',
-    'researchAiPlaceholder',
-    'researchAiSend',
-    'researchAiClose',
-    'researchAiQuickActions',
-    'researchAiSelectionHint',
-    'researchAiNotConfigured',
-    'researchAiOpenSettings',
-    'researchAiNeedsSelection',
-    'researchAiProviderError',
-    'researchAiSources',
-    'researchAiInsert',
-    'researchAiContextNote',
-    'researchDocInfoTitle',
-    'researchWordsCount',
-    'researchCharsCount',
-    'researchBlocksCount',
-    'researchCreatedAt',
-    'researchUpdatedAt',
-    'researchHistoryTitle',
-    'researchCreateCheckpoint',
-    'researchRestoreRevision',
-    'researchNoHistory',
-    'researchRevision',
-  ] as const;
-
-  for (const key of shellKeys) {
-    assert.ok(key in translations.ar, `Missing Arabic key: ${key}`);
-    assert.ok(key in translations.en, `Missing English key: ${key}`);
-    assert.match(translations.ar[key], /[\u0600-\u06ff]/u, `Arabic key ${key} should contain Arabic text`);
-    assert.match(translations.en[key], /[A-Za-z]/u, `English key ${key} should contain English text`);
-  }
-});
-
-test('createResearchEditorHost exposes fitToScreen, exportSources, and scrollToBlock', async () => {
-  let fitCalled = false;
-  let scrollTarget = '';
-
-  const mockSession: ResearchEditorSession = {
-    async load() {},
-    async flush() {},
-    fitToScreen() {
-      fitCalled = true;
-    },
-    async exportSources() {
-      return { markdown: '# Title\n\nBody content', html: '<h1>Title</h1><p>Body content</p>' };
-    },
-    scrollToBlock(blockId: string) {
-      scrollTarget = blockId;
-    },
-    dispose() {},
-  };
-
-  const mockApi = {} as ManuscriptsAPI;
-  const mockBlobs = {} as ResearchEditorAssets;
-
-  const host = createResearchEditorHost(
-    mockApi,
-    mockBlobs,
-    { lang: 'ar', dir: 'rtl', theme: 'dark', fontScale: 1 },
-    () => {}
-  );
-
-  await host.bridge.connect(mockSession);
-
-  await host.fitToScreen();
-  assert.equal(fitCalled, true);
-
-  const exported = await host.exportSources();
-  assert.equal(exported.markdown, '# Title\n\nBody content');
-  assert.equal(exported.html, '<h1>Title</h1><p>Body content</p>');
-
-  await host.scrollToBlock('block-123');
-  assert.equal(scrollTarget, 'block-123');
-});

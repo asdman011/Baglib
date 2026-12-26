@@ -118,7 +118,7 @@ app.on('browser-window-created', (_, win) => {
     }
     // Install a real part, with progress, from the editor's own page.
     await load('en');
-    await open('notes-editor');
+    await open('notes');
     await until("!!document.querySelector('[data-feature-notice=researchEditor] [data-feature-get]:not(:disabled)')", 'editor page');
     await shot('feature-editor-en');
     await evaluate("document.querySelector('[data-feature-notice=researchEditor] [data-feature-get]').click()");

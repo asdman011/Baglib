@@ -15,12 +15,6 @@ import { FeatureControls } from './FeatureControls';
 import { useAddons } from './useAddons';
 import { useFeatures } from './useFeatures';
 
-const ResearchDocumentsReadOnlyList = React.lazy(() =>
-  import('../research/ResearchDocumentsReadOnlyList').then(m => ({
-    default: m.ResearchDocumentsReadOnlyList,
-  }))
-);
-
 export interface AddonRequiredCardProps {
   addonId: AddonId;
 }
@@ -131,14 +125,6 @@ export const AddonRequiredCard: React.FC<AddonRequiredCardProps> = ({ addonId })
           </div>
         )}
       </section>
-
-      {addon.id === 'researchEditor' && (
-        <div className="w-full max-w-3xl">
-          <React.Suspense fallback={null}>
-            <ResearchDocumentsReadOnlyList previewBadgeKey="researchEditorDisabledPreviewNote" />
-          </React.Suspense>
-        </div>
-      )}
     </div>
   );
 };

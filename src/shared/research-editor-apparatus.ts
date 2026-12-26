@@ -33,11 +33,6 @@ export function validateResearchSettingsPatch(value: unknown): Partial<ResearchS
   if (!Object.keys(result).length) throw new Error('invalid-request');
   return result;
 }
-export function validateResearchSettings(value: unknown): ResearchSettings {
-  const patch = validateResearchSettingsPatch(value);
-  if (patch.citationStyle === undefined || patch.quranPlacement === undefined || patch.footnoteNumbering === undefined || patch.headingNumbering === undefined) throw new Error('invalid-request');
-  return researchSettings(patch);
-}
 export interface ResearchFootnote { label: string; reference: { type: string; url?: string; title?: string; description?: string } }
 export interface ApparatusDelta { insert: string; attributes?: { footnote?: ResearchFootnote; [key: string]: unknown } }
 export interface ApparatusBlock { id: string; flavour: string; props: Record<string, unknown>; children: ApparatusBlock[] }

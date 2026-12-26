@@ -743,14 +743,13 @@ test('KEY-446: action intent detection, unable-tool reply detection, attached bo
       { target: 'quran:hafs:2:255-257', label: '2:255-257' },
       { target: 'poetry:ashaar:12:0:3', label: 'Poem' },
       { target: 'media:11111111-1111-1111-1111-111111111111', label: 'Lecture' },
-      { target: 'manuscript:ms-1', label: 'Manuscript' },
     ],
     lang: 'en',
     allowRemote: false,
   });
   assert.notEqual(validated, 'invalid-request');
   if (typeof validated === 'string') assert.fail('Expected valid ChatRequest');
-  assert.equal(validated.sources.length, 5);
+  assert.equal(validated.sources.length, 4);
 
   const hugeText = 'x'.repeat(CHAT_LIMITS.sourceText + 5000);
   const prompt = buildChatPrompt({

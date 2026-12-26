@@ -1,36 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { createHash } from 'node:crypto';
-import Database from 'better-sqlite3';
-import { migrations } from '../../src/main/database/migrations';
-import { runMigrations } from '../../src/main/database/migrator';
-import { BoardStore } from '../../src/main/services/boards';
-import { BoardMigrationService } from '../../src/main/services/board-migration.service';
-import { areStudyBoardsVisible, STUDY_BOARDS_RETIRED, type Board } from '../../src/shared/boards';
+import { areStudyBoardsVisible, STUDY_BOARDS_RETIRED } from '../../src/shared/boards';
 import { mapBoardToEdgelessSnapshot, type MigratedBoardInput } from '../../src/shared/board-migration';
 import { parseBoardTarget, validStudyTarget } from '../../src/shared/study-notes';
 import { navItemAvailable } from '../../src/renderer/components/layout/nav-model';
 import { navigateStudyReference, studyTargetView } from '../../src/renderer/utils/study-navigation';
-import { consumeOpenManuscriptDocument, MANUSCRIPT_OPEN_EVENT } from '../../src/shared/manuscript-transfer';
-
-function sha256File(filePath: string): string {
-  return createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
-}
+import { hasOlderWriting } from '../../src/renderer/components/notes/EditorBringIn';
+import { parseTabs } from '../../src/shared/workspace-tabs';
 
 test('Switch and fallback visibility for study boards', () => {
   assert.equal(STUDY_BOARDS_RETIRED, true);
   // Research editor installed -> boards hidden by default
   assert.equal(areStudyBoardsVisible(true), false);
   assert.equal(navItemAvailable('notes-boards', true), false);
-  assert.equal(navItemAvailable('notes-editor', true), true);
 
   // Research editor NOT installed -> fallback keeps boards visible
   assert.equal(areStudyBoardsVisible(false), true);
   assert.equal(navItemAvailable('notes-boards', false), true);
-  assert.equal(navItemAvailable('notes-editor', false), true);
 
   // Internal switch flipped off -> boards visible even when editor installed
   assert.equal(areStudyBoardsVisible(true, false), true);
@@ -121,108 +107,42 @@ test('mapBoardToEdgelessSnapshot maps Arabic RTL mind maps with LayoutType.LEFT'
   assert.equal(report.unmapped.some(u => u.kind === 'mindmap-edge-label'), true);
 });
 
-test('BoardMigrationService migrates idempotently and never modifies original JSON files', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-k454-'));
-  try {
-    const db = new Database(':memory:');
-    runMigrations(db, migrations);
-    const store = new BoardStore(tmpDir);
+// KEY-837: the Notes Editor is gone; what pointed at it opens Notes.
+const BOARD = '162be7a7-3a82-4b5d-adac-9f67f4f0d4e4';
+const withApi = async (api: unknown, run: () => Promise<void>) => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const events: string[] = [];
+  Object.defineProperty(globalThis, 'window', { configurable: true, writable: true, value: { electronAPI: api, dispatchEvent: (event: Event) => { events.push(event.type); return true; } } });
+  try { await run(); } finally { if (before) Object.defineProperty(globalThis, 'window', before); else delete (globalThis as { window?: unknown }).window; }
+  return events;
+};
 
-    store.save({
-      id: 'b-ar',
-      title: 'خريطة النحو',
-      preset: 'mind',
-      items: [
-        { id: 'n1', kind: 'card', x: 0, y: 0, w: 200, h: 90, text: 'الكلام', color: 'amber' },
-        { id: 'n2', kind: 'card', x: -300, y: 0, w: 200, h: 90, text: 'الاسم', color: 'sky' },
-      ],
-      edges: [{ id: 'e1', from: 'n1', to: 'n2', label: '' }],
-      expectedRevision: 0,
-    });
-    store.save({
-      id: 'b-en',
-      title: 'Logic Notes',
-      preset: 'blank',
-      items: [
-        { id: 'n3', kind: 'sticky', x: 50, y: 50, w: 180, h: 90, text: 'Premise', color: 'rose' },
-      ],
-      edges: [],
-      expectedRevision: 0,
-    });
-
-    const hashArBefore = sha256File(path.join(tmpDir, 'b-ar.json'));
-    const hashEnBefore = sha256File(path.join(tmpDir, 'b-en.json'));
-
-    const service = new BoardMigrationService(db, store);
-    const status1 = service.getStatus();
-    assert.equal(status1.pendingCount, 2);
-    assert.equal(status1.promptDismissed, false);
-
-    const res1 = service.migrateAll({ manuscriptTitle: 'Migrated Study Boards', dir: 'rtl' });
-    assert.equal(res1.migrated.length, 2);
-    assert.equal(res1.skippedCount, 0);
-
-    // Verify original JSON files are byte-identical
-    assert.equal(sha256File(path.join(tmpDir, 'b-ar.json')), hashArBefore);
-    assert.equal(sha256File(path.join(tmpDir, 'b-en.json')), hashEnBefore);
-
-    // Verify documents exist in manuscript_document with primary_mode='edgeless'
-    const resolved = service.resolveMigratedDocument('b-ar');
-    assert.ok(resolved);
-    const docRow = db
-      .prepare('SELECT primary_mode, title FROM manuscript_document WHERE id = ?')
-      .get(resolved.documentId) as { primary_mode: string; title: string };
-    assert.equal(docRow.primary_mode, 'edgeless');
-    assert.equal(docRow.title, 'خريطة النحو');
-
-    // Second run is idempotent -> 0 new documents
-    const status2 = service.getStatus();
-    assert.equal(status2.pendingCount, 0);
-    const res2 = service.migrateAll();
-    assert.equal(res2.migrated.length, 0);
-    assert.equal(res2.skippedCount, 2);
-
-    db.close();
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
+test('a link to a board opens the note it became, and the boards themselves only where notes have no canvas', async () => {
+  const target = `board:${BOARD}`;
+  assert.equal(validStudyTarget(target), true);
+  assert.equal(parseBoardTarget(target)?.id, BOARD);
+  assert.equal(studyTargetView(target), 'notes');
+  const opened: string[] = [];
+  const go = () => navigateStudyReference(target, [], () => {}, id => { opened.push(id); });
+  await withApi({ studyNotes: { list: async () => [{ id: BOARD }] }, researchEditor: { available: async () => true } }, go);
+  assert.deepEqual(opened, [BOARD]);
+  await withApi({ studyNotes: { list: async () => [] }, researchEditor: { available: async () => true } }, async () => { await assert.rejects(go(), /missing-board/); });
+  assert.deepEqual(await withApi({ studyNotes: { list: async () => [] }, researchEditor: { available: async () => false } }, go), ['baglib:open-boards']);
+  assert.deepEqual(opened, [BOARD]);
 });
 
-test('board: target links validate and redirect to migrated canvas document when editor is installed', async () => {
-  assert.equal(validStudyTarget('board:ar-mind-1'), true);
-  assert.equal(validStudyTarget('board:bad/id'), false);
-  assert.deepEqual(parseBoardTarget('board:ar-mind-1'), { id: 'ar-mind-1' });
-  assert.equal(studyTargetView('board:ar-mind-1', []), 'notes-editor');
+test('older boards are offered to Notes until they are there; an empty board is not', async () => {
+  const board = (items: unknown[]) => ({ id: BOARD, title: 'خريطة', preset: 'blank', revision: 1, createdAt: '', updatedAt: '', items, edges: [] });
+  const card = { id: 'c1', kind: 'card', x: 0, y: 0, w: 200, h: 90, text: 'الفكرة', color: 'amber' };
+  const api = (items: unknown[]) => ({ manuscripts: { list: async () => [] }, boards: { list: async () => [{ id: BOARD, title: 'خريطة' }], get: async () => board(items) } });
+  await withApi(api([card]), async () => {
+    assert.equal(await hasOlderWriting(new Set()), true);
+    assert.equal(await hasOlderWriting(new Set([BOARD])), false);
+  });
+  await withApi(api([]), async () => { assert.equal(await hasOlderWriting(new Set()), false); });
+});
 
-  const events: string[] = [];
-  const origWindow = (globalThis as { window?: unknown }).window;
-  (globalThis as { window: unknown }).window = {
-    CustomEvent: class CustomEventPolyfill {
-      type: string;
-      detail: unknown;
-      constructor(type: string, init?: { detail?: unknown }) {
-        this.type = type;
-        this.detail = init?.detail;
-      }
-    },
-    dispatchEvent(evt: { type: string }) {
-      events.push(evt.type);
-      return true;
-    },
-    electronAPI: {
-      researchEditor: { available: async () => true },
-      boards: {
-        resolveMigrated: async (id: string) =>
-          id === 'ar-mind-1' ? { manuscriptId: 'ms-1', documentId: 'doc-ar-1' } : null,
-      },
-    },
-  };
-
-  try {
-    await navigateStudyReference('board:ar-mind-1', [], () => {}, () => {});
-    assert.equal(consumeOpenManuscriptDocument(), 'doc-ar-1');
-    assert.ok(events.includes(MANUSCRIPT_OPEN_EVENT));
-  } finally {
-    (globalThis as { window?: unknown }).window = origWindow;
-  }
+test('a tab that was left on the Notes Editor opens the notes', () => {
+  const state = parseTabs({ version: 1, tabs: [{ id: 't1', openedAt: 1, lastActiveAt: 1, history: [{ view: 'notes-editor', title: 'مسودة' }], index: 0 }], activeId: 't1' });
+  assert.equal(state.tabs[0].history[0].view, 'notes');
 });

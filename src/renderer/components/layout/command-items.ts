@@ -149,17 +149,6 @@ export function buildAppCommands(
     { id: 'tour:cards', titleKey: 'commandTourCards', subtitleKey: 'commandTourGroup', icon: Compass, kind: 'tool' },
   );
 
-  if (researchEditorAvailable) {
-    items.push({
-      id: 'ws:notes-editor',
-      titleKey: 'navEditor',
-      subtitleKey: 'navNotesGroup',
-      icon: FileText,
-      kind: 'workspace',
-      viewMode: 'notes-editor',
-    });
-  }
-
   return items.filter(item => isCommandEnabledByAddons(item.id, enabledAddons));
 }
 

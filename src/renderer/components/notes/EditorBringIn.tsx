@@ -7,9 +7,11 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { quickNoteFrame } from '../../libs/quick-note-frame';
 import { noteMarkdownHash } from '../../../shared/study-notes';
 import type { NoteBlock } from '../../../shared/note-rich';
-import type { ManuscriptDocument } from '../../../shared/manuscripts';
+import { mapBoardToEdgelessSnapshot } from '../../../shared/board-migration';
+import type { ManuscriptMode } from '../../../shared/manuscripts';
 
-interface Item { id: string; title: string; settings: unknown; chapters: ManuscriptDocument[]; blank: number; here: number }
+interface Page { id: string; title: string; snapshot: string; mode: ManuscriptMode }
+interface Item { id: string; title: string; settings: unknown; chapters: Page[]; blank: number; here: number }
 
 /** A chapter that has only its title: nothing written on its page and nothing on its canvas. */
 export function isBlankDocument(snapshot: string): boolean {
@@ -27,12 +29,38 @@ export function isBlankDocument(snapshot: string): boolean {
   } catch { return false; }
 }
 
+/** The boards, and what was written in the Notes Editor before it was removed (KEY-837). `have`: the notes there are. */
+async function olderWriting(have: ReadonlySet<string>, lang: 'ar' | 'en', untitled: string): Promise<Item[]> {
+  const api = window.electronAPI;
+  const [manuscripts, boards] = await Promise.all([api.manuscripts.list(), api.boards.list()]);
+  const documents = await Promise.all(manuscripts.map(async manuscript => {
+    const all = [...await api.manuscripts.documents(manuscript.id)].sort((a, b) => a.position - b.position);
+    const written = all.filter(document => !isBlankDocument(document.snapshot)).map(document => ({ id: document.id, title: document.title, snapshot: document.snapshot, mode: document.primary_mode }));
+    let settings: unknown;
+    try { settings = JSON.parse(manuscript.settings_json); } catch { settings = undefined; }
+    return { id: manuscript.id, title: manuscript.title, settings, chapters: written.filter(page => !have.has(page.id)), blank: all.length - written.length, here: written.filter(page => have.has(page.id)).length };
+  }));
+  const drawn = await Promise.all(boards.map(async (summary): Promise<Item> => {
+    const title = summary.title.trim() || untitled, here = have.has(summary.id);
+    const board = here ? null : await api.boards.get(summary.id);
+    const chapters: Page[] = board?.items.length ? [{ id: board.id, title, snapshot: mapBoardToEdgelessSnapshot(board, { documentId: board.id, dir: lang === 'ar' ? 'rtl' : 'ltr', untitledLabel: untitled }).snapshot, mode: 'edgeless' }] : [];
+    return { id: summary.id, title, settings: undefined, chapters, blank: here || chapters.length ? 0 : 1, here: here ? 1 : 0 };
+  }));
+  return [...drawn, ...documents];
+}
+
+/** Whether there is anything older that is not a note yet; without it the menu does not offer to bring it in. */
+export async function hasOlderWriting(have: ReadonlySet<string>): Promise<boolean> {
+  try { return (await olderWriting(have, 'en', '—')).some(item => item.chapters.length); } catch { return false; }
+}
+
 /**
- * KEY-836: copies what was written in the Editor into Notes: one note for each chapter, in a folder with the name of its
- * document when it has several. What is in the Editor stays there. A chapter keeps its id, so it is never copied twice.
+ * KEY-836/837: copies older writing into Notes. A board becomes a note with a canvas; a document of the removed Notes
+ * Editor becomes one note for each chapter, in a folder with its name when it has several. The originals stay in
+ * BagLib's data. A note keeps the id of what it came from, so nothing is copied twice and links to a board still work.
  */
 export function EditorBringIn({ open, onClose, onDone, folders }: { open: boolean; onClose: () => void; onDone: () => void; folders: { create: (name: string, parent: string | null) => string; file: (note: string, folder: string, filed: boolean) => unknown } }) {
-  const { t } = useThemeLanguage();
+  const { t, lang } = useThemeLanguage();
   const [items, setItems] = useState<Item[] | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -42,15 +70,8 @@ export function EditorBringIn({ open, onClose, onDone, folders }: { open: boolea
     let live = true;
     setItems(null); setResult(null); setLeft(new Set());
     void (async () => {
-      const [manuscripts, notes] = await Promise.all([window.electronAPI.manuscripts.list(), window.electronAPI.studyNotes.list()]);
-      const have = new Set(notes.map(note => note.id));
-      const found = await Promise.all(manuscripts.map(async manuscript => {
-        const documents = [...await window.electronAPI.manuscripts.documents(manuscript.id)].sort((a, b) => a.position - b.position);
-        const written = documents.filter(document => !isBlankDocument(document.snapshot));
-        let settings: unknown;
-        try { settings = JSON.parse(manuscript.settings_json); } catch { settings = undefined; }
-        return { id: manuscript.id, title: manuscript.title, settings, chapters: written.filter(document => !have.has(document.id)), blank: documents.length - written.length, here: written.filter(document => have.has(document.id)).length };
-      }));
+      const notes = await window.electronAPI.studyNotes.list();
+      const found = await olderWriting(new Set(notes.map(note => note.id)), lang, t('boardsUntitled'));
       if (live) setItems(found);
     })().catch(() => { if (live) { setItems([]); setResult({ made: 0, failed: [t('studyActionFailed')] }); } });
     return () => { live = false; };
@@ -65,11 +86,11 @@ export function EditorBringIn({ open, onClose, onDone, folders }: { open: boolea
       for (const chapter of item.chapters) {
         const title = (item.chapters.length + item.here > 1 ? chapter.title : item.title.trim() || chapter.title).trim();
         try {
-          const [read] = await quickNoteFrame.readDocuments([{ snapshot: chapter.snapshot, mode: chapter.primary_mode, settings: item.settings }]);
+          const [read] = await quickNoteFrame.readDocuments([{ snapshot: chapter.snapshot, mode: chapter.mode, settings: item.settings }]);
           // A note always has a text: one that is only drawn has its name.
           const content = read.markdown.trim() ? read.markdown : title || '—';
           const saved = await window.electronAPI.studyNotes.save({ id: chapter.id, title: title.slice(0, 300), content, aliases: [], tags: [], expectedRevision: 0 });
-          await window.electronAPI.studyNotes.canvas!.save(saved.id, { snapshot: read.snapshot, mode: chapter.primary_mode, markdownHash: noteMarkdownHash(saved.content) });
+          await window.electronAPI.studyNotes.canvas!.save(saved.id, { snapshot: read.snapshot, mode: chapter.mode, markdownHash: noteMarkdownHash(saved.content) });
           if (folder) await folders.file(saved.id, folder, true);
           made++;
         } catch (error) { console.error('[baglib/editor-bring-in]', error); failed.push(title); }

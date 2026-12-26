@@ -24,7 +24,6 @@ export type GlobalSearchSourceId =
   | 'notes'
   | 'lectures'
   | 'people'
-  | 'manuscripts'
   | 'feed'
   | 'settings'
   | 'commands';
@@ -39,7 +38,6 @@ export const GLOBAL_SEARCH_BASE_ORDER: readonly GlobalSearchSourceId[] = [
   'notes',
   'lectures',
   'people',
-  'manuscripts',
   'feed',
   'settings',
   'commands',
@@ -57,7 +55,6 @@ export type GlobalSearchCitation =
   | { kind: 'dictionary'; dictionary: string; headword: string }
   | { kind: 'note'; title: string }
   | { kind: 'lecture'; title: string; timestamp?: string }
-  | { kind: 'manuscript'; title: string }
   | { kind: 'feed'; title: string; sourceTitle?: string }
   | { kind: 'person'; name: string; detail?: string }
   | { kind: 'setting'; label: string }
@@ -91,7 +88,6 @@ export type GlobalSearchMainAction =
   | { type: 'open-book-ocr'; workId: string; title?: string }
   | { type: 'open-setting'; action: string }
   | { type: 'run-command'; commandId: string }
-  | { type: 'open-manuscript'; id: string }
   | { type: 'open-dictionary'; word: string }
   | { type: 'open-feed'; itemId: string; url?: string; title?: string }
   | { type: 'insert-note'; text: string }
@@ -643,8 +639,6 @@ export function formatGlobalSearchCitation(citation: GlobalSearchCitation, lang:
       return citation.timestamp
         ? `${citation.title.trim()} (${citation.timestamp})`
         : citation.title.trim();
-    case 'manuscript':
-      return citation.title.trim();
     case 'feed':
       return citation.sourceTitle?.trim()
         ? `${citation.title.trim()} (${citation.sourceTitle.trim()})`
@@ -712,11 +706,6 @@ export function validateGlobalSearchMainAction(input: unknown): GlobalSearchMain
       const commandId = str('commandId', 120);
       if (!commandId) return null;
       return { type: 'run-command', commandId };
-    }
-    case 'open-manuscript': {
-      const id = str('id', 200);
-      if (!id) return null;
-      return { type: 'open-manuscript', id };
     }
     case 'open-dictionary': {
       const word = str('word', 400);

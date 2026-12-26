@@ -14,7 +14,6 @@ import { importDocxXml } from '../../src/shared/note-import';
 import { LocalPictures, keepPictures, pictureIdOf, pictureSize, picturesOfNotes } from '../../src/main/services/note-pictures';
 import { researchEditorAssets } from '../../src/main/services/research-editor-assets';
 import { notesToDocx } from '../../src/main/services/notes-docx';
-import { markdownToManuscriptSnapshot } from '../../src/main/services/manuscript-import.service';
 
 const ID = 'Ab_-9xyzAb_-9xyzAb_-9xyzAb_-9xyzAb_-9xyz012=';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -72,6 +71,10 @@ test('KEY-506: a picture alone in its paragraph becomes a picture block and come
   const card = { type: 'block', id: 'r', flavour: 'affine:note', props: {}, children: [{ type: 'block', id: 'c', flavour: 'affine:attachment', props: { sourceId: ID, type: 'image/png', caption: 'c' }, children: [] }] };
   const back = picturesOut(card);
   assert.equal(back((card.children[0] as unknown as ReturnType<typeof paragraph>).props.text.delta[0].insert), `![c](baglib-image:${ID})`);
+  // KEY-837: another file is named in the text of a note; the file itself is in the whole note beside it.
+  const file = { type: 'block', id: 'r', flavour: 'affine:note', props: {}, children: [{ type: 'block', id: 'f', flavour: 'affine:attachment', props: { sourceId: ID, type: 'application/pdf', name: 'بحث  الشعر.pdf' }, children: [] }] };
+  const named = picturesOut(file, { voice: true });
+  assert.equal(named((file.children[0] as unknown as ReturnType<typeof paragraph>).props.text.delta[0].insert), '\u{1F4CE} بحث الشعر.pdf');
 });
 
 test('KEY-506: pictures leave with the notes and come back', async () => {
@@ -105,7 +108,6 @@ test('KEY-506: pictures leave with the notes and come back', async () => {
     const word = unzipSync(await notesToDocx([note(content)], new Map(), labels, true, new Date(), undefined, pictures));
     assert.ok(Object.keys(word).some(name => /^word\/media\/.+\.png$/u.test(name)));
     assert.ok(!strFromU8(word['word/document.xml']).includes('baglib-image'));
-    assert.ok(markdownToManuscriptSnapshot('d', 't', content).includes(`"sourceId":"${id}"`));
   } finally { fs.rmSync(directory, { recursive: true, force: true }); }
 });
 

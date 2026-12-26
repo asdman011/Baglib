@@ -6,7 +6,6 @@ import { isLectureFormat } from '../../shared/lectures';
 import { isOnlineLecture } from '../../shared/online-lectures';
 import { parseBoardTarget, parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget } from '../../shared/study-notes';
 import { areStudyBoardsVisible } from '../../shared/boards';
-import { requestOpenManuscriptDocument } from '../../shared/manuscript-transfer';
 import type { WorkspaceView } from '../../shared/workspace-tabs';
 import { openQuranAyah } from './quran-navigation';
 import { openPoetryReference } from './poetry-navigation';
@@ -94,7 +93,7 @@ export function consumeSunnahReference(tab?: TabEventRef) {
 export function studyTargetView(target: string, books: BookItem[] = []): WorkspaceView | null {
   if (!validStudyTarget(target)) return null;
   if (target.startsWith('note:')) return 'notes';
-  if (target.startsWith('board:')) return 'notes-editor';
+  if (target.startsWith('board:')) return 'notes';
   if (target.startsWith('quran:')) return 'quran';
   if (target.startsWith('sunnah:')) return 'sunnah';
   if (target.startsWith('poetry:')) return 'bayan';
@@ -128,14 +127,9 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
     const parsed = parseBoardTarget(target);
     if (!parsed) throw new Error('invalid-reference');
     const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    // A board that was brought into Notes is the note with its id (KEY-837).
+    if ((await api?.studyNotes?.list?.().catch(() => []))?.some(note => note.id === parsed.id)) { onNote(parsed.id); return; }
     const editorAvailable = await api?.researchEditor?.available?.().catch(() => false);
-    if (editorAvailable && api?.boards?.resolveMigrated) {
-      const migrated = await api.boards.resolveMigrated(parsed.id);
-      if (migrated) {
-        requestOpenManuscriptDocument(migrated.documentId);
-        return;
-      }
-    }
     if (areStudyBoardsVisible(Boolean(editorAvailable))) {
       try { sessionStorage.setItem('baglib:active-board-id', parsed.id); } catch {}
       dispatchCustomEvent('baglib:open-boards', tabId ? { tabId } : undefined);

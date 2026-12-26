@@ -95,7 +95,7 @@ async function runOne(lang, port) {
     };
     result.missing = [];
     let n = 2;
-    for (const id of ['dashboard', 'planner', 'statistics', 'library', 'feed', 'categories', 'lectures', 'notes', 'notes-editor', 'notes-boards', 'notes-cards', 'pathways', 'search', 'quran', 'sunnah', 'bayan', 'settings']) {
+    for (const id of ['dashboard', 'planner', 'statistics', 'library', 'feed', 'categories', 'lectures', 'notes', 'notes-boards', 'notes-cards', 'pathways', 'search', 'quran', 'sunnah', 'bayan', 'settings']) {
       if (await open(id)) await shot(`${String(n).padStart(2, '0')}-${id}`);
       // Search opens as a window over the screen; close any such window before the next step.
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });

@@ -7,11 +7,6 @@ import {
   createQuranAyahPayload,
   createHadithPayload,
   createPoetryVersePayload,
-  pickDefaultId,
-  sendPayloadToDocument,
-  setOpenManuscriptDocument,
-  isManuscriptDocumentOpen,
-  openDocumentInserterFor,
   writeSourceDrag,
   readSourceDrag,
   SOURCE_DRAG_TYPE,
@@ -164,47 +159,6 @@ test('roundtrip database save and retrieval with repository and links table', ()
   } finally {
     db.close();
   }
-});
-
-test('pickDefaultId keeps the last used id only while it still exists', () => {
-  const items = [{ id: 'a' }, { id: 'b' }];
-  assert.equal(pickDefaultId(items, 'b'), 'b');
-  assert.equal(pickDefaultId(items, 'gone'), 'a');
-  assert.equal(pickDefaultId(items, null), 'a');
-  assert.equal(pickDefaultId([], 'b'), '');
-});
-
-test('sendPayloadToDocument appends the source block at the end of the chapter and saves once', async () => {
-  const start = initialManuscriptSnapshot('doc-1', 'الفصل الأول');
-  const saved: { id: string; snapshot: string }[] = [];
-  const api = { document: async (id: string) => ({ id, snapshot: start }), save: async (input: { id: string; snapshot: string }) => { saved.push(input); return input; } };
-  const payload = createQuranAyahPayload({ profile: 'hafs', surah: 2, ayah: 255, surahName: 'البقرة', text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ' });
-  const blockId = await sendPayloadToDocument(api, 'doc-1', payload);
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0].id, 'doc-1');
-  assert.ok(saved[0].snapshot.includes(blockId));
-  assert.ok(saved[0].snapshot.includes('quran:hafs:2:255'));
-  assert.ok(deriveManuscriptSnapshot(saved[0].snapshot).links.some(link => link.target_scheme === 'quran'));
-});
-
-test('the chapter open in the editor is reported so the picker can refuse it', () => {
-  setOpenManuscriptDocument('doc-open');
-  assert.equal(isManuscriptDocumentOpen('doc-open'), true);
-  assert.equal(isManuscriptDocumentOpen('doc-other'), false);
-  setOpenManuscriptDocument(null);
-  assert.equal(isManuscriptDocumentOpen('doc-open'), false);
-});
-
-test('the open chapter routes sends through the live editor inserter', async () => {
-  const calls: string[] = [];
-  setOpenManuscriptDocument('doc-open', async kind => { calls.push(kind); return 'b1'; });
-  const live = openDocumentInserterFor('doc-open');
-  assert.ok(live);
-  assert.equal(openDocumentInserterFor('doc-other'), null);
-  await live!('ayah', {});
-  assert.deepEqual(calls, ['ayah']);
-  setOpenManuscriptDocument(null);
-  assert.equal(openDocumentInserterFor('doc-open'), null);
 });
 
 test('source drag data round-trips and rejects foreign payloads', () => {

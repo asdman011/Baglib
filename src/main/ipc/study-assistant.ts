@@ -12,7 +12,6 @@ import { readAyahTexts, readQuranSources } from './quran';
 import { quranOnline } from './quran-online';
 import { readHadithText } from './sunnah';
 import { readPoemForSync } from './poetry';
-import { deriveManuscriptSnapshot } from '../../shared/manuscript-snapshot';
 import { LectureLibrary } from '../services/lectures/lecture-library';
 import { LectureSubtitles } from '../services/lectures/subtitles';
 import { bookStudyTarget, parseBookTarget, parseQuranTarget } from '../../shared/study-notes';
@@ -226,20 +225,6 @@ export function registerStudyAssistantIpc(): void {
               ? cues.filter(c => c.start >= Math.max(0, at - 60)).slice(0, 20).map(c => c.text).join('\n')
               : '';
             return [{ label: lecture.title || label, text: nearby || lecture.title }];
-          }
-          const ms = /^manuscript:([^\s:]+)(?::([^\s:]+))?$/u.exec(target);
-          if (ms) {
-            const docRow = ms[2]
-              ? (db.prepare('SELECT d.title, d.snapshot FROM manuscript_document d JOIN manuscript m ON m.id = d.manuscript_id WHERE d.id = ? AND d.deleted_at IS NULL AND m.deleted_at IS NULL').get(ms[2]) as { title: string; snapshot: string } | undefined)
-              : (db.prepare('SELECT d.title, d.snapshot FROM manuscript_document d JOIN manuscript m ON m.id = d.manuscript_id WHERE m.id = ? AND d.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY d.position ASC, d.id ASC LIMIT 1').get(ms[1]) as { title: string; snapshot: string } | undefined);
-            if (docRow) {
-              try {
-                const derived = deriveManuscriptSnapshot(docRow.snapshot);
-                return [{ label: derived.title || docRow.title || label, text: derived.plainText.slice(0, 4000) || docRow.title }];
-              } catch { /* fall through to manuscript title */ }
-            }
-            const msRow = db.prepare('SELECT title FROM manuscript WHERE id = ? AND deleted_at IS NULL').get(ms[1]) as { title?: string } | undefined;
-            return msRow?.title ? [{ label: msRow.title, text: msRow.title }] : [];
           }
           return [];
         },

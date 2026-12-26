@@ -1,20 +1,11 @@
 import { emptySourceProps, type ResearchSourceKind, type ResearchSourceProps } from './research-editor-sources';
 import { bookCfiTarget, bookStudyTarget } from './study-notes';
-import { noteEmbedProps as noteEmbedPropsFor } from './manuscript-notes';
 
 export const SEND_TO_MANUSCRIPT_EVENT = 'baglib:send-to-manuscript';
-export const LAST_MANUSCRIPT_STORAGE_KEY = 'baglib:last-manuscript-id';
-export const LAST_CHAPTER_STORAGE_KEY = 'baglib:last-chapter-id';
 
 export interface SendToManuscriptPayload {
   kind: ResearchSourceKind | 'note-embed';
   props: ResearchSourceProps | (import('./manuscript-notes').NoteEmbedProps & { label?: string });
-}
-
-/** KEY-372: embed a quick note live (the block keeps only the reference). */
-export function createNoteEmbedPayload(note: { id: string; title?: string; content?: string }): SendToManuscriptPayload {
-  const props = noteEmbedPropsFor(note);
-  return { kind: 'note-embed', props: { ...props, label: props.title } };
 }
 
 export function requestSendToManuscript(payload: SendToManuscriptPayload): void {
@@ -131,43 +122,7 @@ export function createPoetryVersePayload(options: {
   };
 }
 
-export const MANUSCRIPT_DOCUMENT_CHANGED_EVENT = 'baglib:manuscript-document-changed';
-
-/** KEY-370: the remembered choice wins when it still exists; otherwise the first item. */
-export function pickDefaultId<T extends { id: string }>(items: readonly T[], stored: string | null | undefined): string {
-  if (stored && items.some(item => item.id === stored)) return stored;
-  return items[0]?.id ?? '';
-}
-
-export interface ManuscriptTransferApi {
-  document(id: string): Promise<{ id: string; snapshot: string }>;
-  save(input: { id: string; snapshot: string }): Promise<unknown>;
-}
-
-/** KEY-370: append the source block at the end of the chapter and save; manuscript_link is derived on save (RE-3). */
-export async function sendPayloadToDocument(api: ManuscriptTransferApi, documentId: string, payload: SendToManuscriptPayload): Promise<string> {
-  const { insertBlockIntoManuscriptSnapshot } = await import('./manuscript-snapshot');
-  const current = await api.document(documentId);
-  const { snapshot, blockId } = insertBlockIntoManuscriptSnapshot(current.snapshot, payload.kind, payload.props, 'end');
-  await api.save({ id: documentId, snapshot });
-  return blockId;
-}
-
-/** KEY-370: the chapter open in the research editor. Writing to it behind the editor's back would be overwritten by its autosave. */
-let openManuscriptDocumentId: string | null = null;
-export type OpenDocumentInserter = (kind: string, props: Record<string, unknown>) => Promise<string>;
-let openDocumentInserter: OpenDocumentInserter | null = null;
-export function setOpenManuscriptDocument(id: string | null | undefined, inserter?: OpenDocumentInserter | null): void {
-  openManuscriptDocumentId = id || null;
-  openDocumentInserter = id ? inserter ?? null : null;
-}
-/** KEY-370: insert into the chapter open in the editor through the editor itself; null when no live editor can take it. */
-export function openDocumentInserterFor(id: string): OpenDocumentInserter | null {
-  return isManuscriptDocumentOpen(id) ? openDocumentInserter : null;
-}
-export function isManuscriptDocumentOpen(id: string): boolean { return !!id && openManuscriptDocumentId === id; }
-
-/** KEY-370: drag-and-drop of a reader passage into the research editor carries the same payload. */
+/** KEY-370: drag-and-drop of a reader passage into a note carries the same payload. */
 export const SOURCE_DRAG_TYPE = 'application/x-baglib-source';
 export function writeSourceDrag(dataTransfer: Pick<DataTransfer, 'setData'> | null, payload: SendToManuscriptPayload): void {
   if (!dataTransfer) return;
@@ -182,15 +137,4 @@ export function readSourceDrag(dataTransfer: Pick<DataTransfer, 'getData'> | nul
     const kinds = ['ayah', 'hadith', 'verse', 'book-quote', 'note-embed'];
     return value && kinds.includes(value.kind) && value.props && typeof value.props.url === 'string' ? value : null;
   } catch { return null; }
-}
-
-/** KEY-372: open a manuscript chapter in the Editor tab from elsewhere (for example a note's "Used in manuscripts"). */
-export const MANUSCRIPT_OPEN_EVENT = 'baglib:manuscript-open';
-let pendingManuscriptDocument: string | null = null;
-export function requestOpenManuscriptDocument(documentId: string): void {
-  pendingManuscriptDocument = documentId;
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(MANUSCRIPT_OPEN_EVENT));
-}
-export function consumeOpenManuscriptDocument(): string | null {
-  const value = pendingManuscriptDocument; pendingManuscriptDocument = null; return value;
 }

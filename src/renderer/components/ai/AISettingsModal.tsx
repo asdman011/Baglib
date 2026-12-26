@@ -444,7 +444,6 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                   quran: 'aiLearningModuleQuran',
                   sunnah: 'aiLearningModuleSunnah',
                   notes: 'aiLearningModuleNotes',
-                  researchEditor: 'aiLearningModuleResearchEditor',
                 };
                 const modes = normalizeLearningModes(settings.learningModes);
                 return (

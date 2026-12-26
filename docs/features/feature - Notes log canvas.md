@@ -86,7 +86,18 @@ The user wants one place for notes and asked for certainty before the Editor is 
 
 **Faults found on the way and fixed:** see the handoff in `CURRENT_TASK.md`. The largest: every table in a note was drawn as a verse card (rows 775 px high), because a card's style said `td` and BlockSuite puts such styles on the whole page; and Arabic tables began on the left (patch `0013-table-side.patch`).
 
-**Only when the Editor is removed:** `board:` links and "used in manuscripts" still open the Editor; the navigation item, its command, the add-on entry, the tab type and the AI list of it have to go in the same change; the manuscript tables stay (dropping them needs the user's yes).
+## KEY-837: the Notes Editor is removed (2026-12-27, Claude Code)
+The user said to remove it. Notes is the one place for writing.
+
+- **Gone:** the Editor's screen, its place in the menu and the app launcher, its command, its export and import, its search results, its assistant page and its settings. A tab that was left on it opens Notes.
+- **Stays, on purpose:** the block editor itself (`research-editor/`, the add-on "Note editor"), because Notes writes with it; its whole-document mode in `research-editor/app/src/main.ts`, which nothing opens any more; the manuscript tables and files (`manuscripts:list` and `manuscripts:documents` only read them), so that older documents can still be brought in, exported and backed up. Dropping the tables needs the user's yes.
+- **Found while removing it, and moved to Notes** (KEY-836 had missed these three):
+  - *The assistant's page tools.* Beside an open note the assistant reads the note and up to 12 sources it links to, works on the chosen words (rewrite, translate, outline, review), and puts its answer at the end of the note, marked as made by AI.
+  - *Old study boards.* They could only be reached through the Editor. "Bring in older boards and documents" makes each one a note with a canvas, under the same id, so links to a board still work. The menu item is there only while something is not a note yet.
+  - *Attached files.* A note keeps any file up to 100 MB (drop, paste, or "/" → Attachment), not only pictures. The note's text names the file with 📎; the file itself is in the note's whole document. The small note box beside a page keeps pictures only, and says so.
+- **Also:** a note that is only drawn is no longer listed under "empty".
+- **Live checks:** `scripts/notes-everywhere-live/features.cjs` (older boards and documents, a real PDF attached) and `assistant.cjs`. The one-off checks that went through the Editor were deleted with it.
+
 
 **Live checks:** `scripts/notes-everywhere-live/` (`forms`, `rich`, `places text|media`, `features`, `tables`, `loss`, `drag`), each `en` and `ar`, about a minute.
 

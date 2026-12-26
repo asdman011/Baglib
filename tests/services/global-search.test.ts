@@ -321,15 +321,6 @@ describe('KEY-581: Global Grouped Search Core', () => {
       },
       {
         res: {
-          title: 'Research Draft',
-          copyText: 'Chapter 1 intro',
-          citation: { kind: 'manuscript', title: 'Research Draft' },
-        },
-        arHas: 'Research Draft',
-        enHas: 'Research Draft',
-      },
-      {
-        res: {
           title: 'New Discovery',
           copyText: 'Summary text',
           citation: { kind: 'feed', title: 'New Discovery', sourceTitle: 'Quanta' },
@@ -367,8 +358,7 @@ describe('KEY-581: Global Grouped Search Core', () => {
     const arCommands = searchAppCommands('المكتبة', false, 'ar');
     assert.ok(arCommands.some(c => c.def.id === 'ws:library' && c.wholeQueryMatch));
 
-    const editorCmds = searchAppCommands('Editor', true, 'en');
-    assert.ok(editorCmds.some(c => c.def.id === 'ws:notes-editor'));
+    assert.ok(!searchAppCommands('Editor', true, 'en').some(c => c.def.id === 'ws:notes-editor'));
   });
 
   it('validates IPC action payloads strictly and rejects malformed inputs', () => {
@@ -386,6 +376,6 @@ describe('KEY-581: Global Grouped Search Core', () => {
     assert.equal(validateGlobalSearchMainAction({ type: 'show-all', source: 'invalid-source', query: 'x' }), null);
     assert.equal(validateGlobalSearchMainAction({ type: 'open-target', target: '' }), null);
     assert.equal(validateGlobalSearchMainAction({ type: 'insert-note', text: 'a'.repeat(25_000) }), null);
-    assert.equal(GLOBAL_SEARCH_BASE_ORDER.length, 13);
+    assert.equal(GLOBAL_SEARCH_BASE_ORDER.length, 12);
   });
 });

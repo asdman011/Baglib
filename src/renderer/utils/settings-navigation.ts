@@ -17,7 +17,6 @@ export const SCREEN_SETTINGS_SECTION = {
   quran: 'quran',
   sunnah: 'sunnah',
   notes: 'notes',
-  'notes-editor': 'notes',
   cards: 'cards',
   courses: 'courses',
   pathways: 'courses',

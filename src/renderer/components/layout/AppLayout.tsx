@@ -7,7 +7,6 @@ import { Titlebar } from './Titlebar';
 import { TopChrome, useTopChrome } from './TopChrome';
 import { ActionOverlays } from '../actions/ActionOverlays';
 import { AssistantProvider } from '../context/AssistantContext';
-import { MANUSCRIPT_OPEN_EVENT } from '../../../shared/manuscript-transfer';
 import { StudyRhythmLayer } from '../dashboard/StudyRhythm';
 import { NotificationCenter } from './NotificationCenter';
 import { SupportSheet } from './SupportSheet';
@@ -34,7 +33,6 @@ import { FEED_OPEN_URL_EVENT } from '../../../shared/feed';
 import { TourHost } from '../tours/TourHost';
 import { useAppCloseBridge } from '../../utils/close-guard';
 import { StudyDeepLinkBridge } from '../notes/StudyDeepLinkBridge';
-import { BoardMigrationBanner } from '../notes/BoardMigrationBanner';
 import { NewListDialogHost } from '../lists/PersonalListControls';
 import { StartupSplash } from '../StartupSplash';
 import { AddonsProvider, useAddons } from '../features/useAddons';
@@ -53,7 +51,7 @@ import {
   DeferredQuickNoteFrameHost,
   DeferredQuickNoteModal,
   DeferredSearchHubModal,
-  DeferredSendToManuscriptDialog,
+  DeferredSendToNoteDialog,
 } from './DeferredOverlays';
 import { ATHAN_STOP_EVENT } from '../../../shared/quiet-times';
 import { ReadinessAlert } from './ReadinessAlert';
@@ -63,8 +61,6 @@ const QuietLockGate = React.lazy(() => import('../security/QuietLockGate').then(
 // Lazy-loaded secondary views to dramatically accelerate initial application boot time (<1.5s cold compilation)
 const SettingsDirectory = React.lazy(() => import('./SettingsDirectory').then(module => ({ default: module.SettingsDirectory })));
 const CompanionMiniWidget = React.lazy(() => import('../dashboard/KhatmahDashboardModule').then(module => ({ default: module.CompanionMiniWidget })));
-const ResearchEditorView = React.lazy(() => import('../research/ResearchEditorView').then(module => ({ default: module.ResearchEditorView })));
-const ResearchEditorUnavailable = React.lazy(() => import('../research/ResearchEditorUnavailable').then(module => ({ default: module.ResearchEditorUnavailable })));
 const StatisticsWorkspace = React.lazy(() => import('../statistics/StatisticsWorkspace').then(module => ({ default: module.StatisticsWorkspace })));
 const LibraryGridView = React.lazy(() =>
   import('../library/LibraryGridView').then((m) => ({ default: m.LibraryGridView }))
@@ -267,13 +263,12 @@ const AppLayoutContent: React.FC = () => {
         {view === 'feed' && <FeedView />}
         {view === 'categories' && <CategoriesOverviewView />}
         {view === 'reader' && <FullPageBookReader />}
-        {view === 'notes-editor' && (researchEditorAvailable ? <ResearchEditorView /> : <ResearchEditorUnavailable />)}
         {view === 'notes' && <NotesOverviewView />}
         {view === 'cards' && <KnowledgeCardsView />}
         {view === 'settings' && <DashboardWithAthan />}
       </React.Suspense>
     );
-  }, [researchEditorAvailable, enabledMap]);
+  }, [enabledMap]);
   const [widgetStreak, setWidgetStreak] = React.useState(0);
   React.useEffect(() => {
     if (!isCompanionWindow || !addonsLoaded || !isAddonOn('statistics')) return;
@@ -305,8 +300,6 @@ const AppLayoutContent: React.FC = () => {
     const handleNoteOpen = (event: Event) => openForTab('notes', event);
     const handleSunnahOpen = (event: Event) => openForTab('sunnah', event);
     const handlePoetryOpen = (event: Event) => openForTab('bayan', event);
-    const handleManuscriptOpen = (event: Event) => openForTab('notes-editor', event);
-    window.addEventListener(MANUSCRIPT_OPEN_EVENT, handleManuscriptOpen);
 
     window.addEventListener('dragover', handleWindowDragOver);
     window.addEventListener('drop', handleWindowDrop);
@@ -343,7 +336,6 @@ const AppLayoutContent: React.FC = () => {
       window.removeEventListener(QURAN_OPEN_EVENT, handleQuranOpen);
       window.removeEventListener(STUDY_NOTE_OPEN, handleNoteOpen);
       window.removeEventListener('baglib:sunnah-open', handleSunnahOpen);
-      window.removeEventListener(MANUSCRIPT_OPEN_EVENT, handleManuscriptOpen);
       window.removeEventListener(LECTURE_OPEN_EVENT, handleLectureOpen);
       window.removeEventListener(PATHWAY_OPEN_EVENT, handlePathwayOpen);
       window.removeEventListener(LIBRARY_SERIES_OPEN, handleSeriesOpen);
@@ -396,7 +388,6 @@ const AppLayoutContent: React.FC = () => {
     >
       <StudyDeepLinkBridge />
       <GlobalSearchActionBridge />
-      <BoardMigrationBanner />
       <NewListDialogHost />
       <DeferredDictionaryHost />
       {/* Scholar-Grade Startup Splash Orchestrator */}
@@ -436,7 +427,7 @@ const AppLayoutContent: React.FC = () => {
       <DeferredQuickNoteModal />
       <PanelResizer />
       <ActionOverlays />
-      <DeferredSendToManuscriptDialog />
+      <DeferredSendToNoteDialog />
       {isAddonOn('ai') && <DeferredGlobalAssistant />}
       <DeferredExplainBackHost /><DeferredMemoriseHost />
       <DeferredBookRevisionHost />

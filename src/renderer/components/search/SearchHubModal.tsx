@@ -35,7 +35,6 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import { SearchResultCard } from './SearchResultCard';
 import { PhraseSearch } from './PhraseSearch';
 import { StudySourcesSearch } from './StudySourcesSearch';
-import { ManuscriptSearchHits } from './ManuscriptSearchHits';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from './GlobalSearchActionBridge';
@@ -665,7 +664,6 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
 
         {/* 4. Results List Zone */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 relative z-10">
-          {scope !== 'sources' && scope !== 'phrase' && scope !== 'online' && <ManuscriptSearchHits query={query} title={t('searchManuscripts')} onOpen={() => setSearchHubOpen(false)} />}
           {scope === 'phrase' ? (
             <PhraseSearch query={query} onQuery={value => { setQuery(value); executeSearch(value, 'phrase', selectedProviders); }} onLeave={() => setSearchHubOpen(false)} />
           ) : scope === 'sources' ? (

@@ -81,7 +81,7 @@ describe('tabLabel and tabIcon', () => {
   }
 
   it('has an icon for every view', () => {
-    for (const view of ['dashboard', 'library', 'reader', 'quran', 'sunnah', 'bayan', 'notes', 'notes-editor', 'settings', 'islamic'] as const) assert.ok(tabIcon(view));
+    for (const view of ['dashboard', 'library', 'reader', 'quran', 'sunnah', 'bayan', 'notes', 'settings', 'islamic'] as const) assert.ok(tabIcon(view));
   });
 });
 

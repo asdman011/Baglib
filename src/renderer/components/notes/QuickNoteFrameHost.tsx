@@ -4,9 +4,9 @@ import React, { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useToastOptional } from '../ui/Toast';
 import { keptPictures } from '../../libs/note-pictures';
-import { MAX_PICTURE_BYTES, PICTURE_TYPES } from '../../../shared/note-pictures';
+import { MAX_NOTE_FILE_BYTES, MAX_PICTURE_BYTES, PICTURE_TYPES } from '../../../shared/note-pictures';
 import type { ResearchEditorBridge } from '../../../shared/research-editor';
-import { createResearchSourceSearch } from '../research/source-search';
+import { createResearchSourceSearch } from '../../libs/source-search';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { loadedTranslations as translations } from '../../locales/loader';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -84,7 +84,8 @@ export const QuickNoteFrameHost: React.FC = () => {
           return shot === undefined ? window.electronAPI.researchEditor.blobs.get(id) : shot;
         },
         set: async (id, value) => {
-          const why = !PICTURE_TYPES[value.type] ? 'kind' : value.bytes.byteLength > MAX_PICTURE_BYTES ? 'size' : null;
+          const picture = PICTURE_TYPES[value.type], size = value.bytes.byteLength;
+          const why = picture ? size > MAX_PICTURE_BYTES ? 'size' : null : !quickNoteFrame.keepsFiles() ? 'kind' : size > MAX_NOTE_FILE_BYTES ? 'size' : null;
           if (why) { warn.current(why); throw new Error('picture-not-kept'); }
           return window.electronAPI.researchEditor.blobs.set(id, value);
         },
@@ -142,9 +143,9 @@ export const QuickNoteFrameHost: React.FC = () => {
       quickNote: {
         onMarkdownChange: md => {
           quickNoteFrame.emitMarkdownChange(md);
-          // Other files are not kept in a note: they would be gone when it is opened again (KEY-505).
+          // A note kept as text alone has no place for other files: they would be gone when it is opened again (KEY-505).
           const held = iframeRef.current?.contentDocument?.querySelectorAll('affine-attachment').length ?? 0;
-          if (held > cards) warn.current('kind');
+          if (held > cards && !quickNoteFrame.keepsFiles()) warn.current('kind');
           cards = held;
         },
         onHashQuery: query => quickNoteFrame.emitHashQuery(query),
@@ -189,7 +190,7 @@ export const QuickNoteFrameHost: React.FC = () => {
           if (data!.types.includes('text/plain')) return;
           const html = data!.getData('text/html');
           if (html && new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim()) return;
-          const { pictures, refused } = keptPictures(files);
+          const { pictures, refused } = keptPictures(files, quickNoteFrame.keepsFiles());
           // The editor itself puts a dropped picture where it was dropped.
           if (dropped && !refused) return;
           action.preventDefault();

@@ -1,6 +1,5 @@
 'use client';
 
-import { editorLeaveGuard } from '../research/editor-leave';
 import { registerCloseGuard } from '../../utils/close-guard';
 import { MediaCoverBackfill } from '../library/MediaCoverBackfill';
 import { ToastProvider } from '../ui/Toast';
@@ -1699,14 +1698,7 @@ function useTabScopeSlices(tabId: string): { view: TabViewContextType; reading: 
       const book = mode === 'reader' ? activeBookRef.current : null;
       navigateTab?.(tabId, book ? { view: mode, target: `book:${book.id}`, title: book.title ?? '' } : { view: mode, title: '' });
     };
-    const guard = mode === 'notes-editor' ? undefined : editorLeaveGuard(tabId);
-    if (guard) {
-      void guard().then(allowed => {
-        if (allowed) apply();
-      });
-    } else {
-      apply();
-    }
+    apply();
   }, [tabId, navigateTab]);
 
   const subscribeBookSync = libraryInternal?.subscribeBookSync;

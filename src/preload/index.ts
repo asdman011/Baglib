@@ -181,30 +181,8 @@ const sunnah: SunnahAPI = {
 };
 
 const manuscripts: ManuscriptsAPI = {
-  updateSettings: (id, settings) => ipcRenderer.invoke('manuscripts:updateSettings', id, settings),
-  list: (trashed) => ipcRenderer.invoke('manuscripts:list', trashed),
-  create: (title, kind) => ipcRenderer.invoke('manuscripts:create', title, kind),
-  rename: (id, title) => ipcRenderer.invoke('manuscripts:rename', id, title),
-  trash: (id) => ipcRenderer.invoke('manuscripts:trash', id),
-  restore: (id) => ipcRenderer.invoke('manuscripts:restore', id),
-  documents: (id, trashed) => ipcRenderer.invoke('manuscripts:documents', id, trashed),
-  document: (id) => ipcRenderer.invoke('manuscripts:document', id),
-  createDocument: (id, title, parentId) => ipcRenderer.invoke('manuscripts:createDocument', id, title, parentId),
-  renameDocument: (id, title) => ipcRenderer.invoke('manuscripts:renameDocument', id, title),
-  moveDocument: (id, parentId, position) => ipcRenderer.invoke('manuscripts:moveDocument', id, parentId, position),
-  trashDocument: (id) => ipcRenderer.invoke('manuscripts:trashDocument', id),
-  restoreDocument: (id) => ipcRenderer.invoke('manuscripts:restoreDocument', id),
-  save: (input) => ipcRenderer.invoke('manuscripts:save', input),
-  checkpoint: (id) => ipcRenderer.invoke('manuscripts:checkpoint', id),
-  history: (id) => ipcRenderer.invoke('manuscripts:history', id),
-  restoreVersion: (id, revision) => ipcRenderer.invoke('manuscripts:restoreVersion', id, revision),
-  search: (query, id) => ipcRenderer.invoke('manuscripts:search', query, id),
-  backlinks: (target) => ipcRenderer.invoke('manuscripts:backlinks', target),
-  links: (id) => ipcRenderer.invoke('manuscripts:links', id),
-  export: (options) => ipcRenderer.invoke('manuscripts:export', options),
-  importNote: (input) => ipcRenderer.invoke('manuscripts:importNote', input),
-  importMarkdown: (input) => ipcRenderer.invoke('manuscripts:importMarkdown', input),
-  quickNotesList: () => ipcRenderer.invoke('manuscripts:quickNotesList'),
+  list: () => ipcRenderer.invoke('manuscripts:list'),
+  documents: (id) => ipcRenderer.invoke('manuscripts:documents', id),
 };
 
 let windowReadyPromise: Promise<import('../shared/workspace-window-transfer').WorkspaceWindowInfo> | undefined;
@@ -787,8 +765,6 @@ export const API = {
       ipcRenderer.invoke('ai:execute-tool', payload),
     translate: (options: unknown) =>
       ipcRenderer.invoke('ai:translate', options),
-    researchEditor: (request: import('../shared/research-ai').ResearchAiRequest): Promise<import('../shared/research-ai').ResearchAiResponse> =>
-      ipcRenderer.invoke('ai:research-editor', request),
   },
 
   // KEY-437 (AI Task 3): Explain it back
@@ -1856,11 +1832,6 @@ export const API = {
     get: (id: string) => ipcRenderer.invoke('boards:get', id) as Promise<import('../shared/boards').Board | null>,
     save: (input: import('../shared/boards').BoardInput) => ipcRenderer.invoke('boards:save', input) as Promise<import('../shared/boards').Board>,
     remove: (id: string) => ipcRenderer.invoke('boards:remove', id) as Promise<void>,
-    migrationStatus: () => ipcRenderer.invoke('boards:migrationStatus') as Promise<import('../shared/board-migration').BoardMigrationStatus>,
-    migrateToCanvas: (options?: { manuscriptTitle?: string; untitledLabel?: string; dir?: 'rtl' | 'ltr' }) =>
-      ipcRenderer.invoke('boards:migrateToCanvas', options) as Promise<import('../shared/board-migration').BoardMigrationResult>,
-    dismissMigration: () => ipcRenderer.invoke('boards:dismissMigration') as Promise<void>,
-    resolveMigrated: (id: string) => ipcRenderer.invoke('boards:resolveMigrated', id) as Promise<{ manuscriptId: string; documentId: string } | null>,
     onChanged: (callback: () => void) => {
       const listener = () => callback();
       ipcRenderer.on('boards:changed', listener);

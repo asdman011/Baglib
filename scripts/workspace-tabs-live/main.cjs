@@ -187,13 +187,13 @@ app.on('browser-window-created', (_, win) => {
       await until(`document.querySelectorAll('[data-workspace-tab-row] [data-tab-id]').length===${tabsBefore + 1} && !!${visiblePanel}?.querySelector('[data-reader-go-to]')`);
       assert.equal(await evaluate(`document.querySelector('[data-workspace-tab-row] [aria-selected="true"]').getAttribute('title')`), book.title, 'the new tab is on the book');
 
-      // KEY-425: reader and research editor side by side, click each pane, drag the divider, close the split.
+      // KEY-425: reader and notes side by side, click each pane, drag the divider, close the split.
       const readerSplitTab = await activeId();
       key('T', ['control']);
-      await until(`document.querySelectorAll('[data-workspace-tab-row] [data-tab-id]').length===${tabsBefore + 2} && !!document.querySelector('[data-nav-item="notes-editor"]')`);
+      await until(`document.querySelectorAll('[data-workspace-tab-row] [data-tab-id]').length===${tabsBefore + 2} && !!document.querySelector('[data-nav-item="notes"]')`);
       const editorSplitTab = await activeId();
-      await click('[data-nav-item="notes-editor"]');
-      await until(`!!${visiblePanel}?.querySelector('iframe')`);
+      await click('[data-nav-item="notes"]');
+      await until(`!!${visiblePanel}?.querySelector('[data-new-note-button]')`);
       await evaluate(`(() => { const t = document.querySelector('[data-tab-id="${readerSplitTab}"]'); const r = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); })()`);
       await until("!!document.querySelector('[data-menu-action=\"open-beside\"]')");
       await click('[data-menu-action="open-beside"]');
@@ -262,7 +262,7 @@ app.on('browser-window-created', (_, win) => {
       await click('[data-menu-action="group-ungroup"]');
       await until("!document.querySelector('[data-group-id]')");
 
-      // KEY-424: open a manuscript and a note, type, wait 15 s (no explicit save, no document reopen, cursor kept); force sleep and confirm save ran first.
+      // KEY-424: open a note, type, wait 15 s (no explicit save, no document reopen, cursor kept); force sleep and confirm save ran first.
       key('T', ['control']);
       await until(`!!document.querySelector('[data-nav-item="notes"]')`);
       const noteTabId = await activeId();

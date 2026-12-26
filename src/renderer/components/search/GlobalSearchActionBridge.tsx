@@ -12,7 +12,6 @@ import React, { useCallback, useEffect } from 'react';
 import type { GlobalSearchMainAction, GlobalSearchSourceId } from '../../../shared/global-search';
 import { canRunOcrForTextStatus } from '../../../shared/book-text-status';
 import { OPEN_DICTIONARY_EVENT } from '../../../shared/dictionary-features';
-import { requestOpenManuscriptDocument } from '../../../shared/manuscript-transfer';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { executeAppCommand } from '../layout/command-items';
@@ -78,10 +77,6 @@ export function useExecuteGlobalSearchAction() {
           executeAppCommand(action.commandId, {
             setViewMode,
           });
-          return;
-        }
-        case 'open-manuscript': {
-          requestOpenManuscriptDocument(action.id);
           return;
         }
         case 'open-dictionary': {
@@ -158,13 +153,6 @@ function dispatchShowAll(
       window.dispatchEvent(
         new CustomEvent<{ query: string; scope: 'sources' }>(GLOBAL_SEARCH_HUB_OPEN_EVENT, {
           detail: { query, scope: 'sources' },
-        })
-      );
-      return;
-    case 'manuscripts':
-      window.dispatchEvent(
-        new CustomEvent<{ query: string; scope: 'local' }>(GLOBAL_SEARCH_HUB_OPEN_EVENT, {
-          detail: { query, scope: 'local' },
         })
       );
       return;

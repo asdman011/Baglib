@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deriveApparatus, researchSettings, validateResearchSettings, validateResearchSettingsPatch, readableCitation, bibliographyCitation, headingAnchor, type ApparatusBlock, type ResearchFootnote } from '../../src/shared/research-editor-apparatus';
+import { deriveApparatus, researchSettings, validateResearchSettingsPatch, readableCitation, bibliographyCitation, headingAnchor, type ApparatusBlock, type ResearchFootnote } from '../../src/shared/research-editor-apparatus';
 import { researchEditorTranslations } from '../../src/shared/research-editor-i18n';
 import { translations } from '../../src/renderer/translations';
 const note = (scheme: string, label = scheme): ResearchFootnote => ({ label, reference: { type: 'url', url: scheme + ':source:1', title: 'عِلْم — Source ' + scheme, description: 'Original source text' } });
@@ -8,8 +8,8 @@ const paragraph = (id: string, type = 'text', notes: ResearchFootnote[] = []): A
 const root = (...children: ApparatusBlock[]): ApparatusBlock => ({ id: 'root', flavour: 'affine:page', props: {}, children });
 test('defaults are stable and invalid settings are rejected at the boundary', () => {
   assert.deepEqual(researchSettings(null), { citationStyle: 'arabic', quranPlacement: 'footnote', footnoteNumbering: 'chapter', headingNumbering: false });
-  for (const value of [null, [], {}, { ...researchSettings({}), citationStyle: 'invented' }, { ...researchSettings({}), headingNumbering: 'yes' }]) assert.throws(() => validateResearchSettings(value), /invalid-request/);
-  assert.deepEqual(validateResearchSettings(researchSettings({})), researchSettings({}));
+  for (const value of [null, [], {}, { ...researchSettings({}), citationStyle: 'invented' }, { ...researchSettings({}), headingNumbering: 'yes' }]) assert.throws(() => validateResearchSettingsPatch(value), /invalid-request/);
+  assert.deepEqual(validateResearchSettingsPatch(researchSettings({})), researchSettings({}));
 });
 test('all four schemes number in document order and renumber after deletion/reorder', () => {
   const nodes = ['quran', 'sunnah', 'poetry', 'book'].map((s, i) => paragraph(String(i), 'text', [note(s)]));

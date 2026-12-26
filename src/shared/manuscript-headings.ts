@@ -20,13 +20,6 @@ export interface DocumentHeading {
   text: string;
 }
 
-export interface DocumentStats {
-  words: number;
-  chars: number;
-  paragraphs: number;
-  headings: number;
-}
-
 /**
  * Extracts headings from a BlockSuite snapshot JSON string.
  * Supports affine:paragraph with type h1..h6 as well as the root page title.
@@ -74,18 +67,4 @@ export function extractDocumentHeadings(snapshot: string): DocumentHeading[] {
 
   visit(root.blocks);
   return headings;
-}
-
-/**
- * Computes statistics for document words, characters, paragraphs and headings.
- */
-export function calculateDocumentStats(plainText: string, snapshot?: string): DocumentStats {
-  const text = (plainText || '').trim();
-  const chars = text.length;
-  // Split words by whitespace, filtering out punctuation-only tokens
-  const words = text ? text.split(/\s+/u).filter(w => w.length > 0).length : 0;
-  const paragraphs = text ? text.split(/\r?\n+/).filter(line => line.trim().length > 0).length : 0;
-  const headings = snapshot ? extractDocumentHeadings(snapshot).length : 0;
-
-  return { words, chars, paragraphs, headings };
 }

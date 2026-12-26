@@ -202,7 +202,6 @@ async function runSuite(win) {
       sunnahChapterBig: "window.electronAPI.sunnah.chapter('MusnadAhmad', 24).then(r => r.ok ? r.data.hadiths.length : r)",
       dictionary: "window.electronAPI.dictionaryLookup('الله', { lang: 'ar', uiLang: 'ar', includeWikipedia: false })",
       people: "window.electronAPI.peopleSearch('الله', 8)",
-      manuscripts: "window.electronAPI.manuscripts.search('الله')",
       feed: "window.electronAPI.feed.listItems({ smartView: 'all', search: 'الله', limit: 8, offset: 0 })",
       quranCatalog: "window.electronAPI.quran.readerCatalog()",
       poetry: "window.electronAPI.poetry.search({ query: 'الله', limit: 8 })",

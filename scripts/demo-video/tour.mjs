@@ -419,25 +419,6 @@ const chapters = {
       await opt('[data-notes-tab=lists]', 'Lists', 'Your own lists of books, ayahs, hadith and poems.', { click: true, after: 2400 });
     };
   },
-  async '16-editor'() {
-    await jump('dashboard');
-    return async () => {
-      await card('Editor', 'For long writing: essays, research and books');
-      screen('Editor', 'Writes long documents: research, essays and books, with chapters and sources');
-      await go('notes-editor');
-      await opt('text=Templates', 'Templates', 'Starts from a ready-made structure.');
-      await opt('text=New Manuscript', 'New manuscript', 'Creates a document.', { click: true, after: 1200 });
-      await attempt('name', async () => { await page.click('input[placeholder="New manuscript title"], input[aria-label="New manuscript title"]', { after: 150 }); await page.type('Why poetry lasts'); });
-      await opt('select[aria-label="Manuscript kind"]', 'Kind', 'Article, book, thesis and so on.');
-      await attempt('create', async () => { await page.click('input[placeholder="New manuscript title"], input[aria-label="New manuscript title"]'); await page.key('Enter', 'Enter', 13); await pause(4000); }); await debug('open');
-      await attempt('chapter', async () => { await page.hover('~Why poetry lasts'); await page.box('button[aria-label="New Chapter"]', 'New chapter', 'Adds a chapter or section to the document.'); await pause(2700); await page.unbox(); await page.click('button[aria-label="New Chapter"]', { after: 900 }); await page.type('Introduction'); await page.key('Enter', 'Enter', 13); await pause(5000); });
-      await debug('chapter');
-      await attempt('write', async () => { await page.clickAt(840, 260); await pause(500); await page.key('End', 'End', 35); await page.key('Enter', 'Enter', 13); await pause(500); await page.keys('A poem lasts when each reading gives something new.'); await page.key('Enter', 'Enter', 13); say('Typing / opens a menu of everything a document can hold.'); await page.keys('/'); await pause(3200); await page.escape(); await page.key('Backspace', 'Backspace', 8); });
-      await opt('text=Favourites', 'Favourites', 'Documents you want close at hand.');
-      await opt('text=Import', 'Import', 'Brings in Word, Markdown and other files.');
-      await opt('text=Trash', 'Trash', 'Deleted documents, which you can restore.');
-    };
-  },
   async '17-cards'() {
     await jump('dashboard');
     return async () => {

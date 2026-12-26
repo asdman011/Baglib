@@ -1,10 +1,10 @@
-import { emptySourceProps, RESEARCH_SOURCE_LIMIT as LIMIT, type ResearchSourceSearch, type ResearchSourceResult } from '../../../shared/research-editor-sources';
-import { parseQuranTarget, bookStudyTarget } from '../../../shared/study-notes';
-import { poetryBayts } from '../../../shared/poetry';
-import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
-import { extractPassages } from '../../../shared/passage-extract';
-import type { BookItem } from '../../../shared/types/work';
-import type { LibraryFtsResult, IndexedBookPage } from '../../../shared/types/full-text-search';
+import { emptySourceProps, RESEARCH_SOURCE_LIMIT as LIMIT, type ResearchSourceSearch, type ResearchSourceResult } from '../../shared/research-editor-sources';
+import { parseQuranTarget, bookStudyTarget } from '../../shared/study-notes';
+import { poetryBayts } from '../../shared/poetry';
+import { normalizeArabicText } from '../../shared/utils/text-normalizer';
+import { extractPassages } from '../../shared/passage-extract';
+import type { BookItem } from '../../shared/types/work';
+import type { LibraryFtsResult, IndexedBookPage } from '../../shared/types/full-text-search';
 
 /** Reuse existing preload IPCs; canonical text is fetched separately from FTS snippets. */
 export function createResearchSourceSearch(api: Window['electronAPI'], books: () => BookItem[], open: (url: string) => Promise<void>, collectionLabel: (id: string) => string, uiLang?: () => 'ar' | 'en'): ResearchSourceSearch {

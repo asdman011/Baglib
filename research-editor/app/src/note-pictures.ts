@@ -13,6 +13,7 @@ const VOICE = /!\[\[voice:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const SHOT = /!\[\[media:([0-9a-f-]{36}):(\d{1,6}):([0-9a-f-]{36})(?:\|([^\]\n]*))?\]\]/giu;
 /** Another note put in whole, alone on its line, is that note itself: it is read where it is, and shown as it is now. */
 const NOTE = /^!\[\[(note:([^\s[\]|:#]{1,180})(?:#\^[A-Za-z0-9-]{1,64})?)(?:\|([^\]\n]*))?\]\][ \t]*$/gmu;
+const ATTACHED = '\u{1F4CE}';
 const voiceText = (id: string, title: string) => `![[voice:${id}|${title.replace(/[\]\n|]/gu, ' ').trim()}]]`;
 
 /**
@@ -76,6 +77,8 @@ export function picturesOut(root: unknown, options: { voice?: boolean } = {}): (
       if (options.voice && child.flavour === NOTE_EMBED_FLAVOUR && typeof props.noteId === 'string' && props.noteId) return line(child.id, `![[${String(props.url || `note:${props.noteId}`)}${title ? `|${title}` : ''}]]`);
       // A picture turned into a card is a picture still.
       const picture = child.flavour === 'affine:image' || child.flavour === 'affine:attachment' && String(props.type ?? '').startsWith('image/');
+      // KEY-837: the file itself is in the whole note, which is kept beside the text; the text says what is attached.
+      if (options.voice && !picture && child.flavour === 'affine:attachment' && props.name) return line(child.id, `${ATTACHED} ${String(props.name).replace(/\s+/gu, ' ').trim()}`);
       if (!picture || typeof props.sourceId !== 'string' || !props.sourceId) return child;
       const shot = SHOT_PICTURE.exec(props.sourceId), caption = String(props.caption ?? '');
       if (shot) return line(child.id, `![[media:${shot[1]}:${shot[2]}:${shot[3]}${caption ? `|${caption.replace(/[\]\n|[]/gu, ' ').trim()}` : ''}]]`);

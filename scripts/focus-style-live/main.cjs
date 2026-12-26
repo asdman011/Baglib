@@ -331,18 +331,6 @@ function runHarness(win) {
         await h.shot(`${theme}-reader-search`);
       }
 
-      // 8. Research editor (check shell inputs on dark/light)
-      if (theme === 'dark') {
-        await openNav('notes-editor');
-        await h.until("!!document.querySelector('.research-editor-view')", 'research-view', 100, 200);
-        await pause(400);
-        const hasResearchInput = await h.evaluate("!!document.querySelector('.research-editor-view input')");
-        if (hasResearchInput) {
-          fields.push(await h.probeField('research-editor', '.research-editor-view input'));
-        }
-        await h.shot(`${theme}-research-editor`);
-      }
-
       results.themes[theme] = { buttonFocus, fields };
     }
 

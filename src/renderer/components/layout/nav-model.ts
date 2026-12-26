@@ -69,7 +69,7 @@ export const NAV_GROUPS: NavGroupConfig[] = [
   {
     id: 'notes',
     labelKey: 'navNotesGroup',
-    itemIds: ['notes-editor', 'notes', 'notes-boards', 'notes-cards'],
+    itemIds: ['notes', 'notes-boards', 'notes-cards'],
   },
   {
     id: 'islamic',
@@ -102,7 +102,6 @@ export function navItemAvailable(
   enabledAddons?: AddonEnabledMap
 ): boolean {
   if (!isNavItemEnabledByAddons(id, enabledAddons)) return false;
-  // KEY-470: the editor's entry stays when enabled; its page shows what is missing and how to get it.
   if (id === 'notes-boards') return areStudyBoardsVisible(editorAvailable);
   return true;
 }
@@ -124,7 +123,6 @@ export function filterNewObjectActions(enabledAddons?: AddonEnabledMap): NewObje
 }
 
 export const NAV_ITEMS: Record<string, NavItemConfig> = {
-  'notes-editor': { id: 'notes-editor', viewMode: 'notes-editor', labelKey: 'navEditor', icon: FileText, actionType: 'view' },
   dashboard: {
     id: 'dashboard',
     viewMode: 'dashboard',

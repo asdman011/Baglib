@@ -199,14 +199,8 @@ export const ADDONS: readonly AddonManifestEntry[] = [
     descriptionKey: 'featureEditorHint',
     defaultEnabled: true,
     requires: [],
-    contributes: {
-      views: ['notes-editor'],
-      navItems: ['notes-editor'],
-      commands: ['ws:notes-editor'],
-      searchScopes: ['manuscripts'],
-    },
+    contributes: {},
     mainModule: 'research-editor',
-    rendererScreens: ['notes-editor'],
   }),
 
   // Switchable built-ins

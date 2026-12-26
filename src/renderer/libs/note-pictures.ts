@@ -1,11 +1,12 @@
-import { MAX_PICTURE_BYTES, PICTURE_TYPES, pictureText } from '../../shared/note-pictures';
+import { MAX_NOTE_FILE_BYTES, MAX_PICTURE_BYTES, PICTURE_TYPES, pictureText } from '../../shared/note-pictures';
 
 /** Pictures a note can keep, out of some files: the kinds that can be shown, and not too large (KEY-506). */
-export function keptPictures(files: Iterable<File>): { pictures: File[]; refused: 'kind' | 'size' | null } {
+export function keptPictures(files: Iterable<File>, any = false): { pictures: File[]; refused: 'kind' | 'size' | null } {
   const pictures: File[] = [];
   let refused: 'kind' | 'size' | null = null;
   for (const file of files) {
-    if (!PICTURE_TYPES[file.type]) refused ??= 'kind';
+    if (any && !PICTURE_TYPES[file.type] && file.size <= MAX_NOTE_FILE_BYTES) pictures.push(file);
+    else if (!PICTURE_TYPES[file.type]) refused ??= any ? 'size' : 'kind';
     else if (file.size > MAX_PICTURE_BYTES) refused = 'size';
     else pictures.push(file);
   }

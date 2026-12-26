@@ -365,6 +365,12 @@ class QuickNoteFrameController {
     return this.session?.insertText?.(text) ?? false;
   }
 
+  /** The words chosen in the note, for the assistant. */
+  selectedText(slot: HTMLElement | null): string { return this.isReady(slot) ? this.session?.selectedText?.() ?? '' : ''; }
+
+  /** KEY-837: whether the note that is open here is kept whole, with files attached to it, and not as text alone. */
+  keepsFiles(): boolean { return Boolean(this.callbacks?.loadCanvas); }
+
   insertPicturesHere(files: File[]): Promise<boolean> { return this.insertPictures(this.activeSlot, files); }
 
   /** KEY-757: a voice recording as a playable block with its transcript. False when the editor is not here. */

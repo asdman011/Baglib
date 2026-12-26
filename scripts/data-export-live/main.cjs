@@ -170,16 +170,6 @@ app.on('browser-window-created', (_, win) => {
         aliases: [],
       });
 
-      const ms = await window.electronAPI.manuscripts.create('بحث تجريبي', 'research');
-      const doc = await window.electronAPI.manuscripts.createDocument(ms.id, 'الفصل الأول');
-      const snap = JSON.parse(doc.snapshot);
-      snap.blocks.children[1].children = [{
-        type: 'block', id: 'p-live-1', flavour: 'affine:paragraph', version: 1,
-        props: { type: 'text', text: { '$blocksuite:internal:text$': true, delta: [{ insert: 'فقرة بحثية للتصدير.' }] } },
-        children: [],
-      }];
-      await window.electronAPI.manuscripts.save({ id: doc.id, snapshot: JSON.stringify(snap) });
-
       await window.electronAPI.saveAnnotation({
         id: 'hl-live-ar',
         bookId: addedIds.ar,

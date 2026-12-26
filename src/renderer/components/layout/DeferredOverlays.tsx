@@ -61,8 +61,8 @@ const LazyBookRevisionHost = React.lazy(() =>
 const LazyKnowledgeCardPopover = React.lazy(() =>
   import('../knowledge/KnowledgeCardPopover').then(m => ({ default: m.KnowledgeCardPopover }))
 );
-const LazySendToManuscriptDialog = React.lazy(() =>
-  import('../research/SendToManuscriptDialog').then(m => ({ default: m.SendToManuscriptDialog }))
+const LazySendToNoteDialog = React.lazy(() =>
+  import('../notes/SendToNote').then(m => ({ default: m.SendToNoteDialog }))
 );
 const LazyQuickNoteFrameHost = React.lazy(() =>
   import('../notes/QuickNoteFrameHost').then(m => ({ default: m.QuickNoteFrameHost }))
@@ -214,8 +214,8 @@ export function DeferredBookRevisionHost() {
   );
 }
 
-/** Loads `research/SendToManuscriptDialog` only when a send-to-manuscript action fires. */
-export function DeferredSendToManuscriptDialog() {
+/** Loads "Add to a note" only when it is asked for. */
+export function DeferredSendToNoteDialog() {
   const [mounted, setMounted] = useState(false);
   const [initialPayload, setInitialPayload] = useState<SendToManuscriptPayload | null>(null);
 
@@ -232,7 +232,7 @@ export function DeferredSendToManuscriptDialog() {
   if (!mounted) return null;
   return (
     <Suspense fallback={null}>
-      <LazySendToManuscriptDialog initialPayload={initialPayload} />
+      <LazySendToNoteDialog initialPayload={initialPayload} />
     </Suspense>
   );
 }

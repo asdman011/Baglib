@@ -13,7 +13,7 @@ import { CONTINUE_KEY, continueReading, loadQuranContinueReading, type ContinueK
 import { QUICK_OPEN_RECENT } from './QuickOpenPanel';
 
 /** Views that count as destinations for "Most used". Home is where a new tab starts; the reader is reached from a book. */
-const NOT_DESTINATIONS: readonly WorkspaceView[] = ['dashboard', 'reader', 'notes-editor'];
+const NOT_DESTINATIONS: readonly WorkspaceView[] = ['dashboard', 'reader'];
 export const isDestination = (view: WorkspaceView): boolean => !NOT_DESTINATIONS.includes(view);
 
 const CONTINUE_VIEW: Record<ContinueKind, WorkspaceView> = { quran: 'quran', sunnah: 'sunnah', poetry: 'bayan' };

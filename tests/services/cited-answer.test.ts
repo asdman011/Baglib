@@ -8,14 +8,10 @@ import { markUnsourcedStatements, splitCitedTextParts, CITED_ANSWER_RULING_POLIC
 import { validatePdfAnswer } from '../../src/main/services/pdf-editor/cited-answer';
 import { assistantSystemPrompt, validateAssistantAnswer, type AssistantSource } from '../../src/shared/study-assistant';
 import { runAssistantChat } from '../../src/main/services/ai/assistant-chat';
-import { runResearchEditorAi } from '../../src/main/services/ai/research-editor-ai';
 import { AIResearchService } from '../../src/main/services/ai/ai-research.service';
 import { AIProviderService } from '../../src/main/services/ai/ai-provider.service';
 import { ContentFtsRepository } from '../../src/main/database/repositories/content-fts.repository';
 import { KnowledgeCardRepository } from '../../src/main/database/repositories/knowledge-card.repository';
-import { ManuscriptRepository } from '../../src/main/database/repositories/manuscript.repository';
-import { insertBlockIntoManuscriptSnapshot } from '../../src/shared/manuscript-snapshot';
-import { emptySourceProps } from '../../src/shared/research-editor-sources';
 import type { AISettings } from '../../src/shared/types/ai';
 
 test('KEY-438: validatePdfAnswer reuses shared cited-answer validation', () => {
@@ -70,23 +66,11 @@ test('KEY-438: StudyAssistant prompt enforces ruling policy and marks uncited st
   assert.match(ans.answer, /\[غير موثق بمصدر\]/);
 });
 
-test('KEY-438: Global chat and Research Editor AI mark unsourced claims and label translations', async () => {
+test('KEY-438: the assistant chat marks unsourced claims and labels translations', async () => {
   const db = new Database(':memory:');
   db.pragma('foreign_keys=ON');
   runMigrations(db, migrations);
   try {
-    const repo = new ManuscriptRepository(db);
-    const ms = repo.create('بحث', 'research');
-    const doc = repo.createDocument(ms.id, 'الفصل الأول');
-    repo.save({
-      id: doc.id,
-      snapshot: insertBlockIntoManuscriptSnapshot(repo.document(doc.id).snapshot, 'ayah', {
-        ...emptySourceProps(),
-        url: 'quran:hafs:2:255',
-        label: 'البقرة ٢٥٥',
-        text: 'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ',
-      }).snapshot,
-    });
     const settings = { enabled: true, provider: 'ollama' } as AISettings;
 
     const chatUnsourced = await runAssistantChat(
@@ -114,15 +98,6 @@ test('KEY-438: Global chat and Research Editor AI mark unsourced claims and labe
     if (chatTranslate.ok) {
       assert.equal(chatTranslate.isTranslation, true);
       assert.doesNotMatch(chatTranslate.text, /\[unsourced\]/);
-    }
-
-    const editorUnsourced = await runResearchEditorAi(
-      { documentId: doc.id, action: 'ask', question: 'explain', lang: 'en' },
-      { db, settings, complete: async () => 'Cited point [1].\nUncited point.' },
-    );
-    assert.equal(editorUnsourced.ok, true);
-    if (editorUnsourced.ok) {
-      assert.match(editorUnsourced.text, /Uncited point\. \[unsourced\]/);
     }
   } finally {
     db.close();

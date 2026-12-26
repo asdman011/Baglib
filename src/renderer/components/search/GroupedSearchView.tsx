@@ -78,7 +78,6 @@ export const SOURCE_META: Record<GlobalSearchSourceId, { labelKey: TranslationKe
   notes: { labelKey: 'globalSearchGroupNotes', icon: FileText },
   lectures: { labelKey: 'globalSearchGroupLectures', icon: Clapperboard },
   people: { labelKey: 'globalSearchGroupPeople', icon: Users },
-  manuscripts: { labelKey: 'globalSearchGroupManuscripts', icon: ScrollText },
   feed: { labelKey: 'globalSearchGroupFeed', icon: Rss },
   settings: { labelKey: 'globalSearchGroupSettings', icon: Settings },
   commands: { labelKey: 'globalSearchGroupCommands', icon: Terminal },
@@ -124,11 +123,6 @@ function toGoAction(result: GlobalSearchResult): GlobalSearchMainAction {
       return {
         type: 'run-command',
         commandId: String(result.actionPayload?.commandId || result.target.replace(/^command:/u, '')),
-      };
-    case 'manuscripts':
-      return {
-        type: 'open-manuscript',
-        id: String(result.actionPayload?.id || result.target.replace(/^manuscript:/u, '')),
       };
     case 'dictionary':
       return {
