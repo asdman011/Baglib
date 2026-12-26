@@ -6,7 +6,7 @@ import { IconButton } from '../ui/Button';
 import { Menu } from '../ui/Menu';
 import { matchesShortcut } from '../actions/shortcuts';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
-import { clampDockPosition, DEFAULT_DOCK_PREFS, DOCK_MARGIN, parseDockPrefs, snapDockPosition, TOOL_DOCK_STORAGE_KEY, type DockPosition, type ToolDockPrefs } from '../../libs/reader/tool-dock';
+import { besidePage, clampDockPosition, DEFAULT_DOCK_PREFS, DOCK_MARGIN, dropDock, parseDockPrefs, TOOL_DOCK_STORAGE_KEY, type DockPage, type DockPosition, type ToolDockPrefs } from '../../libs/reader/tool-dock';
 import type { MarkupTool } from '../../../shared/pdf-markup';
 import type { TranslationKey } from '../../translations';
 import { colorKeys, MARKUP_TOOLS } from './ReaderMarkupBar';
@@ -45,8 +45,8 @@ export interface ReaderToolDockProps {
 }
 
 /**
- * KEY-749: the floating tool dock beside the page, as in Acrobat but fixing what its users dislike: it can be
- * dragged anywhere in the reading area, snaps to an edge, comes back with Reset position, can fade or be hidden,
+ * KEY-749: the floating tool dock, as in Acrobat but fixing what its users dislike: it stands at the window's edge
+ * (KEY-828), can be dragged anywhere in the reading area, sticks to an edge or to the page, comes back with Reset position, can fade or be hidden,
  * and every tool can be added, removed or reordered.
  */
 export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, locked, onToggleLock, onShowShortcuts, allowedTools, marker, dir, t }: ReaderToolDockProps) {
@@ -75,16 +75,27 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
     if (!dock || !area) return null;
     return { size: { width: dock.offsetWidth, height: dock.offsetHeight }, area: { width: area.clientWidth, height: Math.max(0, area.clientHeight - TOP_INSET) }, dockRect: dock.getBoundingClientRect(), areaRect: area.getBoundingClientRect() };
   }, []);
-  const fit = useCallback((next: DockPosition, snap: boolean): DockPosition | null => {
+  /** The sides of the page in view, from the start edge. */
+  const pageInView = useCallback((): DockPage | null => {
+    const area = dockRef.current?.offsetParent as HTMLElement | null; if (!area) return null;
+    const box = area.getBoundingClientRect();
+    const pages = [...area.querySelectorAll<HTMLElement>('[data-page-number]')].map(entry => entry.getBoundingClientRect())
+      .filter(rect => rect.width > 80 && rect.bottom > box.top && rect.top < box.bottom);
+    if (!pages.length) return null;
+    const left = Math.min(...pages.map(rect => rect.left)), right = Math.max(...pages.map(rect => rect.right));
+    return dir === 'rtl' ? { start: box.right - right, end: box.right - left } : { start: left - box.left, end: right - box.left };
+  }, [dir]);
+  const fit = useCallback((next: DockPosition, drop: boolean): DockPosition | null => {
     const box = measure(); if (!box) return null;
-    const placed = (snap ? snapDockPosition : clampDockPosition)({ x: next.x, y: next.y - TOP_INSET }, box.size, box.area);
-    return { x: placed.x, y: placed.y + TOP_INSET };
-  }, [measure]);
+    const at = { x: next.x, y: next.y - TOP_INSET };
+    const placed = drop ? dropDock(at, box.size, box.area, pageInView()) : clampDockPosition(at, box.size, box.area);
+    return { ...placed, y: placed.y + TOP_INSET };
+  }, [measure, pageInView]);
 
   // A smaller window, or a dock that grew, must not leave it out of reach.
   useLayoutEffect(() => {
     if (!prefs.position) return;
-    const refit = () => { const next = fit(prefs.position!, false); if (next && (next.x !== prefs.position!.x || next.y !== prefs.position!.y)) onPrefs({ ...prefs, position: next }); };
+    const refit = () => { const next = fit(prefs.position!, false); if (next && (next.x !== prefs.position!.x || next.y !== prefs.position!.y)) onPrefs({ ...prefs, position: { ...next, beside: prefs.position!.beside } }); };
     refit();
     window.addEventListener('resize', refit);
     return () => window.removeEventListener('resize', refit);
@@ -128,26 +139,23 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
     return () => window.removeEventListener('keydown', reveal);
   }, [onPrefs]);
 
-  // Until the reader moves it, the dock sits just beside the page on the start side, not at the window edge, so
-  // the Menu panel that opens from that edge does not cover it. Pages move with zoom and scrolling: check now and then.
-  const [homeX, setHomeX] = useState<number | null>(null);
+  // KEY-828: until the reader moves it, the dock stands at the window's start edge, so the room beside the page is free
+  // for comments. Left beside the page, it follows the page's edge: pages move with zoom and scrolling, so check now
+  // and then. Where the page leaves no room there, it waits at the window's edge on that side.
+  const beside = prefs.hidden ? undefined : prefs.position?.beside;
+  const [besideX, setBesideX] = useState<number | null>(null);
   useEffect(() => {
-    if (prefs.position || prefs.hidden) return;
+    if (!beside) { setBesideX(null); return; }
     const locate = () => {
-      const dock = dockRef.current; const area = dock?.offsetParent as HTMLElement | null;
-      if (!dock || !area) return;
-      const box = area.getBoundingClientRect();
-      const page = [...area.querySelectorAll<HTMLElement>('[data-page-number]')].map(entry => entry.getBoundingClientRect())
-        .find(rect => rect.width > 80 && rect.bottom > box.top && rect.top < box.bottom);
-      const gap = page ? (dir === 'rtl' ? box.right - page.right : page.left - box.left) : 0;
-      const next = Math.max(DOCK_MARGIN, Math.round(gap - dock.offsetWidth - 16));
-      setHomeX(current => current !== null && Math.abs(current - next) < 3 ? current : next);
+      const box = measure(), page = pageInView(); if (!box || !page) return;
+      const next = besidePage(beside, box.size.width, box.area.width, page) ?? (beside === 'start' ? DOCK_MARGIN : box.area.width - box.size.width - DOCK_MARGIN);
+      setBesideX(current => current !== null && Math.abs(current - next) < 3 ? current : next);
     };
     locate();
     const timer = window.setInterval(locate, 800);
     window.addEventListener('resize', locate);
     return () => { window.clearInterval(timer); window.removeEventListener('resize', locate); };
-  }, [dir, prefs.hidden, prefs.position]);
+  }, [beside, measure, pageInView]);
 
   // KEY-768: while the Menu panel is open on the start side, the dock moves out to sit just beside the panel's
   // edge (as Adobe Acrobat does) instead of being covered, and returns when the panel closes. A dock the reader
@@ -174,12 +182,12 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
   const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const slide: React.CSSProperties = dragging || reduceMotion ? {} : { transition: 'inset-inline-start 180ms ease-out, opacity 300ms' };
   const place: React.CSSProperties = position
-    ? { insetInlineStart: dragging ? position.x : Math.max(position.x, menuEdge), top: position.y, ...slide }
-    : { insetInlineStart: Math.max(homeX ?? DOCK_MARGIN, menuEdge), top: '50%', transform: 'translateY(-50%)', ...slide };
+    ? { insetInlineStart: dragging ? position.x : Math.max((position.beside && besideX) ?? position.x, menuEdge), top: position.y, ...slide }
+    : { insetInlineStart: Math.max(DOCK_MARGIN, menuEdge), top: '50%', transform: 'translateY(-50%)', ...slide };
   const swatch = HIGHLIGHT_COLORS.find(entry => entry.id === color)?.hex;
   return (
     <>
-      <div ref={dockRef} role="toolbar" aria-orientation="vertical" aria-keyshortcuts="Alt+M" aria-label={t('markupBarLabel')} data-reader-tool-dock data-dock-placed={prefs.position ? 'moved' : 'default'}
+      <div ref={dockRef} role="toolbar" aria-orientation="vertical" aria-keyshortcuts="Alt+M" aria-label={t('markupBarLabel')} data-reader-tool-dock data-dock-placed={beside ? 'page' : prefs.position ? 'moved' : 'default'}
         onClick={event => event.stopPropagation()}
         className={`absolute z-40 flex w-11 flex-col items-center gap-0.5 rounded-2xl border border-border bg-surface/95 p-1 shadow-lg backdrop-blur-sm ${prefs.fade && !dragging ? 'opacity-30 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-300 motion-reduce:transition-none' : ''} ${dragging ? 'cursor-grabbing' : ''}`}
         style={place}>

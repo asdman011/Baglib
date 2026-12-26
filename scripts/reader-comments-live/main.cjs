@@ -89,7 +89,7 @@ app.on('browser-window-created', (_, win) => {
       await click(mark.cx, mark.cy);
       check('pdf: a click opens the highlight', await evaluate("!!document.querySelector('[data-pdf-mark-popover=highlight]')"));
       await shot('pdf-highlight');
-      await press('[data-pdf-mark-popover] [data-mark-color="rose"]'); await pause(600);
+      await press('[data-mark-colors]'); await press('[data-mark-color="rose"]'); await pause(600);
       check('pdf: its colour changes', (await rows('book-pdf')).some(row => row.type === 'highlight' && row.color === 'rose'));
       await press('[data-mark-delete]'); await pause(900);
       check('pdf: one delete removes it', (await rows('book-pdf')).filter(row => row.type === 'highlight').length === 0 && await evaluate("!document.querySelector('.pdf-highlight-rect')"));

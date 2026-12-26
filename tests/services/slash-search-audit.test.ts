@@ -36,18 +36,18 @@ export interface SourceAuditSummary {
 
 describe('KEY-360 slash search accuracy and best-match ordering audit', () => {
   const sunnahPath = 'release/win-unpacked/resources/sunnah/sunnah_merged_quranlab_v1.sqlite';
-  const poetryPath = '.baglib-data/key297-profile/partitions/bayan_poetry.sqlite';
-  const packsDir = '.baglib-data/key297-profile/quran/packs';
+  const poetryPath = '.baglib-data/test-corpus/partitions/bayan_poetry.sqlite';
+  const packsDir = '.baglib-data/test-corpus/quran/packs';
 
   it('audits Quran slash search ranking across 15 representative queries', async () => {
-    assert.ok(fs.existsSync(packsDir), 'Quran packs directory must exist');
+    assert.ok(fs.existsSync(packsDir), 'Quran packs must exist: node scripts/test-corpus.mjs');
     const packs = fs.readdirSync(packsDir).map(dir => {
       const mf = path.join(packsDir, dir, 'manifest.json');
       return fs.existsSync(mf) ? (JSON.parse(fs.readFileSync(mf, 'utf8')).pack as QuranPack) : null;
     }).filter(Boolean) as QuranPack[];
     const scriptPack = packs.find(p => p.resource?.id === 'quran-script/312')!;
     const transPack = packs.find(p => p.resource?.id === 'translation/193')!;
-    const quranReader = new QuranReader('.baglib-data/key297-profile/quran', packs);
+    const quranReader = new QuranReader('.baglib-data/test-corpus/quran', packs);
 
     const quranQueries = [
       { q: '2:255', cat: 'verse reference', exp: '2:255', ref: true },
@@ -140,7 +140,7 @@ describe('KEY-360 slash search accuracy and best-match ordering audit', () => {
   });
 
   it('audits Al-Bayan poetry slash search ranking across 15 representative queries', () => {
-    assert.ok(fs.existsSync(poetryPath), 'Al-Bayan poetry database must exist');
+    assert.ok(fs.existsSync(poetryPath), 'The poems must exist: node scripts/test-corpus.mjs');
     const poetryDb = new Database(poetryPath);
 
     const poetryQueries = [

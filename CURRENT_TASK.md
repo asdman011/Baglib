@@ -1,3 +1,18 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-827 / KEY-828 / KEY-829: the small bar of a highlight, drawn highlights in the PDF; the toolbar at the edge; checks clean up
+
+- **Request:** the user, with a picture: highlights written into the PDF; three small buttons under a pressed highlight (comment, colour, delete) with thickness and opacity; only on a press on the highlight itself; every check cleans up after itself; the reader's toolbar at the far edge of the window, free to be left beside or over the page; touch and pen as a task for after version one.
+- **What it is:** `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md`, "The small bar of a highlight". The rule: `AGENTS.md`, "Clean up after every check".
+- **Files:** new `reader/HighlightBar.tsx`, `scripts/lib/live-cleanup.cjs`, `scripts/line-marker-live/render.py`; changed `pdf-markup.ts`, `line-marker.ts`, `material-save.ts`, `baglib_marks.py`, `PdfMarkPopover`, `PdfNativeViewer`, `PdfMarkupLayer`, `FullPageBookReader`, `FileSaveUi`, both locales, their tests, and the live scripts of the note box, first book, line marker, cards list, shell, library, dashboard and declutter; `scripts/samples/build.mjs` unpacks the poems from the pack.
+- **Toolbar (KEY-828):** `libs/reader/tool-dock.ts` (`dropDock`, `besidePage`), `ReaderToolDock.tsx`; described in the KEY-749 plan.
+- **Also mended:** saving the file after a drawn line made the page look like one with words for a moment, so the highlighter dropped from the hand.
+- **Clean-up (KEY-829):** the search audit test read a deleted test profile; its data is now `.baglib-data/test-corpus`, made again with `node scripts/test-corpus.mjs`.
+- **Data:** no database change, no new dependency.
+- **Deleted from `.baglib-data` (local):** 55 throwaway test profiles, the old build for pictures and the bulk import runs, about 45 GB. Each profile's records were read first: sample books and test notes only. Kept: copies of the user's library, `release/`, backups, models, engines.
+- **Correction:** the earlier note that the surah's name in the Arabic header looks doubled was wrong. Enlarged, it is written once, in bold Reem Kufi.
+- **Jira:** KEY-826 (touch and pen, after-v1) and KEY-827 to KEY-829 created.
+- **Checks:** full suite; both type checks, both builds; the search speed test (KEY-355) missed its limit inside the full suite and passed alone; live on a real Arabic scan and a book with text: English light, Arabic dark, English in a narrow window, with the saved PDF drawn by another program.
+- **Not checked:** the changed cards list, shell, library, dashboard, declutter and samples scripts were not run; touch and pen (KEY-826); the installed copy.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-824: the note box beside a course page
 
 - **Request:** the last part of the approved handover, a trial first. The trial worked, so it was built.

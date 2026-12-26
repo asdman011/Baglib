@@ -1,7 +1,7 @@
 import { STAMPS, type StampId, type Measurement } from './pdf-study-tools';
 /**
  * PDF study markup (Waves 8.3, 9.1 and 9.4). Every mark is a knowledge item of the book, so it lives in BagLib's
- * database and the PDF file is never touched; the page position goes in the item's `location` JSON, which already
+ * database (saving also writes it into the PDF, see material-save.ts); the page position goes in the item's `location` JSON, which already
  * held `{ page, rects, text, color }` for highlights. No schema change:
  * - text marks (`highlight` items): `style` is `highlight` (default), `underline` or `strike`;
  * - drawn highlights (`note` items, KEY-822): `shape` is `marker`, two points and a thickness (line-marker.ts);
@@ -17,11 +17,27 @@ export const MARKUP_TOOLS: readonly MarkupTool[] = ['select', ...TEXT_TOOLS, ...
 
 export interface Box { x: number; y: number; width: number; height: number }
 export interface Point { x: number; y: number }
-export interface ShapeMark { page: number; shape: ShapeKind; color: string; box: Box; from?: Point; to?: Point; stampId?: StampId; language?: 'ar' | 'en'; measurement?: Measurement; /** Of a drawn highlight: percent of the page's width, and the page's height for a width of one. */ thickness?: number; ratio?: number }
+export interface ShapeMark { page: number; shape: ShapeKind; color: string; box: Box; from?: Point; to?: Point; stampId?: StampId; language?: 'ar' | 'en'; measurement?: Measurement; /** Of a drawn highlight: percent of the page's width, and the page's height for a width of one. */ thickness?: number; ratio?: number; /** Of a drawn highlight: how strong its ink is, 0.1 to 1. */ opacity?: number }
 
 export const isTextTool = (tool: MarkupTool): tool is TextStyle => (TEXT_TOOLS as readonly string[]).includes(tool);
 export const isShapeTool = (tool: MarkupTool) => (SHAPE_TOOLS as readonly string[]).includes(tool);
 export const shapeForTool = (tool: MarkupTool): ShapeKind | null => (tool === 'comment' ? 'pin' : (['rect', 'oval', 'arrow', 'text', 'area', 'stamp', 'measure'] as const).find(kind => kind === tool) ?? null);
+
+/** The colours of marks on words as the page shows them. */
+export const MARK_HEX = { amber: '#FACC15', emerald: '#4ADE80', rose: '#F87171', sky: '#60A5FA', violet: '#C084FC' } as const;
+/** How strong a highlight on words is unless the reader chose otherwise. */
+export const WORD_OPACITY = .45;
+export const OPACITY_RANGE = { least: .1, most: 1, step: .05 };
+/** Height of a highlight on words, in percent of the words' own height. */
+export const WORD_THICKNESS = { least: 30, most: 160, step: 5 };
+const between = (value: unknown, least: number, most: number) => typeof value === 'number' && Number.isFinite(value) && value >= least && value <= most ? value : undefined;
+/** The strength and height the reader gave a highlight on words; each is undefined until it is changed. */
+export function wordInk(location: string): { opacity?: number; thickness?: number } {
+  if (!location.startsWith('{')) return {};
+  try { const value = JSON.parse(location) as Record<string, unknown>; return { opacity: between(value.opacity, OPACITY_RANGE.least, OPACITY_RANGE.most), thickness: between(value.thickness, WORD_THICKNESS.least, WORD_THICKNESS.most) }; } catch { return {}; }
+}
+/** The boxes of a highlight on words, made taller or thinner round the middle of each line. */
+export const thickRects = <T extends Box>(rects: T[], thickness?: number): T[] => !thickness || thickness === 100 ? rects : rects.map(rect => ({ ...rect, y: rect.y + rect.height * (1 - thickness / 100) / 2, height: rect.height * thickness / 100 }));
 
 const COLORS = new Set(['amber', 'emerald', 'rose', 'sky', 'violet']);
 const percent = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? Math.min(100, Math.max(0, Math.round(value * 100) / 100)) : null;
@@ -61,6 +77,8 @@ export function parseShapeMark(location: string): ShapeMark | null {
       const thickness = Number(value.thickness), ratio = Number(value.ratio);
       if (!(thickness > 0 && thickness <= 100) || !(ratio > .05 && ratio < 20)) return null;
       mark.thickness = thickness; mark.ratio = ratio;
+      const opacity = between(value.opacity, OPACITY_RANGE.least, OPACITY_RANGE.most);
+      if (opacity !== undefined) mark.opacity = opacity;
     }
     if (shape === 'arrow' || shape === 'measure' || shape === 'marker') {
       const from = readPoint(value.from), to = readPoint(value.to);

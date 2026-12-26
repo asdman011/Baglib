@@ -92,4 +92,4 @@ Builder: Antigravity, Neon medium. It starts after the reader fixes (KEY-684, KE
 ## 6. Decisions
 
 - No new dependency, and no database change.
-- KEY-651 is settled as section 3 (decided 14 Dec 2026, from the v1 plan the user approved): highlights stay quiet, and cards come from an explicit action.
+- KEY-651 is settled as section 3 (decided 14 Dec 2026, from the v1 plan the user approved): highlights stay quiet, and cards come from an explicit action. Since KEY-827 (2026-12-26, by the user) the small bar has only comment, colour and delete, and opens only when a highlight is pressed; "Make a card" is in the right-click menu of the highlight and in the menu of selected words.

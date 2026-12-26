@@ -58,7 +58,7 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 ### 2. The highlighter
 - One button. On a page with text it marks words; on a page without text it draws.
 - Straight and fitted to the print. Shift draws at any angle. A small drawer has colour and thickness together; the wheel changes the thickness while drawing.
-- A drawn line is a mark: it is in the marks list, takes a note, changes colour and can be removed. The PDF is not changed.
+- A drawn line is a mark: it is in the marks list, takes a note, changes colour and can be removed. It is also saved into the PDF (changed by the user, 2026-12-26, KEY-827).
 
 ### 3. The lecture
 - The video, the sentence being said in large letters, and one line to write in. Nothing else under the video.
@@ -114,12 +114,21 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 ### The drawn highlighter (KEY-822, 2026-12-25)
 - The highlighter in the dock draws on a page whose text was read and has fewer than 8 letters, and which has no OCR result. On any other page it marks words as before.
 - A drawn line is a `note` item whose location has `shape: "marker"`, two points, `thickness` (percent of the page's width) and `ratio` (page height for a width of one). No database change. It is in the marks list and the history as "Drawn highlight", and takes a note, comments, a colour and removal.
-- It is not written into the PDF or into exported copies (`collectAdditions` leaves it out), as the approved design says.
+- It is written into the PDF and into exported copies since KEY-827, see below.
 - Fitting (`shared/line-marker.ts`): the part of the page's picture round the stroke is read once in grey when the stroke begins. The tilt (up to about 1.4 degrees) with the sharpest rows is taken, then the row of print nearest to the hand, up to blank paper or the thin place between two close lines. Not sure (drawings, tables, dark scans): a level band of the chosen thickness.
 - The drawer (`MarkerDrawer.tsx`) opens beside the dock, away from the page where there is room. The colour button folds it. In a narrow window it lies on the page, so choosing a colour or drawing folds it.
 - The highlighter stays in the hand after a drawn line, also without the lock: a passage takes several lines.
 - Also mended: a pressed shape on a page got a thick stretched frame.
 - Live check: `node scripts/line-marker-live/run.mjs en|ar [dark] [narrow]`.
+
+### The small bar of a highlight, and drawn lines in the PDF (KEY-827, 2026-12-26)
+- Asked by the user with a picture: a dark bar right under the highlight with three buttons (comment, colour, delete), no blue outline, opacity, and drawn highlights saved in the PDF itself.
+- `HighlightBar.tsx`, opened by `PdfMarkPopover` for marks on words and for drawn lines. It opens **only** by pressing the highlight itself: no longer after a highlight is made (KEY-651 did that), nor when a selection ends on one. The mark's other actions (make a card, the details) are in its right-click menu.
+- The colour button opens the five colours, opacity and thickness. A change is drawn at once and kept 350 ms after the last move. The bar's place is measured once, so it does not move under the hand.
+- Opacity and thickness are in the mark's `location` (no database change): `opacity` 0.1 to 1; `thickness` is percent of the page's width for a drawn line, and percent of the words' height (30 to 160) for a highlight on words. In books that are not PDFs a highlight has only a colour. Underline and strike-out have no thickness.
+- The comment button on words begins a comment in the note box; on a drawn line, which has no words, it opens the line's comments.
+- In the PDF a drawn line is a `/Highlight` annotation with four corners (so a slant stays a slant), `/CA` and an appearance in the page's own ink. A highlight on words whose opacity was never changed is written exactly as before, so no file is rewritten because of this.
+- Live check: `scripts/line-marker-live`, which now also reads the saved file with another PDF program (`render.py`).
 
 ### The lectures (KEY-823, 2026-12-26)
 - **One lecture:** the video, the sentence being said, and one line to write in. Beside it one column: what is said, with your notes after their sentences, or your notes alone. Everything else is in the ⋯ menu. The two layouts (study and overlay) and the list beside the player are gone.

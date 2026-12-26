@@ -164,6 +164,16 @@ Live checks that open, import, read, save or OCR documents or media must use the
 - The scanned Arabic PDF (`pdf/ar/scanned-image-only/`) is image-only on purpose. OCR it only when the task is about OCR, and write the OCR output to a new file. Never OCR the files that already have a text layer.
 - Never commit these files, copies of them or outputs made from them. The BagLib profile used by a live run is still a throwaway one under `.baglib-data/`.
 
+## Clean up after every check (set by the user, 2026-12-26)
+
+Test runs once left about 45 GB behind and nearly filled the user's C: and D: drives. Every agent leaves the disk as it found it.
+
+- **Delete what the check made, as soon as it ends**, whether it passed or failed: its profile, copies of books and media, builds made for comparison, and its files in the temporary folder. A check script does this itself; one that is interrupted is cleaned up by the agent that ran it.
+- **Keep only small pictures and logs**, in a `*-evidence` folder, and only until the task is pushed and the user has seen them. The before and after sheets in `.baglib-data/before-after/` may stay.
+- **Never keep a big profile to save time.** A profile with the poems or the Quran data unpacked is 1 to 3 GB. Share one between runs of the same task if that is needed, and delete it with the task.
+- **Look at the free space first** (`df -h /c /d`). Under 15 GB on either drive, clean your own leftovers before starting, and tell the user.
+- **Delete only what checks made.** Never touch the user's real BagLib data in `AppData/Roaming/baglib`, nor `backups`, `models`, `pdf-engine`, `arabic-lexicons-*`, `poetry-pack`, `ayah-themes` or `test-corpus` (what the test suite reads; `node scripts/test-corpus.mjs` makes it again) in `.baglib-data`. Look inside a folder you did not make before deleting it, and ask the user if it holds anything of theirs.
+
 ---
 
 # 2. Git — commit and push on your own

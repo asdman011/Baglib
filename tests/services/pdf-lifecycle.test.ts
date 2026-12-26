@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { pdfThumbnail } from '../../src/renderer/libs/reader/pdf-thumbnails';
 import type { PdfViewDocument } from '../../src/renderer/libs/reader/pdf-view-document';
 import { waitForPdfPreview } from '../../src/renderer/libs/reader/pdf-preview-work';
+import * as pdfMarkup from '../../src/shared/pdf-markup';
 
 const tick = () => new Promise<void>(resolve => setImmediate(resolve));
 function bundled(entry: string, pdfjs: object, extra: Record<string, unknown> = {}) {
@@ -146,6 +147,7 @@ test('viewer effect cleanup cancels its actual scheduled preview on unmount or s
     module: testModule, exports: testModule.exports, AbortController, setTimeout, clearTimeout: globalThis.clearTimeout,
     require: (name: string) => {
       if (name === 'react') return react;
+      if (name.endsWith('shared/pdf-markup')) return pdfMarkup;
       if (name === 'react/jsx-runtime') return { jsx: () => null, jsxs: () => null };
       if (name.endsWith('WorkspaceContext')) return { useWorkspace: () => ({ t: (key: string) => key }), useThemeLanguage: () => ({ t: (key: string) => key }) };
       if (name.endsWith('usePdfViewSource')) return { usePdfViewSource: () => ({ url: 'fixture.pdf', savePreview: () => assert.fail('Stale preview saved') }) };

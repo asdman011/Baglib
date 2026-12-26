@@ -2,7 +2,8 @@
  * ADR-012: unified saving of BagLib additions into library files. Pure logic shared by the main process (saving,
  * export) and the renderer (settings, export dialog); the PDF writing itself is `assets/pdf-editor/baglib_marks.py`.
  */
-import { parseShapeMark, textStyleOf } from './pdf-markup';
+import { MARKER_INK, markerCorners } from './line-marker';
+import { MARK_HEX, parseShapeMark, textStyleOf, thickRects, wordInk } from './pdf-markup';
 import { commentPlace } from './reader-comments';
 
 export const SAVE_MODES = ['after-change', 'interval', 'manual'] as const;
@@ -36,7 +37,7 @@ export interface MaterialSaveStatus {
   backup: { path: string; expiresAt: string | null } | null;
 }
 
-export const ADDITION_KINDS = ['highlight', 'underline', 'strike', 'rect', 'oval', 'arrow', 'text', 'area', 'pin', 'note', 'question', 'stamp', 'measure'] as const;
+export const ADDITION_KINDS = ['highlight', 'underline', 'strike', 'rect', 'oval', 'arrow', 'text', 'area', 'pin', 'note', 'question', 'stamp', 'measure', 'marker'] as const;
 export type AdditionKind = typeof ADDITION_KINDS[number];
 interface Box { x: number; y: number; width: number; height: number }
 export interface Reply { text: string; created: string | null; modified: string | null }
@@ -46,6 +47,10 @@ export interface Addition {
   text?: string; quote?: string; rtl?: boolean; created: string | null; modified: string | null;
   stampId?: string; language?: 'ar' | 'en'; measurement?: import('./pdf-study-tools').Measurement;
   replacesPdfAnnotationId?: string;
+  /** How strong the ink is, 0.1 to 1; left out where the reader never chose (the writer's own strength). */
+  opacity?: number;
+  /** The four corners of a drawn highlight, which may lie at a slant. */
+  corners?: { x: number; y: number }[];
   replies: Reply[]; resolved: string | null;
 }
 export interface BookmarkAddition { id: string; page: number; title: string }
@@ -98,12 +103,17 @@ export function collectAdditions(rows: MarkRow[], comments: CommentRow[]): Addit
       const rects = rectsOf(row.location);
       if (!rects.length) continue;
       const colorId = row.color && COLOR_HEX[row.color] ? row.color : 'amber';
-      items.push({ ...common, kind: textStyleOf(row.location), rects, colorId, color: COLOR_HEX[colorId], ...(row.quote ? { quote: row.quote } : {}), ...(row.note ? { text: row.note } : {}) });
+      const kind = textStyleOf(row.location), { opacity, thickness } = kind === 'highlight' ? wordInk(row.location) : {};
+      // With a strength of its own the file gets the page's very colour, so both look alike. Others stay as they were written.
+      items.push({ ...common, kind, rects: thickRects(rects, thickness), colorId, color: opacity ? MARK_HEX[colorId as keyof typeof MARK_HEX] : COLOR_HEX[colorId], ...(opacity ? { opacity } : {}), ...(row.quote ? { quote: row.quote } : {}), ...(row.note ? { text: row.note } : {}) });
       continue;
     }
     const shape = parseShapeMark(row.location);
-    // A drawn highlight stays in BagLib; the PDF is not changed (KEY-822).
-    if (shape?.shape === 'marker') continue;
+    // A drawn highlight is a highlight of the PDF too, with the ink the page shows (KEY-827).
+    if (shape?.shape === 'marker') {
+      if (shape.from && shape.to && shape.thickness && shape.ratio) items.push({ ...common, kind: 'marker', box: shape.box, corners: markerCorners({ from: shape.from, to: shape.to, thickness: shape.thickness, ratio: shape.ratio }), colorId: shape.color, color: MARKER_INK[shape.color] ?? MARKER_INK.amber, opacity: shape.opacity ?? 1, ...(row.note ? { text: row.note, rtl: RTL.test(row.note) } : {}) });
+      continue;
+    }
     if (shape) {
       const text = row.note ?? '';
       let replacesPdfAnnotationId: string | undefined;
@@ -143,7 +153,7 @@ export const additionsKey = (payload: AdditionsPayload) => JSON.stringify(payloa
 export const EXPORT_CATEGORIES = ['textMarks', 'shapes', 'textBoxes', 'comments', 'replies', 'questions', 'bookmarks', 'pageNotes', 'stamps'] as const;
 export type ExportCategory = typeof EXPORT_CATEGORIES[number];
 const CATEGORY_OF: Record<AdditionKind, ExportCategory> = {
-  highlight: 'textMarks', underline: 'textMarks', strike: 'textMarks', rect: 'shapes', oval: 'shapes', arrow: 'shapes', area: 'shapes',
+  highlight: 'textMarks', underline: 'textMarks', strike: 'textMarks', marker: 'textMarks', rect: 'shapes', oval: 'shapes', arrow: 'shapes', area: 'shapes',
   stamp: 'stamps', measure: 'shapes', text: 'textBoxes', pin: 'comments', note: 'pageNotes', question: 'questions',
 };
 export const categoryOf = (kind: AdditionKind) => CATEGORY_OF[kind];

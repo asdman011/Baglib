@@ -48,6 +48,24 @@ app.on('browser-window-created', (_, win) => {
     await openBook('scan');
     win.webContents.send('study:navigate', 'book:book-scan#p=41'); await pause(2500);
     const number = 41; await until(`!!document.querySelector('.pdf-page-container[data-page-number="41"] .pdf-canvas[data-pdf-painted-at]')`, 'page 41'); await pause(900);
+    // KEY-828: the toolbar stands at the window's far edge; it can be left beside the page, which it then follows, or over it.
+    if (!before) {
+      const rtl = lang === 'ar';
+      const dock = () => js(`(() => { const e = document.querySelector('[data-reader-tool-dock]'), r = e.getBoundingClientRect(), a = e.offsetParent.getBoundingClientRect(), g = e.querySelector('[data-dock-grip]').getBoundingClientRect(), p = document.querySelector('.pdf-page-container[data-page-number="41"]').getBoundingClientRect(); return { placed: e.dataset.dockPlaced, edge: Math.round(${rtl} ? a.right - r.right : r.left - a.left), gap: Math.round(${rtl} ? r.left - p.right : p.left - r.right), x: g.x + g.width / 2, y: g.y + g.height / 2, l: r.left, t: r.top, page: [p.left, p.right] }; })()`);
+      const pull = async dx => { const at = await dock(); await drag({ x: at.x, y: at.y }, { x: at.x + dx, y: at.y }); await pause(1100); return dock(); };
+      const first = await dock(); check('the toolbar stands at the far edge', first.placed === 'default' && first.edge === 12, first); await shot('toolbar');
+      const way = rtl ? -1 : 1;
+      if (!narrow) {
+        const near = await pull(way * (first.gap - 24)); check('left beside the page, it sticks to it', near.placed === 'page' && Math.abs(near.gap - 16) <= 3, near); await shot('toolbar-page');
+        const middle = { x: (near.page[0] + near.page[1]) / 2, y: 400 };
+        const zoom = async deltaY => { win.webContents.sendInputEvent({ type: 'mouseWheel', ...middle, x: Math.round(middle.x), deltaX: 0, deltaY, modifiers: ['control'] }); await pause(1800); };
+        await zoom(-120); const out = await dock(); check('it follows the page when it is zoomed', out.placed === 'page' && Math.abs(out.page[0] - near.page[0]) > 5 && Math.abs(out.gap - 16) <= 4, out);
+        await zoom(120); const over = await pull(way * 300); check('it can stand over the page', over.placed === 'moved' && over.gap < -100, over); await shot('toolbar-over');
+      }
+      await press('[data-dock-options]'); await js("document.querySelector('[data-menu-action=dock-reset-position]')?.click()"); await pause(600);
+      const back = await dock(); check('Reset position puts it back at the edge', back.placed === 'default' && back.edge === 12 && Math.abs(back.t - first.t) < 2, back);
+      await press('[data-reader-tool-dock] [data-dock-tool=select]');
+    }
     await press('[data-dock-tool=highlight]'); await pause(500);
     if (before) { const box = await pageBox(number); await drag({ x: box.x + box.w * .8, y: 420 }, { x: box.x + box.w * .3, y: 424 }); await shot('scan'); return app.exit(0); }
     check('the drawer opens beside the highlighter', await until("!!document.querySelector('[data-marker-drawer]') && !!document.querySelector('[data-pdf-draw-surface=marker]')", 'the drawer', 40));
@@ -69,6 +87,10 @@ app.on('browser-window-created', (_, win) => {
     }
     check('the highlighter stays in the hand', await js("!!document.querySelector('[data-pdf-draw-surface=marker]')"));
     if (narrow) check('drawing folds the drawer in a narrow window', await js("!document.querySelector('[data-marker-drawer]')"));
+    // The file is saved a moment after a line, which refreshes the page: the highlighter must not drop from the hand.
+    await js("window.__gone = 0; window.__watch = setInterval(() => { if (!document.querySelector('.pdf-page-container[data-page-number=\"41\"] [data-pdf-draw-surface=marker]')) window.__gone++; }, 15); 0");
+    const holds = await until("window.electronAPI.materialSave.status('book-scan').then(s => s.ok && !s.data.pending && !!s.data.lastSavedAt)", 'the file is saved', 60); await pause(2500);
+    check('it stays there while the file is saved', holds && await js('clearInterval(window.__watch); window.__gone') === 0, await js('window.__gone'));
     const free = bands[4];
     await drag({ x: box.x + box.w * .3, y: free.y }, { x: box.x + box.w * .6, y: free.y + 60 }, { shift: true });
     const slanted = (await rows('book-scan')).find(row => Math.abs(row.at.to.y - row.at.from.y) > 3);
@@ -86,17 +108,36 @@ app.on('browser-window-created', (_, win) => {
     // A line is a mark like any other.
     await press('[data-dock-tool=select]'); check('the drawer goes with the tool', await js("!document.querySelector('[data-marker-drawer]') && !document.querySelector('[data-pdf-draw-surface]')"));
     const open = async () => { await click(box.x + box.w * .5, bands[1].y); return js("!!document.querySelector('[data-pdf-mark-popover=marker]')"); };
-    check('a press on a line opens it', await open()); await shot('mark');
+    const bar = "document.querySelector('[data-highlight-bar]')", closed = async why => { await pause(500); check(`the small bar stays away: ${why}`, await js(`!${bar} && !document.querySelector('[data-pdf-mark-popover]')`)); };
+    await closed('after drawing');
+    await send('mouseMove', box.x + box.w * .5, bands[1].y, { button: undefined }); await closed('the mouse over a line');
+    await click(box.x + box.w * .1, bands[1].y); await closed('a click beside it');
+    check('a press on a line opens the small bar', await open() && await js(`${bar}?.querySelectorAll('button').length === 3`)); await shot('mark');
+    const spot = await js(`(() => { const b = ${bar}.getBoundingClientRect(), m = document.querySelector('g[data-mark-id="' + ${JSON.stringify('ID')} + '"]')?.getBoundingClientRect(); return { b: b.top, m: m?.bottom, middle: b.x + b.width / 2 - (m ? m.x + m.width / 2 : 0), inside: b.left >= 0 && b.right <= innerWidth }; })()`.replace('ID', kept.find(row => row.at.color === 'amber').id));
+    check('right under the line, in its middle', spot.b >= spot.m && spot.b - spot.m < 14 && Math.abs(spot.middle) < 3 && spot.inside, spot);
     const first = kept.find(row => row.at.color === 'amber').id;
-    check('no thick frame round it', await js("getComputedStyle(document.activeElement.closest('[data-pdf-mark]') ?? document.querySelector('g[data-pdf-mark]')).outlineStyle") === 'none');
+    check('no blue frame round it', await js(`getComputedStyle(document.querySelector('g[data-mark-id="${first}"]')).outlineStyle`) === 'none');
+    const row = async id => (await rows('book-scan')).find(entry => entry.id === id)?.at;
+    const slide = (name, value) => js(`(() => { const e = document.querySelector('[data-mark-${name}]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '${value}'); e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await press('[data-mark-colors]'); await shot('mark-colours');
+    check('the colours fit in the window', await js("(() => { const r = document.querySelector('[data-mark-ink]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()"));
+    const was = await row(first), barTop = await js(`${bar}.getBoundingClientRect().top`); await slide('opacity', .4); await slide('thickness', 6); await pause(150);
+    check('strength and thickness are seen at once, and the bar stays still', await js(`document.querySelector('[data-pdf-ink="${first}"] polygon').getAttribute('opacity')`) === '0.4' && await js(`${bar}.getBoundingClientRect().top`) === barTop);
+    await pause(800); const now = await row(first); check('and kept', now.opacity === .4 && now.thickness === 6 && now.box.height > was.box.height, { opacity: now.opacity, thickness: now.thickness });
+    await shot('mark-changed');
+    await press('[data-mark-ink] [data-mark-color=violet]'); await pause(500); check('its colour changes, the rest stays', await row(first).then(at => at.color === 'violet' && at.opacity === .4 && at.thickness === 6));
+    await press('[data-pdf-mark-popover] [data-mark-comment]'); check('the first button takes a comment', await until("!!document.querySelector('[data-pdf-mark-popover=marker] [data-mark-tab=comments]')", 'the comments', 20)); await press('[data-mark-tab=content]');
     await js("document.querySelector('[data-pdf-mark-popover] textarea').focus()"); await win.webContents.insertText(lang === 'ar' ? 'ملاحظة على السطر' : 'A note on the line');
     await js("[...document.querySelectorAll('[data-pdf-mark-popover] button')].find(b => b.dataset.markSave !== undefined || /^(Save|حفظ)/.test(b.textContent.trim()))?.click()"); await pause(700);
     check('it takes a note', !!(await rows('book-scan')).find(row => row.id === first)?.note);
     if (await js("!document.querySelector('[data-pdf-mark-popover]')")) await open();
-    await js("document.querySelector('[data-pdf-mark-popover] [data-mark-color=violet]').click()"); await pause(600);
-    check('its colour changes', (await rows('book-scan')).find(row => row.id === first)?.at.color === 'violet');
-    if (await js("!document.querySelector('[data-pdf-mark-popover]')")) await open();
-    await js("document.querySelector('[data-pdf-mark-popover] [data-mark-delete]').click()"); await pause(800);
+    // The lines are in the file, as another PDF program sees it.
+    await escape(); const wrote = await js("window.electronAPI.materialSave.save('book-scan').catch(error => String(error))"); await pause(500);
+    const seen = JSON.parse(require('node:child_process').execFileSync(path.resolve('.baglib-data/pdf-engine/venv/Scripts/python.exe'), ['-I', path.join(__dirname, 'render.py'), files.scan, '41', path.join(evidence, `in-the-pdf-${name}.png`)], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }));
+    check('the PDF itself holds the five lines', seen.filter(mark => mark.type === 'Highlight' && mark.by === 'BagLib' && mark.corners === 4).length === 5 && seen.some(mark => mark.opacity === .4), { wrote, seen });
+    await pause(1500); check('and the page still shows each once', await js("document.querySelectorAll('[data-pdf-ink]').length === 5 && !document.querySelector('[data-pdf-embedded-mark]')"));
+    await escape(); if (await js(`!${bar}`)) await open();
+    await press('[data-highlight-bar] [data-mark-delete]'); await pause(800);
     check('it can be removed', !(await rows('book-scan')).some(row => row.id === first) && await js(`!document.querySelector('[data-pdf-ink="${first}"]')`));
     await escape();
     // On a page with words the same button marks words.
@@ -106,6 +147,15 @@ app.on('browser-window-created', (_, win) => {
     const line = await until("(() => { const s = [...document.querySelectorAll('.textLayer span:not(.markedContent)')].map(e => e.getBoundingClientRect()).find(r => r.width > 90 && r.height > 5 && r.top > 160 && r.bottom < innerHeight - 160 && r.left > 0 && r.right < innerWidth); return s && { x: s.x, y: s.y, w: s.width, h: s.height }; })()", 'words', 40);
     await drag({ x: line.x + 3, y: line.y + line.h / 2 }, { x: line.x + line.w - 3, y: line.y + line.h / 2 }); await pause(900);
     check('a page with words: the words are marked', (await rows('book-text')).some(row => row.type === 'highlight' && row.at.rects?.length), (await rows('book-text')).length);
+    await closed('after highlighting words');
+    await press('[data-dock-tool=select]');
+    const words = (await rows('book-text')).find(row => row.type === 'highlight'), at = await js(`(() => { const r = document.querySelector('.pdf-highlight-rect[data-mark-id="${words.id}"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+    await click(line.x + line.w / 2, line.y + line.h * 3.2); await closed('a click elsewhere on the page');
+    await click(at.x, at.y); check('a press on marked words opens the small bar', await js(`${bar}?.querySelectorAll('button').length === 3`));
+    check('no blue frame round the words', await js(`getComputedStyle(document.querySelector('.pdf-highlight-rect[data-mark-id="${words.id}"]')).outlineStyle`) === 'none'); await shot('words');
+    await press('[data-mark-colors]'); await slide('opacity', .8); await slide('thickness', 60); await pause(900); await shot('words-colours');
+    const changed = (await rows('book-text')).find(row => row.id === words.id).at; check('words: strength and thickness are kept', changed.opacity === .8 && changed.thickness === 60, { opacity: changed.opacity, thickness: changed.thickness });
+    await press('[data-highlight-bar] [data-mark-comment]'); await pause(700); check('words: the first button begins a comment', await js(`!${bar} && !!document.activeElement?.matches('textarea, [contenteditable=true]')`)); await shot('words-comment');
     console.log(failures ? `FAIL ${failures} faults` : 'PASS all'); app.exit(failures ? 1 : 0);
   })().catch(async error => { console.log('FAIL', error.message); await shot('fault').catch(() => {}); app.exit(1); });
 });

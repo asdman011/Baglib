@@ -160,15 +160,16 @@ app.on('browser-window-created', (_event, win) => {
       })()`);
     };
 
-    // 1. Tapping a highlight shows the small bar: colours, Make a card, Comment, more.
+    // 1. Pressing a highlight shows the small bar (KEY-827): comment, colour, delete. The rest is in its right-click menu.
     await clickHighlight(h1.id);
     await until("!!document.querySelector('[data-highlight-bar]')", 'small-bar');
     checks.smallBar = await evaluate(`(() => { const bar = document.querySelector('[data-highlight-bar]');
-      return bar.querySelectorAll('[data-mark-color]').length >= 4 && !!bar.querySelector('[data-mark-make-card]') && !!bar.querySelector('[data-mark-comment]') && !!bar.querySelector('[data-highlight-bar-more]')
+      return bar.querySelectorAll('button').length === 3 && !!bar.querySelector('[data-mark-colors]') && !!bar.querySelector('[data-mark-comment]') && !!bar.querySelector('[data-mark-delete]')
         && !bar.querySelector('[data-mark-tab]'); })()`);
     await shot('01-small-bar');
-    // "more" opens the full toolbar.
-    await evaluate("document.querySelector('[data-highlight-bar-more]').click()");
+    // Its right-click menu has the details.
+    const menuOf = async (id, action) => { await evaluate(`(() => { const el = document.querySelector('[data-mark-id="${id}"]'), r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: Math.round(r.left + r.width / 2), clientY: Math.round(r.top + r.height / 2) })); })()`); await until(`!!document.querySelector('[data-menu-action="${action}"]')`, action); await evaluate(`document.querySelector('[data-menu-action="${action}"]').click()`); };
+    await menuOf(h1.id, 'edit');
     await until("!!document.querySelector('[data-mark-tab=\"comments\"]')", 'full-popover');
     checks.moreOpensFull = await evaluate("!document.querySelector('[data-highlight-bar]') && !!document.querySelector('[data-mark-delete]')");
     await shot('02-more-full');
@@ -176,9 +177,7 @@ app.on('browser-window-created', (_event, win) => {
     await pause(300);
 
     // 2. Make a card: the front starts empty with a grey hint, and a warning shows while it is empty.
-    await clickHighlight(h1.id);
-    await until("!!document.querySelector('[data-highlight-bar] [data-mark-make-card]')", 'bar-make-card');
-    await evaluate("document.querySelector('[data-highlight-bar] [data-mark-make-card]').click()");
+    await menuOf(h1.id, 'makeCard');
     await until("!!document.querySelector('[data-highlight-to-card-popover]')", 'card-popover');
     checks.frontEmptyWithHint = await evaluate(`(() => { const el = document.querySelector('[data-htc-front]'); return el.value === '' && el.placeholder === ${JSON.stringify(placeholder)}; })()`);
     checks.noFrontWarning = await evaluate("!!document.querySelector('[data-htc-no-front-warning]')");

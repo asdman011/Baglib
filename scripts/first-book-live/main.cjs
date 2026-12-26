@@ -1,5 +1,5 @@
 // KEY-794 / KEY-798 live check: a new user reads "Your first book" from the welcome to the last page, with a real mouse and
-// a real keyboard. Runs the built app off-screen on a throwaway profile. Exit code 0 = passed; pictures are in the profile.
+// a real keyboard. Runs the built app off-screen on a throwaway profile. Exit code 0 = passed; pictures are in .baglib-data/first-book-evidence; the profile is deleted at the end (unless it is the demo).
 // Run: npx electron scripts/first-book-live/main.cjs en   (and ar; after npm run build). Add "dark" for the dark theme,
 // "small" for a small window. "rest" checks everything around the book instead: skipping the welcome, the offers, the short
 // tours, leaving and going on, and a book without a file.
@@ -10,7 +10,9 @@ const root = path.resolve(__dirname, '../..');
 const has = word => process.argv.includes(word);
 const lang = has('ar') ? 'ar' : 'en', dark = has('dark');
 const profile = path.join(root, '.baglib-data', `first-book-live-${lang}${dark ? '-dark' : ''}${has('small') ? '-small' : ''}-${process.pid}`);
-fs.mkdirSync(profile, { recursive: true });
+const evidence = has('demo') ? profile : path.join(root, '.baglib-data', 'first-book-evidence', path.basename(profile).replace(/-\d+$/u, ''));
+for (const folder of [profile, evidence]) fs.mkdirSync(folder, { recursive: true });
+if (!has('demo')) require('../lib/live-cleanup.cjs')(profile);
 app.setPath('userData', profile);
 app.setAppPath(root);
 process.env.BAGLIB_RENDERER = 'export';
@@ -27,15 +29,15 @@ app.on('browser-window-created', (_event, win) => {
   win.webContents.on('console-message', event => { if (event.level === 'error') console.log('PAGE ERROR', String(event.message).slice(0, 300)); });
   win.webContents.once('did-finish-load', () => run(win).catch(async error => {
     console.log('FAIL', error.message); failures.push('error');
-    fs.writeFileSync(path.join(profile, 'zz-error.png'), (await win.webContents.capturePage()).toPNG());
-  }).finally(() => { console.log(failures.length ? `FAILED ${failures.length}` : 'ALL PASSED', profile); app.exit(failures.length ? 1 : 0); }));
+    fs.writeFileSync(path.join(evidence, 'zz-error.png'), (await win.webContents.capturePage()).toPNG());
+  }).finally(() => { console.log(failures.length ? `FAILED ${failures.length}` : 'ALL PASSED', evidence); app.exit(failures.length ? 1 : 0); }));
 });
 
 async function run(win) {
   const js = code => win.webContents.executeJavaScript(code, true).catch(error => { throw new Error(`${error.message}: ${code.slice(0, 160)}`); });
   const until = async (code, label, ms = 15_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await js(code).catch(() => false)) return; await pause(120); } throw new Error(`timed out: ${label}`); };
   let shots = 0;
-  const shot = async name => { await pause(350); fs.writeFileSync(path.join(profile, `${String(++shots).padStart(2, '0')}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
+  const shot = async name => { await pause(350); fs.writeFileSync(path.join(evidence, `${String(++shots).padStart(2, '0')}-${name}.png`), (await win.webContents.capturePage()).toPNG()); };
   const input = (type, x, y, more = {}) => win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, ...more });
   const seen = `(selector => [...document.querySelectorAll(selector)].map(e => ({ e, r: e.getBoundingClientRect() })).find(({ e, r }) => r.width > 1 && r.height > 1 && !e.closest('[hidden],[inert]') && e.checkVisibility({ visibilityProperty: true })))`;
   const box = selector => js(`(() => { const f = ${seen}(${JSON.stringify(selector)}); return f ? { x: f.r.x, y: f.r.y, w: f.r.width, h: f.r.height } : null; })()`);

@@ -80,7 +80,7 @@ test('the reader has a Cards panel, and selected text can be made into a card', 
 });
 
 test('Arabic and English text for front-less cards and the small highlight bar', () => {
-  const keys = ['highlightCardNoFrontWarning', 'highlightCardSavedNoFrontToast', 'highlightBarLabel', 'highlightBarMore', 'readerPanelCards', 'readerCardsHint', 'readerCardsEmpty',
+  const keys = ['highlightCardNoFrontWarning', 'highlightCardSavedNoFrontToast', 'highlightBarLabel', 'markOpacity', 'readerPanelCards', 'readerCardsHint', 'readerCardsEmpty',
     'readerCardsNeedFrontZero', 'readerCardsNeedFrontOne', 'readerCardsNeedFrontTwo', 'readerCardsNeedFrontFew', 'readerCardsNeedFrontMany', 'readerCardsNeedFrontOther', 'readerCardsAddHighlights', 'readerCardsAddedHighlights', 'readerCardsNoNewHighlights', 'readerCardsNoFront', 'readerCardsInReview',
     'readerCardsNotInReview', 'readerCardsSaveFront', 'readerCardsFrontSaved', 'readerCardsShowAll', 'readerCardsShowNeedFront', 'readerCardsGoTo'] as const;
   for (const lang of ['ar', 'en'] as const) for (const key of keys) assert.ok(translations[lang][key], `${lang}.${key}`);

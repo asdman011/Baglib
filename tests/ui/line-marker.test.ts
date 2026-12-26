@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findPrintLine, markerCorners, markerFromStroke, parseMarkerPrefs, type GreyStrip } from '../../src/shared/line-marker';
-import { markKind, parseShapeMark, shapeLocation } from '../../src/shared/pdf-markup';
+import { findPrintLine, markerCorners, markerFromStroke, parseMarkerPrefs, rethick, type GreyStrip } from '../../src/shared/line-marker';
+import { thickRects, wordInk, markKind, parseShapeMark, shapeLocation } from '../../src/shared/pdf-markup';
 import { collectAdditions, type MarkRow } from '../../src/shared/material-save';
 
 /** A made page, 1000 × 1500: lines of "print" 24 high every 40 rows, falling by `tilt` per pixel. */
@@ -45,7 +45,7 @@ test('KEY-822: where no line of print is found the stroke is a level band of the
   assert.equal(findPrintLine(page(0), 5, 5, 5000), null);
 });
 
-test('KEY-822: a drawn line is kept, listed as its own kind, and not written into the PDF', () => {
+test('KEY-822: a drawn line is kept, listed as its own kind, and (KEY-827) goes into the PDF with its corners', () => {
   const mark = markerFromStroke(screen, { x: 20, y: 30 }, { x: 60, y: 45 }, 'sky', { size: 20, fit: false }, true, null)!;
   const location = shapeLocation(mark);
   assert.deepEqual(parseShapeMark(location), mark);
@@ -55,7 +55,20 @@ test('KEY-822: a drawn line is kept, listed as its own kind, and not written int
   const side = Math.hypot(corners[0].x - corners[3].x, (corners[0].y - corners[3].y) * 1.5);
   assert.ok(Math.abs(side - mark.thickness!) < .01, 'as thick at an angle as when level');
   const row: MarkRow = { id: 'a', type: 'note', location, createdAt: null, updatedAt: null, color: null, quote: null, note: 'words', question: null, label: null };
-  assert.deepEqual(collectAdditions([row], []).items, []);
+  const [item] = collectAdditions([row], []).items;
+  assert.deepEqual([item.kind, item.text, item.opacity, item.corners], ['marker', 'words', 1, corners]);
+  assert.equal(collectAdditions([{ ...row, location: shapeLocation({ ...mark, opacity: .3 }) }], []).items[0].opacity, .3);
+  const thicker = rethick(mark, 6)!;
+  assert.ok(thicker.thickness === 6 && thicker.box.height > mark.box.height && thicker.box.y < mark.box.y);
+});
+
+test('KEY-827: strength and thickness of a highlight on words', () => {
+  assert.deepEqual(wordInk('12'), {});
+  assert.deepEqual(wordInk('{"page":1,"rects":[],"opacity":0.7,"thickness":60}'), { opacity: .7, thickness: 60 });
+  assert.deepEqual(wordInk('{"opacity":7,"thickness":"60"}'), { opacity: undefined, thickness: undefined });
+  const rects = [{ x: 1, y: 10, width: 5, height: 2 }];
+  assert.equal(thickRects(rects), rects);
+  assert.deepEqual(thickRects(rects, 50), [{ x: 1, y: 10.5, width: 5, height: 1 }]);
 });
 
 test('KEY-822: the thickness is read back within its limits', () => {

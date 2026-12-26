@@ -3,7 +3,7 @@ import { errorMessage } from '../../../shared/errors';
 import { PdfMarkupLayer, usePdfMarkupContext } from './PdfMarkupLayer';
 import { OcrTextOverlay } from './OcrTextOverlay';
 import type { OcrPageResult, OcrWord } from '../../../shared/types/ocr';
-import { textStyleOf } from '../../../shared/pdf-markup';
+import { MARK_HEX, WORD_OPACITY, textStyleOf, thickRects, wordInk } from '../../../shared/pdf-markup';
 import { embeddedIdOfLocation, type PdfEmbeddedMark } from '../../../shared/pdf-owned-annotations';
 import { locationColor } from '../../../shared/reader-comments';
 import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
@@ -148,16 +148,12 @@ interface PdfNativeViewerProps {
 
 // Semantic colors mapping
 export const HIGHLIGHT_COLOR_HEX: Record<string, string> = {
-  amber: '#FACC15',
-  yellow: '#FACC15',
-  emerald: '#4ADE80',
-  green: '#4ADE80',
-  rose: '#F87171',
-  red: '#F87171',
-  sky: '#60A5FA',
-  blue: '#60A5FA',
-  violet: '#C084FC',
-  purple: '#C084FC',
+  ...MARK_HEX,
+  yellow: MARK_HEX.amber,
+  green: MARK_HEX.emerald,
+  red: MARK_HEX.rose,
+  blue: MARK_HEX.sky,
+  purple: MARK_HEX.violet,
 };
 
 // KEY-335: line merging and the endOfContent cover live in libs/reader/pdf-text-selection.
@@ -449,9 +445,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
   // KEY-786: words laid from the same file before it was refreshed stay, and with them what is being selected.
   const laidWords = useRef<{ words: string; detach: () => void } | null>(null);
   useEffect(() => () => { laidWords.current?.detach(); laidWords.current = null; }, [pageNumber]);
-  // KEY-822: a page is without words only once its text was read and none was found.
-  const [wordlessPage, setWordlessPage] = useState<{ doc: PdfViewDocument; page: number } | null>(null);
-  const wordless = wordlessPage?.doc === pdfDoc && wordlessPage.page === pageNumber && !ocrPageResult;
+  // KEY-822: a page is without words only once its text was read and none was found. KEY-827: it stays so while the file
+  // is refreshed (a drawn line is saved into it), else the highlighter would drop from the hand and a press turn the page.
+  const [wordlessPage, setWordlessPage] = useState<number | null>(null);
+  const wordless = wordlessPage === pageNumber && !ocrPageResult;
   const tellWords = useRef(markupContext?.onPageWords); tellWords.current = markupContext?.onPageWords;
   useEffect(() => { tellWords.current?.(pageNumber, !wordless); }, [pageNumber, wordless]);
   const hasPaint = painted?.doc === pdfDoc && painted.page === pageNumber;
@@ -501,7 +498,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
         const textContent = await pdfDoc.textContent(pageNumber);
         if (isCancelled || generation !== textGeneration || textReady) return;
         const letters = textContent.items.reduce((sum, item) => sum + ('str' in item ? item.str.replace(/\s+/gu, '').length : 0), 0);
-        setWordlessPage(letters < 8 ? { doc: pdfDoc, page: pageNumber } : null);
+        setWordlessPage(letters < 8 ? pageNumber : null);
         const words = JSON.stringify(textContent.items.map(item => 'str' in item ? [item.str, item.transform, item.width] : null));
         if (laidWords.current?.words === words) { textReady = true; return; }
         laidWords.current?.detach();
@@ -730,10 +727,10 @@ const PdfPageItem = React.memo(function PdfPageItem({
         ))}
 
         {pageHighlights.map((highlight) => {
-          const { rects } = parseHighlightLocation(highlight.location);
+          const style = textStyleOf(highlight.location), ink = style === 'highlight' ? wordInk(highlight.location) : {};
+          const rects = thickRects(parseHighlightLocation(highlight.location).rects, ink.thickness);
           const colorHex = HIGHLIGHT_COLOR_HEX[locationColor(highlight.location) || highlight.color || 'amber'] || '#FACC15';
           // Underline and strike-out (Wave 9.1) draw a line under or through the words instead of a fill.
-          const style = textStyleOf(highlight.location);
 
           return (
             <React.Fragment key={highlight.id}>
@@ -754,7 +751,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
                     width: `${r.width}%`,
                     height: `${r.height}%`,
                     backgroundColor: colorHex,
-                    opacity: isDarkTheme ? 0.6 : 0.45,
+                    opacity: isDarkTheme ? Math.min(1, (ink.opacity ?? WORD_OPACITY) / WORD_OPACITY * 0.6) : ink.opacity ?? WORD_OPACITY,
                     outline: 'none',
                     border: 'none',
                   } : {

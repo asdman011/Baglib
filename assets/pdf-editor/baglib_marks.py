@@ -97,14 +97,14 @@ def base(document, subtype, rect, item, part=""):
     return document.make_indirect(annotation)
 
 
-def appearance(document, rect, content):
+def appearance(document, rect, content, strength=0.35):
     """A minimal appearance stream so every viewer shows the shape the same way."""
     # The drawing uses page coordinates, so the form's box is the annotation rectangle itself (identity matrix).
     stream = pikepdf.Stream(document, content.encode("latin-1"))
     stream.Type = Name.XObject
     stream.Subtype = Name.Form
     stream.BBox = Array(rect)
-    stream.Resources = Dictionary(ExtGState=Dictionary(GS0=Dictionary(Type=Name.ExtGState, CA=0.35, ca=0.35, BM=Name.Multiply)))
+    stream.Resources = Dictionary(ExtGState=Dictionary(GS0=Dictionary(Type=Name.ExtGState, CA=strength, ca=strength, BM=Name.Multiply)))
     return Dictionary(N=stream)
 
 
@@ -134,7 +134,26 @@ def text_mark(document, frame, item):
         else:
             y = r[1] + (r[3] - r[1]) * (0.08 if subtype == "Underline" else 0.5)
             ops.append(f"{color_ops(item.get('color'))} 1 w {r[0]:.3f} {y:.3f} m {r[2]:.3f} {y:.3f} l S")
-    annotation.AP = appearance(document, outer, "\n".join(ops))
+    strength = item.get("opacity")
+    if strength:
+        annotation.CA = strength
+    annotation.AP = appearance(document, outer, "\n".join(ops), strength or 0.35)
+    return annotation
+
+
+def line_mark(document, frame, item):
+    """A drawn highlight: one band, at any slant, as a highlight every PDF program knows."""
+    points = [frame.point(corner["x"], corner["y"]) for corner in item.get("corners", [])]
+    if len(points) != 4:
+        return None
+    xs, ys = [point[0] for point in points], [point[1] for point in points]
+    outer, strength = [min(xs), min(ys), max(xs), max(ys)], item.get("opacity") or 1
+    annotation = base(document, "Highlight", outer, item)
+    # The corners go round the band from its lower edge; QuadPoints want upper pair, then lower pair.
+    annotation.QuadPoints = Array([value for index in (3, 2, 0, 1) for value in points[index]])
+    annotation.CA = strength
+    path = " ".join(f"{x:.3f} {y:.3f} {'l' if index else 'm'}" for index, (x, y) in enumerate(points))
+    annotation.AP = appearance(document, outer, f"/GS0 gs {color_ops(item.get('color'), False)} {path} h f", strength)
     return annotation
 
 
@@ -977,6 +996,8 @@ def write(source, output, payload_path):
             kind = item["kind"]
             if kind in ("highlight", "underline", "strike"):
                 annotation = text_mark(document, frame, item)
+            elif kind == "marker":
+                annotation = line_mark(document, frame, item)
             elif kind in ("stamp", "measure"):
                 annotation = study_mark(document, frame, item, text_appearances)
             elif kind in ("rect", "oval", "arrow", "text", "area"):

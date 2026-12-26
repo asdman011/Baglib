@@ -1,5 +1,5 @@
 // KEY-821 live check: the one note box on the Quran, a hadith, a poem and in a book: a word, its help line, colours, keeping, "/", Notes.
-// Runs the built app off-screen on a profile of its own under .baglib-data (kept, so the poems are only unpacked once). Exit code 0 = passed.
+// Runs the built app off-screen on a profile of its own under .baglib-data (about 3 GB, deleted when the check ends). Exit code 0 = passed.
 // Run: npx electron scripts/note-box-live/main.cjs en   (and ar; add "dark", "narrow"; after npm run build:renderer and build:main)
 const { app } = require('electron');
 const path = require('node:path'), fs = require('node:fs');
@@ -7,6 +7,7 @@ const root = path.resolve(__dirname, '../..'), args = process.argv;
 const lang = args.includes('ar') ? 'ar' : 'en', theme = args.includes('dark') ? 'dark' : 'light', narrow = args.includes('narrow');
 const profile = path.join(root, '.baglib-data', `note-box-live-${lang}`), evidence = path.join(root, '.baglib-data', 'note-box-evidence');
 for (const folder of [profile, evidence]) fs.mkdirSync(folder, { recursive: true });
+require('../lib/live-cleanup.cjs')(profile);
 app.setPath('userData', profile); app.setAppPath(root);
 for (const name of ['use-fake-device-for-media-stream', 'use-fake-ui-for-media-stream']) app.commandLine.appendSwitch(name);
 Object.assign(process.env, { BAGLIB_RENDERER: 'export', BAGLIB_REGISTER_PROTOCOL: '0' });

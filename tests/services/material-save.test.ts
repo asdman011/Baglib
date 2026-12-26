@@ -82,6 +82,40 @@ test('additions come from BagLib records; export keeps only what is chosen, repl
   assert.deepEqual(filterForExport(payload, { categories: ['textMarks', 'bookmarks'], pages: { from: 2, to: 2 } }), { items: [], bookmarks: payload.bookmarks });
 });
 
+/** The highlights BagLib wrote: their corners in points, strength and colour. */
+const HIGHLIGHTS = `import pikepdf,sys,json
+with pikepdf.open(sys.argv[1]) as d:
+    print(json.dumps([dict(page=i, kind=str(a.BagLibKind), rect=[float(v) for v in a.Rect], quad=[float(v) for v in a.QuadPoints], ca=float(a.CA) if '/CA' in a else None, gs=float(a.AP.N.Resources.ExtGState.GS0.ca), color=[float(v) for v in a.C], note=str(a.get('/Contents',''))) for i,p in enumerate(d.pages,1) for a in p.obj.get('/Annots',[]) if a.Subtype=='/Highlight' and '/BagLibOwned' in a]))`;
+
+test('KEY-827: a drawn highlight is written into the PDF with its slant, thickness, strength and note, once', { skip: !engine && 'PDF engine not installed' }, async () => {
+  const { dir, file, db, service, mark } = setup();
+  try {
+    const line = { page: 2, shape: 'marker', color: 'rose', from: { x: 20, y: 50 }, to: { x: 80, y: 52 }, thickness: 4, ratio: 595 / 420, box: { x: 20, y: 48, width: 60, height: 6 }, opacity: .6 };
+    db.prepare("INSERT INTO knowledge(id,work_id,knowledge_type,location,created_at,updated_at) VALUES('d1','w1','note',?,'2026-11-05T09:00:00Z','2026-11-05T09:00:00Z')").run(JSON.stringify(line));
+    db.prepare("INSERT INTO note_detail(knowledge_id,content) VALUES('d1','على السطر')").run();
+    mark('plain', highlight(1));
+    mark('strong', JSON.stringify({ page: 1, rects: [{ x: 10, y: 20, width: 40, height: 4 }], opacity: .8, thickness: 50 }), 'sky');
+    const read = () => (JSON.parse(execFileSync(python, ['-I', '-c', HIGHLIGHTS, file], { encoding: 'utf8' })) as { kind: string; page: number; rect: number[]; quad: number[]; ca: number | null; gs: number; color: number[]; note: string }[]);
+    await service.save('w1'); await service.save('w1', { force: true });
+    const marks = read(), drawn = marks.filter(entry => entry.kind === '/marker');
+    assert.equal(marks.length, 3); assert.equal(drawn.length, 1, 'written once');
+    const [{ quad, ca, gs, color, note, page, rect }] = drawn;
+    assert.deepEqual([page, ca, gs, note], [2, .6, .6, 'على السطر']);
+    assert.ok(Math.abs(color[0] - 0xf3 / 255) < .001, 'the ink of the page');
+    // Upper left, upper right, lower left, lower right; 4 percent of 420 points thick, falling to the right.
+    assert.ok(quad[1] > quad[5] && quad[3] > quad[7] && quad[0] < quad[2] && quad[1] > quad[3], JSON.stringify(quad));
+    assert.ok(Math.abs(Math.hypot(quad[0] - quad[4], quad[1] - quad[5]) - 16.8) < .1);
+    assert.ok(rect[0] <= Math.min(quad[0], quad[4]) + .01 && rect[3] >= quad[1] - .01);
+    const plain = marks.find(entry => entry.ca === null)!, strong = marks.find(entry => entry.ca === .8)!;
+    assert.equal(plain.gs, .35, 'a highlight nobody changed is written as before');
+    assert.ok(Math.abs(strong.rect[3] - strong.rect[1] - 595 * .02) < .1, 'half as thick');
+    db.prepare("UPDATE knowledge SET deleted_at='2026-11-05T11:00:00Z' WHERE id='d1'").run();
+    await service.save('w1');
+    assert.deepEqual(read().map(entry => entry.kind), ['/highlight', '/highlight'], 'gone from the file when it is deleted');
+    assert.equal(inspect(file).outside, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('one emergency copy holding the file before the latest save (A → B → C), no duplicates, outside annotations kept', { skip: !engine && 'PDF engine not installed' }, async () => {
   const { dir, file, service, backups, mark } = setup();
   try {

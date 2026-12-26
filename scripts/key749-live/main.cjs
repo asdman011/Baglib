@@ -136,7 +136,7 @@ app.on('browser-window-created', (_event, win) => {
     await until("!document.querySelector('[data-pdf-tool-directory]')", 'edit-panel-closed');
     await pause(300);
 
-    // The dock: beside the page on the start side; it moves, is saved, resets, hides and comes back.
+    // The dock: at the window's edge on the start side (KEY-828); it moves, is saved, resets, hides and comes back.
     const dockBox = () => evaluate("(() => { const d = document.querySelector('[data-reader-tool-dock]'); if (!d) return null; const x = d.getBoundingClientRect(); return { left: x.left, right: x.right, top: x.top, width: x.width, height: x.height, placed: d.dataset.dockPlaced, tools: [...d.querySelectorAll('[data-dock-tool]')].map(e => e.dataset.dockTool) }; })()");
     const width = await evaluate('window.innerWidth');
     const before = await dockBox();

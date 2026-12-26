@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip, gzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -75,7 +76,11 @@ subset(path.join(root, 'tools', 'hadith-alignment', 'data', 'output', SUNNAH), s
 step('Poetry');
 // Imru' al-Qais, Tarafa, Zuhayr, Labid, Amr ibn Kulthum, Antara, al-Harith ibn Hilliza, al-A'sha, al-Nabigha, Abid ibn al-Abras.
 const MUALLAQAT = [12271, 65193, 40220, 16578, 11714, 4045, 3483, 7507, 62742, 66554];
-const poetrySource = process.env.BAGLIB_POETRY_SQLITE || path.join(root, '.baglib-data', 'key297-profile', 'partitions', 'bayan_poetry.sqlite');
+// The full corpus: the file named in BAGLIB_POETRY_SQLITE, or the shipped pack unpacked for this run only.
+const unpacked = path.join(root, '.baglib-data', `samples-poetry-${process.pid}.sqlite`);
+process.on('exit', () => fs.rmSync(unpacked, { force: true }));
+if (!process.env.BAGLIB_POETRY_SQLITE) await pipeline(fs.createReadStream(path.join(root, '.baglib-data', 'poetry-pack', 'bayan_poetry-v1.sqlite.gz')), createGunzip(), fs.createWriteStream(unpacked));
+const poetrySource = process.env.BAGLIB_POETRY_SQLITE || unpacked;
 const packDir = path.join(out, 'poetry-pack');
 const poetryDb = path.join(packDir, 'bayan_poetry.sqlite');
 subset(poetrySource, poetryDb, db => {

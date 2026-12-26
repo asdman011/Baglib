@@ -105,6 +105,12 @@ export function markerCorners({ from, to, thickness, ratio }: Band): Point[] {
   const sideX = -down / length * thickness / 2, sideY = across / length * thickness / 2 / ratio;
   return [{ x: from.x + sideX, y: from.y + sideY }, { x: to.x + sideX, y: to.y + sideY }, { x: to.x - sideX, y: to.y - sideY }, { x: from.x - sideX, y: from.y - sideY }];
 }
+/** Thickness a drawn line can be given afterwards, in percent of the page's width. */
+export const LINE_THICKNESS = { least: .4, most: 8, step: .1 };
+/** What changes in a drawn line's place when it is made thicker or thinner. */
+export function rethick(mark: ShapeMark, thickness: number): { thickness: number; box: Box } | null {
+  return mark.from && mark.to && mark.ratio ? { thickness, box: markerBox({ from: mark.from, to: mark.to, thickness, ratio: mark.ratio }) } : null;
+}
 function markerBox(band: Band): Box {
   const corners = markerCorners(band), two = (value: number) => Math.round(Math.max(0, Math.min(100, value)) * 100) / 100;
   const x = two(Math.min(...corners.map(corner => corner.x))), y = two(Math.min(...corners.map(corner => corner.y)));

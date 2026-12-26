@@ -53,7 +53,7 @@ const categoryKeys: Record<ExportCategory, TranslationKey> = {
 };
 const kindKeys: Record<AdditionKind, TranslationKey> = {
   stamp: 'markupToolStamp', measure: 'markupToolMeasure', highlight: 'markupToolHighlight', underline: 'markupToolUnderline', strike: 'markupToolStrike', rect: 'markupToolRect', oval: 'markupToolOval',
-  arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markupToolComment', note: 'exportCatPageNotes', question: 'exportCatQuestions',
+  arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markupToolComment', note: 'exportCatPageNotes', question: 'exportCatQuestions', marker: 'markKindMarker',
 };
 const colorKeys: Record<string, TranslationKey> = { amber: 'markupColorAmber', emerald: 'markupColorEmerald', rose: 'markupColorRose', sky: 'markupColorSky', violet: 'markupColorViolet' };
 

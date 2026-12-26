@@ -127,7 +127,7 @@ const PdfWorkstationPanel = React.lazy(() => import('./PdfWorkstationPanel').the
 const OcrInspectorDrawer = React.lazy(() => import('./OcrInspectorDrawer').then(m => ({ default: m.OcrInspectorDrawer })));
 const PdfAccessibilityDrawer = React.lazy(() => import('./PdfAccessibilityDrawer').then(m => ({ default: m.PdfAccessibilityDrawer })));
 const PdfReflowModal = React.lazy(() => import('./PdfReflowModal').then(m => ({ default: m.PdfReflowModal })));
-import { isTextTool, markPage, shapeLocation, textStyleOf, type MarkupTool, type ShapeMark, type TextStyle } from '../../../shared/pdf-markup';
+import { isTextTool, markKind, markPage, shapeLocation, textStyleOf, type MarkupTool, type ShapeMark, type TextStyle } from '../../../shared/pdf-markup';
 import {
   buildEpubCfi,
   serializeEpubLocation,
@@ -2708,15 +2708,9 @@ const SourceBookReader: React.FC = () => {
     return String(safePage);
   };
 
-  /** KEY-651: the mark saved last, so a new highlight can open its small bar. */
-  const lastSavedMarkRef = useRef<KnowledgeItemDTO | null>(null);
-  /** Highlights the selection, then shows the highlight's small bar where the selection was. */
+  /** Highlights the selection. Its small bar opens only when the highlight itself is pressed (KEY-827). */
   const highlightSelection = async (color: string, style?: 'underline' | 'strike') => {
-    const at = releaseAnchor;
-    lastSavedMarkRef.current = null;
-    if (!await handleSaveKnowledge('highlight', color, undefined, undefined, undefined, undefined, style)) return;
-    const item = lastSavedMarkRef.current as KnowledgeItemDTO | null;
-    if (item && at) setOpenMark(previous => ({ item, at, request: (previous?.request ?? 0) + 1 }));
+    await handleSaveKnowledge('highlight', color, undefined, undefined, undefined, undefined, style);
   };
   /** KEY-651: a card from selected words that were not highlighted. */
   const makeCardFromSelection = () => {
@@ -2763,7 +2757,6 @@ const SourceBookReader: React.FC = () => {
         color: color || activeHighlightColor,
       });
       setKnowledgeItems(previous => [saved.item, ...previous.filter(item => item.id !== saved.item.id)]);
-      lastSavedMarkRef.current = saved.item;
       const annotation = saved.annotation;
       if (annotation) {
         setAnnotations(previous => [annotation, ...previous.filter(item => item.id !== annotation.id)]);
@@ -2831,7 +2824,8 @@ const SourceBookReader: React.FC = () => {
   const knowledgeItemsRef = useRef(knowledgeItems);
   useEffect(() => { knowledgeItemsRef.current = knowledgeItems; }, [knowledgeItems]);
   const openAnyMark = useCallback((item: KnowledgeItemDTO, at: { x: number; y: number }) => {
-    if (item.id === COMMENT_DRAFT) return;
+    // Selecting words across a mark ends with a click on it too; only a press on the mark opens it.
+    if (item.id === COMMENT_DRAFT || window.getSelection()?.toString().trim()) return;
     if (commentPlace(item) && commentsRef.current) { setOpenMark(null); commentsRef.current.open(item, at); return; }
     setOpenMark(previous => ({ item, at, request: (previous?.request ?? 0) + 1 }));
   }, []);
@@ -5442,8 +5436,8 @@ const SourceBookReader: React.FC = () => {
       </div></Layer>}
       {showReaderShortcuts && <ReaderShortcutSheet onClose={() => setShowReaderShortcuts(false)} t={t} />}
 
-      {/* The mark that is open is seen on the page. */}
-      {openMark && <style>{`[data-mark-id="${CSS.escape(openMark.item.id)}"]{outline:2px solid #2563eb;outline-offset:1px}`}</style>}
+      {/* The mark that is open is seen on the page; a highlight has its bar right under it instead. */}
+      {openMark && !['highlight', 'underline', 'strike', 'marker'].includes(markKind(openMark.item)) && <style>{`[data-mark-id="${CSS.escape(openMark.item.id)}"]{outline:2px solid #2563eb;outline-offset:1px}`}</style>}
       <ReaderComments ref={commentsRef} hidden={readerTab ? !readerTab.isFocused : false} items={knowledgeItems} draft={commentDraft?.item ?? null} draftAt={commentDraft?.at ?? null}
         onDraft={item => setCommentDraft(current => item && current ? { ...current, item } : null)}
         onSaved={saved => setKnowledgeItems(previous => previous.some(item => item.id === saved.id) ? previous.map(item => item.id === saved.id ? saved : item) : [saved, ...previous])}

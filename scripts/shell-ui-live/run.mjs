@@ -11,6 +11,8 @@ import { rendererAnswers } from '../lib/renderer.mjs';
 const rendererAlreadyRunning = await rendererAnswers();
 
 const profile = path.resolve('.baglib-data/key297-profile');
+// Up to 3 GB: deleted when the check ends (AGENTS.md, "Clean up after every check").
+process.on('exit', () => { try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch (error) { console.error(String(error)); } });
 const evidence = path.resolve('.baglib-data/KEY-297-evidence');
 
 fs.mkdirSync(profile, { recursive: true });

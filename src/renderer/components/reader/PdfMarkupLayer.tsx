@@ -44,7 +44,7 @@ const corners = (mark: ShapeMark) => mark.from && mark.to && mark.thickness && m
 /** The ink itself lies under the words and blends with the scan. */
 function MarkerInk({ mark, dark }: { mark: ShapeMark; dark: boolean }) {
   const ink = dark ? hex(mark.color) : MARKER_INK[mark.color] ?? MARKER_INK.amber;
-  return <polygon points={corners(mark)} fill={ink} stroke={ink} strokeWidth={3} strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity={dark ? .6 : 1} />;
+  return <polygon points={corners(mark)} fill={ink} stroke={ink} strokeWidth={3} strokeLinejoin="round" vectorEffect="non-scaling-stroke" opacity={(mark.opacity ?? 1) * (dark ? .6 : 1)} />;
 }
 
 /** The part of the page's picture round a place, in grey. The colours of the reading theme are not in it. */
