@@ -1,3 +1,7 @@
+## KEY-836 (2026-12-26, Claude Code): Notes keeps all that the Notes Editor keeps
+
+Built and checked; the Editor stays until the user says to delete it. The comparison and what has to go with the Editor are in `docs/features/feature - Notes log canvas.md`; the checks and limits are at the top of CURRENT_TASK.md.
+
 ## Feed (`الرافد`) Performance, Autonomous Discovery & Inline Selection Mini-Bar (2026-12-04, Antigravity): COMPLETED on `feature/library-domain`
 
 Spun up fast-fetch blocking session (`FEED_FAST_FETCH_PARTITION` blocking image/media/font/stylesheet for sub-2s hidden fetches at `dom-ready`), added in-flight extraction deduplication + 10-min TTL + `0ms` YouTube short-circuit, eliminated body-wide `MutationObserver` browser IPC storms and added 2.5s `WebContentsView` ready failsafe, tightened `ContentShieldService` host-prefix matching, upgraded `resolver.ts` with Stage 1 Economist/Medium/Beehiiv/Ghost/WordPress/Blogspot rules + comments-feed deprioritization + Stage 4 `detectArticleListSelector`, generalized `SELECTOR_PICKER_SCRIPT` to select all repeating articles, and built `FeedSelectionMenu.tsx` + Shadow DOM / YouTube inline Comment/Quote mini-bars saving straight to Knowledge without opening the sidebar. Declined porting `repos/extention.rar` (`bypass-paywalls-chrome-clean-master`) per access-control rules; kept it untracked and outside commit. Verified via `tsc` (root + renderer), `eslint` (13 files), `check:vendor`, `build:main`, `build:renderer`, 12-file suite (`61/61` pass), and live newsletter/Electron timings.

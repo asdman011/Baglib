@@ -839,7 +839,7 @@ Unique index `idx_feed_subject_corrections_source_guid(source_id, item_guid)`. S
   - `markdown_hash` (FNV-1a of the note's Markdown when the canvas was saved, `noteMarkdownHash`);
   - `mode` (`page` or `edgeless`, the view the note opens in);
   - `updated_at`.
-- **What stays the same:** the note's text is still `study_note_detail.content` (Markdown), so search, links, history, trash and export are unchanged. A row exists only once the canvas has been used.
+- **What stays the same:** the note's text is still `study_note_detail.content` (Markdown), so search, links, history, trash and export are unchanged. A row exists once the canvas has been used, or when the note holds something Markdown cannot (cards, colours, citations, a contents list, live notes; KEY-836, `markdownHolds`). Only a row in `edgeless` mode or with something drawn counts as a canvas (`isCanvas`).
 - **Opening a note:** if the stored Markdown's hash matches, the note opens from the snapshot. If not, the text was changed elsewhere: the page notes are rebuilt from the Markdown and the canvas-only items are kept.
 - **Limits:** text written only on the canvas (canvas-only notes, shape labels) is not in the Markdown, so it is not searched or exported. The table is not part of note history.
 

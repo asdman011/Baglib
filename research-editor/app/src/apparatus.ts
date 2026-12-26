@@ -8,6 +8,7 @@ import { BlockMarkdownAdapterExtension, BlockHtmlAdapterExtension, InlineDeltaTo
 import { html, css, LitElement } from 'lit';
 import { unsafeStatic } from 'lit/static-html.js';
 import { bridge } from './bridge';
+import { noteLink, writingNoteText } from './note-text';
 import { SourceSearch, sourceKinds } from './blocks';
 import { sourceLabels, sourceAliases } from './blocks/dictionary';
 import { researchEditorLabels } from '../../../src/shared/research-editor-i18n';
@@ -50,6 +51,17 @@ export async function loadApparatus(store: Store, id: string) {
   activeStore = store; manuscriptId = id; activeSettings = settings; refreshApparatus();
 }
 export function standaloneApparatus(store: Store) { activeStore = store; refreshApparatus(); }
+/**
+ * KEY-836: the citations, the contents list and the bibliography of a note. Their settings are kept with the note itself,
+ * so they go with it into a backup and into its copy.
+ */
+let settingsChanged: (() => void) | undefined;
+const inNote = () => document.documentElement.dataset.quickNote === 'true';
+export function noteApparatus(store: Store, settings: unknown, changed: () => void) {
+  activeStore = store; manuscriptId = 'note'; activeSettings = researchSettings(settings); settingsChanged = changed; refreshApparatus();
+}
+/** Only shown in a note that has something to number or to list. */
+const usesApparatus = () => { const data = currentApparatus(); return data.citations.length > 0 || Boolean(activeStore?.getModelsByFlavour('baglib:contents').length || activeStore?.getModelsByFlavour('baglib:bibliography').length); };
 export function citationFromSource(props: { url: string; label: string; text: string; verses: { sadr: string; ajuz: string }[] }): ResearchFootnote {
   return { label: 'baglib-' + crypto.randomUUID(), reference: { type: 'url', url: props.url, title: props.label, description: props.verses.length ? props.verses.map(v => [v.sadr, v.ajuz].filter(Boolean).join(' — ')).join('\n') : props.text } };
 }
@@ -102,7 +114,7 @@ export const apparatusSchemas = ['bibliography', 'contents', 'footnotes'].map(ki
 function rows(kind: string, data = currentApparatus(), settings = activeSettings) {
   if (kind === 'contents') return data.headings.map(h => ({ key: h.id, href: '#' + headingAnchor(h.id), text: (settings.headingNumbering ? h.number + ' ' : '') + h.title, level: h.level }));
   if (kind === 'footnotes') return data.citations.filter(c => c.number !== null).map(c => ({ key: c.key, href: c.note.reference.url!, text: c.number + '. ' + readableCitation(c.note), level: 1 }));
-  return data.bibliography.map(n => ({ key: n.reference.url!, href: n.reference.url!, text: bibliographyCitation(n, settings.citationStyle, labels().reNoDate), level: 1 }));
+  return data.bibliography.map(n => ({ key: n.reference.url!, href: n.reference.url!, text: bibliographyCitation(n, settings.citationStyle, labels().reNoDate), title: n.reference.title, level: 1 }));
 }
 function title(kind: string) { const t = labels(); return kind === 'contents' ? t.reContents : kind === 'footnotes' ? t.reFootnotes : t.reBibliography; }
 function jump(href: string, event: Event, store = activeStore) {
@@ -115,7 +127,7 @@ function jump(href: string, event: Event, store = activeStore) {
   } else open({ label: '', reference: { type: 'url', url: href } });
 }
 class GeneratedBlock extends CaptionedBlockComponent<GeneratedModel> {
-  static override styles = css`.apparatus{padding:16px;margin-block:12px;border:1px solid #8886;border-radius:8px;line-height:1.9;text-align:start} h2{margin-block:0 8px} ul{list-style:none;padding:0;margin:0} li{padding-block:4px;overflow-wrap:anywhere} a{color:inherit} .level-2{padding-inline-start:1em}.level-3{padding-inline-start:2em}.level-4{padding-inline-start:3em}.level-5{padding-inline-start:4em}.level-6{padding-inline-start:5em}`;
+  static override styles = css`.apparatus{padding:16px;margin-block:12px;border:1px solid #8886;border-radius:8px;line-height:1.9;text-align:start} .apparatus h2{margin-block:0 8px} .apparatus ul{list-style:none;padding:0;margin:0} .apparatus li{padding-block:4px;overflow-wrap:anywhere} .apparatus a{color:inherit} .level-2{padding-inline-start:1em}.level-3{padding-inline-start:2em}.level-4{padding-inline-start:3em}.level-5{padding-inline-start:4em}.level-6{padding-inline-start:5em}`;
   private refresh = () => this.requestUpdate();
   override connectedCallback() { super.connectedCallback(); this.contentEditable = 'false'; document.addEventListener(refreshEvent, this.refresh); }
   override disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener(refreshEvent, this.refresh); }
@@ -140,11 +152,12 @@ class ScholarlyToolbar extends ReactiveApparatus {
     const savingStore = activeStore, savingManuscript = manuscriptId;
     this.saving = true; this.status = '';
     settingsSave = bridge?.settings?.save(savingManuscript, next) ?? Promise.resolve();
-    try { await settingsSave; if (activeStore === savingStore && manuscriptId === savingManuscript) { activeSettings = next; this.status = 'saved'; refreshApparatus(); } }
+    try { await settingsSave; if (activeStore === savingStore && manuscriptId === savingManuscript) { activeSettings = next; this.status = 'saved'; refreshApparatus(); if (inNote()) settingsChanged?.(); } }
     catch { this.status = 'error'; }
     finally { this.saving = false; }
   }
   override render() {
+    if (inNote() && !usesApparatus()) return html``;
     const t = labels(), s = activeSettings;
     return html`<div dir=${document.documentElement.dir}><button type="button" aria-expanded=${this.expanded} @click=${() => { this.expanded = !this.expanded; this.status = ''; }}>${t.reSettings}</button>${this.expanded ? html`<form @submit=${this.save}>
       <label>${t.reStyle}<select name="style" .value=${s.citationStyle}><option value="arabic">${t.reArabicStyle}</option><option value="chicago">${t.reChicago}</option><option value="apa">${t.reAPA}</option></select></label>
@@ -189,9 +202,10 @@ export function apparatusViewExtensions(): ExtensionType[] {
 }
 
 /** Add derived export data to a clone, never the live Y document or its history. */
-export function prepareApparatusExport<T extends { blocks: unknown }>(snapshot: T): T {
+export function prepareApparatusExport<T extends { blocks: unknown }>(snapshot: T, options: { headingNumbers?: boolean; settings?: unknown } = {}): T {
   const copy = structuredClone(snapshot), root = copy.blocks as ApparatusBlock;
-  const data = deriveApparatus(root, activeSettings);
+  const settings = options.settings === undefined ? activeSettings : researchSettings(options.settings);
+  const data = deriveApparatus(root, settings);
   const walk = (block: ApparatusBlock) => {
     const text = block.props.text as { delta?: { insert: string; attributes?: { footnote?: ResearchFootnote } }[] } | undefined;
     let offset = 0;
@@ -202,13 +216,13 @@ export function prepareApparatusExport<T extends { blocks: unknown }>(snapshot: 
       else delta.attributes!.footnote = { ...entry.note, label: String(entry.number) };
     }
     const heading = data.headings.find(h => h.id === block.id);
-    if (heading && activeSettings.headingNumbering && text?.delta) text.delta.unshift({ insert: heading.number + ' ' });
-    if (block.flavour === 'baglib:bibliography' || block.flavour === 'baglib:contents') block.props.entries = rows(block.flavour.slice(7), data);
+    if (heading && options.headingNumbers !== false && settings.headingNumbering && text?.delta) text.delta.unshift({ insert: heading.number + ' ' });
+    if (block.flavour === 'baglib:bibliography' || block.flavour === 'baglib:contents') block.props.entries = rows(block.flavour.slice(7), data, settings);
     block.children.forEach(walk);
   };
   walk(root);
   const note = root.children.find(c => c.flavour === 'affine:note');
-  if (note && data.citations.some(c => c.number !== null)) note.children.push({ id: 'baglib-export-footnotes', flavour: 'baglib:footnotes', props: { entries: rows('footnotes', data) }, children: [], type: 'block', version: 1 } as ApparatusBlock);
+  if (note && data.citations.some(c => c.number !== null)) note.children.push({ id: 'baglib-export-footnotes', flavour: 'baglib:footnotes', props: { entries: rows('footnotes', data, settings) }, children: [], type: 'block', version: 1 } as ApparatusBlock);
   return copy;
 }
 export function apparatusStoreExtensions(): ExtensionType[] {
@@ -220,7 +234,7 @@ export function apparatusStoreExtensions(): ExtensionType[] {
         if (kind === 'footnotes') return;
         const entries = (o.node.props.entries ?? rows(kind)) as ReturnType<typeof rows>;
         ctx.walkerContext.openNode({ type: 'heading', depth: 2, children: [{ type: 'text', value: title(kind) }] }, 'children').closeNode();
-        for (const r of entries) ctx.walkerContext.openNode({ type: 'paragraph', children: [{ type: 'link', url: r.href, children: [{ type: 'text', value: r.text }] }] }, 'children').closeNode();
+        for (const r of entries) ctx.walkerContext.openNode({ type: 'paragraph', children: [writingNoteText() ? { type: 'text', value: kind === 'contents' ? r.text : noteLink(r.href, r.title || r.text) } : { type: 'link', url: r.href, children: [{ type: 'text', value: r.text }] }] }, 'children').closeNode();
       } } };
       const htmlMatcher: BlockHtmlAdapterMatcher = { flavour, toMatch: () => false, fromMatch: o => o.node.flavour === flavour, toBlockSnapshot: {}, fromBlockSnapshot: { enter(o, ctx) {
         const entries = (o.node.props.entries ?? rows(kind)) as ReturnType<typeof rows>;
@@ -233,7 +247,7 @@ export function apparatusStoreExtensions(): ExtensionType[] {
     }),
     InlineDeltaToMarkdownAdapterExtension({ name: 'baglib-readable-footnote', match: d => Boolean(d.attributes?.footnote && isBaglibCitation(d.attributes.footnote)), toAST: (delta, ctx) => {
       const note = delta.attributes!.footnote!;
-      ctx.configs.set(FOOTNOTE_DEFINITION_PREFIX + note.label, readableCitation(note));
+      ctx.configs.set(FOOTNOTE_DEFINITION_PREFIX + note.label, writingNoteText() ? noteLink(note.reference.url!, note.reference.title ?? '') : readableCitation(note));
       return { type: 'footnoteReference', label: note.label, identifier: note.label };
     } }),
     InlineDeltaToHtmlAdapterExtension({ name: 'baglib-readable-footnote', match: d => Boolean(d.attributes?.footnote && isBaglibCitation(d.attributes.footnote)), toAST: delta => {

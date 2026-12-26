@@ -63,6 +63,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'rss.seen.v1', // Feed items already reported, so notifications only cover newer ones.
   'baglib.notes.folder', // The Notes tab's last open folder, so a return visit opens where the user left (KEY-338).
   'baglib:last-manuscript-id', 'baglib:last-chapter-id', // Last manuscript and chapter used by "Send to manuscript", preselected in its picker (KEY-370).
+  'baglib:last-note-id', // Last note a passage was added to, shown first the next time in "Add to a note" (KEY-836).
   'revision.recommendations.dismissed', // "Revise next" items the user hid; each entry expires after 7 days (KEY-412).
   'revision.savedSearches.v1', // Saved revision browser searches, managed in the Revision Browser (KEY-395).
   'anki.collection.v1', // the imported Anki collection's crt and config, kept so .apkg export writes them back (KEY-392).

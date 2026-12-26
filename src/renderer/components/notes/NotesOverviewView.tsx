@@ -9,11 +9,12 @@ import { openSettingsWindow, SCREEN_SETTINGS_SECTION } from '../../utils/setting
 import { NoteRow, noteWhen } from './NoteRow';
 import { FilterMenu, FilterWord, type FilterChoice } from '../ui/FilterMenu';
 import { cite, passageOf, sourceOf } from '../../libs/source-facts';
+import { commentSource } from '../../../shared/note-source';
 import { readableNote } from '../../../shared/note-source';
 import { noteListRef } from '../../../shared/personal-lists';
 import type { TranslationKey } from '../../translations';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Copy, CopyPlus, Download, Ellipsis, FileText, FileType, FolderPlus, Layers, LayoutGrid, ListTree, MessageSquareQuote, PanelLeft, Plus, Search, Settings, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUpRight, Copy, CopyPlus, Download, Ellipsis, FilePenLine, FileText, FileType, FolderPlus, Layers, LayoutGrid, ListTree, MessageSquareQuote, PanelLeft, Plus, Search, Settings, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import { useOptionalTab, useThemeLanguage, useWorkspaceLibrary, useWorkspaceShellFlags } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -29,6 +30,7 @@ import type { LectureSeries } from '../../../shared/lecture-series';
 import { NotesFolderTree, folderName } from './NotesFolderTree';
 import { useNoteFolders } from '../../hooks/useNoteFolders';
 import { noteFolderOf, noteFolderPath } from '../../../shared/notes-filing';
+import { EditorBringIn } from './EditorBringIn';
 import { CanvasExportOption, CanvasPagesNote, NotesExportDialog, NotesImportDialog, savedCanvasChoice, useCanvasNotes, type CanvasPages } from './NotesTransferDialog';
 import { folderCounts, folderLabels, noteFolders, notePosition, notesInFolder, resolveLectureFolder, isSavedAyahNote, sectionListsPath, withSectionLists } from '../../../shared/notes-tree';
 import { NoteDetailsPane, NoteDetailsPopover } from './NoteDetailsPane';
@@ -39,7 +41,9 @@ import { Skeleton } from '../ui/Skeleton';
 import { EmptyState } from '../ui/EmptyState';
 import { ReadingLogPanel } from './ReadingLogPanel';
 import {
+  parseNoteTarget,
   studyBacklinks,
+  studyNoteExcerpt,
   studyLinks,
   matchesStudyNoteTokens,
   tokenizeStudyQuery,
@@ -91,7 +95,7 @@ const savedWordLayout = (): WordLayout => {
 
 export type WorkspaceTab = 'notes' | 'boards' | 'lists';
 export type NoteSortOrder = 'recent' | 'title' | 'oldest';
-export type NoteFilter = 'all' | 'comments' | 'questions' | 'book';
+export type NoteFilter = 'all' | 'comments' | 'questions' | 'book' | 'loose' | 'broken' | 'empty';
 
 const NOTES_FOLDER_KEY = 'baglib.notes.folder';
 export const NotesOverviewView: React.FC = () => {
@@ -122,6 +126,8 @@ export const NotesOverviewView: React.FC = () => {
     return undefined;
   }, [boardsVisible, activeTab]);
   const [foldersOpen, setFoldersOpen] = useState(false);
+  // KEY-836: only the note, over the whole window, as the Editor's presentation shows its page.
+  const [onlyNote, setOnlyNote] = useState(false);
   /** Notes that were new in the pane they are open in: the pane stays when they are saved. */
   const [born, setBorn] = useState<ReadonlyMap<string, string>>(() => new Map());
   const paneRef = useRef('');
@@ -176,7 +182,7 @@ export const NotesOverviewView: React.FC = () => {
   // A folder that is gone is not kept open.
   if (foldersKnown && folder?.startsWith('my/') && !filing.known.includes(folder)) setFolderState(null);
   const [showEmpty, setShowEmpty] = useState(false);
-  const [transfer, setTransfer] = useState<'export' | 'import' | null>(null);
+  const [transfer, setTransfer] = useState<'export' | 'import' | 'editor' | null>(null);
   const [tagFilter, setTagFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
   const [authorFilter, setAuthorFilter] = useState('');
@@ -389,6 +395,8 @@ export const NotesOverviewView: React.FC = () => {
   const filteredNotes = useMemo(() => {
     const scoped = notesInFolder(notes, folder, lectureSeries, filing);
     const queryTokens = debouncedQuery ? tokenizeStudyQuery(debouncedQuery) : null;
+    const noteIds = new Set(filterMode === 'broken' ? notes.map(note => note.id) : []);
+    const linkedNotes = new Set(filterMode === 'loose' ? notes.flatMap(note => studyLinks(note.content).map(link => parseNoteTarget(link.target)?.id).filter((id): id is string => !!id)) : []);
     return scoped
       .filter((note) => {
         if (tagFilter && !note.tags.includes(tagFilter)) return false;
@@ -397,6 +405,9 @@ export const NotesOverviewView: React.FC = () => {
         if (filterMode === 'comments' && (openComments[note.id] ?? 0) <= 0) {
           return false;
         }
+        if (filterMode === 'loose' && (note.workId || note.tags.length || studyLinks(note.content).length || linkedNotes.has(note.id))) return false;
+        if (filterMode === 'broken' && !studyLinks(note.content).some(link => { const target = parseNoteTarget(link.target); return target && !noteIds.has(target.id); })) return false;
+        if (filterMode === 'empty' && !(note.content.trim() === note.title.trim() || !studyNoteExcerpt(note.content))) return false;
         if (filterMode === 'book' && readingWork && note.workId !== readingWork) {
           return false;
         }
@@ -659,6 +670,9 @@ export const NotesOverviewView: React.FC = () => {
         tags: note.tags,
         workId: note.workId || undefined,
       });
+      // KEY-836: and what Markdown cannot hold: its canvas, its cards, its citations.
+      const canvas = await window.electronAPI.studyNotes.canvas?.get(note.id).catch(() => null);
+      if (canvas) await window.electronAPI.studyNotes.canvas!.save(copy.id, { snapshot: canvas.snapshot, markdownHash: canvas.markdownHash, mode: canvas.mode });
       upsertNote(copy);
       // The copy goes into the same folders as the note.
       for (const folder of noteFoldersState.mine.notes[note.id] ?? []) void noteFoldersState.file(copy.id, folder, true);
@@ -733,7 +747,7 @@ export const NotesOverviewView: React.FC = () => {
 
   /** The menu of a note, in the list and over the open note (KEY-819). */
   const noteMenu = (note: StudyNote, own?: NoteOwnActions): MenuItemProps[] => {
-    const title = note.title || t('dashScratchpadGeneralNote'), target = `note:${note.id}`, source = sourceOf(note.content), ref = noteListRef(note.id);
+    const title = note.title || t('dashScratchpadGeneralNote'), target = `note:${note.id}`, source = sourceOf(note.content) ?? commentSource(note), ref = noteListRef(note.id);
     const by = { lang: lang === 'ar' ? 'ar' as const : 'en' as const, t, books };
     const words = () => { const passage = source && !source.passage ? passageOf(source.target) : ''; return [passage, readableNote(note.content, (to, label) => cite(to, label, by))].filter(Boolean).join('\n'); };
     return oneMenu({
@@ -772,7 +786,9 @@ export const NotesOverviewView: React.FC = () => {
   const filterChoices: FilterChoice[] = [
     { id: 'show', label: t('notesShowAs'), value: filterMode, none: 'all', onChange: value => { setFilterMode(value as NoteFilter); if (value !== 'book') setReadingWork(''); }, options: [
       { value: 'all', label: t('notesFilterAll') }, { value: 'comments', label: t('commentsOnlyOpen', { count: Object.values(openComments).reduce((sum, count) => sum + count, 0) }) },
-      { value: 'questions', label: t('waveQuestions') }, { value: 'book', label: t('notesFilterBook') }] },
+      { value: 'questions', label: t('waveQuestions') }, { value: 'book', label: t('notesFilterBook') },
+      // KEY-836: notes that need a hand.
+      { value: 'loose', label: t('notesFilterLoose') }, { value: 'broken', label: t('notesFilterBroken') }, { value: 'empty', label: t('notesFilterEmpty') }] },
     { id: 'sort', label: t('notesSortBy'), value: sortOrder, onChange: value => setSortOrder(value as NoteSortOrder), options: [{ value: 'recent', label: t('notesSortRecent') }, { value: 'title', label: t('notesSortTitle') }, { value: 'oldest', label: t('notesSortOldest') }] },
     ...named('tag', 'notesFilterTag', tagFilter, allTags, setTagFilter), ...named('subject', 'notesFilterSubject', subjectFilter, allSubjects, setSubjectFilter), ...named('author', 'notesFilterAuthor', authorFilter, allAuthors, setAuthorFilter),
   ];
@@ -780,8 +796,10 @@ export const NotesOverviewView: React.FC = () => {
   const screenItems: MenuItemProps[] = [
     { id: 'export', label: t('notesExport'), icon: <Download size={15} />, disabled: !filteredNotes.length, onClick: () => setTransfer('export') },
     { id: 'import', label: t('notesImport'), icon: <Upload size={15} />, onClick: () => setTransfer('import') },
+    ...(researchEditorAvailable ? [{ id: 'bring-in', label: t('editorBringIn'), icon: <FilePenLine size={15} />, onClick: () => setTransfer('editor') }] : []),
     { id: 'settings', label: t('settingsForThisScreen'), icon: <Settings size={15} />, separator: true, onClick: () => openSettingsWindow({ section: SCREEN_SETTINGS_SECTION.notes }) },
   ];
+  const alone = onlyNote && activeTab === 'notes' && !listsFolder && Boolean(activeNote || creatingNew);
   const foldersButton = <button type="button" data-notes-folders-open aria-expanded={foldersOpen} onClick={() => setFoldersOpen(true)} aria-label={t('notesFoldersShow')} title={t('notesFoldersShow')} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><PanelLeft className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /></button>;
 
   return (
@@ -862,6 +880,7 @@ export const NotesOverviewView: React.FC = () => {
 
       <NotesExportDialog open={transfer === 'export'} onClose={() => setTransfer(null)} t={t} folderTitle={folderTitle} ids={filteredNotes.map(note => note.id)} folders={exportFolders}
         lang={lang} onDone={result => setExported(result)} onWord={canvas => { setWordNoteId(null); setWordCanvas(canvas); setWordOptions(savedWordLayout()); }} />
+      <EditorBringIn open={transfer === 'editor'} onClose={() => setTransfer(null)} onDone={() => void refresh()} folders={noteFoldersState} />
       <NotesImportDialog open={transfer === 'import'} onClose={() => setTransfer(null)} t={t} folder={folder} folderTitle={folderTitle} onDone={count => { setImported(count); void refresh(); }} />
       <Modal open={openExportIds !== null} onClose={() => { if (!formatBusy) setOpenExportIds(null); }} title={t('notesOpenFormats')}>
         <div className="space-y-4 p-4 text-sm leading-relaxed" data-notes-format-options>
@@ -937,7 +956,7 @@ export const NotesOverviewView: React.FC = () => {
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {foldersOpen && <button type="button" aria-label={t('close')} onClick={() => setFoldersOpen(false)} className="absolute inset-0 z-30 bg-black/30 lg:hidden" />}
         {/* KEY-338: the folder tree. In a narrow window it opens over the list. */}
-        <aside data-notes-tree-pane className={`w-[232px] shrink-0 flex-col border-e border-subtle bg-surface min-h-0 select-none lg:static lg:flex lg:shadow-none ${foldersOpen ? 'absolute inset-y-0 start-0 z-40 flex shadow-2xl' : 'hidden'}`}>
+        <aside data-notes-tree-pane className={`w-[232px] shrink-0 flex-col border-e border-subtle bg-surface min-h-0 select-none lg:static ${alone ? 'lg:hidden' : 'lg:flex'} lg:shadow-none ${foldersOpen ? 'absolute inset-y-0 start-0 z-40 flex shadow-2xl' : 'hidden'}`}>
           <div className="flex h-14 shrink-0 items-center gap-0.5 pe-2.5 ps-5">
             <h2 className="min-w-0 flex-1 truncate font-display text-xl font-semibold">{t('notesTabNotes')}</h2>
             <button type="button" data-notes-folder-new onClick={() => setNaming({ parent: noteFolderOf(folder) })} aria-label={t('notesFolderNew')} title={t('notesFolderNew')} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><FolderPlus className="size-[18px]" aria-hidden="true" /></button>
@@ -970,7 +989,7 @@ export const NotesOverviewView: React.FC = () => {
           <aside
             data-notes-list-pane
             className={`w-full md:w-[300px] lg:w-[344px] shrink-0 border-e border-subtle bg-surface flex flex-col min-h-0 select-none ${
-              mobileScreen === 'editor' ? 'hidden md:flex' : 'flex'
+              mobileScreen === 'editor' ? alone ? 'hidden' : 'hidden md:flex' : alone ? 'flex md:hidden' : 'flex'
             }`}
           >
             <div className="flex h-14 shrink-0 items-center gap-0.5 pe-2.5 ps-2.5">
@@ -1110,6 +1129,8 @@ export const NotesOverviewView: React.FC = () => {
                 initialContent={editorDraft?.content}
                 showBack={mobileScreen === 'editor'}
                 onBack={() => setMobileScreen('list')}
+                alone={alone}
+                onToggleAlone={() => setOnlyNote(!alone)}
                 isPanelOpen={isPanelOpen}
                 onTogglePanel={() => setIsPanelOpen(!isPanelOpen)}
                 onSaved={(saved) => {

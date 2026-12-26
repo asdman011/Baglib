@@ -64,8 +64,18 @@ export function withPassageHtml(html: string, passage: string, from: string): st
 }
 
 /** The Editor's templates, as headings to start a note with. */
-export const NOTE_TEMPLATES: readonly ManuscriptTemplate[] = MANUSCRIPT_TEMPLATES;
+export interface NoteTemplate extends Pick<ManuscriptTemplate, 'id' | 'titleKey' | 'descKey' | 'chapters'>, Partial<Pick<ManuscriptTemplate, 'defaultTitle'>> { /** The whole text, for a template that is more than headings. */ body?: { ar: string; en: string } }
+const table = (heads: string[], rows: number) => [`| ${heads.join(' | ')} |`, `| ${heads.map(() => '---').join(' | ')} |`, ...Array.from({ length: rows }, () => `|${heads.map(() => '  |').join('')}`)].join('\n');
+/** KEY-836: two pages of study notes: Cornell notes, and two or more things side by side. */
+const STUDY_TEMPLATES: readonly NoteTemplate[] = [
+  { id: 'cornell', titleKey: 'noteTemplateCornell', descKey: 'noteTemplateCornellDesc', chapters: [{ ar: 'الأسئلة والملاحظات', en: 'Questions and notes' }, { ar: 'الخلاصة', en: 'Summary' }],
+    body: { ar: `## الأسئلة والملاحظات\n\n${table(['السؤال أو الكلمة المفتاحية', 'الملاحظات'], 4)}\n\n## الخلاصة\n\n`, en: `## Questions and notes\n\n${table(['Question or key word', 'Notes'], 4)}\n\n## Summary\n\n` } },
+  { id: 'comparison', titleKey: 'noteTemplateCompare', descKey: 'noteTemplateCompareDesc', chapters: [{ ar: 'المقارنة', en: 'Comparison' }, { ar: 'النتيجة', en: 'What it shows' }],
+    body: { ar: `## المقارنة\n\n${table(['وجه المقارنة', 'الأول', 'الثاني'], 4)}\n\n## النتيجة\n\n`, en: `## Comparison\n\n${table(['Compared by', 'First', 'Second'], 4)}\n\n## What it shows\n\n` } },
+];
+export const NOTE_TEMPLATES: readonly NoteTemplate[] = [...STUDY_TEMPLATES, ...MANUSCRIPT_TEMPLATES];
 
-export function noteTemplateMarkdown(template: ManuscriptTemplate, lang: 'ar' | 'en'): string {
+export function noteTemplateMarkdown(template: NoteTemplate, lang: 'ar' | 'en'): string {
+  if (template.body) return template.body[lang];
   return template.chapters.map(chapter => `## ${chapter[lang]}\n\n`).join('');
 }

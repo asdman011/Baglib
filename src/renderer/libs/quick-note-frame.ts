@@ -1,5 +1,6 @@
 import { fromEditorMarkdown, keptByEditor, toEditorMarkdown } from '../../shared/note-editor-markdown';
 import type { QuickNoteFormatCommand, QuickNoteFormatState, ResearchEditorAppearance, ResearchEditorSession } from '../../shared/research-editor';
+import { markdownHolds, type NoteBlock } from '../../shared/note-rich';
 import { noteMarkdownHash, type StudyNoteCanvas, type StudyNoteCanvasMode } from '../../shared/study-notes';
 
 export type { QuickNoteFormatCommand, QuickNoteFormatState };
@@ -203,13 +204,15 @@ class QuickNoteFrameController {
     this.clearFocusRetry();
     try {
       const [canvas] = await Promise.all([this.callbacks?.loadCanvas?.().catch(() => null) ?? null, this.prepare?.(markdown).catch(() => undefined)]);
+      // The kept copy says the same as the text: it is the note, whatever way its text was written then.
+      const same = Boolean(canvas && this.session.loadNoteCanvas && canvas.markdownHash === noteMarkdownHash(markdown));
       if (canvas && this.session.loadNoteCanvas) {
-        await this.session.loadNoteCanvas(canvas.snapshot, toEditorMarkdown(markdown), canvas.mode, canvas.markdownHash === noteMarkdownHash(markdown));
+        await this.session.loadNoteCanvas(canvas.snapshot, toEditorMarkdown(markdown), canvas.mode, same);
       } else {
         await this.session.loadMarkdown?.(toEditorMarkdown(markdown));
       }
       const back = await this.read() ?? '';
-      if (markdown.trim() && !keptByEditor(markdown, back)) { this.callbacks?.onUnsafe?.(); return; }
+      if (!same && markdown.trim() && !keptByEditor(markdown, back)) { this.callbacks?.onUnsafe?.(); return; }
       this.baseline = back;
       this.shownOnce = true;
       this.syncGeometry();
@@ -438,6 +441,51 @@ class QuickNoteFrameController {
     });
   }
 
+  /** KEY-836: the headings of the note that is open here, and going to one of them. */
+  headings(slot: HTMLElement | null): { id: string; title: string; level: number }[] {
+    return this.isReady(slot) ? this.session?.headings?.() ?? [] : [];
+  }
+  showHeading(slot: HTMLElement | null, id: string) { if (this.isReady(slot)) this.session?.scrollToBlock?.(id); }
+
+  /** KEY-836: a note or a source on the canvas of the note that is open here. */
+  insertCanvasLink(slot: HTMLElement | null, target: { url: string; title: string; kind: 'note' | 'source'; noteId?: string }): Promise<boolean> {
+    return this.inTurn(async () => {
+      if (!this.isReady(slot) || !this.session?.insertCanvasLink) return false;
+      await this.session.insertCanvasLink(target);
+      return true;
+    });
+  }
+
+  /**
+   * KEY-836: the text of documents that were made in the Editor, read one after another by the notes' own editor, so it is
+   * the text they would have if they had been written in Notes. The note that is open here comes back as it was.
+   */
+  readDocuments(documents: { snapshot: string; mode: StudyNoteCanvasMode; settings?: unknown }[]): Promise<{ markdown: string; snapshot: string }[]> {
+    this.markNeeded();
+    return this.inTurn(async () => {
+      for (let tries = 0; !this.session && tries < 300; tries++) await new Promise(resolve => setTimeout(resolve, 100));
+      const session = this.session;
+      if (!session?.loadNoteCanvas || !session.snapshot) throw new Error('no-editor');
+      const callbacks = this.callbacks, open = Boolean(this.activeSlot && this.baseline !== null);
+      if (open) { const markdown = await this.read(); if (markdown !== null && markdown !== this.baseline) callbacks!.onChange(markdown); }
+      this.syncing = true;
+      this.baseline = null;
+      const read: { markdown: string; snapshot: string }[] = [];
+      try {
+        for (const document of documents) {
+          const value = JSON.parse(document.snapshot) as { meta?: Record<string, unknown> };
+          if (value.meta && document.settings) value.meta.apparatus = document.settings;
+          await session.loadNoteCanvas(JSON.stringify(value), '', document.mode, true);
+          read.push({ markdown: await this.read() ?? '', snapshot: JSON.stringify(await session.snapshot()) });
+        }
+      } finally {
+        this.syncing = false;
+        if (open && this.callbacks === callbacks) await this.applyLoad(callbacks!.content?.() ?? callbacks!.initialMarkdown);
+      }
+      return read;
+    });
+  }
+
   /** Which of the Editor's tools this editor offers. */
   offers(tool: 'arrange' | 'taskBoard' | 'fit' | 'zoom' | 'html'): boolean {
     const session = this.session;
@@ -450,10 +498,12 @@ class QuickNoteFrameController {
   }
 
   /** KEY-715: the note as a snapshot (text and canvas) for keeping beside its Markdown, or null while none is open. */
-  noteSnapshot(slot: HTMLElement | null): Promise<{ snapshot: string; mode: StudyNoteCanvasMode; markdownHash: string } | null> {
+  noteSnapshot(slot: HTMLElement | null, always = true): Promise<{ snapshot: string; mode: StudyNoteCanvasMode; markdownHash: string } | null> {
     return this.inTurn(async () => {
       if (!slot || this.activeSlot !== slot || !this.session?.snapshot || this.baseline === null) return null;
       const value = await this.session.snapshot();
+      // KEY-836: a note that Markdown holds whole needs no second copy.
+      if (!always && markdownHolds((value as { blocks?: NoteBlock } | null)?.blocks)) return null;
       const markdown = await this.read();
       return value && markdown !== null ? { snapshot: JSON.stringify(value), mode: this.mode, markdownHash: noteMarkdownHash(markdown) } : null;
     });

@@ -13,7 +13,9 @@ import { useOpenStudyLink } from '../../utils/use-study-link';
 import { retranscribeVoiceNote } from '../../utils/voice-recorder';
 import { localAssetUrl } from '../../utils/file-path-helper';
 import { quoteInline } from '../../libs/quote-insert-preference';
-import { cite, readyFacts } from '../../libs/source-facts';
+import { cite, passageOf, readyFacts } from '../../libs/source-facts';
+import { noteSummaries } from '../../libs/note-summaries';
+import { lectureShotFile } from '../../libs/lecture-shot';
 import { lendFonts } from '../../libs/frame-fonts';
 import {
   quickNoteFrame,
@@ -27,6 +29,9 @@ export { quickNoteFrame, type QuickNoteFormatCommand, type QuickNoteFormatState,
 interface QuickNoteBridgeWindow extends Window {
   __baglibQuickNoteBridge?: ResearchEditorBridge;
 }
+
+/** The search in the Quran, the Sunnah, the poetry and the books that the notes' editor uses. */
+export const noteSources = () => typeof window === 'undefined' ? undefined : (window as QuickNoteBridgeWindow).__baglibQuickNoteBridge?.sources;
 
 const subscribeDemand = (listener: () => void) => quickNoteFrame.subscribeDemand(listener);
 const getDemand = () => quickNoteFrame.hasDemand();
@@ -73,7 +78,11 @@ export const QuickNoteFrameHost: React.FC = () => {
       blobs: {
         // KEY-506: pictures are kept where manuscripts keep theirs, so a backup holds them. Nothing here takes one away:
         // another note, the trash or the history may name the same picture.
-        get: id => window.electronAPI.researchEditor.blobs.get(id),
+        // KEY-836: a lecture's picture from before KEY-831 is still a file of its own.
+        get: async id => {
+          const shot = await lectureShotFile(id);
+          return shot === undefined ? window.electronAPI.researchEditor.blobs.get(id) : shot;
+        },
         set: async (id, value) => {
           const why = !PICTURE_TYPES[value.type] ? 'kind' : value.bytes.byteLength > MAX_PICTURE_BYTES ? 'size' : null;
           if (why) { warn.current(why); throw new Error('picture-not-kept'); }
@@ -96,6 +105,11 @@ export const QuickNoteFrameHost: React.FC = () => {
       quoteInline: () => quoteInline(),
       // KEY-819: a link to a source reads as its citation.
       citation: (target, label) => cite(target, label, current.current),
+      passage: passageOf,
+      // KEY-836: a web card has the page's own title, as in the Editor.
+      linkPreview: url => window.electronAPI.researchEditor.linkPreview?.(url) ?? Promise.resolve({ title: null, description: null, icon: null, image: null }),
+      // KEY-836: another note, live in this one, as the Editor has it.
+      notes: noteSummaries((target, label) => cite(target, label, current.current), id => current.current.openLink(`note:${id}`)),
       // KEY-757: a recording in a note plays here and shows its transcript, as in the research editor.
       voiceNotes: {
         get: id => window.electronAPI.voiceNotes.get(id),

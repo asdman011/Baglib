@@ -63,8 +63,30 @@ Each feature of the Editor's top bar, canvas bar and side panels was compared wi
 | Canvas: arrange sources, undo | no | **added** |
 | Canvas: task board (kanban) | no | **added** |
 | Canvas: link a board from the Boards screen | no | not brought over: it is tied to a manuscript id; notes would need their own link (later, if wanted) |
-| Outline rail (jump to heading) | no | not brought over: it needs a new block-editor command; notes are short, so it is left for later |
-| Presentation mode | no | not brought over: it is a manuscript slideshow of canvas frames |
+| Outline rail (jump to heading) | no | brought over later, KEY-836 below |
+| Presentation mode | no | brought over later as "Show only the note", KEY-836 below |
 | Chapters, manuscript kinds, default view | n/a | not needed: these belong to manuscripts, not notes |
 
 **Noticed, not changed:** the task board's own column names ("No Status", "Todo", "In Progress", "Kanban View") come from the block editor in English, also in Arabic. This matches the Editor today.
+
+## KEY-836: what was still missing before the Editor can go (2026-12-26, Claude Code)
+The user wants one place for notes and asked for certainty before the Editor is deleted. Every Editor feature was compared again, and a note was made in every place of the app and read in Notes, in both languages. **The Editor is not deleted; the user says when.**
+
+| Editor feature | In Notes before | Now |
+|---|---|---|
+| Cards, colours, centred lines, videos, web cards, live notes that stay after the note is closed | lost: a note was rebuilt from its Markdown | **kept**: when Markdown cannot hold a note, its whole document is kept beside it (`study_note_canvas`, no new table), also after the text is changed elsewhere |
+| Citations with numbers, footnote list, contents, bibliography, citation style | not shown | **added**; the settings are kept in the note's own document |
+| Outline rail (jump to a heading) | no | **added** (`NoteOutline`) |
+| Link a note or a source on the canvas | no | **added** (`CanvasLinkPicker`); the canvas moves to what was added |
+| Live notes inside a note | drawn as code | **added** |
+| "Send to manuscript" from an ayah, a hadith, a verse, a book | only to the Editor | "Add to a note…", Notes first, the Editor as the second tab until it goes |
+| Presentation (hides the side list) | no | **added**: "Show only the note" |
+| Documents written in the Editor | only there | **"Bring in from the Editor"** (Notes ⋯ menu) copies each written chapter with its drawings and recordings; several chapters become a folder; nothing is taken from the Editor |
+
+**Faults found on the way and fixed:** see the handoff in `CURRENT_TASK.md`. The largest: every table in a note was drawn as a verse card (rows 775 px high), because a card's style said `td` and BlockSuite puts such styles on the whole page; and Arabic tables began on the left (patch `0013-table-side.patch`).
+
+**Only when the Editor is removed:** `board:` links and "used in manuscripts" still open the Editor; the navigation item, its command, the add-on entry, the tab type and the AI list of it have to go in the same change; the manuscript tables stay (dropping them needs the user's yes).
+
+**Live checks:** `scripts/notes-everywhere-live/` (`forms`, `rich`, `places text|media`, `features`, `tables`), each `en` and `ar`, about a minute.
+
+**Ideas taken from the briefs:** two study templates, Cornell and comparison (048); filters for notes without a link, with a broken link, and empty (201); a quick note begun while a book is read belongs to that book (033). Left out: unlinked mentions (007), which needs an index of its own.

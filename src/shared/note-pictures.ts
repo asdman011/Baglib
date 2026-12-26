@@ -8,6 +8,9 @@ export interface NotePicture { id: string; caption: string; width?: number; heig
 /** Two groups: the label (caption and size) and the id. */
 export const NOTE_PICTURE_SOURCE = String.raw`!\[((?:\\.|[^\]\\\n])*)\]\(baglib-image:([a-zA-Z0-9_-]{1,128}={0,2})\)`;
 const everyPicture = () => new RegExp(NOTE_PICTURE_SOURCE, 'gu');
+/** KEY-836: a lecture's picture kept as a file of its own (before KEY-831), as the block editor names it. */
+export const SHOT_PICTURE = /^lecture-shot~([0-9a-f-]{36})~(\d{1,6})~([0-9a-f-]{36})$/iu;
+export const shotPicture = (lecture: string, seconds: string, shot: string) => `lecture-shot~${lecture}~${seconds}~${shot}`;
 export const MAX_PICTURE_BYTES = 25 * 1024 * 1024;
 
 const unescaped = (text: string) => text.replace(/\\([\\[\]|()])/gu, '$1');

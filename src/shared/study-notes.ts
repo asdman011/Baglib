@@ -294,25 +294,37 @@ export function studyNoteHeading(content: string): string {
   }) || lines[0] || '';
   let heading = line;
   for (const link of studyLinks(line).reverse()) heading = heading.slice(0, link.start) + link.label + heading.slice(link.end);
-  return heading.replace(/[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u, '').replace(/^#{1,6}\s*|^>\s*|^[*-]\s+/u, '').replace(/[*`]/gu, '').slice(0, 100);
+  return heading.replace(/[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u, '').replace(/<\/?(?:u|sup|sub|mark)>/giu, '').replace(/^#{1,6}\s*|^>\s*|^[*-]\s+/u, '').replace(/[*`]/gu, '').slice(0, 100);
 }
 
 /** A plain-text preview for note lists: link labels instead of link markup, no paragraph anchors or Markdown marks. */
 export function studyNoteExcerpt(content: string, max = 240): string {
-  const lines = picturesAsWords(content).split('\n').map(line => {
+  const text = studyNoteLines(content).join(' ').replace(/\s+/gu, ' ').trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/** The lines of a note as they are read: without the signs of links, formats, lists and paragraph names. */
+export function studyNoteLines(content: string): string[] {
+  return picturesAsWords(content).split('\n').map(line => {
+    // The rule of a table, a line across the page and the fence of a piece of code are signs, not words.
+    if (/^\s*(?:\|[\s:|-]*-[\s:|-]*|[\s:|-]*-{3}[\s:|-]*|\*{3,}|_{3,}|(?:```|~~~).*|\$\$)\s*$/u.test(line)) return '';
     let text = line;
     for (const link of studyLinks(line).reverse()) text = text.slice(0, link.start) + link.label + text.slice(link.end);
+    // A row of a table is read as what stands in its cells.
+    if (/^\s*\|.*\|\s*$/u.test(text)) text = text.trim().slice(1, -1).split(/(?<!\\)\|/u).map(cell => cell.replace(/\\\|/gu, '|').trim()).filter(Boolean).join(' · ');
     return text
-      .replace(/(?<!!)\[([^\]\n]*)\]\(https?:[^)\s]*\)/gu, '$1')
+      .replace(/(?<!!)\[([^\]\n]*)\]\((?:https?|quran|sunnah|poetry|book|note|media|person):[^)\s]*\)/gu, '$1')
       .replace(/[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u, '')
-      .replace(/^\s*(?:#{1,6}\s+|>\s?|[*-]\s+|\d+\.\s+)/u, '')
+      .replace(/^\s*(?:#{1,6}(?:\s+|$)|>\s?|[*-](?:\s+|$)|\d+\.\s+)(?:\[[ xX]\]\s+)?/u, '')
+      .replace(/<\/?(?:u|sup|sub|mark)>/giu, '')
+      .replace(/(?<!=)==(?=[^\s=])([^\n]*?[^\s=])==(?!=)/gu, '$1')
+      .replace(/~~([^~\n]+)~~/gu, '$1')
+      .replace(/(?<![\\$\w])\$(?=\S)([^$\n]*?\S)\$(?![\w$])/gu, '$1')
       .replace(/\[!\w+\]\s*/gu, '')
       .replace(/\[\^[^\]\s]+\]:?/gu, '')
       .replace(/[*`]/gu, '')
       .trim();
   }).filter(Boolean);
-  const text = lines.join(' ').replace(/\s+/gu, ' ').trim();
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 export function studyLinkText(target: string, label: string, embed = false, relation?: string): string {

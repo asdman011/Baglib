@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
+import { SendToNote } from '../notes/SendToNote';
 import type { Manuscript, ManuscriptDocument } from '../../../shared/manuscripts';
 import {
   LAST_CHAPTER_STORAGE_KEY, LAST_MANUSCRIPT_STORAGE_KEY, MANUSCRIPT_DOCUMENT_CHANGED_EVENT, SEND_TO_MANUSCRIPT_EVENT,
@@ -25,6 +26,10 @@ export function SendToManuscriptDialog({ initialPayload }: { initialPayload?: Se
   const [chapterId, setChapterId] = useState('');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'manuscriptSendDone' | 'manuscriptSendFailed' | 'manuscriptSendOpen' | null>(null);
+  // KEY-836: a passage goes into a note; the Editor's documents are the second place while there is an Editor.
+  const [place, setPlace] = useState<'notes' | 'editor'>('notes');
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => { if (note === null) return; const timer = setTimeout(() => setNote(null), 4000); return () => clearTimeout(timer); }, [note]);
 
   useEffect(() => {
     const loadManuscripts = () => {
@@ -81,10 +86,13 @@ export function SendToManuscriptDialog({ initialPayload }: { initialPayload?: Se
   };
 
   return <>
-    <Modal open={!!payload} onClose={() => setPayload(null)} title={t('manuscriptSendTitle')}>
+    <Modal open={!!payload} onClose={() => setPayload(null)} title={t('noteSendTitle')}>
       {payload && <div className="space-y-3 text-sm">
         <p className="rounded-lg border border-border p-3 leading-loose" dir="auto">{payload.props.label}</p>
-        {!manuscripts.length ? <p>{t('manuscriptSendNone')}</p> : <>
+        {manuscripts.length > 0 && <div role="tablist" className="flex gap-1">
+          {(['notes', 'editor'] as const).map(id => <button key={id} type="button" role="tab" aria-selected={place === id} data-send-place={id} onClick={() => setPlace(id)} className={`rounded-lg px-3 py-1.5 text-sm ${place === id ? 'bg-text/8 font-bold' : 'hover:bg-text/6'}`}>{t(id === 'notes' ? 'navNotes' : 'manuscriptSendManuscript')}</button>)}
+        </div>}
+        {place === 'notes' || !manuscripts.length ? <SendToNote payload={payload} onDone={title => { setStatus(null); setPayload(null); setNote(title); }} onFailed={() => setStatus('manuscriptSendFailed')} /> : <>
           <label className="block"><span>{t('manuscriptSendManuscript')}</span>
             <select className="mt-1 block w-full rounded-lg border border-border bg-canvas p-2" value={manuscriptId} onChange={event => setManuscriptId(event.target.value)}>
               {manuscripts.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
@@ -100,9 +108,10 @@ export function SendToManuscriptDialog({ initialPayload }: { initialPayload?: Se
             <button type="button" className="rounded-lg bg-primary px-3 py-2 text-primary-contrast" disabled={busy || !chapterId} aria-busy={busy} onClick={() => void send()}>{t('manuscriptSendConfirm')}</button>
           </div>
         </>}
-        {(status === 'manuscriptSendFailed' || status === 'manuscriptSendOpen') && <p role="alert">{t(status)}</p>}
+        {(status === 'manuscriptSendFailed' || status === 'manuscriptSendOpen') && <p role="alert">{t(place === 'notes' && status === 'manuscriptSendFailed' ? 'studySaveFailed' : status)}</p>}
       </div>}
     </Modal>
+    {note !== null && <p role="status" data-note-sent className="fixed bottom-4 inset-x-4 z-[210] mx-auto w-fit max-w-[90vw] truncate rounded-xl border border-border bg-surface p-3 text-sm text-text shadow-lg">{t('noteSendDone')} <bdi>{note}</bdi></p>}
     {status === 'manuscriptSendDone' && <p role="status" className="fixed bottom-4 inset-x-4 z-[210] mx-auto w-fit rounded-xl border border-border bg-surface p-3 text-sm text-text shadow-lg">{t('manuscriptSendDone')}</p>}
   </>;
 }

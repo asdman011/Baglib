@@ -9,7 +9,11 @@ import { NOTE_PICTURE_SOURCE } from './note-pictures';
 
 // One group around the whole picture, for `split`.
 const PICTURE = new RegExp(`(${NOTE_PICTURE_SOURCE.replace('((?:', '(?:(?:').replace('([a-z', '(?:[a-z')})`, 'u');
-const OWN_LINE = new RegExp(`^(?:${NOTE_PICTURE_SOURCE}|!\\[\\[voice:[0-9a-f-]{36}(?:\\|[^\\]\\n]*)?\\]\\])[ \\t]*$`, 'iu');
+const ID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+/** A picture, a recording, and a lecture's picture as it was kept before KEY-831. One group, for `split`. */
+const OWN = new RegExp(`(${NOTE_PICTURE_SOURCE.replace('((?:', '(?:(?:').replace('([a-z', '(?:[a-z')}|!\\[\\[(?:voice:${ID}|media:${ID}:\\d{1,6}:${ID})(?:\\|[^\\]\\n]*)?\\]\\])`, 'iu');
+/** Another note or a passage put in whole, alone on its line. */
+const EMBED_LINE = /^!\[\[(?!voice:)[^\]\n]+\]\][ \t]*$/iu;
 
 /** Runs `change` on the text outside fenced and inline code, and outside BagLib's own pictures (KEY-506). */
 function outsideCode(text: string, change: (part: string) => string): string {
@@ -31,20 +35,55 @@ function outsideCode(text: string, change: (part: string) => string): string {
   return out.join('\n');
 }
 
-/** A picture, or a voice recording (KEY-833), on a line of its own is a block of its own in the editor. */
-function ownLines(markdown: string): string {
-  let fence = '';
-  return markdown.split('\n').map(line => {
+/** Runs `change` on every line outside fenced code; it may give back more lines than one. */
+function eachPlainLine(markdown: string, change: (line: string, before: string) => string[]): string {
+  let fence = '', before = '';
+  return markdown.split('\n').flatMap(line => {
     const mark = /^\s{0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
-    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length && /^\s*[`~]+\s*$/u.test(line)) fence = ''; return line; }
-    if (mark) fence = mark;
-    return OWN_LINE.test(line) ? `\n${line}\n` : line;
+    if (fence) { if (mark && mark[0] === fence[0] && mark.length >= fence.length && /^\s*[`~]+\s*$/u.test(line)) fence = ''; before = ''; return [line]; }
+    if (mark) { fence = mark; before = ''; return [line]; }
+    const out = change(line, before);
+    before = out[out.length - 1] ?? '';
+    return out;
   }).join('\n');
 }
 
+/** What begins a line: its quote signs, and its list sign. */
+const LEAD = /^([ \t]*(?:>[ \t]?)*)((?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/u;
+
+/**
+ * A picture and a voice recording (KEY-833) are blocks of their own in the editor. One that stands in a sentence, a list or
+ * a quote gets its own line there (KEY-836); before, it was shown as the code it is kept in. Tables and code stay as they are.
+ */
+function ownLines(markdown: string): string {
+  return eachPlainLine(markdown, line => {
+    if (EMBED_LINE.test(line)) return ['', line, ''];
+    if (/^\s*\|/u.test(line)) return [line];
+    const pieces = line.split(OWN);
+    if (pieces.length < 3 || (line.match(/`+[^`\n]+`+/gu) ?? []).some(code => OWN.test(code))) return [line];
+    const [lead, quote = ''] = LEAD.exec(line) ?? [''];
+    pieces[0] = pieces[0].slice(lead.length);
+    const out: string[] = [];
+    let first = true;
+    pieces.forEach((piece, at) => {
+      if (at % 2) { out.push('', piece, ''); return; }
+      if (!piece.trim()) return;
+      out.push((first ? lead : quote.includes('>') ? quote : '') + piece.trim());
+      first = false;
+    });
+    return out;
+  });
+}
+
+/** Words right under a quoted line belong to the quote in Markdown, with its sign or without: here they all get it (KEY-836). */
+const quoteLines = (markdown: string) => eachPlainLine(markdown, (line, before) =>
+  /^\s{0,3}>\s*\S/u.test(before) && line.trim() && !/^\s{0,3}(?:>|#{1,6}\s|[-*+]\s|\d+[.)]\s|\||(?:[-*_]\s*){3,}$)/u.test(line) ? [`> ${line.trimStart()}`] : [line]);
+
+const laidOut = (markdown: string) => ownLines(quoteLines(markdown.replace(/\r\n?/gu, '\n')));
+
 /** A note's Markdown as the block editor is given it. */
 export function toEditorMarkdown(markdown: string): string {
-  return outsideCode(ownLines(markdown), text => text
+  return outsideCode(laidOut(markdown), text => text
     .replace(/(?<!\\)!\[(?!\[)([^\]\n]*)\]\(/gu, '!\\[$1](')
     .replace(/(?<!\\)\[\^/gu, '\\[^')
     .replace(/(?<!\\)<(?=\/?[a-zA-Z][^<>\n]*>|!--)/gu, '\\<'));
@@ -76,7 +115,9 @@ function unescapeLine(line: string): string {
     switch (sign) {
       case '_': return WORD.test(before) && WORD.test(after) || /#[\p{L}\p{N}_\\]*$/u.test(line.slice(0, at)) ? sign : whole;
       case '*': return !start && /\s/u.test(before) && /\s/u.test(after) ? sign : whole;
-      case '#': case '+': case '-': case '>': case '=': return start ? whole : sign;
+      // A highlight at the start of a line (`==…==`) is not the line under a heading.
+      case '=': return start && !/^==[^\s=].*==/u.test(line.slice(at + 1)) ? whole : sign;
+      case '#': case '+': case '-': case '>': return start ? whole : sign;
       case '.': return /^\s*\d+$/u.test(line.slice(0, at)) ? whole : sign;
       case '~': return before === '~' || after === '~' || after === '\\' ? whole : sign;
       case '|': return table ? whole : sign;
@@ -93,8 +134,10 @@ function sense(markdown: string): string {
     text = text.replace(/^(\s*)[*+-] (?=\S)/u, '$1- ').replace(/^(\s*)[*+-]\s*$/u, '$1-').replace(/^(\s*)(\d+)[.)] /u, '$1$2. ').replace(/^\s*(?:\*\s*\*\s*\*[\s*]*|_\s*_\s*_[\s_]*|-\s*-\s*-[\s-]*)$/u, '---');
     text = text.replace(/^```(?:js|javascript)$/u, '```js').replace(/^```(?:ts|typescript)$/u, '```ts').replace(/^\s*(`{3,}|~{3,})/u, '```');
     return text.replace(/^(\s*)/u, indent => ' '.repeat(Math.round(indent.replace(/\t/gu, '    ').length / 2))).replace(/__([^_\n]+)__/gu, '**$1**').replace(/(?<![\p{L}\p{N}_])_([^_\n]+)_(?![\p{L}\p{N}_])/gu, '*$1*').replace(/\\([\p{P}\p{S}])/gu, '$1');
-  }).filter(line => line.trim() !== '').join('\n').replace(/[ \t]+/gu, ' ').trim();
+  }).filter(line => line.replace(/>/gu, '').trim() !== '').join('\n').replace(/[ \t]+/gu, ' ').trim();
 }
 
 /** Whether the block editor gave the note back as it was. */
-export const keptByEditor = (note: string, returned: string): boolean => sense(note) === sense(returned);
+export const keptByEditor = (note: string, returned: string): boolean => sense(laidOut(note)) === sense(laidOut(returned));
+/** The lines of a text by what they say, to find the same passage in two texts. */
+export const sameLines = (markdown: string): string[] => sense(laidOut(markdown)).split('\n').filter(Boolean);

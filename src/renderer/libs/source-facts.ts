@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer } from 'react';
-import { citation, isSourceTarget, noteSource, type NoteSource, type SourceFacts } from '../../shared/note-source';
+import { citation, commentSource, isSourceTarget, noteSource, type NoteSource, type SourceFacts } from '../../shared/note-source';
 import { parseBookTarget, studyLinks } from '../../shared/study-notes';
 import type { SunnahCollectionId } from '../../shared/types/sunnah';
 import type { TranslationKey } from '../translations';
@@ -63,12 +63,14 @@ export const sourceOf = (content: string): NoteSource | null => {
   const link = noteSource(content);
   return link && noteSource(content, known.get(link.target)?.passage);
 };
-export function useNoteSource(content: string): { source: NoteSource | null; passage: string } {
-  const target = useMemo(() => noteSource(content)?.target ?? null, [content]);
+/** `shown`: what the note is about, also when that is not in its text (a comment on an ayah). */
+export function useNoteSource(content: string, about: { sourceRef?: string; workId?: string } = {}): { source: NoteSource | null; shown: NoteSource | null; passage: string } {
+  const { sourceRef, workId } = about;
+  const target = useMemo(() => (noteSource(content) ?? commentSource({ content, sourceRef, workId }))?.target ?? null, [content, sourceRef, workId]);
   const version = useSourceFacts([target]);
   return useMemo(() => {
-    const source = sourceOf(content);
-    return { source, passage: source ? source.passage || known.get(source.target)?.passage || '' : '' };
+    const source = sourceOf(content), shown = source ?? commentSource({ content, sourceRef, workId });
+    return { source, shown, passage: shown ? shown.passage || known.get(shown.target)?.passage || '' : '' };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, version]);
+  }, [content, sourceRef, workId, version]);
 }

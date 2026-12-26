@@ -2,11 +2,12 @@ import type { ResearchSourceKind, ResearchSourceProps } from '../../../../src/sh
 type Ast = { type: string; [key: string]: unknown };
 const text = (value: string): Ast => ({ type: 'text', value });
 const element = (tagName: string, children: Ast[], properties: Record<string, unknown> = {}): Ast => ({ type: 'element', tagName, properties, children });
-export function sourceMarkdownAst(kind: ResearchSourceKind, props: ResearchSourceProps): Ast {
-  const lines = kind === 'verse' ? props.verses.map(v => [v.sadr, v.ajuz].filter(Boolean).join('  ***  ')) : props.text.split('\n');
+/** `link`: how a note's own text names the source (KEY-836); without it, an ordinary web link. */
+export function sourceMarkdownAst(kind: ResearchSourceKind, props: ResearchSourceProps, link?: (url: string, title: string) => string): Ast {
+  const lines = kind === 'verse' ? props.verses.map(v => [v.sadr, v.ajuz].filter(Boolean).join(link ? ' … ' : '  ***  ')) : props.text.split('\n');
   const children = lines.map(line => ({ type: 'paragraph', children: [text(kind === 'ayah' ? '﴿' + line + '﴾' : line)] }));
   children.push({ type: 'paragraph', children: [
-    { type: 'link', url: props.url, children: [text(props.label)] },
+    link ? text('— ' + link(props.url, props.label)) : { type: 'link', url: props.url, children: [text(props.label)] },
     ...(props.grade ? [text(' · ' + props.grade)] : []),
   ] });
   return { type: 'blockquote', children };

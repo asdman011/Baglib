@@ -166,7 +166,7 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       text-align: start;
       font-family: 'Noto Naskh Arabic', Inter, sans-serif;
     }
-    .voice-header {
+    .voice-card .voice-header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -174,17 +174,17 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       gap: 8px;
       margin-block-end: 8px;
     }
-    .voice-title-row {
+    .voice-card .voice-title-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
     }
-    .voice-title {
+    .voice-card .voice-title {
       font-weight: 600;
       font-size: 0.9em;
     }
-    .ai-badge {
+    .voice-card .ai-badge {
       font-size: 0.72em;
       padding: 1px 8px;
       border-radius: 999px;
@@ -192,13 +192,13 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       background: rgba(245, 158, 11, 0.14);
       color: #b45309;
     }
-    .voice-controls {
+    .voice-card .voice-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
     }
-    select, button {
+    .voice-card select, .voice-card button {
       font: inherit;
       font-size: 0.78em;
       padding: 2px 8px;
@@ -208,26 +208,26 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       color: inherit;
       cursor: pointer;
     }
-    button.primary {
+    .voice-card button.primary {
       background: #059669;
       border-color: #059669;
       color: #fff;
       font-weight: 600;
     }
-    button.active-tab {
+    .voice-card button.active-tab {
       border-color: #059669;
       background: rgba(5, 150, 105, 0.12);
       font-weight: 600;
     }
-    button.danger {
+    .voice-card button.danger {
       color: #e11d48;
     }
-    audio {
+    .voice-card audio {
       width: 100%;
       height: 36px;
       margin-block-end: 8px;
     }
-    .panel {
+    .voice-card .panel {
       margin-block: 8px;
       padding: 10px 12px;
       border-radius: 8px;
@@ -237,20 +237,20 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       display: grid;
       gap: 8px;
     }
-    .suggest-bar {
+    .voice-card .suggest-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .row {
+    .voice-card .row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
-    .diff-box {
+    .voice-card .diff-box {
       padding: 8px 10px;
       border-radius: 6px;
       border: 1px solid rgba(128, 128, 128, 0.25);
@@ -260,23 +260,23 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       overflow-y: auto;
       text-align: start;
     }
-    .side-grid {
+    .voice-card .side-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 8px;
     }
-    ins.diff-add {
+    .voice-card ins.diff-add {
       background: rgba(16, 185, 129, 0.22);
       text-decoration: none;
       padding-inline: 2px;
       border-radius: 3px;
     }
-    del.diff-del {
+    .voice-card del.diff-del {
       background: rgba(225, 29, 72, 0.2);
       padding-inline: 2px;
       border-radius: 3px;
     }
-    textarea.edit-area {
+    .voice-card textarea.edit-area {
       width: 100%;
       font: inherit;
       line-height: 1.7;
@@ -287,34 +287,34 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       color: inherit;
       resize: vertical;
     }
-    .progress-bar {
+    .voice-card .progress-bar {
       width: 100%;
       height: 6px;
       border-radius: 999px;
       background: rgba(128, 128, 128, 0.2);
       overflow: hidden;
     }
-    .progress-fill {
+    .voice-card .progress-fill {
       height: 100%;
       background: #059669;
       transition: width 150ms ease;
     }
-    .error-msg {
+    .voice-card .error-msg {
       color: #e11d48;
       font-size: 0.95em;
     }
-    .cue-list {
+    .voice-card .cue-list {
       display: grid;
       gap: 4px;
       max-height: 220px;
       overflow-y: auto;
     }
-    .cue-row {
+    .voice-card .cue-row {
       display: flex;
       align-items: flex-start;
       gap: 8px;
     }
-    .cue-time {
+    .voice-card .cue-time {
       font-family: ui-monospace, monospace;
       font-size: 0.78em;
       border: 0;
@@ -322,7 +322,7 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       color: #059669;
       flex-shrink: 0;
     }
-    .cue-input {
+    .voice-card .cue-input {
       flex: 1;
       min-width: 0;
       font: inherit;
@@ -334,10 +334,10 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
       border-bottom: 1px solid transparent;
       outline: none;
     }
-    .cue-input:focus {
+    .voice-card .cue-input:focus {
       border-bottom-color: rgba(128, 128, 128, 0.5);
     }
-    .notice {
+    .voice-card .notice {
       font-size: 0.8em;
       opacity: 0.75;
       margin-block: 4px;

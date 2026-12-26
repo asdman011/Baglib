@@ -9,6 +9,8 @@ import {
   Ellipsis,
   ImagePlus,
   Mic,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   X,
@@ -23,6 +25,7 @@ import {
   Undo2,
   ZoomIn,
   ZoomOut,
+  Link2,
 } from 'lucide-react';
 import { Modal } from '../ui';
 import { NOTE_TEMPLATES, noteHtmlDocument, noteTemplateMarkdown, withPassageHtml } from '../../../shared/note-export-html';
@@ -46,6 +49,9 @@ import { lineSide } from '../../../shared/line-side';
 import { withSource } from '../../../shared/note-source';
 import { cite, sourceOf, readyFacts, useNoteSource } from '../../libs/source-facts';
 import { NotePassage } from './NotePassage';
+import { NoteOutline } from './NoteOutline';
+import { CanvasLinkPicker } from './CanvasLinkPicker';
+import type { DocumentHeading } from '../../../shared/manuscript-headings';
 import { oneMenu } from '../actions/one-menu';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { relationLabels } from '../../utils/relation-labels';
@@ -70,6 +76,9 @@ export interface NoteEditorPaneProps {
   showBack?: boolean;
   isPanelOpen?: boolean;
   onTogglePanel?: () => void;
+  /** Only the note is shown, without the folders and the list. */
+  alone?: boolean;
+  onToggleAlone?: () => void;
   draftKey?: string;
   /** KEY-320: open study links (note:, book:, quran: ...) through the parent's navigator. */
   onOpenTarget?: (target: string, options?: LinkOpenOptions) => void;
@@ -94,6 +103,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   showBack = false,
   isPanelOpen = true,
   onTogglePanel,
+  alone = false,
+  onToggleAlone,
   draftKey: ownDraftKey,
   onOpenTarget,
   focusAnchor,
@@ -137,14 +148,21 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const [noteMode, setNoteMode] = useState<'page' | 'edgeless'>('page');
   const hasCanvasRef = useRef(false);
   const canvasTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // KEY-836: also a note that was never a canvas is kept as the editor has it when Markdown cannot hold all of it.
   const keepCanvas = () => {
     if (canvasTimerRef.current) { clearTimeout(canvasTimerRef.current); canvasTimerRef.current = null; }
-    const id = note?.id;
+    const id = note?.id ?? freshId;
     const api = window.electronAPI?.studyNotes?.canvas;
-    if (!id || !api || !hasCanvasRef.current) return;
-    void quickNoteFrame.noteSnapshot(slotRef.current)
-      .then(value => value ? api.save(id, value) : undefined)
-      .catch(error => console.error('[baglib/note-canvas]', error));
+    if (!id || !api) return;
+    void quickNoteFrame.noteSnapshot(slotRef.current, hasCanvasRef.current).then(async value => {
+      if (!value) return;
+      hasCanvasRef.current = true;
+      // A note that has just been begun is saved a moment later than this.
+      for (let tries = 0; ; tries++) {
+        try { await api.save(id, value); return; }
+        catch (error) { if (tries >= 4 || !String(error).includes('invalid-note')) throw error; await new Promise(resolve => setTimeout(resolve, 700)); }
+      }
+    }).catch(error => console.error('[baglib/note-canvas]', error));
   };
   const switchNoteMode = async (mode: 'page' | 'edgeless') => {
     if (!note?.id || mode === noteMode) return;
@@ -154,6 +172,10 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     keepCanvas();
   };
   const slotRef = useRef<HTMLDivElement>(null);
+  // KEY-836: the outline of a long note, as beside a chapter in the Editor.
+  const [headings, setHeadings] = useState<DocumentHeading[]>([]);
+  const [linking, setLinking] = useState(false);
+  const readHeadings = () => setHeadings(quickNoteFrame.headings(slotRef.current).map(({ id, title: text, level }) => ({ id, text: text.trim(), level })).filter(heading => heading.text));
   // KEY-776: the Editor's canvas tools, its PDF and web-page export and its templates, for notes in the notes log.
   const [arranged, setArranged] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -177,7 +199,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     if (await quickNoteFrame.insertTaskBoard(slotRef.current, t('plannerTasks'), frameLang).catch(() => false)) keepCanvas();
     else showToast({ message: t('studyActionFailed'), type: 'danger' });
   };
-  const exportedHtml = async () => { const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null); return html !== null && source ? withPassageHtml(html, passage, cite(source.target, source.label, { lang: frameLang, t, books })) : html; };
+  const exportedHtml = async () => { const html = await quickNoteFrame.exportHtml(slotRef.current).catch(() => null); return html !== null && about ? withPassageHtml(html, passage, cite(about.target, about.label, { lang: frameLang, t, books })) : html; };
   const exportHtml = async () => {
     const html = await exportedHtml();
     if (html === null) { showToast({ message: t('noteExportFailed'), type: 'danger' }); return; }
@@ -208,7 +230,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     contentRef.current = next;
     setIsDirty(true);
     if (useBlockSuite && slotRef.current) void loadFrame(next);
-    if (!title.trim()) setTitle(template.defaultTitle[frameLang]);
+    if (!title.trim() && template.defaultTitle) setTitle(template.defaultTitle[frameLang]);
     showToast({ message: t('noteTemplateApplied'), type: 'success' });
   };
   const { notes: hookNotes } = useStudyNotes({ enabled: !propNotes });
@@ -218,7 +240,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
   const [title, setTitle] = useState(note?.title || '');
   const [content, setContent] = useState(note?.content || initialContent || '');
-  const { source, passage } = useNoteSource(content);
+  const { source, shown: about, passage } = useNoteSource(content, note ?? undefined);
   const [tagsInput, setTagsInput] = useState(note?.tags.join(', ') || '');
   const [aliasesInput, setAliasesInput] = useState(note?.aliases.join(', ') || '');
   const [workId, setWorkId] = useState(note?.workId || '');
@@ -447,12 +469,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         const row = id ? await window.electronAPI?.studyNotes?.canvas?.get(id) ?? null : null;
         hasCanvasRef.current = Boolean(row);
         setNoteMode(row?.mode ?? 'page');
+        setTimeout(readHeadings, 600);
         return row;
       },
       onDocChange: () => {
-        if (!hasCanvasRef.current) return;
         if (canvasTimerRef.current) clearTimeout(canvasTimerRef.current);
-        canvasTimerRef.current = setTimeout(() => keepCanvasRef.current(), 800);
+        canvasTimerRef.current = setTimeout(() => { keepCanvasRef.current(); readHeadings(); }, 800);
       },
     });
     return () => {
@@ -589,6 +611,9 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
             <BackIcon className="size-4" aria-hidden="true" /><span>{t('notesTabNotes')}</span>
           </button>
         )}
+        {onToggleAlone && <button type="button" data-note-alone={alone} aria-pressed={alone} onClick={onToggleAlone} aria-label={t(alone ? 'noteAloneOff' : 'noteAloneOn')} title={t(alone ? 'noteAloneOff' : 'noteAloneOn')} className="-ms-2 hidden size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus md:grid">
+          {alone ? <PanelLeftOpen className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /> : <PanelLeftClose className="size-[18px] rtl:-scale-x-100" aria-hidden="true" />}
+        </button>}
         <span dir="auto" data-note-place className="min-w-0 flex-1 truncate text-start text-[13.5px] text-muted">{place}</span>
         <div className="flex shrink-0 items-center gap-1" data-note-editor-actions>
           {useBlockSuite && !preview && noteMode === 'edgeless' && (
@@ -600,6 +625,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
                 arranged
                   ? { id: 'undo-arrange', Icon: Undo2, label: 'editorUndoArrange', run: () => void undoArrange() }
                   : { id: 'arrange', Icon: LayoutGrid, label: 'editorArrangeSources', run: () => void arrangeSources() },
+                { id: 'link', Icon: Link2, label: 'researchCanvasLinkTitle', run: () => setLinking(true) },
                 { id: 'task-board', Icon: KanbanSquare, label: 'editorInsertKanban', run: () => void insertTaskBoard() },
               ] satisfies { id: string; Icon: typeof Maximize2; label: TranslationKey; run: () => void }[]).map(({ id, Icon, label, run }) => (
                 <button key={id} type="button" data-note-canvas-tool={id} title={t(label)} aria-label={t(label)} onClick={run} className="rounded-lg p-2 text-muted transition-colors hover:bg-text/6 hover:text-main focus-visible:outline-2 focus-visible:outline-focus">
@@ -643,7 +669,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         </div>
       )}
 
-      <main className={`flex-1 min-h-0 bg-surface-raised ${useBlockSuite && !preview ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
+      <main className={`relative flex-1 min-h-0 bg-surface-raised ${useBlockSuite && !preview ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
         {/* What the note is called and what it is about. It is one line over the canvas, and while the text is scrolled. */}
         <section ref={headRef} data-note-head={small ? 'small' : 'full'} className={`mx-auto w-full shrink-0 px-5 sm:px-7 ${noteMode === 'edgeless' ? 'pb-2' : small ? 'max-w-[44rem] pb-2' : 'max-w-[44rem] pb-1 pt-4'}`}>
           <div className={small ? 'flex min-w-0 items-baseline gap-5' : ''}>
@@ -661,21 +687,21 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               data-note-editor-title
               className={`min-w-0 bg-transparent font-display font-semibold text-main outline-none text-ellipsis placeholder:text-muted/70 ${small ? source ? 'w-2/5 shrink-0 text-lg' : 'w-full text-lg' : 'w-full text-[1.9rem] leading-[1.45]'}`}
             />
-            {small && source && <NotePassage small source={source} passage={passage} onOpen={() => openTarget(source.target)} />}
+            {small && about && <NotePassage small source={about} passage={passage} onOpen={() => openTarget(about.target)} />}
           </div>
           {!small && <div data-note-tags className="mt-1 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {tagsList.map(tag => <span key={tag} className="group inline-flex items-center gap-0.5"><bdi>#{tag}</bdi><button type="button" onClick={() => handleRemoveTag(tag)} aria-label={t('noteTagRemove', { tag })} title={t('noteTagRemove', { tag })} className="rounded p-0.5 opacity-0 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3" aria-hidden="true" /></button></span>)}
             {addingTag ? <input type="text" autoFocus dir="auto" value={newTagVal} onChange={e => setNewTagVal(e.target.value)} onBlur={handleAddTag} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddTag(); } else if (e.key === 'Escape') { setNewTagVal(''); setAddingTag(false); } }}
               placeholder={t('notesFilterTag')} aria-label={t('tagsTab')} className="h-7 w-32 rounded-md bg-text/6 px-2 text-sm text-main outline-none" />
               : <button type="button" data-note-tag-add onClick={() => setAddingTag(true)} className={`h-7 rounded-md px-1.5 hover:bg-text/6 hover:text-main ${tagsList.length ? '' : '-ms-1.5'}`}>+ {t('notesFilterTag')}</button>}
-            {currentBook && !source?.target.startsWith(`book:${currentBook.id}`) && <span className="group inline-flex min-w-0 items-center gap-1"><BookOpen className="size-3.5 shrink-0" aria-hidden="true" /><button type="button" dir="auto" onClick={() => openBookForReading(currentBook)} className="max-w-60 truncate hover:text-main hover:underline">{currentBook.title}</button>
+            {currentBook && !about?.target.startsWith(`book:${currentBook.id}`) && <span className="group inline-flex min-w-0 items-center gap-1"><BookOpen className="size-3.5 shrink-0" aria-hidden="true" /><button type="button" dir="auto" onClick={() => openBookForReading(currentBook)} className="max-w-60 truncate hover:text-main hover:underline">{currentBook.title}</button>
               <button type="button" onClick={() => { setWorkId(''); setIsDirty(true); }} title={t('notesDetachSource')} aria-label={t('notesDetachSource')} className="rounded p-0.5 opacity-0 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3" aria-hidden="true" /></button></span>}
             {attaching && !workId && <select autoFocus aria-label={t('notesSourceAttached')} value="" onBlur={() => setAttaching(false)} onChange={e => { setWorkId(e.target.value); setIsDirty(true); setAttaching(false); }} className="h-7 max-w-60 rounded-md bg-text/6 px-1.5 text-sm text-main outline-none">
               <option value="">{t('noteLinkBook')}</option>
               {books.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
             </select>}
           </div>}
-          {!small && source && !preview && <NotePassage source={source} passage={passage} onOpen={() => openTarget(source.target)} onDetach={useBlockSuite ? detachSource : undefined} />}
+          {!small && about && !preview && <NotePassage source={about} passage={passage} onOpen={() => openTarget(about.target)} onDetach={useBlockSuite && source ? detachSource : undefined} />}
           {recording && <div data-note-insert-row className="mt-4 flex items-start gap-2 rounded-xl border border-subtle p-3">
             <div className="min-w-0 flex-1"><VoiceNoteRecorder ownerRef={note?.id ? `note:${note.id}` : undefined} onRecorded={async record => {
               const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;
@@ -698,6 +724,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
             <button type="button" onClick={() => setRecording(false)} aria-label={t('close')} title={t('close')} className="rounded p-1 text-muted hover:text-main"><X className="size-4" aria-hidden="true" /></button>
           </div>}
         </section>
+        {useBlockSuite && !preview && noteMode === 'page' && headings.length > 1 && <NoteOutline headings={headings} onSelect={id => quickNoteFrame.showHeading(slotRef.current, id)} />}
         {preview ? (
           <div className="mx-auto max-w-[44rem] px-5 py-4 sm:px-7" data-note-preview={note?.id ?? ''}>
             <StudyNoteContent content={content} notes={notes} onOpen={openTarget} t={t} />
@@ -794,6 +821,11 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           </div>
         )}
       </main>
+      {linking && <CanvasLinkPicker notes={notes.filter(item => item.id !== note?.id)} onClose={() => setLinking(false)} onPick={async target => {
+        setLinking(false);
+        if (await quickNoteFrame.insertCanvasLink(slotRef.current, target).catch(() => false)) keepCanvas();
+        else showToast({ message: t('studyActionFailed'), type: 'danger' });
+      }} />}
       <Modal open={templatesOpen} onClose={() => setTemplatesOpen(false)} title={t('researchTemplates')} size="md">
         <div data-note-templates className="space-y-3">
           <p className="text-sm leading-loose text-muted">{t('noteTemplateHint')}</p>

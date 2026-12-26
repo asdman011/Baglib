@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ISettingsRepository } from '../database/repositories/settings.repository';
+import { snapshotHasDrawing } from '../../shared/note-rich';
 import { MAX_NOTE_CANVAS_BYTES, type StudyNote, type StudyNoteCanvas, type StudyNoteCanvasMode, type StudyNoteInput } from '../../shared/study-notes';
 import type { Database } from 'better-sqlite3';
 import { SqliteKnowledgeRepository } from '../database/repositories/knowledge.repository';
@@ -8,6 +9,8 @@ import { importNotesFromMarkdown } from '../../shared/note-open-formats';
 import { exportableStudyNotes } from '../../shared/study-note-export';
 import type { ExportFile } from '../../shared/markdown-export';
 
+/** Whether a kept copy is a canvas: opened as one, or drawn on. */
+export const isCanvas = (row: { mode: string; snapshot: string }) => row.mode === 'edgeless' || snapshotHasDrawing(row.snapshot);
 const prefix = 'study.note.v1:';
 /** The kinds of knowledge the notes log shows as notes: a canvas can stand beside any of them. */
 const NOTE_TYPES = "'note','study_note','reading_reflection'";
@@ -63,10 +66,10 @@ export class StudyNotesService {
     const row = this.db.prepare('SELECT snapshot, markdown_hash AS markdownHash, mode, updated_at AS updatedAt FROM study_note_canvas WHERE knowledge_id=?').get(id) as StudyNoteCanvas | undefined;
     return row ?? null;
   }
-  /** KEY-736: the notes that have a canvas. */
+  /** KEY-736: the notes that have a canvas. One that is only kept whole for its cards or citations (KEY-836) is a page. */
   canvasIds(): string[] {
     if (!this.db) return [];
-    return (this.db.prepare(`SELECT c.knowledge_id AS id FROM study_note_canvas c JOIN knowledge k ON k.id = c.knowledge_id WHERE k.knowledge_type IN (${NOTE_TYPES}) AND k.deleted_at IS NULL`).all() as { id: string }[]).map(row => row.id);
+    return (this.db.prepare(`SELECT c.knowledge_id AS id, c.mode, c.snapshot FROM study_note_canvas c JOIN knowledge k ON k.id = c.knowledge_id WHERE k.knowledge_type IN (${NOTE_TYPES}) AND k.deleted_at IS NULL`).all() as { id: string; mode: string; snapshot: string }[]).filter(isCanvas).map(row => row.id);
   }
   /** KEY-715: keeps the canvas beside the note. The note itself must exist; its Markdown is saved by `save`. */
   saveCanvas(id: string, value: { snapshot: string; markdownHash: string; mode: StudyNoteCanvasMode }): void {

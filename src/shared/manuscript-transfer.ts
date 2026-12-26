@@ -23,6 +23,16 @@ export function requestSendToManuscript(payload: SendToManuscriptPayload): void 
   }
 }
 
+/** KEY-836: a passage as a note's own text: its words as a quotation, and under them the link to where they are. */
+export function payloadNoteText({ kind, props }: SendToManuscriptPayload): string {
+  const label = (text: string) => text.replace(/[[\]|\r\n]/gu, ' ').replace(/\s+/gu, ' ').trim();
+  if (kind === 'note-embed') { const note = props as import('./manuscript-notes').NoteEmbedProps; return `![[${note.url}|${label(note.title || note.noteId)}]]`; }
+  const source = props as ResearchSourceProps;
+  const lines = kind === 'verse' && source.verses.length ? source.verses.map(verse => [verse.sadr, verse.ajuz].filter(Boolean).join(' … ')) : source.text.trim().split('\n');
+  const words = kind === 'ayah' && !source.text.includes('﴿') ? lines.map(line => `﴿${line.trim()}﴾`) : lines;
+  return `${words.map(line => `> ${line}`.trimEnd()).join('\n>\n')}\n>\n> — [[${source.url}|${label(source.label || source.url)}]]${source.grade ? ` · ${label(source.grade)}` : ''}`;
+}
+
 export function createBookQuotePayload(options: {
   book: { id: string; title: string; editionId?: string; sourceId?: string };
   text: string;

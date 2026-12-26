@@ -54,7 +54,9 @@ test('non-BagLib footnotes and canvas blocks do not corrupt scholarly projection
 for (const lang of ['ar', 'en'] as const) test(`centralized ${lang} labels and bounded citation styles`, () => {
   const t = researchEditorTranslations[lang], source = note('book');
   for (const [key, value] of Object.entries(t)) { assert.ok(value); assert.equal(translations[lang][key as keyof typeof t], value); }
-  assert.equal(readableCitation(source), source.reference.title + ' — ' + source.reference.url);
+  assert.equal(readableCitation(source), source.reference.title, 'BagLib\'s own address is not for a reader');
+  assert.equal(readableCitation({ label: 'x', reference: { type: 'url', url: 'https://example.test', title: 'Site' } }), 'Site — https://example.test');
+  assert.ok(!bibliographyCitation(source, 'apa', t.reNoDate).includes(source.reference.url!) && !bibliographyCitation(source, 'chicago', t.reNoDate).includes(source.reference.url!));
   assert.equal(bibliographyCitation(source, 'arabic', t.reNoDate), readableCitation(source));
   assert.match(bibliographyCitation(source, 'apa', t.reNoDate), new RegExp('\\(' + t.reNoDate.replace('.', '\\.') + '\\)'));
   assert.ok(bibliographyCitation(source, 'chicago', t.reNoDate).startsWith('“'));

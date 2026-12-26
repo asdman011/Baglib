@@ -3,6 +3,7 @@
  * "— المتنبي", "— al-Faruqi, Al Tawhid, p. 31"). The note itself is kept as before, with its `[[target|label]]` link, so
  * folders, links between notes, search and exports go on reading it, and notes written before change by themselves.
  */
+import { commentaryTarget } from './note-targets';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from './quran-wird';
 import { parseBookTarget, parsePoetryTarget, parseQuranTarget, splitRelation, studyLinks, validStudyTarget } from './study-notes';
 import { normalizeArabicText } from './utils/text-normalizer';
@@ -86,6 +87,28 @@ export function noteSource(content: string, passage = ''): NoteSource | null {
   const gap = /^(?:[ \t]*\n)*/u.exec(content.slice(at))![0].length;
   return { target: link.target, label: link.label, passage: said, lead: content.slice(0, at).trimEnd(), body: content.slice(at + gap) };
 }
+/** Where a comment in a book stands: `{"page":5,"text":"…"}`, or `{"cfi":"…","text":"…"}` in a book without pages. */
+function bookPlace(sourceRef: string, workId: string): { target: string; passage: string } | null {
+  if (!sourceRef.startsWith('{')) return null;
+  try {
+    const at = JSON.parse(sourceRef) as { page?: unknown; cfi?: unknown; text?: unknown }, said = typeof at.text === 'string' ? at.text.replace(/\s+/gu, ' ').trim() : '';
+    // Some PDF files name their letters by signs of their own, which no font can show; such words are not quoted.
+    const passage = /\p{Co}/u.test(said) ? '' : said;
+    const place = typeof at.cfi === 'string' && at.cfi ? `#cfi=${encodeURIComponent(at.cfi)}` : Number.isSafeInteger(at.page) && Number(at.page) > 0 ? `#p=${at.page}` : '';
+    const exact = `book:${workId}${place}`;
+    return { target: isSourceTarget(exact) ? exact : `book:${workId}`, passage };
+  } catch { return null; }
+}
+/**
+ * KEY-836: what a comment is about. A comment on an ayah or on words of a book is kept beside them and its text has no link,
+ * so in Notes it stood there without saying which ayah, or which words of the book, it was on.
+ */
+export function commentSource(note: { content: string; sourceRef?: string; workId?: string }): NoteSource | null {
+  const book = note.workId && note.sourceRef ? bookPlace(note.sourceRef, note.workId) : null;
+  if (book) return isSourceTarget(book.target) ? { ...book, label: book.target, lead: '', body: note.content } : null;
+  const target = commentaryTarget(note.sourceRef) ?? (/^poetry:ashaar:\d+:\d+:\d+$/u.test(note.sourceRef ?? '') ? note.sourceRef : null);
+  return target && isSourceTarget(target) ? { target, label: target, passage: '', lead: '', body: note.content } : null;
+}
 /** The note again, with other words of the reader's own. */
 export const withSource = (source: Pick<NoteSource, 'lead'> | null, body: string): string => source ? body.trim() ? `${source.lead}\n\n${body.replace(/^\n+/u, '')}` : source.lead : body;
 
@@ -122,34 +145,46 @@ function readAddress(href: unknown): { inner: string; shown: string; target: str
     return parts && typeof shown === 'string' ? { inner, shown, target: parts.target, label: parts.label } : null;
   } catch { return null; }
 }
-/** The parts of a `[[…]]` the editor can show as a citation; null for what it keeps as written, such as a recording. */
+/** The parts of a `[[…]]` the editor can show as a citation; null for what it keeps as written, such as a recording. A `!` first: put in whole. */
 function linkParts(inner: string): { head: string; target: string; label: string } | null {
-  const [head, ...rest] = inner.split('|');
+  if (PARAGRAPH_NAME.test(inner)) return { head: inner, target: inner, label: '' };
+  const [head, ...rest] = inner.replace(/^!/u, '').split('|');
   const { target } = splitRelation(head);
   if (!validStudyTarget(target) || target.startsWith('voice:')) return null;
   return { head, target, label: rest.join('|') || target };
 }
-function cited(inner: string, alone: boolean, cite: Cite, attributes: Record<string, unknown> = {}): EditorDelta | null {
+function cited(inner: string, alone: boolean, cite: Cite, attributes: Record<string, unknown> = {}, passage?: Passage): EditorDelta | null {
   const parts = linkParts(inner);
-  if (!parts) return null;
-  const shown = (alone && isSourceTarget(parts.target) ? '— ' : '') + cite(parts.target, parts.label);
+  if (!parts || PARAGRAPH_NAME.test(inner)) return null;
+  // Put in whole (KEY-836): the words themselves, and under them where they are from.
+  const words = alone && inner.startsWith('!') ? passage?.(parts.target)?.trim() : '';
+  const shown = (words ? words + '\n' : '') + (alone && isSourceTarget(parts.target) ? '— ' : '') + cite(parts.target, parts.label);
   return { insert: shown, attributes: { ...attributes, link: LINK_SCHEME + encodeURIComponent(JSON.stringify([inner, shown])) } };
 }
-const LINK = /(?<!!)\[\[([^\]\n]+)\]\]/gu;
+const LINK = /(!?)\[\[([^\]\n]+)\]\]/gu;
+/** The name of a paragraph, as a link to it was written (`note-paragraphs.ts`); the reader sees a small sign for it. */
+const PARAGRAPH_NAME = /^\^[a-z0-9]{6}$/u, NAMED = /[ \t](\^[a-z0-9]{6})[ \t]*$/u, NAME_SIGN = '¶';
+type Passage = (target: string) => string;
 
 /** The links of one line as citations. A line shown before (kept with a canvas) is told again, in the language of now. */
-export function showLinks(delta: EditorDelta[], cite: Cite): EditorDelta[] {
+export function showLinks(delta: EditorDelta[], cite: Cite, passage?: Passage): EditorDelta[] {
   const line = delta.map(part => typeof part.insert === 'string' ? part.insert : '\uFFFC').join('');
-  const only = /^\s*\[\[[^\]\n]+\]\]\s*$/u.test(line);
+  const only = /^\s*!?\[\[[^\]\n]+\]\]\s*$/u.test(line);
+  const last = delta[delta.length - 1], named = last && typeof last.insert === 'string' && !last.attributes?.code && !last.attributes?.link && NAMED.exec(last.insert);
+  if (named) {
+    const before = String(last.insert).slice(0, named.index);
+    const sign = { insert: NAME_SIGN, attributes: { link: LINK_SCHEME + encodeURIComponent(JSON.stringify([named[1], NAME_SIGN])) } };
+    return [...showLinks([...delta.slice(0, -1), ...(before ? [{ ...last, insert: before }] : [])], cite, passage), { insert: ' ' }, sign];
+  }
   return delta.flatMap((part): EditorDelta[] => {
     if (typeof part.insert !== 'string' || part.attributes?.code) return [part];
     const known = readAddress(part.attributes?.link);
-    if (known) return part.insert === known.shown ? [cited(known.inner, known.shown.startsWith('— '), cite, part.attributes) ?? part] : [part];
+    if (known) return part.insert === known.shown ? [cited(known.inner, /(?:^|\n)— /u.test(known.shown), cite, part.attributes, passage) ?? part] : [part];
     if (part.attributes?.link || !part.insert.includes('[[')) return [part];
     const out: EditorDelta[] = [];
     let at = 0;
     for (const found of part.insert.matchAll(LINK)) {
-      const shown = cited(found[1], only, cite, part.attributes);
+      const shown = cited(found[1] + found[2], only, cite, part.attributes, passage);
       if (!shown) continue;
       if (found.index > at) out.push({ ...part, insert: part.insert.slice(at, found.index) });
       out.push(shown);
@@ -167,9 +202,17 @@ export function writeLinks(delta: EditorDelta[]): EditorDelta[] {
     const link = delta[at].attributes?.link, known = readAddress(link);
     if (!known) { out.push(delta[at]); continue; }
     let text = String(delta[at].insert ?? '');
-    while (at + 1 < delta.length && delta[at + 1].attributes?.link === link) text += String(delta[++at].insert ?? '');
-    const label = text.replace(/^\s*—\s*/u, '').replace(/[[\]|\r\n]/gu, ' ').trim();
-    if (label) out.push({ insert: text === known.shown ? `[[${known.inner}]]` : `[[${known.inner.split('|')[0]}|${label}]]` });
+    // A format on the whole link (bold) stays on it.
+    let { link: _link, ...formats } = delta[at].attributes!;
+    while (at + 1 < delta.length && delta[at + 1].attributes?.link === link) {
+      const part = delta[++at];
+      text += String(part.insert ?? '');
+      formats = Object.fromEntries(Object.entries(formats).filter(([name, value]) => JSON.stringify(part.attributes![name]) === JSON.stringify(value)));
+    }
+    const push = (insert: string) => { out.push(Object.keys(formats).length ? { insert, attributes: formats } : { insert }); };
+    if (PARAGRAPH_NAME.test(known.inner)) { push(text.replace(NAME_SIGN, known.inner)); continue; }
+    const label = text.replace(/^\s*—\s*/u, '').replace(/[[\]|\r\n]/gu, ' ').trim(), whole = known.inner.startsWith('!');
+    if (label) push(whole ? `![[${known.inner.slice(1)}]]` : text === known.shown ? `[[${known.inner}]]` : `[[${known.inner.split('|')[0]}|${label}]]`);
   }
   return out;
 }

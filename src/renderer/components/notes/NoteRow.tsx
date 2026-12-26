@@ -8,7 +8,7 @@ import type { MenuItemProps } from '../ui/Menu';
 import { cite, useNoteSource } from '../../libs/source-facts';
 import { lineSide } from '../../../shared/line-side';
 import { readableNote } from '../../../shared/note-source';
-import { studyNoteExcerpt, type StudyNote } from '../../../shared/study-notes';
+import { studyNoteExcerpt, studyNoteLines, type StudyNote } from '../../../shared/study-notes';
 import { NOTE_DRAG_TYPE } from './NotesFolderTree';
 
 /**
@@ -21,13 +21,17 @@ export function NoteRow({ note, selected, comments, when, book, position, total,
 }) {
   const { t, lang, dir } = useThemeLanguage();
   const { books } = useWorkspaceLibrary();
-  const { source, passage } = useNoteSource(note.content);
+  const { shown: source, passage } = useNoteSource(note.content, note);
   const from = source ? cite(source.target, source.label, { lang, t, books }) : book ?? '';
-  const first = studyNoteExcerpt(readableNote(source ? source.body : note.content, (target, label) => cite(target, label, { lang, t, books })), 160).replace(/^\s*[|—-]\s*/u, '');
-  const title = note.title || first || t('dashScratchpadGeneralNote');
+  // The signs around an ayah stand on its own sides, also in a line of English.
+  const text = readableNote(source ? source.body : note.content, (target, label) => cite(target, label, { lang, t, books })).replace(/﴿[^﴾\n]*﴾/gu, ayah => `\u2067${ayah}\u2069`);
+  const first = studyNoteExcerpt(text, 160).replace(/^\s*[|—-]\s*/u, '');
+  // A note without a title is called by its first line, not by its first line with all that follows it.
+  const title = note.title || studyNoteLines(text).find(line => line && !/^[|—-]/u.test(line)) || first || t('dashScratchpadGeneralNote');
   const words = passage.replace(/\n/gu, ' … '), side = lineSide(words);
   // A note called by its source or by its first words does not say them twice.
-  const named = title.trim() !== from && title.trim() !== words, begins = first && first !== title && !title.startsWith(first) ? first : '';
+  const named = title.trim() !== from && title.trim() !== words, after = first.slice(title.length);
+  const rest = first.startsWith(title) && !/^[\p{L}\p{M}\p{N}]/u.test(after) ? after.trim() : first, begins = rest && !title.startsWith(rest) ? rest : '';
   return <ContextMenu
     as="article"
     ref={el => measure(note.id, el)}

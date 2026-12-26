@@ -50,6 +50,8 @@ export interface ResearchEditorSession {
   /** KEY-715: the note as a snapshot (text and canvas), and which view is showing. */
   snapshot?(): Promise<unknown>;
   readonly mode?: ManuscriptMode;
+  /** KEY-836: the headings of the page, for the outline beside a note. */
+  headings?(): { id: string; title: string; level: number }[];
   getMarkdown?(): Promise<string>;
   focusEditor?(): void;
   execFormat?(command: QuickNoteFormatCommand): boolean;
@@ -117,6 +119,8 @@ export interface ResearchEditorBridge {
   quoteInline?(): boolean;
   /** KEY-819: notes only. How a link to a source reads in the text: "Al-Fatihah 1:4", without the dash. */
   citation?(target: string, label: string): string;
+  /** KEY-836: notes only. The words of a source put in whole (`![[quran:…]]`), when BagLib has them. */
+  passage?(target: string): string;
   quickNote?: {
     onMarkdownChange?(markdown: string): void;
     onHashQuery?(query: string | null): void;

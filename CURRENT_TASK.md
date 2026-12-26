@@ -1,3 +1,24 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-836: Notes keeps all that the Notes Editor keeps, so the Editor can be removed
+- **Request (user, 2026-12-26):** one place for notes, the Notes screen. Compare it with the Notes Editor, fix what is wrong or missing, make a note in every place of the app and see how it looks in Notes, and apply what is simple from the briefs in Confluence and Google Drive. **The Editor is not to be deleted yet:** first the user wants to be sure that Notes has everything.
+- **Comparison, feature by feature:** `docs/features/feature - Notes log canvas.md`, section KEY-836.
+- **Added to Notes:**
+  - What Markdown cannot hold is kept: when `markdownHolds` says no, the note's whole document goes to `study_note_canvas` (no migration), and `mergeParts` keeps it when the text is changed elsewhere (`note-rich.ts`, `note-merge.ts`, `note-marks.ts`, `quick-note-frame.ts`, `main.ts`).
+  - Citations, footnotes, contents and bibliography; outline (`NoteOutline`); a note or a source on the canvas (`CanvasLinkPicker`); live notes; "Show only the note"; "Add to a note…" from an ayah, a hadith, a verse and a book (`SendToNote`, the Editor is the second tab); "Bring in from the Editor" (`EditorBringIn`: copies written chapters, takes nothing from the Editor).
+  - From the briefs: templates Cornell and comparison (048), filters without a link / broken link / empty (201), a quick note begun while reading belongs to the book (033). Left out: unlinked mentions (007), needs an index.
+- **Faults fixed:**
+  - Every table was drawn with the verse card's style (rows of 775 px): styles of `blocks/index.ts`, `voice-note.ts` and `apparatus.ts` are now scoped to their own cards. Shadowless blocks put their styles on the whole page, so every selector must name its card.
+  - Tables follow the side of their words, also the handles and the Left/Right menu (vendor patch `0013-table-side.patch`).
+  - Recordings and pictures inside a sentence, a list or a quote were shown as code; underline and highlight were shown as signs or lost.
+  - A comment on an ayah or on words of a book did not say what it is about (`commentSource`).
+  - The list: no title said twice, no table rules or code fences, ayah signs on the right side; an untitled note is called by its first line.
+  - What is put on a canvas is scrolled to.
+- **Changed on purpose:** the KEY-833 rule in `note-pictures.test.ts` (a recording in a sentence gets a line of its own).
+- **Checked:** whole suite 3884 tests, all pass but two speed tests (AraMorph 50 ms, KEY-355) that missed their limit with the suite running, one in each run; alone both pass. Both type checks, editor, renderer and main builds, `check:vendor`. Live, off-screen, real files, Arabic and English (`scripts/notes-everywhere-live/`): `forms` (28 forms a note can take), `rich`, `places text|media` (Quran word and comment, hadith, poem, PDF, EPUB, quick note, lecture, course, Today, Notes), `features`, `tables`, `loss`.
+- **Not checked:** the dark theme by eye; dragging a passage from a book into a note; the installed app; the user's own profile (it was only read).
+- **Older checks that stopped before this work and were not mended:** `key776-notes-log-live` presses the menu item `templates` in the first level, where it is not since KEY-819 (2026-12-25); `notes-loss-live` waits for the editor on the Today page, where it starts only when it is needed since KEY-594 (2026-12-10). `loss.cjs` covers the second one's cases for text (looking, leaving at once, reload, another window, a clash); its phases for pictures and for BagLib killed while writing were not run.
+- **When the user says to delete the Editor:** first bring in the user's Editor documents (five hold something of their own), then remove in one change the navigation item, command, launcher entry, tab type, add-on entry, AI list and `board:` links, "used in manuscripts" and the second tab of "Add to a note". The manuscript tables stay unless the user says otherwise.
+- **Jira:** KEY-836 (KEY-223, `Notes-Taking`): Done after the push.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-835: YouTube playlists as lectures (built)
 - **Request:** build the plan of the same day. A playlist or a video of YouTube is viewed as a normal lecture: names and pictures are kept, the video is not; only YouTube's player stands in the place of BagLib's, and notes, lists, progress and series are the same. Lectures from files do not change.
 - **Research:** Gemini (Neon, High, Google Search) and YouTube's rules; findings and links are in the plan, what follows from the rules in the legal document §6.1.

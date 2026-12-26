@@ -12,6 +12,7 @@ import { bridge } from '../bridge';
 import { sourceAliases, sourceLabels } from './dictionary';
 import { sourceMarkdownAst, sourceHtmlAst } from './exporters';
 import { insertSourceInline } from './inline-source';
+import { noteLink, writingNoteText } from '../note-text';
 
 export const sourceKinds: ResearchSourceKind[] = ['ayah', 'hadith', 'verse', 'book-quote'];
 export const slashSourceKinds: ResearchSourceKind[] = ['ayah', 'hadith', 'verse', 'book-quote', 'dictionary', 'people', 'wikipedia'];
@@ -27,7 +28,7 @@ export function sourceStoreExtensions(): ExtensionType[] {
     const markdown: BlockMarkdownAdapterMatcher = {
       flavour: 'baglib:' + kind, toMatch: () => false, fromMatch: o => o.node.flavour === 'baglib:' + kind,
       toBlockSnapshot: {}, fromBlockSnapshot: { enter(o, context) {
-        context.walkerContext.openNode(sourceMarkdownAst(kind, o.node.props as unknown as ResearchSourceProps) as Parameters<typeof context.walkerContext.openNode>[0], 'children').closeNode();
+        context.walkerContext.openNode(sourceMarkdownAst(kind, o.node.props as unknown as ResearchSourceProps, writingNoteText() ? noteLink : undefined) as Parameters<typeof context.walkerContext.openNode>[0], 'children').closeNode();
       } },
     };
     const htmlMatcher: BlockHtmlAdapterMatcher = {
@@ -40,11 +41,12 @@ export function sourceStoreExtensions(): ExtensionType[] {
   });
 }
 class SourceBlock extends CaptionedBlockComponent<SourceModel> {
+  // These styles reach the whole note, so each names the card: "td" alone once drew every table of a note as a verse (KEY-836).
   static override styles = css`
     .source-card { margin-block:12px; padding:14px 18px; border-inline-start:4px solid #2f9e6e; border-radius:10px; background:rgba(47,158,110,.10); text-align:start; }
-    .source-text, td { font-family:'Noto Naskh Arabic',serif; font-size:1.25em; line-height:2.1; white-space:pre-wrap; overflow-wrap:anywhere; }
-    table { width:100%; table-layout:fixed; border-collapse:collapse; } td { width:50%; padding-inline:8px; vertical-align:top; }
-    a { color:inherit; line-height:1.8; } .grade { margin-inline-start:8px; }
+    .source-text, .source-card td { font-family:'Noto Naskh Arabic',serif; font-size:1.25em; line-height:2.1; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .source-card table { width:100%; table-layout:fixed; border-collapse:collapse; } .source-card td { width:50%; padding-inline:8px; vertical-align:top; }
+    .source-card a { color:inherit; line-height:1.8; } .source-card .grade { margin-inline-start:8px; }
     .source-card { position:relative; }
     .to-text { position:absolute; inset-block-start:6px; inset-inline-end:6px; display:flex; align-items:center; justify-content:center; width:26px; height:26px;
       border:0; border-radius:7px; background:transparent; color:inherit; opacity:.45; cursor:pointer; }

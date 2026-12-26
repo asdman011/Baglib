@@ -4,6 +4,8 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { Manuscript, ManuscriptDocument, ManuscriptMode } from '../../../shared/manuscripts';
 import { extractDocumentHeadings } from '../../../shared/manuscript-headings';
 import type { ManuscriptTemplate } from '../../../shared/manuscript-templates';
+import { noteSummaries } from '../../libs/note-summaries';
+import { cite } from '../../libs/source-facts';
 import { createResearchSourceSearch } from './source-search';
 import { researchSettings } from '../../../shared/research-editor-apparatus';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -184,23 +186,10 @@ export function ResearchEditorView() {
         save: (id, settings) => window.electronAPI.manuscripts.updateSettings(id, settings),
       },
       // KEY-372: live note embeds read the note from Notes; nothing is copied into the manuscript.
-      notes: {
-        async list() {
-          return (await window.electronAPI.studyNotes.list()).map(note => ({ id: note.id, title: note.title, content: note.content }));
-        },
-        async get(id) {
-          const note = (await window.electronAPI.studyNotes.list()).find(item => item.id === id);
-          return note ? { id: note.id, title: note.title, content: note.content } : null;
-        },
-        async open(id) {
-          await host.bridge.explicitSave();
-          await openLinkRef.current(`note:${id}`);
-        },
-        subscribe(listener) {
-          window.addEventListener('baglib:notes-changed', listener);
-          return () => window.removeEventListener('baglib:notes-changed', listener);
-        },
-      },
+      notes: noteSummaries((target, label) => cite(target, label, { ...current.current, t: key => translations[current.current.lang][key] }), async id => {
+        await host.bridge.explicitSave();
+        await openLinkRef.current(`note:${id}`);
+      }),
       sources: createResearchSourceSearch(
         window.electronAPI,
         () => current.current.books,

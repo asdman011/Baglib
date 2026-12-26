@@ -76,16 +76,21 @@ export function deriveApparatus(root: ApparatusBlock | null, settings: ResearchS
   const bibliography = [...new Map(citations.map(c => [c.note.reference.url!, c.note])).values()];
   return { citations, bibliography, headings };
 }
-export function readableCitation(note: ResearchFootnote): string {
+/** BagLib's own address of a source (`quran:hafs:1:2`) says nothing to a reader once the source has a name (KEY-836). */
+const readerAddress = (note: ResearchFootnote) => {
   const url = note.reference.url ?? '';
-  return [note.reference.title || url, ...(note.reference.title ? [url] : [])].join(' — ');
+  return note.reference.title && /^(?:quran|sunnah|poetry|book|note|media|person|voice|board):/u.test(url) ? '' : url;
+};
+export function readableCitation(note: ResearchFootnote): string {
+  const url = readerAddress(note);
+  return [note.reference.title || url, ...(note.reference.title && url ? [url] : [])].join(' — ');
 }
 /** Source metadata is deliberately bounded by what the supplied reference actually contains. */
 export function bibliographyCitation(note: ResearchFootnote, style: ResearchSettings['citationStyle'], noDate: string): string {
   const title = note.reference.title || note.reference.url || '';
-  const url = note.reference.url ?? '';
-  if (style === 'apa') return `${title}. (${noDate}). ${url}`;
-  if (style === 'chicago') return `“${title}.” ${url}.`;
+  const url = readerAddress(note);
+  if (style === 'apa') return `${title}. (${noDate}).${url ? ` ${url}` : ''}`;
+  if (style === 'chicago') return `“${title}.”${url ? ` ${url}.` : ''}`;
   return readableCitation(note);
 }
 export const headingAnchor = (id: string) => 'baglib-heading-' + encodeURIComponent(id);

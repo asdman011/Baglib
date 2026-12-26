@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { settingsRepository } from '../database/repositories/settings.repository';
-import { StudyNotesService } from '../services/study-notes';
+import { StudyNotesService, isCanvas } from '../services/study-notes';
 import type { StudyNoteInput } from '../../shared/study-notes';
 import { exportFolderName, exportNotesAsMarkdown } from '../../shared/markdown-export';
 import { getDatabase, getDatabasePath } from '../database/connection';
@@ -108,7 +108,7 @@ export function registerStudyNotesIpc(): void {
    * be printed is counted and left out; the rest of the export is kept.
    */
   const writeCanvases = async (event: IpcMainInvokeEvent, notes: StudyNote[], lang: 'ar' | 'en', place: (note: StudyNote, index: number) => string) => {
-    const wanted = notes.map((note, index) => ({ note, index, canvas: service().getCanvas(note.id) })).filter(row => row.canvas);
+    const wanted = notes.map((note, index) => ({ note, index, canvas: service().getCanvas(note.id) })).filter(row => row.canvas && isCanvas(row.canvas));
     if (!wanted.length) return { canvases: 0, canvasesFailed: 0 };
     const url = new URL(`/research-editor/index.html?mode=quicknote&print=canvas&lang=${lang}`, event.senderFrame!.url).toString();
     const printer = new CanvasPrinter(url, assets());

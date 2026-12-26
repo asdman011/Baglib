@@ -24,7 +24,8 @@ export const noteEmbedSchema = defineBlockSchema({
   toModel: () => new NoteEmbedModel(),
 });
 
-const exportText = (p: NoteEmbedProps) => (p.title || p.noteId) + ' — ' + p.url;
+// In an export the note's address says nothing to a reader: its name does.
+const exportText = (p: NoteEmbedProps) => p.title || labels().name;
 
 export function noteEmbedStoreExtensions(): ExtensionType[] {
   const markdown: BlockMarkdownAdapterMatcher = {

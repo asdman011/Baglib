@@ -44,7 +44,8 @@ test('KEY-506: the text the editor is given and gives back leaves pictures alone
 test('KEY-833: a recording on a line of its own is a block of its own, also with words right beside it', () => {
   const voice = '![[voice:8b3915d8-ec51-4bfe-be71-920f6b1a342a|تسجيل صوتي]]';
   assert.equal(toEditorMarkdown(`نص\n${voice}\nabc`), `نص\n\n${voice}\n\nabc`);
-  assert.equal(toEditorMarkdown(`نص ${voice} abc`), `نص ${voice} abc`);
+  // KEY-836: and inside a sentence, where the editor cannot show a player, it gets a line of its own.
+  assert.equal(toEditorMarkdown(`نص ${voice} abc`), `نص\n\n${voice}\n\nabc`);
   assert.equal(toEditorMarkdown('```\n' + voice + '\n```'), '```\n' + voice + '\n```');
   assert.ok(keptByEditor(`${voice}\nabc`, `${voice}\n\nabc`));
   const { markdown } = picturesIn(toEditorMarkdown(`${voice}\nabc`));

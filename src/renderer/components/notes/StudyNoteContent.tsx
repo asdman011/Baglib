@@ -61,7 +61,7 @@ function StudyLinkButton({ target, label, relation, notes, onOpen }: { target: s
 
 // KEY-467: also ~~strike~~, <u>underline</u>, <sup>superscript</sup> and #tags (written by the quick-note toolbar).
 // KEY-506: and pictures, which come first.
-const INLINE = new RegExp(String.raw`(?<picture>${NOTE_PICTURE_SOURCE})|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|\x60([^\x60]+)\x60|\[\^([\w-]{1,20})\]|~~([^~]+)~~|<u>([^<]+)<\/u>|<sup>([^<]+)<\/sup>|(?<=^|[\s(،,])#([\p{L}\p{N}_-]{1,60})`, 'gu');
+const INLINE = new RegExp(String.raw`(?<picture>${NOTE_PICTURE_SOURCE})|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*|\*([^*]+)\*|\x60([^\x60]+)\x60|\[\^([\w-]{1,20})\]|~~([^~]+)~~|<u>([^<]+)<\/u>|<sup>([^<]+)<\/sup>|(?<=^|[\s(،,])#([\p{L}\p{N}_-]{1,60})|(?<!=)==(?=[^\s=])([^=\n]*[^\s=])==(?!=)`, 'gu');
 
 const calloutKeys: Record<string, TranslationKey> = {
   ayah: 'calloutAyah', hadith: 'calloutHadith', poem: 'calloutPoem', question: 'calloutQuestion',
@@ -103,7 +103,7 @@ function formatted(text: string, t: (key: TranslationKey) => string): React.Reac
       if (found.groups?.picture) { tokens.push(<NotePictureView key={found.index} picture={readPicture(found[2], found[3])} />); continue; }
       // The groups of the rest, from 1 on.
       const match = Object.assign(found.slice(3), { index: found.index });
-      tokens.push(match[10] ? <span key={match.index} data-note-tag={match[10]} className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-300">#{match[10]}</span> : match[7] ? <s key={match.index}>{match[7]}</s> : match[8] ? <u key={match.index}>{match[8]}</u> : match[9] ? <sup key={match.index}>{match[9]}</sup> : match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <WebLink key={match.index} url={match[2]} label={match[1]} /> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
+      tokens.push(match[11] ? <mark key={match.index} className="rounded bg-amber-300/40 px-0.5 text-inherit">{match[11]}</mark> : match[10] ? <span key={match.index} data-note-tag={match[10]} className="rounded bg-emerald-500/10 px-1 text-emerald-700 dark:text-emerald-300">#{match[10]}</span> : match[7] ? <s key={match.index}>{match[7]}</s> : match[8] ? <u key={match.index}>{match[8]}</u> : match[9] ? <sup key={match.index}>{match[9]}</sup> : match[6] ? <sup key={match.index} data-footnote-ref={match[6]} className="text-emerald-700 dark:text-emerald-300">{match[6]}</sup> : match[2] ? <WebLink key={match.index} url={match[2]} label={match[1]} /> : match[3] ? <strong key={match.index}>{match[3]}</strong> : match[4] ? <em key={match.index}>{match[4]}</em> : <code key={match.index} className="rounded bg-canvas px-1">{match[5]}</code>);
     }
     tokens.push(line.slice(cursor));
     return <React.Fragment key={index}>{index > 0 && '\n'}<span className={heading ? 'font-bold text-base' : quote ? 'border-s-2 border-amber-500 ps-2 italic text-muted' : undefined}>{list && '• '}{tokens}</span></React.Fragment>;

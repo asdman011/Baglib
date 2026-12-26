@@ -23,7 +23,7 @@ interface QuickNoteFormProps {
 }
 
 const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose, text }) => {
-  const { books, dir, t, refreshTags } = useWorkspace();
+  const { books, dir, t, refreshTags, viewMode, activeBook } = useWorkspace();
   const toast = useToastOptional();
 
   const [title, setTitle] = useState('');
@@ -31,7 +31,8 @@ const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose, text })
   const [tags, setTags] = useState<string[]>([]);
   const [tagDraft, setTagDraft] = useState('');
   const [aliasesInput, setAliasesInput] = useState('');
-  const [workId, setWorkId] = useState('');
+  // KEY-836: a note begun while a book is being read belongs to that book, until the reader takes it off.
+  const [workId, setWorkId] = useState(() => viewMode === 'reader' && activeBook ? activeBook.id : '');
   const [showMore, setShowMore] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -128,6 +129,7 @@ const QuickNoteForm: React.FC<QuickNoteFormProps> = ({ bodyRef, onClose, text })
       {/* Compact Tags + More Fields Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+          {workId && books.some(book => book.id === workId) && <span data-quick-note-source={workId}><Chip label={`📖 ${books.find(book => book.id === workId)!.title}`} removable onRemove={() => setWorkId('')} /></span>}
           <Tag className="size-3.5 text-muted shrink-0" aria-hidden="true" />
           {tags.map((tag) => (
             <Chip

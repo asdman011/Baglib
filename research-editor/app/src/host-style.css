@@ -12,10 +12,20 @@ baglib-citation sup { font-size: .75em; vertical-align: super; }
 .affine-paragraph-rich-text-wrapper[data-heading-number]:not([data-heading-number=""])::before { content:attr(data-heading-number); flex:none; font:inherit; unicode-bidi:isolate; }
 .affine-paragraph-rich-text-wrapper[data-heading-number]:not([data-heading-number=""]) > rich-text { flex:1; min-width:0; width:0; }
 
+/* The page has no reset of its own for tables: one line between two cells, not two (KEY-836). */
+affine-table table, affine-table tbody { border-collapse: collapse; border-spacing: 0; }
+
 /* KEY-477: quick-note mode — single page without doc title or extra chrome, and no blue focus outline. */
-html[data-quick-note='true'] doc-title,
-html[data-quick-note='true'] baglib-scholarly-toolbar,
-html[data-quick-note='true'] baglib-footnote-list { display: none !important; }
+html[data-quick-note='true'] doc-title { display: none !important; }
+/* KEY-836: what a note cites stands under it, in its own column, and how it is cited can be chosen there. */
+html[data-quick-note='true'] #app > baglib-scholarly-toolbar { font-size: 12.5px; order: 3; position: static; background: transparent; border: 0; }
+html[data-quick-note='true'] #app > baglib-footnote-list { font-size: 13.5px; order: 2; padding: 0; max-height: 26vh; }
+html[data-quick-note='true'] #app > baglib-footnote-list,
+html[data-quick-note='true'] #app > baglib-scholarly-toolbar { inline-size: 100%; box-sizing: border-box; padding: 0 14px; }
+html[data-quick-note='true'][data-wide-note='true'] #app > baglib-footnote-list,
+html[data-quick-note='true'][data-wide-note='true'] #app > baglib-scholarly-toolbar { padding-inline: max(28px, calc((100vw - 704px) / 2 + 28px)); }
+html[data-quick-note='true'][data-canvas='true'] #app > baglib-footnote-list,
+html[data-quick-note='true'][data-canvas='true'] #app > baglib-scholarly-toolbar { display: none; }
 html[data-quick-note='true'],
 html[data-quick-note='true'] body,
 html[data-quick-note='true'] affine-editor-container,
