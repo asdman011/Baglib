@@ -1,3 +1,12 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-835: plan for YouTube playlists as lectures (plan only)
+
+- **Request (user, 2026-12-26):** plan online playlists as normal lectures: only the video embedded in the lecture page, thumbnails and details kept, the video never; connected to the notes.
+- **Written:** `docs/features/feature - Online Playlists as Lectures.md`. No code changed.
+- **Tried:** YouTube's documented player in Electron without a key: 200 ids of a public playlist, titles and thumbnails by oEmbed, play, time, seek and speed. Not tried: unlisted playlists, the packaged app.
+- **Research:** web search only; Gemini was not signed in.
+- **Waiting for:** the user's go-ahead and when to build it (recommended after version one, 2026-12-30).
+- **Jira:** KEY-835 created (To Do). KEY-825 reopened (To Do) at the user's request, with a comment on what is new.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-834: ayah themes open on a press; the Arabic themes are out until a scholar has read them
 
 - **Request (user, 2026-12-26):** long English themes were cut; limit them and open the whole text on a press. Remove the Arabic themes and their database, because no scholar has reviewed them; keep the choice in both interfaces with Arabic greyed and "Coming soon, inshallah" on hover. (This replaced an earlier wish of the same day to hide everything in Arabic.)
