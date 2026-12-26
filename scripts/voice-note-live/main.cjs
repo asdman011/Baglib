@@ -106,6 +106,20 @@ app.on('browser-window-created', (_, win) => {
     await until(`(async () => { const f = document.querySelector('[data-quicknote-frame]'); const d = f?.contentDocument; if (!d) return false; ${voiceInFrame.replace('return null', 'return false')} })().then(x => x && x.audio)`, 20_000);
     await shot('reopened');
 
+    // KEY-833: as the note box keeps it, with the person's words right under and over it, without an empty line.
+    const tight = `${token}\n${after}\n\n\n${before}\n${token}\n${after}`;
+    await evaluate(`window.electronAPI.studyNotes.save(${JSON.stringify({ id: 'tight-' + lang, title: noteTitle + ' 2', content: tight, aliases: [], tags: [], expectedRevision: 0 })})`);
+    await evaluate("dispatchEvent(new CustomEvent('baglib:notes-changed'))");
+    await until(`!!document.querySelector('[data-study-note="tight-${lang}"]')`);
+    await evaluate(`document.querySelector('[data-study-note="tight-${lang}"]').click()`);
+    await until(`(document.querySelector('[data-quicknote-frame]')?.contentDocument?.querySelectorAll('.inline-editor').length ?? 0) >= 3 && document.querySelector('[data-quicknote-frame]').contentDocument.body.innerText.includes(${JSON.stringify(after)})`, 20_000);
+    await pause(1500); await shot('words-right-under');
+    const packed = await inFrame("return { players: d.querySelectorAll('baglib-voice-note').length, code: d.body.innerText.includes('[[voice:') };");
+    console.log('[voice-live] words right under it', JSON.stringify(packed));
+    assert.deepEqual(packed, { players: 2, code: false }, 'a recording with words right under it is a player');
+    assert.equal(await evaluate(`window.electronAPI.studyNotes.list().then(all => all.find(n => n.id === 'tight-${lang}').content)`), tight, 'looking at it does not change the note');
+    await evaluate(`document.querySelector('[data-study-note="voice-${lang}"]').click()`); await pause(2500);
+
     // A new recording while the note is open goes in as a player too, and is saved as its voice text.
     const second = await evaluate(`(async () => {
       const id = crypto.randomUUID();

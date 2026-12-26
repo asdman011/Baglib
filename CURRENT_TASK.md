@@ -1,3 +1,11 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-833: a recording made in the note box is a player in the Notes screen
+
+- **Request (user, 2026-12-26):** a voice recorded in a comment was shown in the notes log as `![[voice:…]]` text.
+- **Cause:** the note box writes the recording on its own line with the words right under it; `toEditorMarkdown` gave only pictures a paragraph of their own, so the block editor read both as one paragraph.
+- **Built:** `src/shared/note-editor-markdown.ts` (`OWN_LINE` also knows recordings). Existing notes are right as soon as they are opened; opening does not change them. No data change.
+- **Checked:** new unit test; `voice-note-live` in ar and en with a note of that shape (it failed before the change); both type checks; whole suite (3863 pass).
+- **Jira:** KEY-833 under KEY-190; Done after the push.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-832: full-screen Coursera video fills the screen; readings, a quiz and full screen checked for real
 
 - **Request (user, 2026-12-26):** test quizzes, reading pages and full screen in Coursera with the user's account.

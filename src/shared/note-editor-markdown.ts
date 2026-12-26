@@ -9,7 +9,7 @@ import { NOTE_PICTURE_SOURCE } from './note-pictures';
 
 // One group around the whole picture, for `split`.
 const PICTURE = new RegExp(`(${NOTE_PICTURE_SOURCE.replace('((?:', '(?:(?:').replace('([a-z', '(?:[a-z')})`, 'u');
-const OWN_LINE = new RegExp(`^${NOTE_PICTURE_SOURCE}[ \\t]*$`, 'u');
+const OWN_LINE = new RegExp(`^(?:${NOTE_PICTURE_SOURCE}|!\\[\\[voice:[0-9a-f-]{36}(?:\\|[^\\]\\n]*)?\\]\\])[ \\t]*$`, 'iu');
 
 /** Runs `change` on the text outside fenced and inline code, and outside BagLib's own pictures (KEY-506). */
 function outsideCode(text: string, change: (part: string) => string): string {
@@ -31,7 +31,7 @@ function outsideCode(text: string, change: (part: string) => string): string {
   return out.join('\n');
 }
 
-/** A picture on a line of its own is a block of its own in the editor. */
+/** A picture, or a voice recording (KEY-833), on a line of its own is a block of its own in the editor. */
 function ownLines(markdown: string): string {
   let fence = '';
   return markdown.split('\n').map(line => {

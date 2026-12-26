@@ -41,6 +41,16 @@ test('KEY-506: the text the editor is given and gives back leaves pictures alone
   assert.ok(!keptByEditor(`نص\n${raw}`, 'نص'));
 });
 
+test('KEY-833: a recording on a line of its own is a block of its own, also with words right beside it', () => {
+  const voice = '![[voice:8b3915d8-ec51-4bfe-be71-920f6b1a342a|تسجيل صوتي]]';
+  assert.equal(toEditorMarkdown(`نص\n${voice}\nabc`), `نص\n\n${voice}\n\nabc`);
+  assert.equal(toEditorMarkdown(`نص ${voice} abc`), `نص ${voice} abc`);
+  assert.equal(toEditorMarkdown('```\n' + voice + '\n```'), '```\n' + voice + '\n```');
+  assert.ok(keptByEditor(`${voice}\nabc`, `${voice}\n\nabc`));
+  const { markdown } = picturesIn(toEditorMarkdown(`${voice}\nabc`));
+  assert.match(markdown.trim(), /^[a-z0-9]+\n\nabc$/u);
+});
+
 test('KEY-506: a picture alone in its paragraph becomes a picture block and comes back; elsewhere it stays as written', () => {
   const raw = `![تعليق|20x10](baglib-image:${ID})`;
   const { markdown, place } = picturesIn(`نص\n\n${raw}\n\n- بند ${raw}`);
