@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, Library, Link2, ListTodo, Loader2, NotebookPen, Quote, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Library, ListTodo, Loader2, PenLine, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
-import { openQuickNoteModal } from '../../utils/study-navigation';
+import { CourseNoteBox, type CourseNoteRequest } from './CourseNoteBox';
 import { CourseNotes } from './CourseNotes';
 import { PathwaysTabs } from './PathwaysTabs';
 import { courseSlugOf } from '../../../shared/course-notes';
@@ -13,12 +13,15 @@ import type { CourseraViewBounds, CourseraViewCommand, CourseraViewState, Course
 
 /**
  * KEY-461: Coursera inside BagLib. The page itself is a live browser view owned by the main process, placed over the
- * placeholder below. BagLib's tools sit around it: navigation, clip-to-note, page link, progress sync and the
- * quick note.
+ * placeholder below. BagLib's tools sit around it: navigation, a note beside the page (KEY-824) and progress sync.
  */
 
 // Anything that floats over the workspace. While one is open the live page steps aside and a still image stays.
 export const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"], dialog[open], [data-floating-overlay]';
+
+/** The note box and its own lists stand beside the page: they matter only where they really lie on it (KEY-824). */
+const BESIDE = '[data-note-window], .cm-tooltip, [data-baglib-menu]';
+const meets = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
 const EMPTY: CourseraViewState = { url: '', title: '', canGoBack: false, canGoForward: false, loading: true, attached: false, signedIn: false };
 const tool = 'inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-main hover:bg-subtle disabled:opacity-40 disabled:hover:bg-transparent';
@@ -50,7 +53,8 @@ export function placeholderBounds(element: HTMLElement | null, doc: Document = d
   if (rect.width < 2 || rect.height < 2) return null;
   if (element.closest('[hidden], [aria-hidden="true"], [inert]')) return null;
   const overlays = [...doc.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(
-    node => !element.contains(node) && !node.closest('details:not([open])') && node.getClientRects().length > 0,
+    node => !element.contains(node) && !node.closest('details:not([open])') && node.getClientRects().length > 0
+      && !(node.closest(BESIDE) && !meets(node.getBoundingClientRect(), rect)),
   );
   if (overlays.length || floatsOver(element, rect, doc)) return null;
   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
@@ -68,6 +72,8 @@ export function CourseraView() {
   const [message, setMessage] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
+  const [noting, setNoting] = useState<CourseNoteRequest | null>(null);
+  const [column, setColumn] = useState<HTMLElement | null>(null);
   const [notesOf, setNotesOf] = useState<string | null>(null);
   const courseSnapshot = useCourseSnapshot();
   const unfinished = unfinishedCourses(courseSnapshot).length;
@@ -125,19 +131,14 @@ export function CourseraView() {
     return () => clearTimeout(timer);
   }, [message]);
 
-  const pageLink = (title: string, url: string) => `[${(title || url).replace(/[[\]]/gu, '')}](${url})`;
-
-  const clip = async () => {
+  /** The words selected on the page are read only now, when they are asked for. */
+  const write = async () => {
     if (!api) return;
     const picked = await api.viewSelection();
-    if (!picked.text.trim()) { setMessage(t('courseraClipEmpty')); return; }
-    const quote = picked.text.trim().split(/\r?\n/u).map(line => `> ${line}`).join('\n');
-    openQuickNoteModal(`${quote}\n— ${pageLink(picked.title, picked.url)}\n`);
-  };
-
-  const linkPage = () => {
-    if (!state.url) return;
-    openQuickNoteModal(`${pageLink(state.title, state.url)} `);
+    setLeftOpen(false);
+    // Nothing new selected on the same page: the box that is open is the one that was meant.
+    if (noting && !picked.text.trim() && picked.url === noting.url) { document.querySelector<HTMLElement>('[data-course-note-box] .cm-content')?.focus(); return; }
+    setNoting({ id: crypto.randomUUID(), text: picked.text.trim(), url: picked.url || state.url, title: picked.title || state.title });
   };
 
   const syncProgress = async () => {
@@ -146,7 +147,7 @@ export function CourseraView() {
     try {
       const snapshot = await api.syncSession();
       window.dispatchEvent(new Event(COURSES_SYNCED));
-      setLeftOpen(true);
+      if (!noting) setLeftOpen(true);
       setMessage(t('courseraSynced', { count: snapshot.courses.length }));
     } catch (cause) {
       const text = String(cause instanceof Error ? cause.message : cause);
@@ -180,19 +181,13 @@ export function CourseraView() {
           <span dir="auto" className="truncate text-sm font-semibold" data-coursera-title>{state.title || t('courseraTitle')}</span>
           <bdi dir="ltr" className="hidden md:inline truncate text-xs text-muted" data-coursera-url>{state.url}</bdi>
         </div>
-        <button type="button" className={tool} onClick={() => void clip()} title={t('courseraClipHint')} data-coursera-clip>
-          <Quote className="size-4" /><span className="hidden lg:inline">{t('courseraClip')}</span>
-        </button>
-        <button type="button" className={tool} disabled={!state.url} onClick={linkPage} title={t('courseraLinkHint')} data-coursera-link>
-          <Link2 className="size-4" /><span className="hidden lg:inline">{t('courseraLink')}</span>
-        </button>
-        <button type="button" className={tool} onClick={() => openQuickNoteModal()} title={t('courseraNotes')} aria-label={t('courseraNotes')} data-coursera-notes>
-          <NotebookPen className="size-4" />
+        <button type="button" disabled={!state.url} onClick={() => void write()} title={t('courseraNoteHint')} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50" data-coursera-note>
+          <PenLine className="size-4" aria-hidden="true" />{t('courseraNote')}
         </button>
         <button type="button" className={tool} onClick={() => { const slug = courseSlugOf(state.url); void api.notes().then(saved => setNotesOf(Object.entries(saved.courses).find(([, course]) => course.slug === slug)?.[0] ?? ''), () => setNotesOf('')); }} title={t('courseNotesTitle')} aria-label={t('courseNotesTitle')} data-coursera-course-notes>
           <Library className="size-4" />
         </button>
-        <button type="button" className={tool} aria-pressed={leftOpen} onClick={() => setLeftOpen(value => !value)} title={t('coursesLeftTitle')} aria-label={t('coursesLeftTitle')} data-coursera-left>
+        <button type="button" className={tool} aria-pressed={leftOpen} onClick={() => { setNoting(null); setLeftOpen(value => !value); }} title={t('coursesLeftTitle')} aria-label={t('coursesLeftTitle')} data-coursera-left>
           <ListTodo className="size-4" /><span className="hidden lg:inline">{t('coursesLeftTitle')}</span>{unfinished > 0 && <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary-text">{unfinished}</span>}
         </button>
         <button type="button" className={tool} disabled={syncing} onClick={() => void syncProgress()} title={t('courseraSyncHint')} data-coursera-sync>
@@ -214,6 +209,9 @@ export function CourseraView() {
           </div>
         )}
       </div>
+      {noting && <div ref={setColumn} className="h-[45%] shrink-0 border-t border-subtle md:h-auto md:w-[344px] md:border-s md:border-t-0" data-course-note-column>
+        {column && <CourseNoteBox key={noting.id} request={noting} column={column} page={() => placeholder.current} onClose={() => setNoting(null)} />}
+      </div>}
       {leftOpen && <aside className="max-h-[45%] w-full shrink-0 overflow-y-auto border-t border-subtle bg-surface p-3 md:max-h-none md:w-80 md:border-s md:border-t-0" aria-label={t('coursesLeftTitle')} data-coursera-left-panel>
         <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">{t('coursesLeftTitle')}</h2><button type="button" className={tool} onClick={() => setLeftOpen(false)} aria-label={t('quranClosePanel')} title={t('quranClosePanel')}><X className="size-4" /></button></div>
         <CoursesLeft snapshot={courseSnapshot} limit={5} />

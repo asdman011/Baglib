@@ -11,7 +11,7 @@ import { openNotesFolder } from '../../utils/study-navigation';
 import { courseFolder } from '../../../shared/notes-filing';
 import { notePictures, replacePictures } from '../../../shared/note-pictures';
 import { matchesStudyQuery, studyNoteExcerpt } from '../../../shared/study-notes';
-import { courseNoteMoment, courseSlugOf, type CourseNotesState, type CourseNotesSyncResult } from '../../../shared/course-notes';
+import { courseNoteMoment, courseSlugOf, splitCourseNote, type CourseNotesState, type CourseNotesSyncResult } from '../../../shared/course-notes';
 import type { CoursesAPI } from '../../../shared/courses';
 import type { TranslationKey } from '../../translations';
 
@@ -25,7 +25,7 @@ export function courseErrorKey(cause: unknown): TranslationKey {
 
 /** A note's words, without its moment and its pictures, which are shown beside them. */
 const ownWords = (content: string): string => {
-  const body = replacePictures(content.replace(/^\[▶[^\n]*\n*/u, ''), () => '').replace(/^> ?/gmu, '').replace(/\n{3,}/gu, '\n\n').trim();
+  const body = replacePictures((splitCourseNote(content)?.words ?? content).replace(/^\[▶[^\n]*\n*/u, ''), () => '').replace(/^> ?/gmu, '').replace(/\n{3,}/gu, '\n\n').trim();
   return body.length > 600 ? studyNoteExcerpt(body, 600) : body;
 };
 

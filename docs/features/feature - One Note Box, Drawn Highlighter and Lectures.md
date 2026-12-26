@@ -132,3 +132,11 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - In a window under 820 px the video is at the top, then the line, then the column; the large sentence is left out, because the column shows it.
 - Back and forward ten seconds and the small window moved to the ⋯ menu; the keys J, L, K, F, M, C and the arrows work as before. The sound slider shows when the pointer is on its button.
 - Live check: `node scripts/lecture-page-live/run.mjs en|ar [dark] [narrow]`.
+
+### The note box beside a course (KEY-824, 2026-12-26)
+- **The trial:** the course page is a live view over BagLib's own windows, so a box cannot lie on it. It works beside it: the page becomes narrower (344 px), or shorter in a window under 768 px, and the box stands in the room that is left. The page stays live and a lecture plays on. This is what was built.
+- One "Note" button takes the place of "Clip to note", "Page link" and "New note". It reads the words selected on the page, as before only when it is pressed, and opens the box. "What is left" and the box take turns in the same place.
+- The note is an ordinary one: the page's words as a quote, then `— [page](address)`, then one's own words. So it is still found among the notes of its course. No database change.
+- Earlier notes of the same page stand under the new one and go on in the same box. Notes made with the old buttons count, when nothing was written before the quote or the link.
+- `placeholderBounds` hides the live page for the box, its menus and its "/" list only where they really lie on it (moved there by hand, for example); then a still picture stays, as for any window.
+- Live check: `node scripts/course-note-live/run.mjs en|ar [dark] [narrow]`, against a small stand-in, not Coursera itself.

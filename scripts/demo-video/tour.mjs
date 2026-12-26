@@ -505,9 +505,7 @@ const chapters = {
       await go('coursera'); await pause(1200); await place(); await pause(1500);
       say('You sign in on Coursera’s own page. BagLib never sees your password.');
       await opt('[data-coursera-home]', 'My learning', 'Back to your list of courses.');
-      await opt('[data-coursera-clip]', 'Quote to note', 'Copies the selected text into your note.');
-      await opt('[data-coursera-link]', 'Page link', 'Links your note to this lesson.');
-      await opt('[data-coursera-notes]', 'Side note', 'Writes while you watch.');
+      await opt('[data-coursera-note]', 'Note', 'Writes beside the course, with the text you selected.');
       await opt('[data-coursera-course-notes]', 'Course notes', 'All your notes on this course.');
       await opt('[data-coursera-left]', 'What is left', 'What remains in the course.');
       await opt('[data-coursera-sync]', 'Sync progress', 'Brings your progress into Pathways.');

@@ -1,3 +1,12 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-824: the note box beside a course page
+
+- **Request:** the last part of the approved handover, a trial first. The trial worked, so it was built.
+- **What it is:** `docs/features/feature - One Note Box, Drawn Highlighter and Lectures.md`, "As built", The note box beside a course.
+- **Files:** new `courses/CourseNoteBox.tsx`, `scripts/course-note-live`, `tests/shared/course-note-beside.test.ts`; changed `CourseraView`, `CourseNotes`, `NoteBox` (`docked`), `shared/course-notes.ts`, both locales, `embedded-view-overlay.test.ts`, step 3 of `coursera-embed-live`, the demo tour.
+- **Data:** no database change, no new dependency.
+- **Checks:** full suite, both type checks, both builds; live on a stand-in page: English light, Arabic dark, English in a narrow window.
+- **Not checked:** the real Coursera site with an account; touch; the installed copy. `coursera-embed-live` was not run: since KEY-806 it looks for a menu entry that is gone.
+- **Next:** nothing left in this handover.
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-823: a lecture is the video, the sentence and one line to write in
 
 - **Request:** part of the approved handover.

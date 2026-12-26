@@ -53,3 +53,23 @@ export function isCourseraPage(url: string): boolean {
 }
 /** The course a Coursera address belongs to. */
 export const courseSlugOf = (url: string): string | null => /coursera\.org\/learn\/([\w-]+)/u.exec(url)?.[1] ?? null;
+
+/** The name of a course's page, without the site's own name after it. */
+export const coursePageName = (title: string): string => title.replace(/\s*[|–-]\s*Coursera\s*$/iu, '').replace(/[[\]]/gu, '').trim();
+
+/** What stands before one's own words in a note written beside a course: the words taken from the page, then the page (KEY-824). */
+export function courseNoteLead(text: string, title: string, url: string): string {
+  const quote = text.trim().split(/\r?\n/u).map(line => `> ${line}`.trimEnd()).join('\n');
+  return `${text.trim() ? `${quote}\n` : ''}— [${title}](${url.replace(/\(/gu, '%28').replace(/\)/gu, '%29')})`;
+}
+/** A note of that kind, taken apart again; null for any other note. */
+export function splitCourseNote(content: string): { lead: string; words: string; url: string } | null {
+  const found = /^((?:>[^\n]*\n)*— \[[^\]\n]*\]\((https?:\/\/[^)\s]+)\))(?:\s*\n|$)/u.exec(content);
+  return found ? { lead: found[1], words: content.slice(found[0].length).trim(), url: found[2] } : null;
+}
+const pageOf = (url: string): string => { try { const address = new URL(url); return address.origin + address.pathname.replace(/\/$/u, ''); } catch { return ''; } };
+/** Whether a note was written beside this page. */
+export const courseNoteOfPage = (content: string, url: string): boolean => {
+  const page = splitCourseNote(content)?.url;
+  return !!page && pageOf(url) !== '' && pageOf(page) === pageOf(url);
+};

@@ -92,12 +92,14 @@ export interface NoteBoxProps extends Pick<React.HTMLAttributes<HTMLElement>, 'c
   voiceOwner?: string;
   onPinned?: (pinned: boolean) => void;
   autoFocus?: boolean;
+  /** It has a place of its own that it keeps, beside a page it must not cover (KEY-824). */
+  docked?: boolean;
   /** Under the readers' other windows, or over them. */
   level?: number;
   host?: Element | null;
 }
 
-export function NoteBox({ ref, marks, cite, help, label, place, words, save, onEmptied, onClose, onOpenNotes, tone, onTone, more, badge, card, passage, voiceOwner, onPinned, autoFocus = true, level = 1000, host, children }: NoteBoxProps) {
+export function NoteBox({ ref, marks, cite, help, label, place, words, save, onEmptied, onClose, onOpenNotes, tone, onTone, more, badge, card, passage, voiceOwner, onPinned, autoFocus = true, docked, level = 1000, host, children }: NoteBoxProps) {
   const { t, dir } = useThemeLanguage();
   const box = useRef<HTMLElement>(null);
   const editor = useRef<StudyNoteEditorHandle>(null);
@@ -155,7 +157,7 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
   useEffect(() => {
     if (!box.current || typeof ResizeObserver === 'undefined') return;
     // Its help and the earlier notes come a moment later: until the person writes in it or moves it, it finds its place again.
-    const fit = () => !touched.current && !moved.current && !pinnedRef.current ? settle() : setAt(current => {
+    const fit = () => (docked || !touched.current) && !moved.current && !pinnedRef.current ? settle() : setAt(current => {
       if (!current) return current;
       const next = inside(current.x, lift.current !== null && !moved.current && !pinnedRef.current ? lift.current - (box.current?.offsetHeight ?? 0) : current.y);
       return next.x === current.x && next.y === current.y ? current : next;
@@ -164,7 +166,7 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
     observer.observe(box.current);
     window.addEventListener('resize', fit);
     return () => { observer.disconnect(); window.removeEventListener('resize', fit); };
-  }, [inside, settle]);
+  }, [inside, settle, docked]);
 
   const drag = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || (event.target as Element).closest('button') || !at) return;
@@ -221,7 +223,7 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
     <header onPointerDown={drag} data-note-drag className="flex shrink-0 cursor-move touch-none items-center gap-0.5 px-1.5 pt-1">
       <h2 title={cite} className="min-w-0 flex-1 truncate ps-2 font-sans text-[15px] font-normal leading-[1.7] text-citation"><bdi>— {cite}</bdi></h2>
       {badge}
-      <button type="button" data-note-side aria-pressed={pinned} aria-label={t('noteBoxSide')} title={t('noteBoxSide')} onClick={pin} className={`${icon} ${pinned ? 'bg-text/7 text-text' : ''}`}><PanelRight className="size-4 rtl:-scale-x-100" aria-hidden="true" /></button>
+      {!docked && <button type="button" data-note-side aria-pressed={pinned} aria-label={t('noteBoxSide')} title={t('noteBoxSide')} onClick={pin} className={`${icon} ${pinned ? 'bg-text/7 text-text' : ''}`}><PanelRight className="size-4 rtl:-scale-x-100" aria-hidden="true" /></button>}
       {extra.length > 0 && <button type="button" data-note-more aria-haspopup="menu" aria-expanded={!!menuAt} aria-label={t('commentMore')} title={t('commentMore')} onClick={event => { const area = event.currentTarget.getBoundingClientRect(); setMenuAt({ x: dir === 'rtl' ? area.right : area.left, y: area.bottom + 2 }); }} className={icon}><MoreHorizontal className="size-4" aria-hidden="true" /></button>}
       <button type="button" data-note-close aria-label={t('noteBoxClose')} title={t('noteBoxClose')} onClick={onClose} className={icon}><X className="size-4" aria-hidden="true" /></button>
     </header>

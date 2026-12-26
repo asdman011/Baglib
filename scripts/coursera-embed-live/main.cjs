@@ -138,12 +138,12 @@ app.on('browser-window-created', (_event, win) => {
 
       // 3. Clip the user's selection into the companion note, with the page link.
       await page.executeJavaScript("(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('lesson')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); })()");
-      await evalPage("document.querySelector('[data-coursera-clip]').click()");
-      // The note editor is a frame now, so its text is read from the saved draft.
-      await until("!!document.querySelector('[data-companion-pane]')", 15_000);
-      const companionText = await (async () => { for (let i = 0; i < 60; i++) { const text = await evalPage("(async () => { const frames = [...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument?.body.innerText || ''; } catch { return ''; } }).join(' '); return frames + ' | ' + (document.querySelector('[data-companion-pane]')?.textContent || ''); })()"); if (text.includes('asabiyyah')) return text; await new Promise(r => setTimeout(r, 250)); } return ''; })();
-      result.companionText = companionText.slice(0, 600);
-      assert.ok(companionText.includes('asabiyyah'), 'clip is in the note');
+      await evalPage("document.querySelector('[data-coursera-note]').click()");
+      // KEY-824: the box stands beside the page, which stays live. More of it is checked by scripts/course-note-live.
+      await until("!!document.querySelector('[data-course-note-box] .cm-content')", 15_000);
+      await evalPage("document.querySelector('[data-course-note-box] .cm-content').focus()"); await win.webContents.insertText('companion words');
+      await until("window.electronAPI.studyNotes.list().then(all => all.some(n => n.content.includes('asabiyyah') && n.content.includes('companion words')))", 15_000);
+      await evalPage("document.querySelector('[data-note-close]').click()");
       result.clipped = true;
 
       // 4. Sync progress reads the two stand-in courses.

@@ -63,6 +63,24 @@ test('KEY-690: placeholderBounds ignores closed <details> menus and hides when <
   });
 });
 
+test('KEY-824: the note box beside a course hides the page only where it lies on it', () => {
+  const { document } = parseHTML('<html><body><div id="placeholder"></div><aside id="box" role="dialog" data-note-window></aside><div class="cm-tooltip"><ul id="list" role="listbox"></ul></div><div id="other" role="dialog"></div></body></html>');
+  const at = (id: string) => document.getElementById(id) as unknown as HTMLElement, bounds = () => placeholderBounds(at('placeholder'), document as unknown as Document);
+  stubRect(at('placeholder'), { left: 0, top: 80, width: 900, height: 600 });
+  stubRect(at('box'), { left: 912, top: 90, width: 320, height: 200 });
+  stubRect(at('list'), { left: 920, top: 200, width: 300, height: 200 });
+  Object.defineProperty(at('other'), 'getClientRects', { configurable: true, value: () => [] });
+  assert.ok(bounds());
+  stubRect(at('list'), { left: 800, top: 200, width: 300, height: 200 });
+  assert.equal(bounds(), null, 'a list that reaches over the page');
+  stubRect(at('list'), { left: 920, top: 200, width: 300, height: 200 });
+  stubRect(at('box'), { left: 880, top: 90, width: 320, height: 200 });
+  assert.equal(bounds(), null, 'the box itself over the page');
+  stubRect(at('box'), { left: 912, top: 90, width: 320, height: 200 });
+  stubRect(at('other'), { left: 912, top: 90, width: 100, height: 100 });
+  assert.equal(bounds(), null, 'any other window, wherever it is');
+});
+
 test('KEY-690: FeedReaderPane getVisibleBounds ignores closed <details> menus and hides when <details> is open', () => {
   const { document } = parseHTML(`
     <html><body>
