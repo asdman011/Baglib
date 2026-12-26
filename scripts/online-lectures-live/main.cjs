@@ -106,6 +106,10 @@ app.on('browser-window-created', (_, win) => {
     await open('book:' + first.id); await until("!!document.querySelector('[data-youtube-player]')", 'opened from the library'); await until(() => player() && film('!!v'), 'the video again', 100);
     await soon('it opens from the library at its place', async () => Math.abs(await now() - kept.position) < 2 && film('v.paused'), 60);
     await pause(1200); await js("document.querySelector('[data-lecture-online]').focus()"); await key('k'); await soon('the keyboard plays it from there', async () => await now() > kept.position + .5 && !(await film('v.paused')), 100);
+    // At its end the next one of the playlist is offered, and plays; then back to the first.
+    await film('(v.currentTime = v.duration - 2, true)'); await soon('at its end the next one is offered', "!!document.querySelector('section[data-lecture-next]')", 130);
+    await soon('and it counts as heard', `window.electronAPI.lectures.progress('${first.id}').then(p => p.completed)`); await shot('next');
+    await press('[data-lecture-next-play]'); await soon('the next one plays', async () => await js("document.querySelector('[data-lecture-online]')?.dataset.lectureOnline") === second.online.videoId && await now() > .5 && !(await film('v.paused')), 130);
     // Hidden, it stops.
     await js("document.querySelector('[data-lecture-online]').closest('.lecture-page').style.display = 'none'"); await soon('out of sight it stops', () => film('v.paused')); await js("document.querySelector('.lecture-page').style.display = ''");
     // No internet, then again.
