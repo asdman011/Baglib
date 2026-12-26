@@ -60,6 +60,8 @@ export class CourseraEmbed {
   private loading = false;
   private lastBounds: CourseraViewBounds | null = null;
   private signedIn = false;
+  /** A lecture video fills the screen (KEY-832): the page has the whole window, whatever room BagLib left for it. */
+  private filmFull = false;
   /** Where the page was when its tab was closed. */
   private leftAt: string | null = null;
   /** KEY-717: while the first page has not been asked for yet, the page to load then instead of the start page. */
@@ -96,13 +98,10 @@ export class CourseraEmbed {
     contents.on('did-navigate-in-page', publish);
     contents.on('page-title-updated', publish);
     // HTML fullscreen (a lecture video): give the video the whole window, then return to the placeholder.
-    contents.on('enter-html-full-screen', () => {
-      if (!this.host || this.host.isDestroyed()) return;
-      const [width, height] = this.host.getContentSize();
-      view.setBounds({ x: 0, y: 0, width, height });
-    });
-    contents.on('leave-html-full-screen', () => { if (this.lastBounds) this.place(this.lastBounds); });
-    contents.on('render-process-gone', () => { this.loading = false; publish(); });
+    contents.on('enter-html-full-screen', () => { this.filmFull = true; this.fill(); });
+    const leave = () => { if (this.view !== view || !this.filmFull) return; this.filmFull = false; if (this.lastBounds) this.place(this.lastBounds); };
+    contents.on('leave-html-full-screen', leave);
+    contents.on('render-process-gone', () => { this.loading = false; leave(); publish(); });
     this.view = view;
     const start = this.leftAt ?? this.home();
     this.leftAt = null;
@@ -136,7 +135,15 @@ export class CourseraEmbed {
     extensions.selectBrowserTab(this.view.webContents);
   }
 
+  /** The window itself grows a moment after the video asked, so this is done again at each change of its size. */
+  private fill(): void {
+    if (!this.filmFull || !this.view || !this.host || this.host.isDestroyed()) return;
+    const [width, height] = this.host.getContentSize();
+    this.view.setBounds({ x: 0, y: 0, width, height });
+  }
+
   private place(bounds: CourseraViewBounds): void {
+    if (this.filmFull) { this.fill(); return; }
     if (!this.view || !this.owner || this.owner.isDestroyed()) return;
     this.view.setBounds(toWindowBounds(bounds, this.owner.getZoomFactor()));
   }
@@ -151,6 +158,7 @@ export class CourseraEmbed {
       if (this.host && !this.host.isDestroyed() && this.attached) this.host.contentView.removeChildView(view);
       this.attached = false;
       this.host = window;
+      window.on('resize', () => { if (this.host === window) this.fill(); });
       window.once('closed', () => { if (this.host === window) { this.close(sender); this.host = null; this.attached = false; this.owner = null; } });
     }
     this.owner = sender;
@@ -324,6 +332,7 @@ export class CourseraEmbed {
   }
 
   private drop(): void {
+    this.filmFull = false;
     const view = this.view;
     this.view = null;
     if (!view) return;

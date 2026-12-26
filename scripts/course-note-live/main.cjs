@@ -107,8 +107,15 @@ app.on('browser-window-created', (_, win) => {
     await win.webContents.insertText('Q5 words'); await pause(1200); await shot('film');
     await press('[data-coursera-shot]'); await soon('the next picture goes into the same note', async () => { const film = (await notes()).filter(n => n.content.includes('baglib-image')); return film.length === 1 && film[0].content.split('baglib-image').length === 3 && film[0].content.includes('Q5 words'); });
     await js("document.querySelector('[data-course-note-box] [data-note-close]').click()"); await pause(300);
+    // KEY-832: a video on the full screen has all of it, and the page is back in its place afterwards.
+    const covers = () => { const [w, h] = win.getContentSize(), b = view().getBounds(); return b.x === 0 && b.y === 0 && b.width === w && b.height === h; };
+    await course.executeJavaScript('v.requestFullscreen().then(() => true)', true); await soon('a full-screen video is on the full screen', () => win.isFullScreen()); await pause(1200);
+    check('and nothing of BagLib is left around it', covers(), [view().getBounds(), win.getContentSize()]);
+    await js("window.dispatchEvent(new Event('resize'))"); await pause(500); check('also when BagLib lays itself out again', covers());
+    for (const type of ['keyDown', 'keyUp']) course.sendInputEvent({ type, keyCode: 'Escape' });
+    await soon('Escape brings the page back to its place', async () => { const b = view().getBounds(), r = await js("(() => { const r = document.querySelector('[data-coursera-placeholder]').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()"); return !win.isFullScreen() && b.y > 40 && [b.x, b.y, b.width, b.height].every((n, i) => Math.abs(n - r[i]) <= 1); });
     win.webContents.send('study:navigate', 'note:' + (await notes()).find(n => n.content.includes('baglib-image')).id); await soon('and it is in the notes screen', async () => { for (const frame of win.webContents.mainFrame.framesInSubtree) if (frame !== win.webContents.mainFrame && await frame.executeJavaScript("(() => { const all = [], walk = n => { for (const e of n.querySelectorAll('*')) { if (e.tagName === 'IMG') all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } }; walk(document); return all.some(e => e.getClientRects().length && e.naturalWidth > 200); })()").catch(() => false)) return true; return false; }, 60); await pause(500); await shot('notes-log');
-    check('no errors in the page', errors.filter(line => !/ERR_|Failed to load resource/.test(line)).length === 0, errors.slice(0, 4));
+    check('no errors in the page', errors.filter(line => !/ERR_|Failed to load resource|ResizeObserver loop completed/.test(line)).length === 0, errors.slice(0, 4));
     console.log(failures ? `FAIL ${failures} faults` : 'PASS all'); app.exit(failures ? 1 : 0);
   })().catch(error => { console.log('FAIL', error.message); app.exit(1); });
 });

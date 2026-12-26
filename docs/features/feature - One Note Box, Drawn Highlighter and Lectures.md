@@ -162,3 +162,4 @@ Gemini was not signed in in the browser pane, so this was done with direct web s
 - Earlier notes of the same page stand under the new one and go on in the same box. Notes made with the old buttons count, when nothing was written before the quote or the link.
 - `placeholderBounds` hides the live page for the box, its menus and its "/" list only where they really lie on it (moved there by hand, for example); then a still picture stays, as for any window.
 - Live check: `node scripts/course-note-live/run.mjs en|ar [dark] [narrow]`, against a small stand-in, not Coursera itself.
+- KEY-832 (2026-12-26): a lecture video on the full screen has the whole window; while it does, the room BagLib leaves for the page is only remembered. Checked with the user's account on Coursera itself: a reading, a practice quiz (nothing chosen or submitted) and full screen, three times.

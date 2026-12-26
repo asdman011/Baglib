@@ -1,3 +1,13 @@
+### 2026-12-26 — Claude Code (Opus 5.6) — KEY-832: full-screen Coursera video fills the screen; readings, a quiz and full screen checked for real
+
+- **Request (user, 2026-12-26):** test quizzes, reading pages and full screen in Coursera with the user's account.
+- **Fault mended:** a full-screen lecture kept BagLib's top bar and a strip at the bottom (1920x1006 at y 47), because the renderer's new bounds were applied when the window grew. `coursera-embed.ts`: `filmFull`, `fill()` on entering, on window resize and in `place()`; ended on leaving, a crash or closing.
+- **Checked on Coursera:** a finished reading (scrolls, selected words and a page picture go into the note); a practice quiz (questions, formulas and options show, scrolls, note and picture beside it, answers the same before and after); full screen three times, window back to 1440x900. The user's 145 notes are the same.
+- **State left on Coursera:** the practice quiz "Linear dependency of a set of vectors" was started and is now "Resume assignment"; question 1 showed "No" before any option was pressed, origin unknown. Nothing was submitted.
+- **Not tried:** choosing an answer, saving a draft, submitting; the feedback of the graded quiz, which is behind Coursera's honor code (the user's to accept).
+- **Checks:** type check, main build, whole suite (3862 pass), `course-note-live` en, ar dark, en narrow with new full-screen checks. That check now ignores the browser's harmless "ResizeObserver loop completed" notice.
+- **Jira:** KEY-832 created under KEY-190; Done after the push. Comment on KEY-824.
+
 ### 2026-12-26 — Claude Code (Opus 5.6) — KEY-830, KEY-831: highlighter options on the colour button, folded lecture lists, picture notes; a real Coursera lesson checked
 
 - **Request (user, 2026-12-26):** options of the highlighter only on the dock's colour button; press a highlight with the highlighter in hand; slanted lines after about 15 degrees; the new note box for drawn highlights; fold a series, two rows and Show more; a picture note while watching, also seen in Notes; open a Coursera lesson.
