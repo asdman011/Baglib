@@ -80,6 +80,7 @@ The user wants one place for notes and asked for certainty before the Editor is 
 | Link a note or a source on the canvas | no | **added** (`CanvasLinkPicker`); the canvas moves to what was added |
 | Live notes inside a note | drawn as code | **added** |
 | "Send to manuscript" from an ayah, a hadith, a verse, a book | only to the Editor | "Add to a note…", Notes first, the Editor as the second tab until it goes |
+| A passage dragged from the Quran, the Sunnah or a poem | a card in Notes; in the small note box only words, without the source | **fixed**: the box keeps the source too |
 | Presentation (hides the side list) | no | **added**: "Show only the note" |
 | Documents written in the Editor | only there | **"Bring in from the Editor"** (Notes ⋯ menu) copies each written chapter with its drawings and recordings; several chapters become a folder; nothing is taken from the Editor |
 
@@ -87,6 +88,6 @@ The user wants one place for notes and asked for certainty before the Editor is 
 
 **Only when the Editor is removed:** `board:` links and "used in manuscripts" still open the Editor; the navigation item, its command, the add-on entry, the tab type and the AI list of it have to go in the same change; the manuscript tables stay (dropping them needs the user's yes).
 
-**Live checks:** `scripts/notes-everywhere-live/` (`forms`, `rich`, `places text|media`, `features`, `tables`), each `en` and `ar`, about a minute.
+**Live checks:** `scripts/notes-everywhere-live/` (`forms`, `rich`, `places text|media`, `features`, `tables`, `loss`, `drag`), each `en` and `ar`, about a minute.
 
 **Ideas taken from the briefs:** two study templates, Cornell and comparison (048); filters for notes without a link, with a broken link, and empty (201); a quick note begun while a book is read belongs to that book (033). Left out: unlinked mentions (007), which needs an index of its own.

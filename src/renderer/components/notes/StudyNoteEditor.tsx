@@ -19,6 +19,7 @@ import type { SlashBook } from '../../utils/slash-search';
 import { parseSlashCommand, suggestScopes } from '../../../shared/slash-command';
 import type { CorpusKind, CorpusOption } from '../../utils/corpus-lookup';
 import type { CalloutKind } from '../../../shared/note-callouts';
+import { payloadNoteText, readSourceDrag } from '../../../shared/manuscript-transfer';
 import {
   calloutLabelsFacet,
   calloutPreviewPlugin,
@@ -725,6 +726,17 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
         .map(name => ({ label: `#${name.replace(/\s+/gu, '_')}`, displayLabel: `#${name}`, type: 'keyword', apply: `#${name.replace(/\s+/gu, '_')} ` }));
       return options.length ? { from: match.from, filter: false, options } : null;
     };
+    /** KEY-836: a passage dragged here from the Quran, the Sunnah or a poem comes with its source, under the line it is let go on. */
+    const takeSource = (event: DragEvent, editor: EditorView): boolean => {
+      const payload = readSourceDrag(event.dataTransfer);
+      if (!payload) return false;
+      event.preventDefault();
+      const line = editor.state.doc.lineAt(editor.posAtCoords({ x: event.clientX, y: event.clientY }) ?? editor.state.doc.length);
+      const insert = `${line.text.trim() ? '\n\n' : ''}${payloadNoteText(payload)}\n\n`;
+      editor.dispatch({ changes: { from: line.to, insert }, selection: { anchor: line.to + insert.length }, scrollIntoView: true, userEvent: 'input.drop' });
+      editor.focus();
+      return true;
+    };
     const takePictures = (event: Event, data: DataTransfer | null, editor: EditorView, at: number | null): boolean => {
       const files = [...(data?.files ?? [])];
       // Text copied with a picture of itself (from Word, for instance) is pasted as text.
@@ -784,7 +796,7 @@ export const StudyNoteEditor = forwardRef<StudyNoteEditorHandle, {
           // KEY-506: a pasted or dropped picture is kept, and the text names it.
           EditorView.domEventHandlers({
             paste: (event, editor) => takePictures(event, event.clipboardData, editor, null),
-            drop: (event, editor) => takePictures(event, event.dataTransfer, editor, editor.posAtCoords({ x: event.clientX, y: event.clientY })),
+            drop: (event, editor) => takeSource(event, editor) || takePictures(event, event.dataTransfer, editor, editor.posAtCoords({ x: event.clientX, y: event.clientY })),
           }),
           ...(notesMode ? [revealMarksFacet.of('never' as const), firstLineTitlePlugin, formatBubble(() => latest.current.formatLabels, wrap)] : []),
           // Lecture timestamps: Enter opens the new line with the current time, unless a suggestion is being picked.
