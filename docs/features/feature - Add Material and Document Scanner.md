@@ -1,6 +1,6 @@
 # Feature: one "Add material" window, the document scanner and the paper-book scanner fixes
 
-- **Status:** the whole design was approved by the user on 2026-12-27, and it is being built in parts. Built so far: §3 (the window, folders, articles, playlists), §4 (online search), §4b (the one Save button) and §5 (the document scanner). See §7b.
+- **Status:** the whole design was approved by the user on 2026-12-27, and all of it is built: §3 (the window, folders, articles, playlists), §4 (online search), §4b (the one Save button), §5 (the document scanner), §6 (physical books) and §6b (pathways, steps, the circle, "Add to pathway"). See §7b.
 - **Pathway sources, the user's choice (2026-12-27):** a mix of the choices. In a full window the sources are a column beside the plan, with a small button that folds it to a narrow strip at the edge. While it is folded, each stage shows its own sources in the margin beside it, without the part "For the whole pathway". In a smaller window the column folds by itself.
 - **The design as approved, with the mix drawn (2026-12-27):** 122 linked screens: https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC (`PathMixOpen` and `PathMixFolded` are the pathway to build). The user confirmed: build all of it, with the mix as drawn and with the scanner extras of §7b. `BookAll` only shows every field in its order; in the app a book opens inside the list, as in `BookOpen`.
 - **Design, second version (2026-12-27, after the user's feedback):** 86 linked screens (43 English in the light theme, 43 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
@@ -233,6 +233,16 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 - **Search by this photo** shows only with the user's own Google Cloud Vision key (kept encrypted, entered in the metadata sources window). Not tried with a real key.
 - **An unfinished list** waits and is offered again; finished lists are deleted after 30 days.
 - **Not checked:** a real phone, and Gemini's reading in the new window.
+
+**Pathways (KEY-853, KEY-857, KEY-862)**
+
+- **The mix, as drawn.** The sources are a column beside the plan when the page is at least 1308 pixels wide; a small button folds it to a strip at the edge. Folded, each stage shows its own sources in the margin when there are 190 pixels for them. In a small window only the strip stays, and the column opens over the plan. There is no separate full-screen layout. The choice is remembered.
+- **"Find a reference" is gone** from pathways and the quick note. One line of search does the same: books, notes, ayahs by number or words, hadith.
+- **A step's own window:** pages or chapters of a book, minutes of a lecture on a line with two handles, a number of cards, a course, a link. Several sources in one step.
+- **What the circle counts.** A page counts after two and a half seconds in view, so leafing through a book is not reading it. A lecture counts to where it was played. Cards count each card once, since the step was given the deck. A course counts what its site says. Turning back takes nothing away. At the end the step is done, and its window opens by itself with Undo and the next step.
+- **On a lecture's time line** two marks show where the step begins and ends.
+- **"Add to pathway"** puts a book or a lecture in the stage that is under way. A deck or a course becomes a step of its own (at most 20 cards). Undo also takes away the pathway's tag, unless the book had it before. "New pathway" opens its window over what is open, with that material in it.
+- **Database:** migration 047 (`pathway_step_part`), see the data dictionary.
 
 ## 8. Risks
 

@@ -22,13 +22,17 @@ export const ScreenSettingsMenu: React.FC<{
   screen: SettingsScreenId;
   className?: string;
   items?: ScreenSettingsMenuItem[];
-}> = ({ screen, className = '', items }) => {
+  /** KEY-862: a row of its own, over the others; it is told how to close the menu. */
+  first?: (close: () => void) => React.ReactNode;
+}> = ({ screen, className = '', items, first }) => {
+  const box = React.useRef<HTMLDetailsElement>(null);
   const { t } = useThemeLanguage();
   const section = SCREEN_SETTINGS_SECTION[screen];
   const [open, setOpen] = React.useState(false);
 
   return (
     <details
+      ref={box}
       data-screen-more-menu={screen}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className={`relative shrink-0 ${className}`}
@@ -49,6 +53,7 @@ export const ScreenSettingsMenu: React.FC<{
             setOpen(false);
           }}
         >
+          {first?.(() => { box.current?.removeAttribute('open'); setOpen(false); })}
           {items?.map((item) => (
             <button
               key={item.id}

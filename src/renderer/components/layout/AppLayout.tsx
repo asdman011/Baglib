@@ -55,6 +55,7 @@ import {
   DeferredSendToNoteDialog,
 } from './DeferredOverlays';
 import { AddMaterialHost } from '../add-material/AddMaterialHost';
+import { PathwayPutHost } from '../steps/PathwayPutHost';
 import { ATHAN_STOP_EVENT } from '../../../shared/quiet-times';
 import { ReadinessAlert } from './ReadinessAlert';
 import { installRendererCrashLog } from '../../utils/renderer-crash-log';
@@ -439,6 +440,7 @@ const AppLayoutContent: React.FC = () => {
       {/* Global Book Discovery & Search Hub (Story 11) */}
       <DeferredSearchHubModal />
       <AddMaterialHost />
+      <PathwayPutHost />
 
       {/* System & Support Sheet */}
       <SupportSheet />

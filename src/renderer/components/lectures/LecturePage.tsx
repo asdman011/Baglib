@@ -6,6 +6,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Check, ExternalLink, EyeOff, FileText, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, RotateCcw, RotateCw, Settings, SkipForward, Trash2, WandSparkles } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { StepCircleOf } from '../steps/StepCircle';
+import { useStepProgress } from '../../hooks/useStepProgress';
+import { useAddToPathway } from '../steps/AddToPathway';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { addPlaceToList } from '../lists/PersonalListControls';
@@ -218,11 +221,15 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const over = captions ?? full;
 
   const mark = 'size-4';
+  const progress = useStepProgress({ reference: `book:${lecture.id}`, place: Math.floor(now) });
+  const stepSpan = progress?.part.unit === 'seconds' ? progress.part : undefined;
+  const pathwayItem = useAddToPathway({ reference: `book:${lecture.id}`, title: lecture.title, by: 'seconds', size: lecture.duration });
   const more = (): MenuItemProps[] => [
     { id: 'load-transcript', label: t('lectureLoadSubtitles'), icon: <FileText className={mark} />, marks: { 'data-load-subtitles': true }, onClick: () => { void loadSubtitles(); } },
     ...(online || beingWritten ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => setDialog('transcribe') }]),
     { id: 'sections', label: `${t('lectureSections')}…`, icon: <ListOrdered className={mark} />, marks: { 'data-lecture-sections-open': true }, onClick: () => setDialog('sections') },
-    { id: 'linked-book', label: linkedBook ? `${t('lectureLinkedBook')}: ${linkedBook.title}` : `${t('lectureLinkedBook')}…`, icon: <Link2 className={mark} />, separator: true, marks: { 'data-lecture-book-open': true }, onClick: () => setDialog('book') },
+    ...(pathwayItem ? [{ ...pathwayItem, separator: true }] : []),
+    { id: 'linked-book', label: linkedBook ? `${t('lectureLinkedBook')}: ${linkedBook.title}` : `${t('lectureLinkedBook')}…`, icon: <Link2 className={mark} />, marks: { 'data-lecture-book-open': true }, onClick: () => setDialog('book') },
     ...(linkedBook ? [{ id: 'open-book', label: t('lectureOpenLinkedBook'), icon: <BookOpen className={mark} />, marks: { 'data-lecture-open-linked-book': true }, onClick: () => openBookForReading(linkedBook) }] : []),
     { id: 'to-list', label: t('listsAddMoment'), icon: <ListPlus className={mark} />, marks: { 'data-lecture-add-to-list': true }, onClick: () => toList(media.current?.currentTime ?? 0) },
     { id: 'back-ten', label: t('lectureBackTen'), icon: <RotateCcw className={mark} />, shortcut: 'J', separator: true, marks: { 'data-lecture-back': true }, onClick: () => step(-10) },
@@ -238,7 +245,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   return <div data-lecture-page={lecture.id} className="lecture-page flex min-h-0 flex-1 flex-col text-text">
     <ScreenBar className="!z-20 !ps-3" name={<><button type="button" data-lecture-back-to-list onClick={onBack} aria-label={t('lectureFolderAll')} title={t('lectureFolderAll')} className={BAR_ICON}><ArrowLeft className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /></button>
       <BarName dir="auto" title={lecture.title} className="!max-w-[45%] shrink !text-[21px]">{lecture.title}</BarName></>}
-      action={<BarAction data-lecture-write icon={<PenLine className="size-4" aria-hidden="true" />} onClick={() => line.current?.write()}>{t('lectureNote')}</BarAction>}
+      action={<><StepCircleOf progress={progress} /><BarAction data-lecture-write icon={<PenLine className="size-4" aria-hidden="true" />} onClick={() => line.current?.write()}>{t('lectureNote')}</BarAction></>}
       menu={<Menu portal align="end" items={[]} onOpenMenu={more} trigger={props => <button {...props} type="button" data-lecture-more aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}><MoreHorizontal className="size-[18px]" aria-hidden="true" /></button>} />}>
       <div className="lecture-wide flex min-w-0 flex-1"><BarSearch value={query} onChange={setQuery} placeholder={t('lectureFind')} inputProps={{ 'data-transcript-search': true }} /></div>
       <span className="lecture-narrow flex-1" />
@@ -249,8 +256,8 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     <div className="lecture-two">
       <div className="lecture-left bg-canvas" data-lecture-audio={lecture.kind === 'audio' || undefined} data-lecture-from-youtube={!!online || undefined}>
         <div className="lecture-stage">
-          {online ? <OnlineLectureFilm lecture={lecture} player={online} duration={length} now={now} pins={pins} onPin={go} onSeek={seconds => { online.currentTime = seconds; setNow(online.currentTime); void save(); }} />
-          : <LectureMediaControls audio={lecture.kind === 'audio'} sections={lecture.sections} pins={pins} onPin={go} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: over, toggle: () => setCaptions(!over) }}>
+          {online ? <OnlineLectureFilm lecture={lecture} player={online} duration={length} now={now} pins={pins} step={stepSpan} onPin={go} onSeek={seconds => { online.currentTime = seconds; setNow(online.currentTime); void save(); }} />
+          : <LectureMediaControls audio={lecture.kind === 'audio'} sections={lecture.sections} pins={pins} step={stepSpan} onPin={go} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: over, toggle: () => setCaptions(!over) }}>
             <video key={`${lecture.id}:${lecture.path}`} ref={file} src={localAssetUrl(lecture.path)} crossOrigin="anonymous" autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
               className={lecture.kind === 'audio' ? 'hidden' : 'absolute inset-0 size-full object-contain'}
               onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}

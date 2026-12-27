@@ -1,3 +1,16 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-853, KEY-857, KEY-862: pathway sources, steps with their own part, the circle, "Add to pathway"
+
+- **Request:** the user approved the whole Add material design on 2026-12-27 ("build it all, Option A"), with the pathway mix as drawn (`PathMixOpen`, `PathMixFolded`).
+- **KEY-853:** sources are a column beside the plan, folded with a button to a strip at the edge; folded, each stage shows its sources in the margin; small windows keep the strip. "From library" (`LibraryPicker.tsx`) and "Add new" (`openAddMaterial`) in every place that adds a source, also in New pathway. The "Find a reference" card (`StudyLinkPicker.tsx`) is removed; `PlannerLinkSearch` does its work in pathways and the quick note.
+- **KEY-857:** migration 047 `pathway_step_part` (see the data dictionary); `src/shared/step-parts.ts` holds the rules. `StepWindow.tsx` sets pages, chapters, minutes, cards, a course or a link. `useStepProgress` and `StepCircle.tsx` in the reader, lectures, Coursera and review. A page counts after 2.5 s. Two marks on the lecture's time line. "Continue" opens the step at its place.
+- **KEY-862:** "Add to pathway" in the menus of the reader, a lecture, Coursera, each deck, and More in review; message with Undo and "Choose pages/minutes" (`PathwayPutHost.tsx`). Undo keeps a tag the book already had (`namesTag`).
+- **Checked:** `build:renderer`, `build:main` and `tsc` clean. Full suite in three parts: 3,920 of 3,920 pass. Live in Arabic/dark and English/light with real files: `path`, `step` (reader, lecture, review); Coursera in English with made-up progress on a public course page.
+- **Found and fixed by the suite:** 12 texts no screen used any more, and the remembered fold missing from the settings test's list.
+- **Older live scripts** brought up to date: `ux-journeys-live` (journeys 6 and 13 pass; journey 1 stops at the library's old "Advanced filters" button, which changed before this work), `wave5-live` (pathways) and `narrator-hover-live` (English) pass; `key754-live` and `demo-video/tour.mjs` were changed but not run.
+- **Not checked:** Coursera with a real signed-in course, and its circle in Arabic.
+- **Known, older:** `scripts/planner-live` still looks for the old link picker in Tasks, which was replaced before this work.
+- **Next:** KEY-842 (every kind of study link opens its exact place; one test for each kind).
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-854: physical books in the Add material window
 
 - **Built.** "Physical books" shows the code with two remembered choices (cover picture Online or My photo; find digital copies too), and a list that fills by itself while the phone takes one cover after another. Covers are cut out of their photos. One shelf and first number for all; a book opens inside the list (202 px, scrolls) with every field. One "Add" button; Undo; an unfinished list waits. Free digital copies follow and join the paper book.

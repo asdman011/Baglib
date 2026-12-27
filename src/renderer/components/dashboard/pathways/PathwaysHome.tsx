@@ -142,7 +142,7 @@ function FocusCard({ entry, reason, data, actions, onOpen }: { entry: PathwayFoc
             <div className="flex justify-between text-sm text-white/80"><span>{t('pwStepsOf', { done: dates.number(entry.done), total: dates.number(entry.total) })}</span>{entry.stage && <span>{t('pwStageOf', { index: dates.number(stageIndex), count: dates.number(entry.stages.length) })}</span>}</div>
             <Bar done={entry.done} total={entry.total} label={t('pwStepsOf', { done: entry.done, total: entry.total })} tone="light" className="h-2.5" />
           </div>}
-      <button type="button" data-pathway-focus-continue onClick={() => (target ? actions.open(target) : onOpen(entry.id))}
+      <button type="button" data-pathway-focus-continue onClick={() => (entry.next && actions.openStep?.(entry.next) ? undefined : target ? actions.open(target) : onOpen(entry.id))}
         className="h-13 rounded-xl bg-white text-base font-bold text-primary hover:opacity-95">
         {t(review ? 'pwStartReview' : 'pwContinue')}
       </button>

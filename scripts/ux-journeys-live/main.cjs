@@ -126,7 +126,7 @@ app.on('browser-window-created', (_, win) => {
           if (result.successfulImports !== 2) throw new Error('imported ' + result.successfulImports);
           await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready();
         });
-        await ui.nav('library', '[data-library-recent]');
+        await ui.nav('library', '[data-simple-search-input]');
         const books = await evaluate('window.electronAPI.getAllBooks()');
         const total = books.length;
         await until('document.querySelectorAll("[data-library-book-card]").length===' + total);
@@ -174,7 +174,7 @@ app.on('browser-window-created', (_, win) => {
         const books = await evaluate('window.electronAPI.getAllBooks()');
         const arBook = books.find(book => book.filePath === arPdfPath);
         if (!arBook) throw new Error('Journey 1 did not import the PDF');
-        await ui.nav('library', '[data-library-recent]');
+        await ui.nav('library', '[data-simple-search-input]');
         await step('open the Arabic PDF', async () => {
           await until('!!document.querySelector("[data-library-book-card]")');
           await evaluate('[...document.querySelectorAll("[data-library-book-card]")].find(e=>e.getAttribute("aria-label")===' + JSON.stringify(arBook.title) + ').querySelector("[data-card-read-button]").click()');
@@ -200,7 +200,7 @@ app.on('browser-window-created', (_, win) => {
         const books = await evaluate('window.electronAPI.getAllBooks()');
         const enBook = books.find(book => book.filePath === enEpubPath);
         if (!enBook) throw new Error('Journey 1 did not import the EPUB');
-        await ui.nav('library', '[data-library-recent]');
+        await ui.nav('library', '[data-simple-search-input]');
         await step('open the English EPUB', async () => {
           await until('!!document.querySelector("[data-library-book-card]")');
           await evaluate('[...document.querySelectorAll("[data-library-book-card]")].find(e=>e.getAttribute("aria-label")===' + JSON.stringify(enBook.title) + ').querySelector("[data-card-read-button]").click()');
@@ -299,6 +299,7 @@ app.on('browser-window-created', (_, win) => {
         await ui.nav('pathways', '[data-pathways-space]');
         // KEY-754: templates live in the New pathway dialog.
         await ui.click('choose "New pathway"', '[data-pathway-new]');
+        await ui.click('open "Stages, dates and templates"', '[data-pathway-more-plan]');
         await ui.click('use the staged curriculum template', '[data-template-use=staged]');
         await ui.click('create it', '[data-pathway-create-submit]');
         await until('!!document.querySelector("[data-pathway-next]")', 200);
@@ -306,9 +307,13 @@ app.on('browser-window-created', (_, win) => {
         if (!await has('[data-pathway-continue-main]')) {
           // KEY-327: a step without a source offers to attach one; the English book from J1 becomes its source.
           const enTitle = (await evaluate('window.electronAPI.getAllBooks()')).find(book => book.filePath === enEpubPath)?.title || '';
-          await ui.click('choose "Add a source for this step"', '[data-pathway-add-source]');
-          await ui.type('search the books', '[data-pathway-resource-picker] [data-study-link-picker] input', '/books ' + enTitle.split(/\s+/).slice(0, 2).join(' '));
-          await ui.clickText('pick the book', '[data-pathway-resource-picker] [data-study-link-picker] button', enTitle.slice(0, 20));
+          await ui.click('choose "Add a source for this step"', '[data-pathway-next-source]');
+          await ui.click('open the choices', '[data-step-add]');
+          await ui.click('choose "From library"', '[data-choice=library]');
+          await ui.type('search the books', '[data-pick-search]', enTitle.split(/\s+/).slice(0, 2).join(' '));
+          await ui.clickText('tick the book', '[data-library-picker] [data-pick]', enTitle.slice(0, 20));
+          await ui.click('add it', '[data-library-picker] [data-pick-add]');
+          await ui.click('save the step', '[data-step-save]');
           await until('!!document.querySelector("[data-pathway-continue-main]")');
         }
         await ui.click('continue to the first step', '[data-pathway-continue-main]');
@@ -383,7 +388,7 @@ app.on('browser-window-created', (_, win) => {
 
       // J9 (opt-in, BAGLIB_JOURNEY_IDS=9) — the storage manager opens from Library → More with translated labels.
       if (journeysOnly.includes(9)) await journeyRun(9, 'Open the storage manager', async () => {
-        await ui.nav('library', '[data-library-recent]');
+        await ui.nav('library', '[data-simple-search-input]');
         await ui.click('open "More"', '[data-library-dialog="more-menu"]');
         await ui.clickText('choose the storage manager', '[role=menuitem]', tr('storageManagerTitle'));
         await until('!!document.querySelector("[role=dialog]")');
@@ -403,7 +408,7 @@ app.on('browser-window-created', (_, win) => {
 
       // J10 (opt-in, BAGLIB_JOURNEY_IDS=10) — the online library hub opens from a book's details with translated labels.
       if (journeysOnly.includes(10)) await journeyRun(10, 'Open the online library hub', async () => {
-        await ui.nav('library', '[data-library-recent]');
+        await ui.nav('library', '[data-simple-search-input]');
         await ui.click('open a book menu', '[data-library-book-card] [data-card-menu-button]');
         await ui.click('choose "Edit metadata"', '[data-menu-action="metadata"]');
         await ui.clickText('choose "Edit work details"', 'button', tr('editMaterialTitle'));
@@ -487,16 +492,18 @@ app.on('browser-window-created', (_, win) => {
         const enTitle = books.find(book => book.filePath === enEpubPath)?.title || books[0]?.title || '';
         await ui.nav('pathways', '[data-pathways-space]');
         await ui.click('choose "New pathway"', '[data-pathway-new]');
+        await ui.click('open "Stages, dates and templates"', '[data-pathway-more-plan]');
         await ui.click('use the research template', '[data-template-use=research]');
         await ui.click('create it', '[data-pathway-create-submit]');
         await until('!!document.querySelector("[data-pathway-page=research]")', 200);
-        await ui.click('choose "Add a source"', '[data-pathway-add-source-open]');
-        await ui.type('search the books', '[data-pathway-resource-picker] [data-study-link-picker] input', '/books ' + enTitle.split(/\s+/).slice(0, 2).join(' '));
-        await ui.clickText('pick the book', '[data-pathway-resource-picker] [data-study-link-picker] button', enTitle.slice(0, 20));
+        await ui.click('choose "Add a source"', '[data-pathway-add-source]');
+        await ui.click('choose "From library"', '[data-choice=library]');
+        await ui.type('search the books', '[data-pick-search]', enTitle.split(/\s+/).slice(0, 2).join(' '));
+        await ui.clickText('tick the book', '[data-library-picker] [data-pick]', enTitle.slice(0, 20));
+        await ui.click('add it', '[data-library-picker] [data-pick-add]');
         await until('!!document.querySelector("[data-pathway-item-kind=resource]")');
-        await ui.type('name a link', '[data-pathway-link-input]', config.lang === 'ar' ? 'مكتبة الشاملة' : 'Shamela library');
-        await ui.type('give its address', 'input[aria-label=' + JSON.stringify(tr('pathwayLinkUrl')) + ']', 'https://shamela.ws/');
-        await ui.clickText('add the link', 'button', tr('pathwayAddLink'));
+        // A plain web link made before KEY-853; a new address is saved as an article through "Add new".
+        await evaluate('(async()=>{const [row]=(await window.electronAPI.pathways.list()).filter(item=>item.kind==="research");await window.electronAPI.pathways.addItem({pathwayId:row.id,section:"",kind:"link",url:"https://shamela.ws/",title:' + JSON.stringify(config.lang === 'ar' ? 'مكتبة الشاملة' : 'Shamela library') + '});window.dispatchEvent(new Event("baglib:steps-changed"))})()');
         await until('!!document.querySelector("[data-pathway-item-kind=link]")');
         await ui.click('open the Steps tab', '[data-pathway-tab=steps]');
         await until('document.querySelectorAll("[data-pathway-item-kind=step]").length > 1');
@@ -533,6 +540,7 @@ app.on('browser-window-created', (_, win) => {
           await evaluate('window.electronAPI.ai.saveSettings(' + JSON.stringify({ ...(saved || {}), enabled: true, provider: 'ollama', ollamaModel: 'stub', ollamaEndpoint: 'http://127.0.0.1:' + stub.address().port }) + ')');
           await ui.nav('pathways', '[data-pathways-space]');
           await ui.click('choose "New pathway"', '[data-pathway-new]');
+          await ui.click('open "Stages, dates and templates"', '[data-pathway-more-plan]');
           await ui.click('choose "Draft with AI"', '[data-pathway-create-mode=ai]');
           await ui.type('type a subject', '[data-pathway-create] input[aria-label=' + JSON.stringify(tr('pathwayAiSubject')) + ']', config.lang === 'ar' ? 'أصول الفقه' : 'Principles of jurisprudence');
           await ui.clickText('draft it', '[data-pathway-create] button', tr('pathwayAiDraft'));
@@ -631,7 +639,7 @@ app.on('browser-window-created', (_, win) => {
         const base = 'http://127.0.0.1:' + server.address().port;
         try {
           for (const feed of await evaluate('window.electronAPI.rss.list()')) await evaluate('window.electronAPI.rss.remove(' + JSON.stringify(feed.id) + ')');
-          await ui.nav('library', '[data-library-recent]');
+          await ui.nav('library', '[data-simple-search-input]');
           await ui.click('open a book menu', '[data-library-book-card] [data-card-menu-button]');
           await ui.click('choose "Edit metadata"', '[data-menu-action="metadata"]');
           await ui.clickText('choose "Edit work details"', 'button', tr('editMaterialTitle'));
@@ -772,7 +780,7 @@ app.on('browser-window-created', (_, win) => {
             await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready();
             book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.filePath === filePath);
           }
-          await ui.nav('library', '[data-library-recent]');
+          await ui.nav('library', '[data-simple-search-input]');
           await step('open the ' + file.kind, async () => {
             await until('[...document.querySelectorAll("[data-library-book-card]")].some(e=>e.getAttribute("aria-label")===' + JSON.stringify(book.title) + ')', 200);
             await evaluate('[...document.querySelectorAll("[data-library-book-card]")].find(e=>e.getAttribute("aria-label")===' + JSON.stringify(book.title) + ').querySelector("[data-card-read-button]").click()');
@@ -998,7 +1006,7 @@ app.on('browser-window-created', (_, win) => {
             await win.loadURL('http://localhost:3000'); await until('!!window.electronAPI && !!document.querySelector("[data-app-shell]")'); await ready();
             book = (await evaluate('window.electronAPI.getAllBooks()')).find(item => item.filePath === filePath);
           }
-          await ui.nav('library', '[data-library-recent]');
+          await ui.nav('library', '[data-simple-search-input]');
           await step('open ' + file.lang + ' PDF', async () => {
             await until('[...document.querySelectorAll("[data-library-book-card]")].some(e=>e.getAttribute("aria-label")===' + JSON.stringify(book.title) + ')', 200);
             await evaluate('[...document.querySelectorAll("[data-library-book-card]")].find(e=>e.getAttribute("aria-label")===' + JSON.stringify(book.title) + ').querySelector("[data-card-read-button]").click()');

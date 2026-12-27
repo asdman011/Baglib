@@ -92,6 +92,7 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'baglib.reader.toolDock.v1', // The reader's floating tool dock: its tools, place, fading and hiding, changed on the dock itself (KEY-749).
   'baglib.layout.tabsPinned.v1', // Whether the tabs bar stays shown, changed with the buttons on the tabs bar and the titlebar (KEY-751).
   'pathways.sourcesRead.v1', // Research sources marked read by hand, changed on each source in the pathway itself (KEY-754).
+  'baglib:pathway-sources-folded', // Whether a pathway's sources are folded to the strip, chosen with the button on the column itself (KEY-853).
   'online-search.off', // Places left out of the online search, chosen in the search window itself (KEY-852).
   '__baglib_workspace_contexts__', // Not a setting: the global slot that keeps the workspace React contexts across hot reloads.
 ]);

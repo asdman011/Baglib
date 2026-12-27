@@ -73,7 +73,7 @@ export function AnchoredPopup({ anchor, align = 'end', stay = false, onClose, cl
       setPlace({ left, top: under ? button.bottom + 4 : Math.max(8, button.top - 4 - Math.min(box.height, maxHeight)), maxHeight });
     };
     measure();
-    const outside = (event: MouseEvent) => { if (!stay && !panel.current?.contains(event.target as Node) && !anchor.current?.contains(event.target as Node)) close.current(); };
+    const outside = (event: MouseEvent) => { if (!stay && !(event.target as Element).closest?.('[data-baglib-menu]') && !panel.current?.contains(event.target as Node) && !anchor.current?.contains(event.target as Node)) close.current(); };
     const key = (event: KeyboardEvent) => { if (event.key !== 'Escape') return; event.preventDefault(); event.stopImmediatePropagation(); close.current(); };
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);

@@ -6,7 +6,7 @@ import { parseHTML } from 'linkedom';
 import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/context/WorkspaceContext';
 import { QuranSearchDialog } from '../../src/renderer/components/quran/QuranSearchDialog';
 import { StudySourcesSearch } from '../../src/renderer/components/search/StudySourcesSearch';
-import { StudyLinkPicker } from '../../src/renderer/components/notes/StudyLinkPicker';
+import { PlannerLinkSearch } from '../../src/renderer/components/dashboard/PlannerLinkSearch';
 import { translations } from '../../src/renderer/translations';
 import { validStudyTarget } from '../../src/shared/study-notes';
 
@@ -30,16 +30,15 @@ for (const language of ['ar','en'] as const) for (const surface of ['dialog','gl
     const root=createRoot(window.document.getElementById('root')!);
     const $=(selector:string)=>window.document.querySelector<HTMLElement>(selector);
     const props=(e:Element)=>(e as unknown as Record<string,{onChange:(event:unknown)=>void}>)[Object.keys(e).find(k=>k.startsWith('__reactProps$'))!];
-    function Harness(){workspace=useWorkspace();return surface==='dialog'?createElement(QuranSearchDialog,{onClose:()=>{},onSetup:()=>{},onOpen:(target:unknown)=>opened.push(target)}):surface==='global'?createElement(StudySourcesSearch,{query,onLeave:()=>{}}):createElement(StudyLinkPicker,{notes:[],onInsert:(text:string)=>inserted.push(text)});}
+    function Harness(){workspace=useWorkspace();return surface==='dialog'?createElement(QuranSearchDialog,{onClose:()=>{},onSetup:()=>{},onOpen:(target:unknown)=>opened.push(target)}):surface==='global'?createElement(StudySourcesSearch,{query,onLeave:()=>{}}):createElement(PlannerLinkSearch,{notes:[],deep:true,onSelect:({target}:{target:string})=>inserted.push(target)});}
     const settle=()=>act(async()=>new Promise(r=>setTimeout(r,350)));
-    const change=async(value:string)=>{query=value;await act(async()=>{if(surface==='global')root.render(createElement(WorkspaceProvider,null,createElement(Harness)));else props($('input')!).onChange({target:{value:surface==='picker'?'/quran '+value:value}});});await settle();};
+    const change=async(value:string)=>{query=value;await act(async()=>{if(surface==='global')root.render(createElement(WorkspaceProvider,null,createElement(Harness)));else props($('input')!).onChange({target:{value}});});await settle();};
     try {
       await act(async()=>root.render(createElement(WorkspaceProvider,null,createElement(Harness))));await settle();
       if(language==='en')await act(async()=>workspace.toggleLanguage());
       for(const text of ['2:255','٢:٢٥٥','البقرة 255','Al-Baqarah 255']){
         await change(text);
-        const label=translations[language].quranReferenceJump.split('{reference}')[0];
-        const jump=surface==='picker'?[...window.document.querySelectorAll('button')].find(b=>b.textContent?.startsWith(label)):$('[data-quran-reference]');
+        const jump=surface==='picker'?$('[data-planner-link-option="quran:hafs:2:255"]'):$('[data-quran-reference]');
         assert.ok(jump, text);assert.ok(jump.textContent?.includes(language==='ar'?'البقرة':'Al-Baqarah'));
       }
       for(const text of ['الصلاة','mercy']){await change(text);assert.equal($('[data-quran-reference]'),null);assert.ok(window.document.body.textContent.includes('Mercy رَحْمَة'));
@@ -52,8 +51,8 @@ for (const language of ['ar','en'] as const) for (const surface of ['dialog','gl
         await act(async()=>props($('[data-quran-search-filter]')!).onChange({target:{value:'arabic'}}));await settle();assert.deepEqual(requests.at(-1)?.translations,[]);assert.equal(saved.length,2);
       }
       if(surface==='picker'){
-        await change('2:255-257');const jump=[...window.document.querySelectorAll('button')].find(b=>b.textContent?.startsWith(translations[language].quranReferenceJump.split('{reference}')[0]))!;
-        await act(async()=>jump.click());assert.ok(inserted[0].includes('quran:hafs:2:255-257'));assert.ok(validStudyTarget('quran:hafs:2:255-257'));
+        await change('2:255-257');const jump=$('[data-planner-link-option="quran:hafs:2:255-257"]')!;
+        await act(async()=>jump.click());assert.deepEqual(inserted,['quran:hafs:2:255-257']);assert.ok(validStudyTarget('quran:hafs:2:255-257'));
       }
       assert.equal(window.document.documentElement.getAttribute('dir'),language==='ar'?'rtl':'ltr');
     }finally{await act(async()=>root.unmount());for(const[key,value]of previous){if(value)Object.defineProperty(globalThis,key,value);else Reflect.deleteProperty(globalThis,key);}}

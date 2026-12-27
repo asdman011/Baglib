@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Camera, ExternalLink, Library, ListTodo, Loader2, PenLine, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import { StepCircle } from '../steps/StepCircle';
+import { AddToPathwayRow } from '../steps/AddToPathway';
+import { courseReference } from '../../../shared/step-parts';
 import { CourseNoteBox, type CourseNoteRequest } from './CourseNoteBox';
 import { CourseNotes } from './CourseNotes';
 import { PathwaysTabs } from './PathwaysTabs';
@@ -78,6 +81,7 @@ export function CourseraView() {
   const [notesOf, setNotesOf] = useState<string | null>(null);
   const courseSnapshot = useCourseSnapshot();
   const unfinished = unfinishedCourses(courseSnapshot).length;
+  const openSlug = courseSlugOf(state.url), openCourse = openSlug ? courseSnapshot?.courses.find(row => row.url && courseSlugOf(row.url) === openSlug) : undefined;
 
   // Keep the live view over the placeholder; step aside for overlays and hidden tabs.
   const sync = useCallback(async () => {
@@ -201,6 +205,7 @@ export function CourseraView() {
           <span dir="auto" className="truncate text-sm font-semibold" data-coursera-title>{state.title || t('courseraTitle')}</span>
           <bdi dir="ltr" className="hidden md:inline truncate text-xs text-muted" data-coursera-url>{state.url}</bdi>
         </div>
+        <StepCircle reference={openCourse ? courseReference(openCourse.id) : null} place={openCourse?.left?.known ? openCourse.left.finished : null} total={openCourse?.left?.known ? openCourse.left.total : undefined} />
         <button type="button" disabled={!state.url} onClick={() => void write()} title={t('courseraNoteHint')} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50" data-coursera-note>
           <PenLine className="size-4" aria-hidden="true" />{t('courseraNote')}
         </button>
@@ -219,7 +224,8 @@ export function CourseraView() {
         <button type="button" className={tool} disabled={!state.url} onClick={() => state.url && void window.electronAPI.openExternal(state.url)} aria-label={t('courseraOpenExternal')} title={t('courseraOpenExternal')} data-coursera-external>
           <ExternalLink className="size-4 rtl:-scale-x-100" />
         </button>
-        <ScreenSettingsMenu screen="coursera" />
+        <ScreenSettingsMenu screen="coursera" first={openCourse && (close => <AddToPathwayRow icon material={{ reference: courseReference(openCourse.id), title: openCourse.name, size: openCourse.left?.known ? openCourse.left.total : null }} onDone={close}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-start text-xs font-semibold text-text hover:bg-surface-raised" />)} />
       </div>
       {notesOf !== null && <CourseNotes open onClose={() => setNotesOf(null)} initialCourse={notesOf} />}
       {message && <p role="status" className="border-b border-subtle bg-surface px-3 py-1.5 text-xs" data-coursera-message>{message}</p>}

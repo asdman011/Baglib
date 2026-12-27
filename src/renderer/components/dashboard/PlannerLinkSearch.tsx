@@ -1,16 +1,18 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, FileText, BookMarked } from 'lucide-react';
+import { BookOpen, FileText, BookMarked, ScrollText } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { parseQuranReference } from '../../../shared/quran-reference';
 import { quranReferenceLabel } from '../../utils/quran-reference-label';
+import { getQuranReaderCatalog } from '../../utils/quran-catalog';
+import { collectionKeys } from '../../utils/sunnah-collections';
 import { bookStudyTarget, matchesStudyQuery, type StudyNote } from '../../../shared/study-notes';
 
 export interface PlannerLinkMatch {
   target: string;
   label: string;
-  kind: 'book' | 'note' | 'quran';
+  kind: 'book' | 'note' | 'quran' | 'hadith';
 }
 
 /**
@@ -20,12 +22,19 @@ export interface PlannerLinkMatch {
 export function PlannerLinkSearch({
   notes,
   onSelect,
+  deep = false,
+  autoFocus = false,
 }: {
   notes: StudyNote[];
   onSelect: (match: { target: string; label: string }) => void;
+  /** Also the words of the Quran and of hadith (KEY-853: this line replaced the "Find a reference" card). */
+  deep?: boolean;
+  autoFocus?: boolean;
 }) {
   const { books, t, lang } = useWorkspace();
   const quranEnabled = useAddonEnabled('quran');
+  const sunnahEnabled = useAddonEnabled('sunnah');
+  const [texts, setTexts] = useState<{ query: string; found: PlannerLinkMatch[] }>({ query: '', found: [] });
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -67,8 +76,36 @@ export function PlannerLinkSearch({
         if (results.length >= 10) break;
       }
     }
-    return results.slice(0, 8);
-  }, [keyword, books, notes, quranEnabled, lang]);
+    if (deep && texts.query === keyword) results.push(...texts.found.filter(row => !results.some(item => item.target === row.target)));
+    return results.slice(0, deep ? 14 : 8);
+  }, [keyword, books, notes, quranEnabled, lang, deep, texts]);
+
+  useEffect(() => {
+    if (!deep || keyword.length < 2) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      const quran = async (): Promise<PlannerLinkMatch[]> => {
+        const catalog = quranEnabled ? await getQuranReaderCatalog({ quranEnabled }) : null;
+        const script = catalog?.ok ? catalog.data.sources.find(source => source.kind === 'script' && source.profile === 'hafs') : null;
+        if (!script || !catalog?.ok) return [];
+        const response = await window.electronAPI.quran.searchAyahs({ script: script.id, text: keyword, translations: catalog.data.sources.filter(source => source.kind === 'translation' && source.profile === 'hafs').map(source => source.id) });
+        const found = new Map<string, PlannerLinkMatch>();
+        // A link names the ayah, never the script or translation the text came from.
+        if (response.ok) for (const hit of response.data) {
+          const target = `quran:hafs:${hit.surah}:${hit.ayah}`;
+          if (!found.has(target)) found.set(target, { target, kind: 'quran', label: `${quranReferenceLabel({ surah: hit.surah, from: hit.ayah, to: hit.ayah }, lang)} · ${hit.text}` });
+        }
+        return [...found.values()].slice(0, 5);
+      };
+      const hadith = async (): Promise<PlannerLinkMatch[]> => {
+        const response = sunnahEnabled ? await window.electronAPI.sunnah?.search?.({ text: keyword }) : null;
+        return response?.ok ? response.data.slice(0, 5).map(hit => ({ target: `sunnah:${hit.chapter.collection}:${hit.chapter.number}:${hit.hadith.id}`, kind: 'hadith' as const,
+          label: `${t(collectionKeys[hit.chapter.collection])} ${hit.hadith.number} · ${(hit.hadith.text.ar.matn || hit.hadith.text.ar.full).slice(0, 90)}` })) : [];
+      };
+      void Promise.all([quran().catch(() => []), hadith().catch(() => [])]).then(([ayahs, hadiths]) => { if (alive) setTexts({ query: keyword, found: [...ayahs, ...hadiths] }); });
+    }, 300);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [deep, keyword, quranEnabled, sunnahEnabled, lang, t]);
 
   return (
     <div ref={wrapRef} className="relative" data-planner-link-search>
@@ -77,8 +114,9 @@ export function PlannerLinkSearch({
         dir="auto"
         maxLength={200}
         data-planner-link-input
-        aria-label={t('plannerLinks')}
-        placeholder={t('plannerLinkPlaceholder')}
+        autoFocus={autoFocus}
+        aria-label={t(deep ? 'pathwayLinkAdd' : 'plannerLinks')}
+        placeholder={t(deep ? 'linkSearchHint' : 'plannerLinkPlaceholder')}
         value={query}
         onFocus={() => setOpen(true)}
         onChange={event => { setQuery(event.target.value); setOpen(true); }}
@@ -93,13 +131,13 @@ export function PlannerLinkSearch({
             setOpen(false);
           }
         }}
-        className="block w-full rounded-lg border border-subtle bg-surface px-2.5 py-1.5 text-sm text-main outline-none focus:border-pale-sky-500"
+        className={`block w-full border bg-surface text-main outline-none focus:border-pale-sky-500 ${deep ? 'h-11 rounded-xl border-border-hover px-3.5 text-[15px]' : 'rounded-lg border-subtle px-2.5 py-1.5 text-sm'}`}
       />
       {open && keyword.length > 0 && (
         <div
           role="listbox"
           data-planner-link-results
-          className="absolute start-0 end-0 top-full z-40 mt-1 max-h-48 overflow-y-auto rounded-lg border border-subtle bg-surface p-1 shadow-xl space-y-0.5"
+          className="absolute start-0 end-0 top-full z-40 mt-1 max-h-64 overflow-y-auto rounded-lg border border-subtle bg-surface p-1 shadow-xl space-y-0.5"
         >
           {matches.length > 0 ? matches.map(item => (
             <button
@@ -114,10 +152,11 @@ export function PlannerLinkSearch({
                 setQuery('');
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs leading-relaxed hover:bg-surface-hover"
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start leading-relaxed hover:bg-surface-hover ${deep ? 'min-h-10 text-sm' : 'text-xs'}`}
             >
               {item.kind === 'book' && <BookOpen size={13} aria-hidden="true" className="shrink-0 text-muted" />}
               {item.kind === 'note' && <FileText size={13} aria-hidden="true" className="shrink-0 text-muted" />}
+              {item.kind === 'hadith' && <ScrollText size={13} aria-hidden="true" className="shrink-0 text-muted" />}
               {item.kind === 'quran' && <BookMarked size={13} aria-hidden="true" className="shrink-0 text-muted" />}
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
             </button>

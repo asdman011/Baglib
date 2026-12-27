@@ -22,6 +22,7 @@ export interface ToastOptions {
     detail?: React.ReactNode;
     /** Words in the second line that do something. */ link?: { label: string; onClick: () => unknown };
     second?: { label: string; onClick: () => unknown; icon?: React.ReactNode };
+    /** A plain button, last: Undo beside something to go on with. */ quiet?: { label: string; onClick: () => unknown };
     /** 0 to 1 while it is still going on. */ progress?: number;
     mark?: string;
   };
@@ -122,7 +123,7 @@ const SingleToast: React.FC<{
   };
 
   if (toast.wide) {
-    const { detail, link, second, progress, mark } = toast.wide;
+    const { detail, link, second, quiet, progress, mark } = toast.wide;
     const button = 'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-hover bg-surface-raised px-3.5 text-base font-bold text-text hover:bg-text/5 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50';
     return (
       <div
@@ -142,6 +143,7 @@ const SingleToast: React.FC<{
           </div>
           {toast.action && <button type="button" data-message-action disabled={busy} onClick={() => void run(toast.action!.onClick)} className={button}>{toast.action.icon}{toast.action.label}</button>}
           {second && <button type="button" data-message-second disabled={busy} onClick={() => void run(second.onClick)} className={button.replace('border-border-hover bg-surface-raised', 'border-primary bg-primary').replace('text-text hover:bg-text/5', 'text-primary-contrast hover:opacity-95')}>{second.icon}{second.label}</button>}
+          {quiet && <button type="button" data-message-quiet disabled={busy} onClick={() => void run(quiet.onClick)} className="min-h-11 shrink-0 cursor-pointer rounded-xl px-3 text-base font-bold text-text hover:bg-text/5 focus-visible:outline-2 focus-visible:outline-focus">{quiet.label}</button>}
           <button type="button" onClick={() => onDismiss(toast.id)} aria-label={t('close')} title={t('close')} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
         </div>
         {progress !== undefined && <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={typeof toast.message === 'string' ? toast.message : undefined} className="me-2 block h-1.5 overflow-hidden rounded-full bg-text/12"><span className="block h-full rounded-full bg-primary-text transition-[width] motion-reduce:transition-none" style={{ width: `${Math.max(3, progress * 100)}%` }} /></span>}

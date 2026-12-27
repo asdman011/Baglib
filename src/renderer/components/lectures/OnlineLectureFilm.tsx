@@ -11,7 +11,7 @@ import type { YouTubeFault, YouTubePlayer } from '../../libs/youtube-player';
 import type { Lecture } from '../../../shared/lectures';
 import { videoAddress, YOUTUBE_PLAYER_ORIGIN } from '../../../shared/online-lectures';
 import { STUDY_PAUSE_EVENT } from '../../../shared/study-rhythm';
-import { LectureTimeline, type LecturePin } from './LectureTimeline';
+import { LectureTimeline, type LecturePin, type LectureSpan } from './LectureTimeline';
 
 const button = 'inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-white/35 px-4 font-medium hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white';
 /** Its own page's address goes with it when it has one, as YouTube asks; the installed app's name goes with the request itself. */
@@ -42,8 +42,8 @@ export function usePausedWhenHidden(player: YouTubePlayer, element: React.RefObj
   }, [player, element]);
 }
 
-export function OnlineLectureFilm({ lecture, player, duration, now, pins, onPin, onSeek }: {
-  lecture: Lecture; player: YouTubePlayer; duration: number; now: number; pins: LecturePin[]; onPin: (seconds: number) => void; onSeek: (seconds: number) => void;
+export function OnlineLectureFilm({ lecture, player, duration, now, pins, step, onPin, onSeek }: {
+  lecture: Lecture; player: YouTubePlayer; duration: number; now: number; pins: LecturePin[]; step?: LectureSpan; onPin: (seconds: number) => void; onSeek: (seconds: number) => void;
 }) {
   const { t } = useThemeLanguage();
   const film = useRef<HTMLDivElement>(null);
@@ -79,7 +79,7 @@ export function OnlineLectureFilm({ lecture, player, duration, now, pins, onPin,
     else if (event.key === 'ArrowRight') step(5);
   };
   const lost = fault === 'offline' || fault === 'silent', Sign = lost ? CloudOff : VideoOff;
-  const marked = pins.length > 0 || lecture.sections.length > 0;
+  const marked = Boolean(step) || pins.length > 0 || lecture.sections.length > 0;
   return <div className="lecture-online" data-lecture-online={online.videoId} data-lecture-online-fault={fault ?? undefined} data-lecture-at={now} tabIndex={0} role="group" aria-label={t('lecturePlayerControls')} onKeyDown={keyboard}>
     <div ref={film} className="lecture-film relative overflow-hidden bg-[#18262c] text-white">
       {fault ? <div role="alert" className="absolute inset-0 grid place-items-center overflow-y-auto p-6 text-center"><div className="max-w-md space-y-4">
@@ -92,6 +92,6 @@ export function OnlineLectureFilm({ lecture, player, duration, now, pins, onPin,
         </div></div></div>
         : <YouTubeFrame key={attempt} player={player} what={online.videoId} title={lecture.title} />}
     </div>
-    <div className="lecture-marks" data-lecture-marks dir="ltr">{marked && duration > 0 && <LectureTimeline under sections={lecture.sections} duration={duration} now={now} pins={pins} onSeek={onSeek} onPin={onPin} />}</div>
+    <div className="lecture-marks" data-lecture-marks dir="ltr">{marked && duration > 0 && <LectureTimeline under sections={lecture.sections} duration={duration} now={now} pins={pins} step={step} onSeek={onSeek} onPin={onPin} />}</div>
   </div>;
 }

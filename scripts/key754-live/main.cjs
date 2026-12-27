@@ -214,7 +214,7 @@ app.on('browser-window-created', (_, win) => {
     // 5. New pathway with a deadline: template, one month, fit check, final review kept.
     await click('[data-pathway-new]');
     await until('!!document.querySelector("[data-pathway-create]")');
-    await click('[data-template-use="staged"]');
+    await click('[data-pathway-more-plan]'); await click('[data-template-use="staged"]');
     await click('[data-deadline-preset="month"]');
     await until('!!document.querySelector("[data-deadline-fit]")');
     const fit = await evaluate(`({ fit: document.querySelector('[data-deadline-fit]').getAttribute('data-deadline-fit'), review: !!document.querySelector('[data-deadline-final-review]'), date: document.querySelector('[data-deadline-date]').value })`);

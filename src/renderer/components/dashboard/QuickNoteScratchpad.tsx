@@ -23,14 +23,14 @@ import { HONORIFICS_SETTING } from '../../../shared/honorifics';
 import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import type { StudyNote } from '../../../shared/study-notes';
-import { noteHashtags, studyNoteHeading } from '../../../shared/study-notes';
+import { noteHashtags, studyLinkText, studyNoteHeading } from '../../../shared/study-notes';
 import { picturesAsWords } from '../../../shared/note-pictures';
 import { personalLists, usePersonalLists } from '../../libs/personal-lists';
 import type { TranslationKey } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 
 const LazyKnowledgeGraphButton = React.lazy(() => import('../notes/KnowledgeGraph').then(module => ({ default: module.KnowledgeGraphButton })));
-const LazyStudyLinkPicker = React.lazy(() => import('../notes/StudyLinkPicker').then(module => ({ default: module.StudyLinkPicker })));
+const LazyLinkSearch = React.lazy(() => import('./PlannerLinkSearch').then(module => ({ default: module.PlannerLinkSearch })));
 const LazyStudyNoteEditor = React.lazy(() => import('../notes/StudyNoteEditor').then(module => ({ default: module.StudyNoteEditor })));
 
 type Tool = readonly [typeof Bold, TranslationKey, string, string];
@@ -432,11 +432,13 @@ export const QuickNoteScratchpad: React.FC<{
 
   return <section data-dashboard-module="quick-note-scratchpad" data-scratchpad-fill={fill || undefined} aria-label={t('dashScratchpadTitle')} className={fill ? 'flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-subtle bg-surface p-3 shadow-xs' : 'rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0'}>
     <header className="flex flex-wrap items-center justify-between gap-2"><h2 className={fill ? 'text-sm font-bold text-text' : 'font-display font-bold leading-relaxed'}>{t('dashScratchpadTitle')}</h2><span className="flex items-center gap-2">{toolsToggle}<span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span>{fill && <><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas">{t('dashScratchpadClear')}</button><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-40"><Save size={13} />{t('dashScratchpadSaveToKb')}</button></>}</span></header>
-    {linksOpen && <div className="relative rounded-lg border border-subtle p-2">
-      <button type="button" aria-label={t('dashScratchpadClear')} className="absolute top-1 [inset-inline-end:0.25rem] p-1 text-muted" onClick={() => setLinksOpen(null)}><X size={12} /></button>
+    {linksOpen && <div className="flex items-center gap-1.5" data-note-link-search onKeyDown={event => { if (event.key === 'Escape') setLinksOpen(null); }}>
+      <div className="min-w-0 flex-1">
       <React.Suspense fallback={<FeedbackSkeleton />}>
-        <LazyStudyLinkPicker notes={notes} onInsert={text => { if (linksOpen === 'source') addSource(text); else insert(text); setLinksOpen(null); }} />
+        <LazyLinkSearch deep autoFocus notes={notes} onSelect={({ target, label }) => { const text = studyLinkText(target, label); if (linksOpen === 'source') addSource(text); else insert(text); setLinksOpen(null); }} />
       </React.Suspense>
+      </div>
+      <button type="button" aria-label={t('close')} title={t('close')} className="grid size-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-canvas" onClick={() => setLinksOpen(null)}><X size={16} /></button>
     </div>}
     {/* KEY-472: one box — the text, then the toolbar and the source at its bottom. */}
     <div data-note-box className={`relative rounded-lg border border-subtle bg-canvas transition-colors ${fill ? 'flex min-h-0 flex-1 flex-col' : ''}`}>

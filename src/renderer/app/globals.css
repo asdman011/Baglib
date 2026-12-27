@@ -68,6 +68,8 @@
   --color-border-hover: color-mix(in srgb, var(--color-text-muted-val) 40%, var(--color-border-val));
   --color-text-main: var(--color-text-val);
   --color-text-secondary: var(--color-text-muted-val);
+  /* KEY-853: where one is now: the present step, its source, the open circle. */
+  --color-here: var(--color-here-val);
   --color-primary-subtle: color-mix(in srgb, var(--color-primary-text-val) 12%, transparent);
 
   /* Preserved Backwards-Compatible Aliases */
@@ -142,6 +144,7 @@
   :root {
     /* 1. Semantic Design System Tokens (Light Mode: Warm Parchment) */
     --color-canvas-val: #efece4;           /* Warm Beige Parchment (ورق عتيق) */
+    --color-here-val: #e3ebe2;
     --color-surface-val: #f8f6f0;          /* Cream Paper Card */
     --color-surface-raised-val: #ffffff;   /* Elevated White Card (Figma mockup) */
     --color-border-val: #dcd4c3;           /* Antique Parchment Border */
@@ -199,6 +202,7 @@
   .dark {
     /* 1. Semantic Design System Tokens (Dark Mode: Scholar Night) */
     --color-canvas-val: #0e161b;           /* Deep Night Scholar Blue-Black */
+    --color-here-val: #1e3427;
     --color-surface-val: #141f26;          /* Dark Card Surface */
     --color-surface-raised-val: #1c2a33;   /* Elevated Scholar Night Card */
     --color-border-val: #223440;           /* Slate Dark Border */
@@ -889,7 +893,7 @@ textarea[dir="auto"]:placeholder-shown {
 .lecture-online { width: min(100cqw, (100cqh - 28px) * 16 / 9); border-radius: 14px; }
 .lecture-online:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .lecture-online .lecture-film { width: 100%; height: auto; aspect-ratio: 16 / 9; }
-.lecture-marks { height: 28px; padding: 8px 2px 0; }
+.lecture-marks { min-height: 28px; padding: 8px 2px 0; }
 .lecture-said { display: flex; flex: 1 1 0; min-height: 5.75rem; overflow-y: auto; }
 .lecture-said > p { margin: auto; }
 .lecture-line { margin-top: 10px; }

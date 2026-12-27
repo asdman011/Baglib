@@ -2,20 +2,20 @@
 // KEY-754: small pieces shared by the redesigned Pathways screens.
 
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, ExternalLink, FileText, Hash, Link2, Pin, PinOff, Plus, ScrollText, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, FileText, GraduationCap, Hash, Headphones, Link2, Plus, ScrollText, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button } from '../../ui';
 import type { MenuItemProps } from '../../ui';
 import { useToast } from '../../ui/Toast';
-import { StudyLinkPicker } from '../../notes/StudyLinkPicker';
-import { useStudyNotes } from '../../../hooks/useStudyNotes';
-import { studyLinks } from '../../../../shared/study-notes';
 import { percentOf } from '../../../../shared/pathway-model';
 import { sourceType, type PathwayDeadlineInfo, type SourceType } from '../../../../shared/pathway-focus';
 import { parseCivilDate } from '../../../../shared/study-planner';
 import { formatHijriCivilDate } from '../../../../shared/curriculum-exam';
 import type { PathwayItem, PathwayKind } from '../../../../shared/pathways';
+import type { StepPart } from '../../../../shared/step-parts';
+import type { SourceView, StepSource } from './pathway-sources';
+import { usePartWords } from './part-words';
 import type { TranslationKey } from '../../../translations';
 
 export const field = 'h-11 w-full min-w-0 rounded-xl border border-border bg-surface-raised px-3 text-sm text-text';
@@ -78,70 +78,74 @@ export type PathwayActions = {
   refresh: () => void;
   fail: () => void;
   open: (item: PathwayItem) => void;
+  /** Opens what the step reads or hears, at its place. False when it names nothing. */
+  openStep?: (step: PathwayItem) => boolean;
 };
 
+const PartIcon = ({ unit }: { unit: StepPart['unit'] }) => {
+  const Icon = unit === 'seconds' ? Headphones : unit === 'cards' ? Sparkles : unit === 'parts' ? GraduationCap : BookOpen;
+  return <Icon className="size-[15px] shrink-0" aria-hidden="true" />;
+};
+const StepBody = ({ onOpen, children }: { onOpen?: () => void; children: React.ReactNode }) => onOpen
+  ? <button type="button" data-pathway-step-open onClick={onOpen} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">{children}</button>
+  : <span className="flex min-w-0 flex-1 items-center gap-3.5">{children}</span>;
+
 /** One step: a tick, its title and, when the step has one, the source it opens. Right-click for more. */
-export function StepRow({ item, peers, actions, highlight, dateLabel, sourceLabel }: {
+export function StepRow({ item, peers, actions, highlight, dateLabel, source, open, onSet }: {
   item: PathwayItem;
   peers: PathwayItem[];
   actions: PathwayActions & { move: (item: PathwayItem, delta: number) => void };
   highlight?: boolean;
   dateLabel?: string | null;
-  sourceLabel?: string | null;
+  /** What the step reads, hears or reviews. A click on the present step opens it; on another step it opens what the step asks for. */
+  source?: StepSource | null;
+  open?: (view: SourceView, part: StepPart | null, stepId?: string) => void;
+  onSet?: (item: PathwayItem) => void;
 }) {
   const { t } = useThemeLanguage();
   const { showToast } = useToast();
+  const words = usePartWords();
   const api = window.electronAPI.pathways;
   const index = peers.indexOf(item);
+  const part = source?.part ?? null, where = part ? words.where(part) : '', others = (item.parts?.length ?? 0) - 1;
   const act = (work: Promise<unknown>) => { void work.then(actions.refresh).catch(actions.fail); };
   const menu: MenuItemProps[] = [
     { id: 'toggle', label: t(item.done ? 'pathwayMenuMarkOpen' : 'pathwayMenuMarkDone'), icon: <CheckCircle2 className="size-4" />, onClick: () => act(api.setDone(item.id, !item.done)) },
+    ...(source && open ? [{ id: 'open', label: t('stepOpenSource'), icon: <BookOpen className="size-4" />, onClick: () => open(source.view, part, item.id) }] : []),
+    ...(onSet ? [{ id: 'set', label: t('stepChoose'), icon: <SlidersHorizontal className="size-4" />, onClick: () => onSet(item) }] : []),
     { id: 'up', label: t('pathwayMoveUp'), icon: <ArrowUp className="size-4" />, disabled: index <= 0, onClick: () => actions.move(item, -1) },
     { id: 'down', label: t('pathwayMoveDown'), icon: <ArrowDown className="size-4" />, disabled: index < 0 || index >= peers.length - 1, onClick: () => actions.move(item, 1) },
     { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => act(api.removeItem(item.id).then(() => showToast({ message: t('feedbackRemoved') }))) },
   ];
   return <ContextMenu as="li" items={menu} data-pathway-item={item.id} data-pathway-item-kind="step"
-    className={`flex items-center gap-3.5 px-5 py-3 outline-none focus-visible:outline-2 focus-visible:outline-focus ${highlight ? 'bg-primary/8' : ''}`}>
+    className={`group/step flex items-center gap-3.5 px-5 py-3 outline-none focus-visible:outline-2 focus-visible:outline-focus ${highlight ? 'bg-here' : ''}`}>
     <label className="flex size-6 shrink-0 cursor-pointer items-center justify-center">
       <input type="checkbox" className="peer sr-only" checked={item.done} onChange={event => act(api.setDone(item.id, event.target.checked))} aria-label={item.title} />
       {item.done
         ? <CheckCircle2 className="size-6 text-success" aria-hidden="true" />
         : <Circle className={`size-6 ${highlight ? 'text-primary-text' : 'text-border-hover'} peer-focus-visible:text-focus`} aria-hidden="true" />}
     </label>
+    <StepBody onOpen={highlight && source && open ? () => open(source.view, part, item.id) : onSet ? () => onSet(item) : undefined}>
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span dir="auto" className={`break-words text-[15px] leading-relaxed ${item.done ? 'text-text-muted line-through' : highlight ? 'font-bold' : ''}`}>{item.title}</span>
-      {sourceLabel && !item.done && <span dir="auto" className="truncate text-xs text-text-muted">{sourceLabel}</span>}
+      {source && source.view.kind !== 'deck' && !item.done && <span dir="auto" className="truncate text-[13px] leading-snug text-text-muted">{source.view.title}</span>}
     </span>
+    {where && !item.done && <span data-pathway-step-part className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm ${highlight ? 'bg-primary font-bold text-primary-contrast' : 'bg-canvas font-medium text-text'}`}><PartIcon unit={part!.unit} />{where}{others > 0 && <span className="opacity-75"> +{others}</span>}</span>}
+    </StepBody>
+    {!where && !item.done && onSet && !(source && highlight) && <span aria-hidden="true" className="pointer-events-none shrink-0 text-text-muted opacity-0 transition-opacity group-hover/step:opacity-100"><SlidersHorizontal className="size-4" /></span>}
     {dateLabel && !item.done && <span className={`shrink-0 text-xs ${highlight ? 'font-bold text-primary-text' : 'text-text-muted'}`}>{dateLabel}</span>}
   </ContextMenu>;
 }
 
-/** A pinned source or link, as a chip that opens it; right-click to unpin or remove. */
-export function SourceChip({ item, actions }: { item: PathwayItem; actions: PathwayActions }) {
-  const { t } = useThemeLanguage();
-  const api = window.electronAPI.pathways;
-  const act = (work: Promise<unknown>) => { void work.then(actions.refresh).catch(actions.fail); };
-  return <ContextMenu as="div" data-pathway-item={item.id} data-pathway-item-kind={item.kind} items={[
-    { id: 'open', label: t('pathwayMenuOpen'), icon: <ExternalLink className="size-4 rtl:-scale-x-100" />, onClick: () => actions.open(item) },
-    { id: 'pin', label: t(item.pinned ? 'pathwayUnpin' : 'pathwayPin'), icon: item.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />, onClick: () => act(api.setPinned(item.id, !item.pinned)) },
-    { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => act(api.removeItem(item.id)) },
-  ]}>
-    <button type="button" onClick={() => actions.open(item)} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-border bg-surface-raised px-3.5 text-sm hover:border-border-hover">
-      {item.pinned ? <Pin className="size-4 shrink-0 text-accent" aria-hidden="true" /> : <SourceIcon item={item} className="size-4" />}
-      <span dir="auto" className="truncate">{item.title}</span>
-    </button>
-  </ContextMenu>;
-}
-
 /** Adds a step to a stage, or to a new stage when one is typed. */
-export function AddStep({ pathwayId, section, sections, actions, label }: { pathwayId: string; section: string; sections?: string[]; actions: PathwayActions; label?: string }) {
+export function AddStep({ pathwayId, section, sections, actions, label, onAdded }: { pathwayId: string; section: string; sections?: string[]; actions: PathwayActions; label?: string; /** Then what the step reads or hears is chosen. */ onAdded?: (step: PathwayItem) => void }) {
   const { t } = useThemeLanguage();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [stage, setStage] = useState(section);
   const add = () => {
     if (!title.trim()) return;
-    void window.electronAPI.pathways.addStep(pathwayId, stage, title).then(() => { setTitle(''); actions.refresh(); }).catch(actions.fail);
+    void window.electronAPI.pathways.addStep(pathwayId, stage, title).then(step => { setTitle(''); actions.refresh(); onAdded?.(step); }).catch(actions.fail);
   };
   if (!open) return <button type="button" data-pathway-add-step={section} onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm text-focus hover:bg-surface-hover">
     <Plus className="size-4" aria-hidden="true" />{label ?? t('pathwayAddStep')}
@@ -155,33 +159,4 @@ export function AddStep({ pathwayId, section, sections, actions, label }: { path
     <Button type="submit" size="sm" variant="secondary" disabled={!title.trim()} icon={<Check className="size-4" />}>{t('pathwayAddStep')}</Button>
     <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('cancel')}</Button>
   </form>;
-}
-
-/** Adds a book, note, ayah or hadith (through the study-link picker) or a web link. */
-export function AddSource({ pathwayId, section = '', actions, label, startOpen = false, onClose }: { pathwayId: string; section?: string; actions: PathwayActions; label: string; startOpen?: boolean; onClose?: () => void }) {
-  const { t } = useThemeLanguage();
-  const { notes } = useStudyNotes();
-  const [open, setOpen] = useState(startOpen);
-  const [linkTitle, setLinkTitle] = useState('');
-  const [linkUrl, setLinkUrl] = useState('');
-  const api = window.electronAPI.pathways;
-  const addStudy = (text: string) => {
-    const link = studyLinks(text)[0];
-    if (link) void api.addItem({ pathwayId, section, kind: 'resource', reference: link.target, title: link.label }).then(actions.refresh).catch(actions.fail);
-  };
-  const addLink = () => {
-    void api.addItem({ pathwayId, section, kind: 'link', title: linkTitle, url: linkUrl }).then(() => { setLinkTitle(''); setLinkUrl(''); actions.refresh(); }).catch(actions.fail);
-  };
-  if (!open) return <button type="button" data-pathway-add-source-open onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl border border-dashed border-border-hover px-4 text-sm hover:bg-surface-hover">
-    <Plus className="size-4" aria-hidden="true" />{label}
-  </button>;
-  return <div className="space-y-3 rounded-2xl border border-border bg-surface-raised p-4" data-pathway-resource-picker>
-    <StudyLinkPicker notes={notes} onInsert={addStudy} />
-    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-      <input className={`${field} flex-1 basis-48`} data-pathway-link-input value={linkTitle} onChange={event => setLinkTitle(event.target.value)} maxLength={500} placeholder={t('pathwayLinkTitle')} aria-label={t('pathwayLinkTitle')} dir="auto" />
-      <input className={`${field} flex-1 basis-48`} value={linkUrl} onChange={event => setLinkUrl(event.target.value)} maxLength={2000} placeholder="https://" aria-label={t('pathwayLinkUrl')} dir="ltr" />
-      <Button size="sm" variant="secondary" disabled={!linkTitle.trim() || !linkUrl.trim()} icon={<Plus className="size-4" />} onClick={addLink}>{t('pathwayAddLink')}</Button>
-    </div>
-    <Button size="sm" variant="ghost" onClick={() => { setOpen(false); onClose?.(); }}>{t('close')}</Button>
-  </div>;
 }

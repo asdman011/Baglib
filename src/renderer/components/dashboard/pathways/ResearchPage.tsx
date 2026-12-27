@@ -4,7 +4,7 @@
 // as reference managers do (Zotero, Readwise Reader; see the plan for the research).
 
 import React, { useMemo, useState } from 'react';
-import { ArrowDownUp, CalendarDays, Check, CheckCircle2, ExternalLink, Filter, Pin, PinOff, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, CalendarDays, Check, CheckCircle2, ExternalLink, Filter, Pin, PinOff, Plus, Trash2, X } from 'lucide-react';
 import { useWorkspace, useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button, Menu } from '../../ui';
@@ -12,7 +12,13 @@ import type { MenuItemProps } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { CoursePictureButton } from '../../courses/CoursePictureButton';
 import { parseBookTarget } from '../../../../shared/study-notes';
-import { nextTarget } from '../../../../shared/pathway-model';
+import { VerbIcon, type OpenSource, type PathwaySourcesModel } from './PathwaySources';
+import { sourceOfStep } from './pathway-sources';
+import { usePartWords } from './part-words';
+import { ChoiceMenu, type Choice } from './ChoiceMenu';
+import { AddButton } from '../../add-material/add-ui';
+import { PlannerLinkSearch } from '../PlannerLinkSearch';
+import { useStudyNotes } from '../../../hooks/useStudyNotes';
 import {
   DEFAULT_SOURCE_QUERY, SOURCE_SORTS, SOURCE_TYPES, querySources, sourceCounts, sourceType,
   type PathwayFocusEntry, type SourceFilter, type SourceQuery, type SourceSort, type SourceType,
@@ -21,14 +27,15 @@ import type { CurriculumExamConfig } from '../../../../shared/curriculum-exam';
 import type { PathwayDetail, PathwayItem, PathwayTemplate } from '../../../../shared/pathways';
 import type { BookItem } from '../../../../shared/types/work';
 import type { TranslationKey } from '../../../translations';
-import { AddSource, AddStep, KindTag, SOURCE_ONE_LABEL, SOURCE_TYPE_LABEL, SourceIcon, StepRow, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
+import { AddStep, KindTag, SOURCE_ONE_LABEL, SOURCE_TYPE_LABEL, SourceIcon, StepRow, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
 import { PathwayPageTop, topButton } from './PathwayPageTop';
 import { DeadlineDialog } from './DeadlineFields';
 
 const SORT_LABEL: Record<SourceSort, TranslationKey> = { added: 'pwSortAdded', title: 'pwSortTitle', author: 'pwSortAuthor', type: 'pwSortType', manual: 'pwSortManual' };
 type Tab = 'sources' | 'notes' | 'steps';
 
-export function ResearchPage({ pathway, entry, config, actions, readMarks, onToggleRead, onBack, onRemoved, onTemplateSaved }: {
+export function ResearchPage({ sources, pathway, entry, config, actions, readMarks, onToggleRead, onBack, onRemoved, onTemplateSaved }: {
+  sources: { model: PathwaySourcesModel; open: OpenSource; choices: Choice[]; setStep: (step: PathwayItem) => void };
   pathway: PathwayDetail; entry: PathwayFocusEntry; config: CurriculumExamConfig | null; actions: PathwayActions;
   readMarks: Set<string>; onToggleRead: (id: string, read: boolean) => void;
   onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void;
@@ -47,7 +54,8 @@ export function ResearchPage({ pathway, entry, config, actions, readMarks, onTog
   const notes = ordered.filter(item => item.kind !== 'step' && sourceType(item) === 'note');
   const sourceItems = ordered.filter(item => item.kind !== 'step' && sourceType(item) !== 'note');
   const steps = ordered.filter(item => item.kind === 'step');
-  const target = nextTarget(ordered, entry.next);
+  const words = usePartWords();
+  const { present } = sources.model;
   const bookOf = (item: PathwayItem): BookItem | undefined => {
     const ref = item.reference?.startsWith('book:') ? parseBookTarget(item.reference) : null;
     return ref ? books.find(book => book.id === ref.id) : undefined;
@@ -108,7 +116,7 @@ export function ResearchPage({ pathway, entry, config, actions, readMarks, onTog
           <span dir="auto" className="text-xl font-bold leading-relaxed">{entry.next.title}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          {target && <button type="button" data-pathway-continue-main onClick={() => actions.open(target)} className="h-12 rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95">{t('pwOpenSource')}</button>}
+          {present && <button type="button" data-pathway-continue-main onClick={() => sources.open(present.view, present.part, entry.next!.id)} className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95"><VerbIcon kind={present.view.kind} className="size-[18px]" />{words.open(present.part, present.view.kind)}</button>}
           <button type="button" data-pathway-next-done onClick={() => void api.setDone(entry.next!.id, true).then(actions.refresh).catch(actions.fail)} className="h-12 rounded-xl border border-white/40 px-4 text-[15px] hover:bg-white/10">{t('pathwayMenuMarkDone')}</button>
         </div>
       </div>}
@@ -122,19 +130,20 @@ export function ResearchPage({ pathway, entry, config, actions, readMarks, onTog
     </div>
 
     <div role="tabpanel" id={`pw-panel-${tab}`} aria-labelledby={`pw-tab-${tab}`}>
-      {tab === 'sources' && <SourcesPanel pathway={pathway} items={sourceItems} actions={actions} isRead={isRead} bookOf={bookOf} onToggleRead={onToggleRead} move={move} />}
+      {tab === 'sources' && <SourcesPanel choices={sources.choices} items={sourceItems} actions={actions} isRead={isRead} bookOf={bookOf} onToggleRead={onToggleRead} move={move} />}
       {tab === 'notes' && <div className="flex flex-col gap-3">
         {notes.length === 0 ? <p className="text-sm text-text-muted">{t('pwNoNotes')}</p>
           : <ul className="divide-y divide-border/70 rounded-2xl border border-border bg-surface-raised">{notes.map(item => <SourceRow key={item.id} item={item} actions={actions} read={false} book={undefined} move={move} peers={notes} />)}</ul>}
-        <AddSource pathwayId={pathway.id} actions={actions} label={t('pwAddSource')} />
+        <AddLink pathwayId={pathway.id} actions={actions} />
       </div>}
       {tab === 'steps' && <div className="flex flex-col gap-4">
         {entry.stages.map(stage => <section key={stage.name} aria-label={stage.name || t('pathwayStepsHeading')} className="rounded-2xl border border-border bg-surface-raised">
           <h3 dir="auto" className="border-b border-border/70 px-5 py-3.5 text-base font-bold">{stage.name || t('pathwayStepsHeading')} <span className="text-sm font-normal text-text-muted">· {t('pathwayProgress', { done: dates.number(stage.done), total: dates.number(stage.total) })}</span></h3>
-          <ol className="flex flex-col py-1">{stage.steps.map(step => <StepRow key={step.id} item={step} peers={stage.steps} actions={{ ...actions, move }} highlight={step.id === entry.next?.id} />)}</ol>
-          <div className="px-3 pb-3"><AddStep pathwayId={pathway.id} section={stage.name} actions={actions} /></div>
+          <ol className="flex flex-col py-1">{stage.steps.map(step => <StepRow key={step.id} item={step} peers={stage.steps} actions={{ ...actions, move }} highlight={step.id === entry.next?.id}
+            source={step.id === entry.next?.id ? present : step.parts?.length ? sourceOfStep(step, ordered, sources.model.views) : null} open={sources.open} onSet={sources.setStep} />)}</ol>
+          <div className="px-3 pb-3"><AddStep pathwayId={pathway.id} section={stage.name} actions={actions} onAdded={sources.setStep} /></div>
         </section>)}
-        <AddStep pathwayId={pathway.id} section="" sections={entry.stages.map(stage => stage.name)} actions={actions} />
+        <AddStep pathwayId={pathway.id} section="" sections={entry.stages.map(stage => stage.name)} actions={actions} onAdded={sources.setStep} />
       </div>}
     </div>
 
@@ -143,8 +152,8 @@ export function ResearchPage({ pathway, entry, config, actions, readMarks, onTog
   </div>;
 }
 
-function SourcesPanel({ pathway, items, actions, isRead, bookOf, onToggleRead, move }: {
-  pathway: PathwayDetail; items: PathwayItem[]; actions: PathwayActions; isRead: (item: PathwayItem) => boolean;
+function SourcesPanel({ choices, items, actions, isRead, bookOf, onToggleRead, move }: {
+  choices: Choice[]; items: PathwayItem[]; actions: PathwayActions; isRead: (item: PathwayItem) => boolean;
   bookOf: (item: PathwayItem) => BookItem | undefined; onToggleRead: (id: string, read: boolean) => void; move: (item: PathwayItem, delta: number) => void;
 }) {
   const { t, lang } = useThemeLanguage();
@@ -185,8 +194,20 @@ function SourcesPanel({ pathway, items, actions, isRead, bookOf, onToggleRead, m
           {rows.map(item => <SourceRow key={item.id} item={item} actions={actions} read={isRead(item)} book={bookOf(item)} onToggleRead={onToggleRead} move={move} peers={items} />)}
         </ul>
       : <p className="rounded-2xl border border-dashed border-border-hover p-5 text-sm text-text-muted">{filtered ? t('pwNoSourcesMatch') : t('pwNoSources')}</p>}
-    <AddSource pathwayId={pathway.id} actions={actions} label={t('pwAddSource')} />
+    <ChoiceMenu label={t('pathwaySourceAddLabel')} choices={choices} trigger={props => <AddButton {...props} kind="plain" data-pathway-add-source className="self-start" icon={<Plus className="size-5" aria-hidden="true" />}>{t('pathwaySourceAdd')}</AddButton>} />
   </section>;
+}
+
+/** One line to link a note, an ayah or a hadith to the project. */
+function AddLink({ pathwayId, actions }: { pathwayId: string; actions: PathwayActions }) {
+  const { t } = useThemeLanguage();
+  const { notes } = useStudyNotes();
+  const [open, setOpen] = useState(false);
+  if (!open) return <AddButton kind="plain" className="self-start" data-pathway-add-link icon={<Plus className="size-5" aria-hidden="true" />} onClick={() => setOpen(true)}>{t('pathwayLinkAdd')}</AddButton>;
+  return <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><PlannerLinkSearch deep autoFocus notes={notes} onSelect={({ target, label }) => {
+    setOpen(false);
+    void window.electronAPI.pathways.addItem({ pathwayId, section: '', kind: 'resource', reference: target, title: label.slice(0, 500) }).then(actions.refresh).catch(actions.fail);
+  }} /></div><button type="button" onClick={() => setOpen(false)} aria-label={t('cancel')} title={t('cancel')} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-muted hover:bg-surface-hover"><X className="size-5" aria-hidden="true" /></button></div>;
 }
 
 function SourceRow({ item, actions, read, book, onToggleRead, move, peers }: {

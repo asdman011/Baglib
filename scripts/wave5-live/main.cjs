@@ -38,7 +38,7 @@ app.on('browser-window-created',(_,owner)=>{
   };
   // KEY-754: templates, the own outline and the AI draft live in the New pathway dialog.
   const templates = async () => {
-    await evaluate("window.dispatchEvent(new CustomEvent('baglib:new-pathway'))");
+    await evaluate("window.dispatchEvent(new CustomEvent('baglib:new-pathway'))");await until("!!document.querySelector('[data-pathway-more-plan]')");await pause(400);await click('[data-pathway-more-plan]');
     await until('!!document.querySelector("[data-pathway-create] [data-template-card=research]")');
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -69,8 +69,7 @@ app.on('browser-window-created',(_,owner)=>{
       await click('[data-pathway-create-submit]');await until(`document.querySelector('[data-pathway-title]')?.textContent===${JSON.stringify(`بحث ${language}`)}`);
       const list=await evaluate('window.electronAPI.pathways.list()');
       const research=list.find(item=>item.name===`بحث ${language}`);assert.equal(research.kind,'research');assert.equal(research.steps,8);
-      await click('[data-pathway-add-source-open]');
-      await fill(L.linkTitle,'مقال عن الموضوع');await fill(L.linkUrl,'https://example.com/مقال');await press(L.addLink);
+      await evaluate(`window.electronAPI.pathways.addItem({pathwayId:'${research.id}',section:'',kind:'link',url:'https://example.com/مقال',title:'مقال عن الموضوع'})`);await evaluate("window.dispatchEvent(new Event('baglib:steps-changed'))");
       await until(`document.querySelector('[data-source-list]')?.textContent.includes('مقال عن الموضوع')`);
       await menu('[data-pathway-item-kind=link]', 'pin');await until(`window.electronAPI.pathways.get('${research.id}').then(row=>row.items.some(item=>item.pinned))`);
       await evaluate(`window.electronAPI.pathways.addItem({pathwayId:'${research.id}',section:'',kind:'resource',reference:'book:wave5-book',title:'فتح الباري'})`);

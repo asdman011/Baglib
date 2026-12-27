@@ -15,6 +15,11 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useTabKeysActive, useThemeLanguage } from '../context/WorkspaceContext';
+import { StepCircleOf } from '../steps/StepCircle';
+import { AddToPathwayRow } from '../steps/AddToPathway';
+import { deckDisplayName } from '../../../shared/deck-display-name';
+import { useStepProgress } from '../../hooks/useStepProgress';
+import { deckReference } from '../../../shared/step-parts';
 import { useRegisterRevisionContext } from '../ai/AssistantContext';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -46,6 +51,7 @@ import {
   type AnkiPresetExtra,
 } from '../../../shared/srs-options';
 import type { CardNote, CardNoteTemplate, CardNoteType } from '../../../shared/types/card-notes';
+import type { CardDeck } from '../../../shared/types/knowledge-cards';
 import type {
   CardInfoData,
   DeckTreeNode,
@@ -388,6 +394,17 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     return () => window.clearTimeout(timer);
   }, [card?.id, revealed, presetExtra.disableAutoplay]);
 
+  /** KEY-857: how many cards were answered here; the step's circle asks for its count again after each. */
+  const [graded, setGraded] = useState(0);
+  const [deckName, setDeckName] = useState('');
+  useEffect(() => {
+    let alive = true;
+    setDeckName('');
+    if (deckId) void window.electronAPI?.knowledgeCards?.decks?.().then((rows: CardDeck[]) => { const deck = rows.find(row => row.id === deckId); if (alive && deck) setDeckName(deckDisplayName(deck, t('highlightCardDefaultDeck'))); }, () => {});
+    return () => { alive = false; };
+  }, [deckId, t]);
+  const stepCircle = <StepCircleOf progress={useStepProgress({ reference: deckId ? deckReference(deckId) : null, place: graded })} />;
+
   const submitGrade = useCallback(
     async (rating: ReviewRating) => {
       if (!card || submitting) return;
@@ -424,6 +441,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
           deckId: card.deckId ?? deckId ?? null,
         });
         setQueue(nextQueue);
+        setGraded(value => value + 1);
         resetCardSessionState();
         window.dispatchEvent(new Event('baglib:srs-reviewed'));
         ignoreNextSaveEventRef.current = true;
@@ -772,6 +790,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
           </div>
         ) : !card ? (
           <div className="w-full max-w-[600px] my-auto space-y-6 text-center">
+            <div className="flex justify-center empty:hidden">{stepCircle}</div>
             {!queue?.nextDue && (queue?.reviewedToday ?? 0) === 0 ? (
               <div data-srs-empty-state>
                 <EmptyState
@@ -1066,7 +1085,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
             </div>
 
             {/* End: Timer + More Menu */}
-            <div className="w-28 flex items-center justify-end gap-2 shrink-0">
+            <div className="min-w-28 flex items-center justify-end gap-2 shrink-0">
               {presetExtra.showTimer && (
                 <span
                   data-srs-timer
@@ -1107,6 +1126,9 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                         <span>{t('ankiMoreCardInfo')}</span>
                         <span className="text-xs text-text-muted">I</span>
                       </button>
+
+                      {deckId && deckName && <AddToPathwayRow icon material={{ reference: deckReference(deckId), title: deckName }} onDone={() => setMoreOpen(false)}
+                        className="flex w-full items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-start text-text cursor-pointer" />}
 
                       <button
                         type="button"
@@ -1277,6 +1299,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                   </AnchoredPopup>
                 )}
               </div>
+              {stepCircle}
             </div>
           </div>
         </footer>

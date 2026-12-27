@@ -11,16 +11,20 @@ import { Button } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { CoursePictureButton } from '../../courses/CoursePictureButton';
 import { CurriculumExamModal } from '../CurriculumExamModal';
-import { nextTarget } from '../../../../shared/pathway-model';
+import { sourceOfStep } from './pathway-sources';
 import type { PathwayFocusEntry, PathwayStage } from '../../../../shared/pathway-focus';
 import type { CurriculumExamConfig } from '../../../../shared/curriculum-exam';
 import type { PrerequisitesMap } from '../../../../shared/study-prerequisites';
 import type { PathwayDetail, PathwayItem, PathwayTemplate } from '../../../../shared/pathways';
-import { AddSource, AddStep, Bar, KindTag, SourceChip, StepRow, field, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
+import { StageMargin, VerbIcon, type OpenSource, type PathwaySourcesModel } from './PathwaySources';
+import type { Choice } from './ChoiceMenu';
+import { usePartWords } from './part-words';
+import { AddStep, Bar, KindTag, StepRow, field, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
 import { PathwayPageTop, topButton } from './PathwayPageTop';
 import { DeadlineDialog } from './DeadlineFields';
 
-export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBack, onRemoved, onTemplateSaved }: {
+export function CurriculumPage({ pathway, entry, config, prereqs, actions, sources, onBack, onRemoved, onTemplateSaved }: {
+  /** The sources beside the plan: what they are, how wide the margin is, and the ways to add one. */ sources: { model: PathwaySourcesModel; margin: number; open: OpenSource; choices: Choice[]; setStep: (step: PathwayItem) => void };
   pathway: PathwayDetail; entry: PathwayFocusEntry; config: CurriculumExamConfig | null; prereqs: PrerequisitesMap;
   actions: PathwayActions; onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void;
 }) {
@@ -30,11 +34,10 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBac
   const [deadlineOpen, setDeadlineOpen] = useState(false);
   const [replanOpen, setReplanOpen] = useState(false);
   const [showAllStages, setShowAllStages] = useState(false);
-  const [addingSource, setAddingSource] = useState(false);
   const api = window.electronAPI.pathways;
   const ordered = useMemo(() => [...pathway.items].sort((a, b) => a.sortOrder - b.sortOrder), [pathway.items]);
-  const target = nextTarget(ordered, entry.next);
-  const kept = ordered.filter(item => item.kind !== 'step');
+  const words = usePartWords();
+  const { present } = sources.model;
   const sections = entry.stages.map(stage => stage.name);
   const outline = ordered.filter(item => item.kind === 'step' && !item.done).map(item => ({ section: item.section }));
   const description = pathway.description && pathway.description !== t('aiGeneratedMarker') ? pathway.description : '';
@@ -58,7 +61,7 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBac
   const review = entry.finalReview && !showAllStages;
   const totalSteps = Math.max(1, entry.total);
 
-  return <div className="mx-auto flex w-full max-w-3xl flex-col gap-7" data-pathway-page="curriculum" data-pathway-title-id={pathway.id}>
+  return <div className="flex w-full min-w-0 flex-col gap-7" data-pathway-page="curriculum" data-pathway-title-id={pathway.id}>
     <PathwayPageTop pathway={pathway} onBack={onBack} onRemoved={onRemoved} onTemplateSaved={onTemplateSaved}
       extraMenu={[{ id: 'replan', label: t('pathwayExamReplanButton'), icon: <RefreshCw className="size-4" />, disabled: !config?.examDate, onClick: () => setReplanOpen(true) }]}>
       <button type="button" className={topButton} data-pathway-exam-btn onClick={() => setDeadlineOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t('pwExamSchedule')}</button>
@@ -90,19 +93,18 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBac
     </section>}
 
     {entry.next && <section aria-labelledby="pw-next" data-pathway-next className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-primary p-6 text-primary-contrast">
-      <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-2">
+      <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-2">
         <p id="pw-next" className="text-xs font-bold uppercase tracking-[.08em] text-white/80">{entry.finalReview ? t('pwTodayReview') : `${t('pwNextStep')}${entry.stage?.name ? ` · ${entry.stage.name}` : ''}`}</p>
         <p dir="auto" className="text-xl font-bold leading-snug">{entry.next.title}</p>
-        {target && <p dir="auto" className="truncate text-sm text-white/80">{target.title}</p>}
-        {!target && <p className="text-sm text-white/80">{t('pathwayNextNoSource')}</p>}
+        {present && <p dir="auto" className="truncate text-[15px] text-white/85">{present.view.title}</p>}
+        {!present && <p className="text-sm text-white/80">{t('pathwayNextNoSource')}</p>}
       </div>
       <div className="flex flex-wrap gap-2.5">
-        {!target && <button type="button" data-pathway-add-source aria-expanded={addingSource} onClick={() => setAddingSource(true)} className="h-12 rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95">{t('pathwayAddSourceForStep')}</button>}
-        {target && <button type="button" data-pathway-continue-main onClick={() => actions.open(target)} className="h-12 rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95">{t('pwOpenSource')}</button>}
+        {!present && <button type="button" onClick={() => sources.setStep(entry.next!)} data-pathway-next-source className="h-12 cursor-pointer rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95">{t('pathwayAddSourceForStep')}</button>}
+        {present && <button type="button" data-pathway-continue-main onClick={() => sources.open(present.view, present.part, entry.next!.id)} className="inline-flex h-12 cursor-pointer items-center gap-2 rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95"><VerbIcon kind={present.view.kind} className="size-[18px]" />{words.open(present.part, present.view.kind)}</button>}
         <button type="button" data-pathway-next-done onClick={() => void api.setDone(entry.next!.id, true).then(actions.refresh).catch(actions.fail)} className="h-12 rounded-xl border border-white/40 px-4 text-[15px] hover:bg-white/10">{t('pathwayMenuMarkDone')}</button>
       </div>
     </section>}
-    {addingSource && entry.next && !target && <AddSource key={entry.next.id} pathwayId={pathway.id} section={entry.next.section} actions={actions} label={t('pathwayAddSourceForStep')} startOpen onClose={() => setAddingSource(false)} />}
     {entry.complete && <p className="rounded-2xl border border-border bg-surface-raised p-5 text-base font-bold text-success">{t('pathwayAllDone')}</p>}
 
     {entry.finalReview && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent/12 px-5 py-3.5 text-sm" data-pathway-final-review>
@@ -113,24 +115,18 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, onBac
     <div className="flex flex-col gap-4" data-pathway-steps>
       {entry.stages.length === 0 && <p className="rounded-2xl border border-dashed border-border-hover p-6 text-sm text-text-muted">{t('pathwayStepsEmptyDesc')}</p>}
       {entry.stages.map(stage => (review && stage.index < entry.stages.length - 1 ? null
-        : <StageCard key={stage.name} stage={stage} current={entry.stage?.name === stage.name} pathway={pathway} sections={sections} prereqs={prereqs}
+        : <StageCard key={stage.name} sources={sources} stage={stage} current={entry.stage?.name === stage.name} pathway={pathway} sections={sections} prereqs={prereqs}
             ordered={ordered} nextId={entry.next?.id ?? null} actions={{ ...actions, move }} />))}
-      <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} />
+      <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} onAdded={sources.setStep} />
     </div>
-
-    <section aria-labelledby="pw-kept" className="flex flex-col gap-3" data-pathway-end>
-      <h2 id="pw-kept" className="text-lg font-bold">{t('pwKept')}</h2>
-      {kept.length > 0 && <div className="flex flex-wrap gap-2.5">{kept.map(item => <SourceChip key={item.id} item={item} actions={actions} />)}</div>}
-      <AddSource pathwayId={pathway.id} section={entry.stage?.name ?? ''} actions={actions} label={t('pathwayAddResource')} />
-    </section>
 
     <DeadlineDialog open={deadlineOpen} onClose={() => setDeadlineOpen(false)} kind="curriculum" pathwayId={pathway.id} config={config} outline={outline} stageCount={entry.stages.length} onSaved={actions.refresh} />
     <CurriculumExamModal pathwayId={pathway.id} pathwayName={pathway.name} isOpen={replanOpen} onClose={() => setReplanOpen(false)} onPlanApplied={actions.refresh} />
   </div>;
 }
 
-function StageCard({ stage, current, pathway, sections, prereqs, ordered, nextId, actions }: {
-  stage: PathwayStage; current: boolean; pathway: PathwayDetail; sections: string[]; prereqs: PrerequisitesMap;
+function StageCard({ sources, stage, current, pathway, sections, prereqs, ordered, nextId, actions }: {
+  sources: { model: PathwaySourcesModel; margin: number; open: OpenSource; setStep: (step: PathwayItem) => void }; stage: PathwayStage; current: boolean; pathway: PathwayDetail; sections: string[]; prereqs: PrerequisitesMap;
   ordered: PathwayItem[]; nextId: string | null; actions: PathwayActions & { move: (item: PathwayItem, delta: number) => void };
 }) {
   const { t, lang } = useThemeLanguage();
@@ -177,7 +173,7 @@ function StageCard({ stage, current, pathway, sections, prereqs, ordered, nextId
   const frame = stage.complete ? 'border border-border bg-surface' : stage.locked ? 'border border-dashed border-border-hover bg-surface' : current ? 'border-2 border-primary bg-surface-raised' : 'border border-border bg-surface-raised';
   const showSteps = stage.complete ? open : true;
 
-  return <section aria-label={stage.name || t('pathwayStepsHeading')} data-pathway-stage={stage.name} data-pathway-stage-state={stage.complete ? 'done' : stage.locked ? 'locked' : current ? 'current' : 'open'} className={`flex flex-col rounded-2xl ${frame}`}>
+  return <div className="relative"><section aria-label={stage.name || t('pathwayStepsHeading')} data-pathway-stage={stage.name} data-pathway-stage-state={stage.complete ? 'done' : stage.locked ? 'locked' : current ? 'current' : 'open'} className={`flex flex-col rounded-2xl ${frame}`}>
     <ContextMenu as="div" className="outline-none" items={[
       { id: 'rename', label: t('pathwayRenameSection'), icon: <Edit3 className="size-4" />, disabled: !stage.name, onClick: () => { setName(stage.name); setRenaming(true); } },
       { id: 'prereqs', label: t('pathwayPrereqsEdit'), icon: <Network className="size-4" />, disabled: !stage.name || sections.length < 2, onClick: () => setEditingPrereqs(value => !value) },
@@ -210,12 +206,14 @@ function StageCard({ stage, current, pathway, sections, prereqs, ordered, nextId
     {showSteps && <>
       <ol className={`flex flex-col py-1 ${stage.locked ? 'opacity-70' : ''}`}>
         {shown.map(step => <StepRow key={step.id} item={step} peers={peers} actions={actions} highlight={step.id === nextId}
-          sourceLabel={step.id === nextId ? nextTarget(ordered, step)?.title ?? null : null} />)}
+          source={step.id === nextId ? sources.model.present : step.parts?.length ? sourceOfStep(step, ordered, sources.model.views) : null} open={sources.open} onSet={sources.setStep} />)}
       </ol>
       {!stage.complete && done.length > 0 && <button type="button" onClick={() => setShowDone(value => !value)} className="mx-5 mb-1 min-h-10 self-start text-sm text-text-muted hover:text-text">
         {showDone ? t('pwHideDone') : t('pwMoreDone', { count: dates.number(done.length) })}
       </button>}
-      {!stage.locked && <div className="px-3 pb-3"><AddStep pathwayId={pathway.id} section={stage.name} actions={actions} /></div>}
+      {!stage.locked && <div className="px-3 pb-3"><AddStep pathwayId={pathway.id} section={stage.name} actions={actions} onAdded={sources.setStep} /></div>}
     </>}
-  </section>;
+  </section>
+    {sources.margin > 0 && <StageMargin width={sources.margin} section={stage.name} state={stage.complete ? 'done' : current ? 'now' : 'later'} steps={showSteps ? shown.length : 0} model={sources.model} open={sources.open} />}
+  </div>;
 }

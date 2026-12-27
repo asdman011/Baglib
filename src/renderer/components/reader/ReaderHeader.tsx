@@ -45,12 +45,16 @@ export interface ReaderHeaderProps {
   visible?: boolean; onMouseEnter?: () => void; onMouseLeave?: () => void;
   markupBar?: React.ReactNode; overflowItems?: MenuItemProps[];
   ocrChip?: React.ReactNode;
+  /** KEY-857: how far one is in the pathway step this book is read for. */
+  stepCircle?: React.ReactNode;
+  /** KEY-862: "Add to pathway", second in the menu. */
+  pathwayItem?: MenuItemProps | null;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
 export function ReaderHeader({ title, author, format, dir, page, total, onPage, viewMode, onViewMode, zoom = 100, onZoom, onFit, onReflow, zoomRange = [MIN_ZOOM, MAX_ZOOM], fitMode, onFitMode,
   onClose, onPanel, panelOpen, onSearch, onTools, onOpenTools, toolsSection, onConvertToPdf, converting = false, dockShown, onToggleDock, onSave, saveState = 'recorded', saveLabel, saveDisabled,
-  focusMode = false, onFocusMode, onReadingMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, t }: ReaderHeaderProps) {
+  focusMode = false, onFocusMode, onReadingMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, stepCircle, pathwayItem, t }: ReaderHeaderProps) {
   const [hasFocus, setHasFocus] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -146,6 +150,7 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
         ...(onReflow ? [{ label: t('pdfA11yReflowReader'), separator: true, onClick: onReflow }] : []),
       ],
     },
+    ...(pathwayItem ? [pathwayItem] : []),
     ...overflowItems,
     {
       id: 'screen-settings',
@@ -285,6 +290,7 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
 
       {/* End Zone: Annotation Bar, Panels, Tools, Save, Focus & Organized Overflow */}
       <div className="flex shrink-0 items-center gap-1">
+        {stepCircle}
         <MarkupBarCompact.Provider value={true}>{markupBar}</MarkupBarCompact.Provider>
         <IconButton size="sm" label={t('readerPanelTitle')} data-reader-panel-toggle data-toggle-knowledge aria-pressed={panelOpen} onClick={onPanel} className="shrink-0"><PanelRight className="size-4 rtl:-scale-x-100" /></IconButton>
         <IconButton size="sm" label={t('searchInBook')} data-reader-search onClick={onSearch} className="shrink-0"><Search className="size-4" /></IconButton>

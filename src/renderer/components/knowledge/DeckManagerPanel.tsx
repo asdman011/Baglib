@@ -28,6 +28,8 @@ import { AnkiPackageDialog } from './AnkiPackageDialog';
 import { PersonDeckDialog } from './PersonDeckDialog';
 import { LexiconDeckDialog } from './LexiconDeckDialog';
 import { SunnahDeckDialog } from './SunnahDeckDialog';
+import { AddToPathwayRow } from '../steps/AddToPathway';
+import { deckReference } from '../../../shared/step-parts';
 import type { DeckTreeNode, StudiedTodayStats } from '../../../shared/srs';
 
 import { deckDisplayName } from '../../../shared/deck-display-name';
@@ -454,6 +456,8 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                 >
                   {t('ankiOverviewOptions')}
                 </button>
+                <AddToPathwayRow material={{ reference: deckReference(gearDeck.id), title: deckDisplayName(gearDeck, t('highlightCardDefaultDeck')) }} onDone={() => setGearDeck(null)}
+                  className="flex w-full items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-start text-text cursor-pointer" />
                 <button
                   type="button"
                   role="menuitem"

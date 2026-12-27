@@ -98,6 +98,8 @@ import chromeStyles from './reader-chrome.module.css';
 import { Chip } from '../ui/Chip';
 import { getOcrStatusChipInfo, type OcrStatusState } from './pdf-tool-catalogue';
 import { ZenCornerHotspots } from './ZenCornerHotspots';
+import { StepCircle } from '../steps/StepCircle';
+import { useAddToPathway } from '../steps/AddToPathway';
 import { ReaderShortcutSheet } from './ReaderMarkupBar';
 import { ReaderToolDock, useToolDockPrefs } from './ReaderToolDock';
 import { useOpenFiles } from './useOpenFiles';
@@ -526,6 +528,7 @@ const SourceBookReader: React.FC = () => {
   const [activeHighlightColor, setActiveHighlightColor] = useState<string>('amber');
   const [showReaderShortcuts, setShowReaderShortcuts] = useState(false);
   const { showToast: notify } = useToast();
+  const pathwayItem = useAddToPathway(activeBook?.id ? { reference: `book:${activeBook.id}`, title: activeBook.title, by: 'pages' } : null);
   const setShowToast = useCallback((message: string | null) => { if (message) notify({ message }); }, [notify]);
   const [isSavingPdf, setIsSavingPdf] = useState(false);
   const setShowCopiedToast = () => notify({ message: t('textCopiedToast') });
@@ -4099,6 +4102,7 @@ const SourceBookReader: React.FC = () => {
     return (
       <ReaderHeader title={activeBook.title} author={activeBook.author} format={effectiveFormat} dir={workspaceDir}
         page={readingPage} total={maxBookPages} onPage={page => setReadingPage(page)}
+        stepCircle={activeBook.id ? <StepCircle reference={`book:${activeBook.id}`} place={Math.min(maxBookPages, readingPage + ((pdf?.viewMode ?? viewMode) === 'two-column' ? 1 : 0))} /> : undefined}
         viewMode={pdf?.viewMode ?? viewMode} onViewMode={pdf?.onViewMode ?? setViewMode}
         zoom={pdf?.zoom ?? Math.round(readerFontSize / 18 * 100)}
         onZoom={pdf?.onZoom ?? (value => setReaderFontSize(clampFontSize(clampZoom(value, 33, 1200) * 18 / 100)))}
@@ -4115,6 +4119,7 @@ const SourceBookReader: React.FC = () => {
         focusMode={focusMode} onFocusMode={changeFocusMode} onReadingMode={() => { panels.close(); pdf?.closeTools(); setReadingMode(true); }} visible={!focusMode || isTopBarVisible || isSettingsOpen}
         onMouseEnter={() => { isTopBarHoveredRef.current = true; }} onMouseLeave={() => { isTopBarHoveredRef.current = false; }}
         ocrChip={ocrChip}
+        pathwayItem={pathwayItem}
         overflowItems={[
           ...(dockPrefs.hidden ? [{ id: 'reader-show-dock', label: t('readerDockShow'), onClick: () => setDockPrefs({ ...dockPrefs, hidden: false }) }] : []),
           ...(previousJumpPage !== null ? [{
