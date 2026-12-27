@@ -14,6 +14,7 @@ import { ListDeckDialog } from './ListDeckDialog';
 import type { PersonalList } from '../../../shared/personal-lists';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useOpenStudyLink } from '../../utils/use-study-link';
+import { studyLinkWords } from '../../utils/study-link-words';
 import { PERSONAL_LIST_KINDS, STARRED_LIST_ID, matchListName, type PersonalListItem, type PersonalListItemKind } from '../../../shared/personal-lists';
 import { personalLists, usePersonalLists } from '../../libs/personal-lists';
 import { KIND_ICON, KIND_LABEL, createListWith, listName } from './PersonalListControls';
@@ -194,11 +195,12 @@ export function PersonalListsHub() {
               {visible.map((item, index) => {
                 const Icon = KIND_ICON[item.itemKind];
                 const onError = () => setFailed(true);
+                const onRemove = () => guard(personalLists.removeItem(current.id, item.itemKind, item.itemRef));
                 return (
-                  <ContextMenu as="li" tabIndex={-1} key={item.id} data-lists-item={item.itemRef} items={linkMenuItems(item.itemRef, { title: item.label, onError })} className="group flex items-center gap-2 rounded-xl border border-subtle bg-canvas px-2 py-1.5">
+                  <ContextMenu as="li" tabIndex={-1} key={item.id} data-lists-item={item.itemRef} items={linkMenuItems(item.itemRef, { title: item.label, onError, onRemove })} className="group flex items-center gap-2 rounded-xl border border-subtle bg-canvas px-2 py-1.5">
                     <Icon className="size-4 shrink-0 text-muted" aria-label={t(KIND_LABEL[item.itemKind])} />
-                    <button type="button" data-lists-item-open={item.itemRef} {...linkHandlers(item.itemRef, { title: item.label, onError })} className="min-w-0 flex-1 text-start text-sm text-main hover:underline" title={t('listsOpenItem')}>
-                      <span className="line-clamp-2" dir="auto">{item.label || item.itemRef}</span>
+                    <button type="button" data-lists-item-open={item.itemRef} {...linkHandlers(item.itemRef, { title: item.label, onError, onRemove })} className="min-w-0 flex-1 text-start text-sm text-main hover:underline" title={t('listsOpenItem')}>
+                      <span className="line-clamp-2" dir="auto">{studyLinkWords(item.itemRef, item.label || item.itemRef, lang)}</span>
                     </button>
                     <span className="flex items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
                       <button type="button" disabled={index === 0} onClick={() => moveItem(item.id, -1)} aria-label={t('listsMoveUp')} title={t('listsMoveUp')} className="rounded p-1 text-muted hover:text-main disabled:opacity-30"><ArrowUp className="size-3.5" /></button>

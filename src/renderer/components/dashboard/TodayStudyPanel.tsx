@@ -27,10 +27,15 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { KHATMAH_CHANGED_EVENT } from '../../hooks/useKhatmah';
+import { validStudyTarget } from '../../../shared/study-notes';
 import { requestRevisionIntent } from '../../libs/revision-intent';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { civilDate, addCivilDays } from '../../../shared/study-planner';
-import { navigateStudyReference } from '../../utils/study-navigation';
+import { plannerReferenceTarget } from '../../../shared/study-planner';
+import { openPart } from '../../../shared/step-parts';
+import { openPathway } from '../../utils/pathway-navigation';
+import { useOpenPart } from '../../utils/use-open-part';
+import { navigateStudyReference, openStudyNote, reportMissingLink } from '../../utils/study-navigation';
 import { WirdSettingsModal } from '../quran/QuranWird';
 import type { PrerequisiteHint } from '../../../shared/study-prerequisites';
 import {
@@ -49,6 +54,7 @@ import { Modal } from '../ui/Modal';
 
 export function TodayStudyPanel() {
   const { t, lang, dir, books, openBookForReading, setViewMode } = useWorkspace();
+  const openStepPart = useOpenPart();
 
   const [todayStr] = useState(() => civilDate(new Date()));
   const [config, setConfig] = useState<WeeklyRhythmConfig>(DEFAULT_WEEKLY_RHYTHM);
@@ -136,7 +142,7 @@ export function TodayStudyPanel() {
               dueDate: task.dueDate || null,
               priority: task.priority,
               createdAt: task.createdAt,
-              target: task.references?.[0]?.target || `planner:${task.id}`,
+              target: task.references?.[0] ? plannerReferenceTarget(task.references[0]) : `planner:${task.id}`,
               payload: { taskId: task.id },
             });
           }
@@ -184,7 +190,7 @@ export function TodayStudyPanel() {
                     priority: 1,
                     createdAt: nextStep.createdAt || new Date().toISOString(),
                     target: nextStep.reference || `pathway:${pathway.id}`,
-                    payload: { pathwayId: pathway.id, itemId: nextStep.id },
+                    payload: { pathwayId: pathway.id, itemId: nextStep.id, part: openPart(nextStep) },
                   });
                 }
               }
@@ -312,34 +318,23 @@ export function TodayStudyPanel() {
       try { openMemorise(await taskText(step.payload as MemoriseTask, lang)); } catch {}
       return;
     }
-    if (step.kind === 'wird' || step.target.startsWith('quran:')) {
+    const { part, pathwayId, itemId } = (step.payload ?? {}) as { part?: ReturnType<typeof openPart>; pathwayId?: string; itemId?: string };
+    if (part) {
+      try { await openStepPart(part, itemId); } catch (error) { reportMissingLink(error); }
+    } else if (validStudyTarget(step.target)) {
+      // KEY-842: every kind of link opens the place it names, a hadith, a poem and a moment of a lecture too.
+      try {
+        await navigateStudyReference(step.target, books, openBookForReading, (id, anchor) => openStudyNote({ id, anchor }));
+      } catch (error) { reportMissingLink(error); }
+    } else if (step.kind === 'wird') {
       setViewMode('quran');
-      try {
-        await navigateStudyReference(
-          step.target,
-          books,
-          openBookForReading,
-          () => setViewMode('notes')
-        );
-      } catch {}
-      return;
-    }
-    if (step.target.startsWith('book:') || step.target.startsWith('note:')) {
-      try {
-        await navigateStudyReference(
-          step.target,
-          books,
-          openBookForReading,
-          () => setViewMode('notes')
-        );
-      } catch {}
     } else if (step.kind === 'srs') {
       requestRevisionIntent({ kind: 'review', deckId: null });
       setViewMode('cards');
     } else if (step.kind === 'planner') {
       setViewMode('planner');
     } else if (step.kind === 'pathway') {
-      setViewMode('pathways');
+      if (pathwayId) openPathway({ id: pathwayId, stepId: itemId }); else setViewMode('pathways');
     }
   };
 

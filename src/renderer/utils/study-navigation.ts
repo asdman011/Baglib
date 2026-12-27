@@ -121,9 +121,27 @@ export function studyTargetTitle(target: string, books: BookItem[] = []): string
   return '';
 }
 
+/** What a link leads to is no longer here: `StudyDeepLinkBridge` says so and, with `remove`, offers to take the link away (KEY-842). */
+export const STUDY_LINK_MISSING = 'baglib:study-link-missing';
+export const isMissingTarget = (error: unknown): boolean => error instanceof Error && error.message.startsWith('missing-');
+/** Tells the reader when the failure is a target that is gone; false for any other failure. */
+export function reportMissingLink(error: unknown, remove?: () => unknown): boolean {
+  if (!isMissingTarget(error)) return false;
+  dispatchCustomEvent(STUDY_LINK_MISSING, { remove });
+  return true;
+}
+
+async function noteExists(id: string): Promise<boolean> {
+  const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+  const personal = await api?.studyNotes?.list?.();
+  if (!personal || personal.some(note => note.id === id)) return true;
+  const knowledge = await api?.knowledge?.getAll?.();
+  return !knowledge || knowledge.some((item: { id: string; knowledgeType: string }) => item.id === id && ['note', 'study_note', 'reading_reflection'].includes(item.knowledgeType));
+}
+
 export async function navigateStudyReference(target: string, books: BookItem[], onBook: (book: BookItem) => void, onNote: (id: string, anchor?: string) => void, tabId?: string): Promise<void> {
   if (!validStudyTarget(target)) throw new Error('invalid-reference');
-  if (target.startsWith('note:')) { const parsed = parseNoteTarget(target)!; onNote(parsed.id, parsed.anchor); return; }
+  if (target.startsWith('note:')) { const parsed = parseNoteTarget(target)!; if (!await noteExists(parsed.id)) throw new Error('missing-note'); onNote(parsed.id, parsed.anchor); return; }
   if (target.startsWith('board:')) {
     const parsed = parseBoardTarget(target);
     if (!parsed) throw new Error('invalid-reference');
@@ -154,6 +172,8 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
       if (sourceBook) book = sourceBook;
       else window.dispatchEvent(new CustomEvent('baglib:study-source-missing'));
     }
+    // A lecture has no reader: in a tab of its own it is the lectures' screen that has to be told.
+    if (tabId && studyTargetView(target, books) === 'lectures') { openLecture({ id: book.id, seconds: null, tabId }); return; }
     pendingCfi = parsed.cfi ? { workId: book.id, cfi: parsed.cfi, ...(tabId ? { tabId } : {}) } : null;
     pendingPage = parsed.page ? { workId: book.id, page: parsed.page, ...(tabId ? { tabId } : {}) } : null;
     // A link opened in a new tab: the tab (and its reader) is created before this point, and the source lookup above
@@ -172,11 +192,14 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
   }
   if (target.startsWith('media:')) {
     const [, id, seconds] = target.split(':');
+    if (!books.some((book: BookItem) => book.id === id) && !((await window.electronAPI?.getAllBooks?.())?.some((book: BookItem) => book.id === id) ?? true)) throw new Error('missing-book');
     openLecture({ id, seconds: +seconds, ...(tabId ? { tabId } : {}) });
     return;
   }
   if (target.startsWith('poetry:')) {
     const [, , poem, from, to] = passageTarget(target).split(':');
+    const found = await window.electronAPI?.poetry?.detail?.(+poem);
+    if (found && !(found.ok && found.data)) throw new Error('missing-source');
     openPoetryReference({ poemId: +poem, from: +from, to: +to, ...(tabId ? { tabId } : {}) });
     return;
   }

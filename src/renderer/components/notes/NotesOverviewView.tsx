@@ -65,6 +65,7 @@ import {
   consumeStudyNote,
   isTabEventTarget,
   STUDY_NOTE_OPEN,
+  isMissingTarget,
   NOTES_FOLDER_OPEN,
   consumeNotesFolder,
 } from '../../utils/study-navigation';
@@ -390,13 +391,9 @@ export const NotesOverviewView: React.FC = () => {
   const openTarget = async (target: string, options?: LinkOpenOptions) => {
     setActionError(false);
     try {
-      if (target.startsWith('note:')) {
-        const noteId = target.slice(5).split('#')[0];
-        if (!notes.some((n) => n.id === noteId)) throw new Error('missing-note');
-      }
       await openLink(target, options);
-    } catch {
-      setActionError(true);
+    } catch (error) {
+      if (!isMissingTarget(error)) setActionError(true);
     }
   };
 

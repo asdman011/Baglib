@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { parseNoteTarget, validStudyTarget } from '../../../shared/study-notes';
-import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
+import { STUDY_LINK_MISSING, navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
 
 const DISMISS_TIMEOUT_MS = 8000;
 
@@ -13,6 +13,8 @@ export function StudyDeepLinkBridge() {
   const { openBookForReading, t } = useWorkspace();
   const [missing, setMissing] = useState(false);
   const [sourceMissing, setSourceMissing] = useState(false);
+  /** Takes away the link that led nowhere, when the place that holds it can (KEY-842). */
+  const [remove, setRemove] = useState<(() => unknown) | null>(null);
   const [noticeNonce, setNoticeNonce] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -27,6 +29,7 @@ export function StudyDeepLinkBridge() {
     setIsFocused(false);
     setMissing(false);
     setSourceMissing(false);
+    setRemove(null);
   }, []);
 
   useEffect(() => {
@@ -38,8 +41,16 @@ export function StudyDeepLinkBridge() {
       setSourceMissing(true);
       setNoticeNonce(n => n + 1);
     };
+    const gone = (event: Event) => {
+      const take = (event as CustomEvent<{ remove?: () => unknown }>).detail?.remove;
+      show();
+      setSourceMissing(false);
+      setMissing(true);
+      setRemove(() => take ?? null);
+    };
     window.addEventListener('baglib:study-source-missing', show);
-    return () => window.removeEventListener('baglib:study-source-missing', show);
+    window.addEventListener(STUDY_LINK_MISSING, gone);
+    return () => { window.removeEventListener('baglib:study-source-missing', show); window.removeEventListener(STUDY_LINK_MISSING, gone); };
   }, []);
 
   const visible = missing || sourceMissing;
@@ -109,7 +120,7 @@ export function StudyDeepLinkBridge() {
     <div
       role="alert"
       data-study-link-missing
-      className="absolute top-14 inset-x-3 z-[100] flex items-start justify-between gap-3 rounded-xl border border-amber-500/40 bg-surface p-3 text-sm leading-relaxed break-words shadow-lg max-w-2xl sm:mx-auto"
+      className="fixed top-14 inset-x-3 z-[400] flex items-start justify-between gap-3 rounded-xl border border-amber-500/40 bg-surface p-3 text-sm leading-relaxed break-words shadow-lg max-w-2xl sm:mx-auto"
       onMouseEnter={() => { setIsHovered(true); }}
       onMouseLeave={() => { setIsHovered(false); }}
       onPointerEnter={() => { setIsHovered(true); }}
@@ -127,6 +138,7 @@ export function StudyDeepLinkBridge() {
       <span className="flex-1 min-w-0">
         {t(sourceMissing ? 'studyLinkFileMissing' : 'studyLinkTargetMissing')}
       </span>
+      {remove && <button type="button" data-study-link-remove onClick={() => { void remove(); dismiss(); }} className="shrink-0 rounded-lg px-2 py-0.5 font-semibold text-primary-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-pale-sky-500">{t('studyLinkRemove')}</button>}
       <button
         type="button"
         tabIndex={0}

@@ -5,6 +5,7 @@ import { useToast } from '../ui/Toast';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { PlannerLinkSearch } from './PlannerLinkSearch';
+import { studyLinkWords } from '../../utils/study-link-words';
 import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, MAX_TASK_STEPS, civilDate, currentOccurrence, daysBetweenCivilDates, referenceTaskSubject, type PlannerPreferences, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { playPlannerCompletionSound } from './planner-sound';
@@ -331,7 +332,7 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
             }} />
           </div>
         </div>}
-        {details.references.map((reference, index) => <div key={`${reference.target}-${index}`} className="flex gap-2 flex-wrap text-sm min-w-0"><span dir="auto" className="break-all flex-1">{reference.label}</span>{reference.target.startsWith('quran:') && <label><input type="checkbox" checked={reference.scope === 'surah'} onChange={event => updateDetails(prev => ({ ...prev, references: prev.references.map((item, position) => position === index ? { target: item.target, label: item.label, ...(event.target.checked ? { scope: 'surah' as const } : {}) } : item) }))} /> {t('plannerWholeSurah')}</label>}<button type="button" className="underline" onClick={() => updateDetails(prev => ({ ...prev, references: prev.references.filter((_, position) => index !== position) }))}>{t('plannerRemoveLink')}</button></div>)}
+        {details.references.map((reference, index) => <div key={`${reference.target}-${index}`} className="flex gap-2 flex-wrap text-sm min-w-0"><span dir="auto" className="break-all flex-1">{studyLinkWords(reference.target, reference.label, lang)}</span>{reference.target.startsWith('quran:') && <label><input type="checkbox" checked={reference.scope === 'surah'} onChange={event => updateDetails(prev => ({ ...prev, references: prev.references.map((item, position) => position === index ? { target: item.target, label: item.label, ...(event.target.checked ? { scope: 'surah' as const } : {}) } : item) }))} /> {t('plannerWholeSurah')}</label>}<button type="button" className="underline" onClick={() => updateDetails(prev => ({ ...prev, references: prev.references.filter((_, position) => index !== position) }))}>{t('plannerRemoveLink')}</button></div>)}
       </fieldset>
     </form>
     {skippedDaysToast !== null && <div role="status" data-planner-cleanup-toast className="flex items-center justify-between gap-2 rounded-lg border border-subtle bg-canvas px-3 py-2 text-xs text-main shadow">

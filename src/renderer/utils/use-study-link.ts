@@ -12,7 +12,7 @@ import {
   useWorkspaceLibraryActions,
 } from '../components/context/WorkspaceContext';
 import type { MenuItemProps } from '../components/ui/Menu';
-import { navigateStudyReference, openStudyNote, studyTargetTitle, studyTargetView } from './study-navigation';
+import { isMissingTarget, navigateStudyReference, openStudyNote, reportMissingLink, studyTargetTitle, studyTargetView } from './study-navigation';
 
 export interface LinkOpenOptions {
   ctrl?: boolean;
@@ -24,6 +24,8 @@ export interface LinkOpenOptions {
   title?: string;
   /** Called before navigating (for closing overlays, drawers, or tooltips). */
   onBeforeOpen?: () => void;
+  /** Takes the link away from where it is kept; offered when what it leads to is gone (KEY-842). */
+  onRemove?: () => unknown;
 }
 
 export function linkClickModifiers(event?: { ctrlKey?: boolean; metaKey?: boolean; button?: number }): Pick<LinkOpenOptions, 'ctrl' | 'meta' | 'middle'> {
@@ -42,7 +44,7 @@ export function useOpenStudyLink() {
   const { getBooks } = useWorkspaceLibraryActions();
   const tabs = useTabsOptional();
 
-  const openLink = useCallback(async (target: string, options?: LinkOpenOptions): Promise<void> => {
+  const openLink = useCallback((target: string, options?: LinkOpenOptions): Promise<void> => (async () => {
     if (!validStudyTarget(target)) throw new Error('invalid-reference');
     const books = getBooks();
     const shouldOpenNewTab = !!tabs && (options?.inNewTab ?? linkOpensNewTab(tabs.prefs, {
@@ -85,7 +87,7 @@ export function useOpenStudyLink() {
       tabs.close(tabId);
       throw error;
     }
-  }, [tabs, getBooks, openBookForReading]);
+  })().catch(error => { reportMissingLink(error, options?.onRemove); throw error; }), [tabs, getBooks, openBookForReading]);
 
   const linkMenuItems = useCallback((
     target: string,
@@ -94,6 +96,7 @@ export function useOpenStudyLink() {
       onBeforeOpen?: () => void;
       onError?: () => void;
       onOpen?: (opts: LinkOpenOptions) => void;
+      onRemove?: () => unknown;
     },
   ): MenuItemProps[] => {
     const run = (inNewTab: boolean) => {
@@ -101,12 +104,13 @@ export function useOpenStudyLink() {
         inNewTab,
         ...(options?.title ? { title: options.title } : {}),
         ...(options?.onBeforeOpen ? { onBeforeOpen: options.onBeforeOpen } : {}),
+        ...(options?.onRemove ? { onRemove: options.onRemove } : {}),
       };
       if (options?.onOpen) {
         options.onOpen(opts);
         return;
       }
-      void openLink(target, opts).catch(() => options?.onError?.());
+      void openLink(target, opts).catch(error => { if (!isMissingTarget(error)) options?.onError?.(); });
     };
     return [
       {
@@ -137,6 +141,7 @@ export function useOpenStudyLink() {
       onBeforeOpen?: () => void;
       onError?: () => void;
       onOpen?: (opts: LinkOpenOptions) => void;
+      onRemove?: () => unknown;
     },
   ) => {
     const trigger = (event: React.MouseEvent) => {
@@ -145,12 +150,13 @@ export function useOpenStudyLink() {
         ...mods,
         ...(options?.title ? { title: options.title } : {}),
         ...(options?.onBeforeOpen ? { onBeforeOpen: options.onBeforeOpen } : {}),
+        ...(options?.onRemove ? { onRemove: options.onRemove } : {}),
       };
       if (options?.onOpen) {
         options.onOpen(opts);
         return;
       }
-      void openLink(target, opts).catch(() => options?.onError?.());
+      void openLink(target, opts).catch(error => { if (!isMissingTarget(error)) options?.onError?.(); });
     };
     return {
       onClick: (event: React.MouseEvent) => {

@@ -7,6 +7,7 @@ import { localAssetUrl } from '../../utils/file-path-helper';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
+import { studyLinkWords } from '../../utils/study-link-words';
 import { previewStudyTarget, type StudyPreview } from '../../utils/corpus-lookup';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { PARAGRAPH_ANCHOR, findParagraph, noteParagraphs, parseNoteTarget, stripParagraphAnchors } from '../../../shared/note-paragraphs';
@@ -21,7 +22,7 @@ const previewCache = new Map<string, StudyPreview | null>();
 
 /** A study link with a hover and focus card showing the linked text, so the reader need not leave the note. */
 function StudyLinkButton({ target, label, relation, notes, onOpen }: { target: string; label: string; relation?: string; notes: StudyNote[]; onOpen: (target: string, options?: LinkOpenOptions) => void }) {
-  const { books, t } = useWorkspace();
+  const { books, lang, t } = useWorkspace();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const [preview, setPreview] = useState<StudyPreview | null | 'loading' | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -43,7 +44,7 @@ function StudyLinkButton({ target, label, relation, notes, onOpen }: { target: s
   const handleOpen = React.useCallback((opts: LinkOpenOptions) => { setPreview(undefined); onOpen(target, opts); }, [onOpen, target]);
   return <span className="relative" onMouseEnter={show} onMouseLeave={hide}>
     <ContextMenu as="span" tabIndex={-1} className="inline" items={linkMenuItems(target, { onOpen: handleOpen })}>
-      <button type="button" dir="auto" data-study-link={target} aria-describedby={preview !== undefined ? id : undefined} onFocus={show} onBlur={hide} onKeyDown={event => { if (event.key === 'Escape') hide(); }} className="text-emerald-700 dark:text-emerald-300 underline underline-offset-2 text-start break-words" {...linkHandlers(target, { onOpen: handleOpen })}>{label}</button>
+      <button type="button" dir="auto" data-study-link={target} aria-describedby={preview !== undefined ? id : undefined} onFocus={show} onBlur={hide} onKeyDown={event => { if (event.key === 'Escape') hide(); }} className="text-emerald-700 dark:text-emerald-300 underline underline-offset-2 text-start break-words" {...linkHandlers(target, { onOpen: handleOpen })}>{studyLinkWords(target, label, lang)}</button>
     </ContextMenu>
     {preview !== undefined && <span role="tooltip" id={id} data-study-link-preview className="absolute z-50 top-full mt-1 start-0 block w-72 max-w-[80vw] rounded-xl border border-subtle bg-surface p-3 text-main shadow-2xl whitespace-normal">
       {preview === 'loading' ? <span className="text-xs text-muted">{t('studyPreviewLoading')}</span>

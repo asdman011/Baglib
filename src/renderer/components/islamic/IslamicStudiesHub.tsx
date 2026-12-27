@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { BookMarked, BookOpenText, Feather, Search } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { CONTINUE_KEY, CONTINUE_KINDS, loadQuranContinueReading, continueReading, type ContinueKind, type ContinueReading } from './continue-reading';
-import { navigateStudyReference } from '../../utils/study-navigation';
+import { navigateStudyReference, reportMissingLink } from '../../utils/study-navigation';
 import { StudySourcesSearch } from '../search/StudySourcesSearch';
 import { useKhatmah } from '../quran/useKhatmah';
 import { khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
@@ -37,7 +37,7 @@ export function IslamicStudiesHub() {
     window.addEventListener('baglib:continue-reading',load);
     return () => { alive = false; window.removeEventListener('baglib:continue-reading',load); };
   }, [wirdSettings]);
-  const open = (target: string) => { void navigateStudyReference(target, books, openBookForReading, () => {}).catch(() => setFailed(true)); };
+  const open = (target: string) => { void navigateStudyReference(target, books, openBookForReading, () => {}).catch(error => { if (!reportMissingLink(error)) setFailed(true); }); };
   const today = localDate();
   return <section data-islamic-hub dir={dir} className="min-h-0 flex-1 overflow-auto bg-canvas p-4 text-main sm:p-8">
     <div className="mx-auto max-w-5xl space-y-7">

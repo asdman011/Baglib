@@ -22,6 +22,7 @@ import { STARRED_LIST_ID, type PersonalList, type PersonalListItem, type Persona
 import { personalLists, useListFilter, useListMembership, usePersonalLists } from '../../libs/personal-lists';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink, type LinkOpenOptions } from '../../utils/use-study-link';
+import { studyLinkWords } from '../../utils/study-link-words';
 
 export interface ListItemInput {
   kind: PersonalListItemKind;
@@ -317,7 +318,7 @@ type Filter = ReturnType<typeof useListFilter>;
  * when two or more are chosen. With `items`, the matching items are listed and open on click.
  */
 export function ListFilterBar({ kind, lists, filter, onOpen, className = '' }: { kind: PersonalListItemKind; lists: PersonalList[]; filter: Filter; onOpen?: (item: PersonalListItem, options?: LinkOpenOptions) => void; className?: string }) {
-  const { t } = useThemeLanguage();
+  const { t, lang } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
   const offered = lists.filter(l => l.counts[kind] > 0 || filter.chosen.includes(l.id));
   const [items, setItems] = useState<PersonalListItem[]>([]);
@@ -374,7 +375,7 @@ export function ListFilterBar({ kind, lists, filter, onOpen, className = '' }: {
             <ContextMenu as="li" tabIndex={-1} key={item.itemRef} items={linkMenuItems(item.itemRef, { title: item.label, onOpen: opts => onOpen(item, opts) })}>
               <button type="button" data-list-filter-result={item.itemRef} {...linkHandlers(item.itemRef, { title: item.label, onOpen: opts => onOpen(item, opts) })} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm text-main hover:bg-canvas">
                 <Icon className="size-4 shrink-0 text-muted" />
-                <span className="line-clamp-2" dir="auto">{item.label || item.itemRef}</span>
+                <span className="line-clamp-2" dir="auto">{studyLinkWords(item.itemRef, item.label || item.itemRef, lang)}</span>
               </button>
             </ContextMenu>
           ))}
