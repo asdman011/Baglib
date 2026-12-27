@@ -1,6 +1,7 @@
 # Feature: one "Add material" window, the document scanner and the paper-book scanner fixes
 
-- **Status:** plan and design only. Nothing below is built. Written 2026-12-27 by Claude Code. Building starts after the user approves the design.
+- **Status:** the whole design was approved by the user on 2026-12-27, and it is being built in parts. Built so far: §3 (the window, folders, articles, playlists), §4 (online search) and §4b (the one Save button). See §7b.
+- **Pathway sources, the user's choice (2026-12-27):** a mix of the choices. In a full window the sources are a column beside the plan, with a small button that folds it to a narrow strip at the edge. While it is folded, each stage shows its own sources in the margin beside it, without the part "For the whole pathway". In a smaller window the column folds by itself.
 - **Design, second version (2026-12-27, after the user's feedback):** 86 linked screens (43 English in the light theme, 43 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
 - **Jira:** the tasks are listed in §10. The scanner itself is KEY-787, under the epic KEY-625.
 - **Inputs:** three answers from Gemini (Neon, high, web search on), then checked by Claude: pages opened, services called live on 2026-12-27. "Checked" below means Claude opened or called it itself. "Unverified idea" means no source, kept only as an idea.
@@ -204,6 +205,15 @@ To settle while building: a paper that is already a PDF ("Download & Open PDF") 
 6. **Optional extras, after a yes.** The two small models, cover search by picture.
 
 Phases 1 and 2 give the most relief and depend on nothing new.
+
+## 7b. What was built, and what was found while building
+
+- **Online sources that answer (checked live, 2026-12-27):** Shamela (titles from BagLib's own catalogue, texts from its public service), Wikisource, Internet Archive, Project Gutenberg, HadeethEnc, the Tafsir Center, DOAJ. **Left out:** Google Books (as agreed), IslamHouse (no search that programs may use), OpenAlex (needs a key).
+- **Sites that open inside BagLib with the words already searched:** IslamWeb, IslamWay, Dorar, Alukah, Hindawi. IslamWay answered with empty pages on that day.
+- **Folders:** migration 045 (`watched_folder`, `watched_folder_file`). A book the user removes does not come back by itself.
+- **Undo:** only what was added since BagLib was opened can be taken back, and only copies that BagLib made are deleted.
+- **YouTube's rules** ask for a player at least 200 pixels high, so the playlist card shows a larger player than the picture in the design.
+- **Choose videos:** YouTube gives the names of videos one at a time, so a name appears when its line comes into view.
 
 ## 8. Risks
 
