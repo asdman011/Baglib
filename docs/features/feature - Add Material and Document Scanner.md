@@ -1,0 +1,160 @@
+# Feature: one "Add material" window, the document scanner and the paper-book scanner fixes
+
+- **Status:** plan and design only. Nothing below is built. Written 2026-12-27 by Claude Code. Building starts after the user approves the design.
+- **Design:** 40 linked screens (20 English in the light theme, 20 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
+- **Jira:** the tasks are listed in §10. The scanner itself is KEY-787, under the epic KEY-625.
+- **Inputs:** three answers from Gemini (Neon, high, web search on), then checked by Claude: pages opened, services called live on 2026-12-27. "Checked" below means Claude opened or called it itself. "Unverified idea" means no source, kept only as an idea.
+- **Not part of version one** (30 December 2026) unless the user says so.
+
+---
+
+## 1. What the user asked for
+
+1. **One window, "Add material", the same everywhere.** It replaces "Add books". One click for each: files, a folder that keeps itself up to date, search online, a web article by its link, a YouTube playlist or video, a document scanned with the phone, paper books by their covers. Labels of one or two words, with a short hint where the difference is not clear.
+2. **Only in pathways** (a new one or an existing one) there are two choices: **From library** (covers to pick from) and **Add new** (the same window). New material is saved in the library as usual, tagged with the pathway's name and linked to the pathway.
+3. **Playlists.** Added in Add material: also in Lectures. Added in Lectures: also in the library. Added in a pathway: in both.
+4. **The "Find a reference" card goes** from pathways, the quick note and similar places.
+5. **Online search** loses the label "Quran, Sunnah and poetry" and becomes several searches in one.
+6. **Document scanner:** say "document", not "a whole book". A very small line about permission, never a dialog, a click or an extra step. QR to the phone, photos one after another, trimmed and cleaned, numbered, one readable document.
+7. **Paper-book scanner fixes:** photos one after another with no "OK" after each; automatic trim and improvement; a small "i" that explains the title page; better online covers, also by picture; choose before starting "my photo or online cover" and whether to look for digital copies in the background, with a small legal line (automatic downloads only from free and open sources).
+
+## 2. What BagLib already has (reuse, do not rebuild)
+
+| Need | Already there |
+| :--- | :--- |
+| Files, folder, web article, online library | `AddBooksTabs.tsx`, `ImportWizardModal.tsx`, the digital import pipeline, folder watching, the web clipper |
+| Playlists and videos with no key | the online playlists of KEY-835 (migration 044) |
+| QR code, phone page, receiving photos | `src/main/services/book-scanner` (KEY-630, 631, 632, 745) |
+| Text recognition of Arabic scans | the OCR add-on (OCRmyPDF, PaddleOCR-VL, Windows OCR), Python with PIL, OpenCV, numpy and img2pdf |
+| Online sources | Open Library, Internet Archive, LibGen, Anna's Archive, Shamela, Gutenberg, OpenAlex, arXiv |
+| Pathways, tags, links from pathway to work | `dashboard/pathways`, the tag tables, planner links |
+
+No database change is expected: a scan is a normal file source, the pathway's name is a normal tag, and a playlist is already a lecture series that can also be listed in the library.
+
+## 3. The Add material window
+
+**Findings**
+
+- Tabs hide what is behind them, and people miss it: [GOV.UK on tabs](https://design-system.service.gov.uk/components/tabs/), [NN/g on tabs](https://www.nngroup.com/articles/tabs-used-right/). Today's Add books window is built of tabs.
+- Show the few common choices and keep the rest one step away: [NN/g, progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/).
+- Undo is better than "are you sure": [NN/g, confirmation dialogs](https://www.nngroup.com/articles/confirmation-dialog/).
+- What people need in order to decide must be visible, never only in a tooltip: [NN/g, tooltips](https://www.nngroup.com/articles/tooltip-guidelines/).
+- Known failure, folders: people lose trust when a program adds or moves things silently ([a Calibre report](https://www.reddit.com/r/Calibre/comments/1pmxxrv/updated_calibre_now_all_my_books_are_gone/), [Plex users on rescanning](https://www.reddit.com/r/PleX/comments/1hgs3xx/how_do_you_add_files_with_plex_rescanning_the/)). So BagLib says that the files stay where they are, that new ones are added by themselves, and offers Undo and Turn off in the same message.
+
+**Design**
+
+- One box, "Paste a link or type a title". A link is recognised by itself: a YouTube link shows the playlist, any other link shows the article. Words start the online search. Three small buttons under it (Web article, YouTube, Search online) say what the box can do.
+- Four tiles: Files, Folder, Scan document, Paper books. Files can also be dropped anywhere in the window.
+
+| Scenario | Steps |
+| :--- | :--- |
+| Files | Files → choose them. Added at once, with Undo |
+| Folder | Folder → choose it. Added at once, stays up to date, with Undo and Turn off |
+| Web article | paste → **Save the text** or **Download the PDF** (the second only when the page has a file) |
+| YouTube | paste → **Add playlist** (or Choose videos) |
+| Online | type → **Add** beside a result |
+| Document | Scan document → point the phone → photograph → **Finish** (or Done on the phone) |
+| Paper books | Paper books → point the phone → photograph → **Add books** |
+| In a pathway | Add material → **From library** (tick covers, Add) or **Add new** (the same window) |
+
+## 4. Online search: several sources in one
+
+Results are grouped by kind (Books, Hadith, Tafsir, Articles, Lectures), each with the name of its source. They appear as they arrive, one silent source never holds up the others, and it gets a small "did not answer, try again". The pattern of grouped results with a "search on the site" fallback comes from [Raycast](https://www.raycast.com/changelog/windows/0-40) and [Kagi's lenses](https://help.kagi.com/kagi/features/lenses.html).
+
+| Source | State on 2026-12-27 | Use |
+| :--- | :--- | :--- |
+| **Shamela**, [official MCP](https://shamela.ws/mcp-guide/) at `mcp.shamela.ws` | Checked: answers, free, no key, read-only. [Terms](https://shamela.ws/page/terms): request limits, no rebuilding of the index | search inside the books |
+| **HadeethEnc**, [API](https://hadeethenc.com/en/api-docs) and [MCP](https://hadeethenc.com/mcp/) | Checked: answers. Offline storage and paid apps allowed while the translations stay free, unchanged and credited | hadith with explanation |
+| **tafsir.net** MCP at `mcp.tafsir.net` | Checked: answers. Data CC BY 4.0 | tafsir |
+| **IslamHouse** API v3 | Checked: 5,136 Arabic books, 1,673 articles | books, articles |
+| **DOAJ**, [API](https://doaj.org/api/docs) | Checked: 5,630 results for القرآن. Data CC0 | free journal articles |
+| **Arabic Wikisource**, [API](https://ar.wikisource.org/w/api.php) | Checked: answers | classical texts |
+| **OpenAlex**, [API](https://help.openalex.org/api/) | Checked: CC0, but refused anonymous searches (429) | articles, better with the user's own free key |
+| IslamWeb, IslamWay, Dorar, Alukah, Hindawi | No usable open search service found. IslamWay's feed was empty, Dorar's old address was closed to us | "Look on these sites too": the site's own search opens inside BagLib, with Save the text and Download the file |
+| [Sunnah.com](https://sunnah.com/developers) | needs a key granted by them | later, if the user asks them for one |
+| [Quran Foundation](https://api-docs.quran.foundation/docs/updates/) | needs a registered app since December 2026 | not needed: the Quran is already in BagLib |
+| [Unpaywall](https://unpaywall.org/products/api) | its title search is retired | look-up by DOI only |
+
+Google Books stays out, as decided earlier.
+
+## 5. The document scanner
+
+**What others do**
+
+- [vFlat](https://medium.com/@sujinkwon/vflat-scan-the-underrated-scanner-app-ahead-of-its-time-eece7e5242e2) is praised for flattening curved book pages, splitting two facing pages and removing fingers.
+- Complaints to avoid: adverts, watermarks and paid basics (CamScanner), a forced account and cloud ([Adobe Scan](https://helpx.adobe.com/mobile-apps/help/adobe-scan-faq.html)), an app that disappears ([Microsoft Lens, retired](https://support.microsoft.com/en-us/lens/retirement-of-microsoft-lens)). BagLib needs no account, no cloud and no app on the phone.
+
+**The phone's camera**
+
+- A web page may only use the live camera over a secure address. Over a plain one the phone opens its own camera app, which asks to confirm every photo. **That is the cause of the "OK" after each photo** in today's paper-book scanner.
+- Recommended: BagLib makes its own certificate and serves the page securely on the home network. The phone shows a warning **the first time** (about three taps on Android, four or five on iPhone in Safari), explained on one screen beforehand. After that, only the camera. "Choose photos instead" remains for phones that refuse, such as Chrome on iPhone. [OmniCam](https://github.com/Orest-Z/OmniCam) (MIT) works this way.
+- The other way, a real certificate as [Plex](https://support.plex.tv/articles/206225077-how-to-use-secure-server-connections/) does it, has no warning but needs a server and a domain run by BagLib.
+- The certificate is tied to the computer's address on the network; when that changes, the warning comes once more.
+
+**Finding and cleaning the page**
+
+- Step 1, nothing new needed: edges, straightening, shadow removal and gentle contrast with OpenCV, which BagLib already ships in the OCR add-on. In one benchmark classic edge finding was right about 65% of the time, and it is weak with white paper on a white table.
+- Step 2, optional small model for the corners: [DocAligner](https://docsaid.org/en/models/docaligner), Apache 2.0, about 5 MB, 87 to 93% in its own figures.
+- Step 3, optional model that flattens curved pages: [UVDoc](https://huggingface.co/paddlepaddle/uvdoc), about 31 MB, about half a second a page.
+- Steps 2 and 3 need a runtime for such models: a **new dependency and a download, so the user decides**.
+- From [ScanTailor](https://github.com/4lex4/scantailor-advanced): never stop for a doubtful page, mark it and let the user retake it. The design does this with page 7.
+- Arabic: no strong speck removal, because it eats dots and vowel marks. At least 300 dots per inch for text recognition. Only lossless compression for black and white pages.
+- A photo stays on the phone until the computer confirms it has it, so nothing is lost when Wi-Fi drops.
+
+**Order and numbering:** the rules already written in KEY-787 hold. Photos chosen from the phone or the computer are ordered by the time they were taken, then by the time and number in their names, and doubtful ones are marked. With two facing pages of an Arabic book the right one comes first. A paper book already in the library gets the same scanner from its own menu, and the document joins that book.
+
+**The permission line**: "For documents you own or may copy." Small, under the QR code. No dialog, no tick box.
+
+## 6. Paper books
+
+- The same secure camera removes the "OK" after each cover. The photo is taken by itself when the cover is still, or by the button.
+- A small "i" beside **Title page**: "The title page shows the edition, the year and the publisher, so the right edition is found."
+- Before starting, on the same screen as the QR code: cover picture **Online** or **My photo**, and **Find digital copies too** with "Only from free and open libraries." Both choices are remembered.
+- The list at the end only asks about what could not be read. Everything else is added with one button.
+- Covers by picture: [Google Cloud Vision web detection](https://cloud.google.com/vision/pricing), checked: the first 1,000 a month free, then $3.50 per 1,000, with the user's own key. Others: [SerpApi's Google Lens](https://serpapi.com/google-lens-api), 250 free a month; [Brave image search](https://api-dashboard.search.brave.com/documentation/services/image-search), by words only. [Google's Custom Search](https://developers.google.com/custom-search/v1/overview) closes on 1 January 2027, so it is not an option.
+- With no key, the search by picture does not show, and covers come from the sources BagLib already uses plus the user's own trimmed photo.
+- Automatic downloads only from free and open libraries. Others are offered by hand in the online search, as today.
+
+## 7. Phases
+
+1. **The window.** One box and four tiles in place of the tabs, everywhere. "From library" and "Add new" in pathways. "Find a reference" removed. Playlists in the library, Lectures and pathways.
+2. **The phone.** Secure page, live camera, photos one after another, nothing lost. Cover scanner fixes. No new dependency.
+3. **The document.** Trim, straighten, clean, number, reorder, retake, one PDF, text recognition in the background.
+4. **Search online.** The sources of §4, one by one, each with a test against a saved answer.
+5. **Optional extras, after a yes.** The two small models, cover search by picture.
+
+Phases 1 and 2 give the most relief and depend on nothing new.
+
+## 8. Risks
+
+| Risk | Answer |
+| :--- | :--- |
+| The phone's warning frightens people | one plain screen before it, and "Choose photos instead" |
+| Windows Firewall blocks the phone | the check that the paper-book scanner already has, and its message |
+| The page is reachable by others on the same Wi-Fi | a one-time code in the QR, only while the window is open, photos only |
+| A source changes or closes | each one separate, switched off by itself, never holding up the rest |
+| Hundreds of photos fill the memory | pages written to disk as they arrive, small pictures on screen |
+| The window grows full again | a new kind of material goes into the box, not into a new tile |
+
+**Unverified ideas, kept for later:** take the photo when a page is turned; two facing pages from one photo; recognise a page photographed twice; read the page number printed on the page to find a missing one.
+
+## 9. Decisions for the user
+
+1. The design itself.
+2. The phone's one-time warning (recommended), or a server of BagLib's own.
+3. The two small models, about 36 MB together, and the runtime they need. Recommended: later, after trying step 1 on real pages.
+4. Optional keys: OpenAlex (free), Google Vision (free up to 1,000 a month).
+
+**Rights:** the user decides on sources and tools (AGENTS.md); the licences above are for information.
+
+## 10. Jira
+
+| Key | What |
+| :--- | :--- |
+| KEY-843 | The Add material window (phase 1) |
+| KEY-853 | Pathways: From library and Add new, no "Find a reference", playlists in both places (phase 1) |
+| KEY-854 | Paper books: the fixes of section 6 (phase 2) |
+| KEY-787 | The document scanner (phases 2 and 3) |
+| KEY-852 | Online search in several sources (phase 4) |
+| KEY-842 | Bug: study links must open the exact place |
+| KEY-840 | Separate epic: a daily wird for everything (KEY-844 to KEY-851) |

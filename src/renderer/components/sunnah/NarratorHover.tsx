@@ -7,6 +7,7 @@ import { cardPosition } from '../../libs/knowledge-card-context';
 import { Modal } from '../ui/Modal';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { SunnahNarratorCard, tierKeys } from './SunnahNarratorCard';
+import { featureEnabled } from '../../../shared/feature-flags';
 import type { SunnahTranslate } from './SunnahChapterView';
 
 /**
@@ -14,6 +15,7 @@ import type { SunnahTranslate } from './SunnahChapterView';
  * name, death, standing and a few teachers and students, read from the hadith's own resolved chain. "View more" opens
  * the full narrator window (sources, all teachers and students, the path between two narrators, his hadiths). A name the
  * chain does not identify says so, with a search by name the user chooses from: nothing is guessed.
+ * While `narratorInfo` is off (2026-12-27) the card only gives the name and says that this is coming soon.
  */
 const HOVER_DELAY_MS = 450;
 const CLOSE_DELAY_MS = 250;
@@ -67,8 +69,10 @@ export function NarratorHover({ t }: { t: SunnahTranslate }) {
         const text = name.textContent?.trim() ?? '';
         const research = Number(name.closest<HTMLElement>('[data-hadith-research]')?.dataset.hadithResearch);
         const bounds = name.getBoundingClientRect();
-        const base: Hover = { name: text, x: bounds.left + bounds.width / 2, y: bounds.bottom, node: null, profile: null, loading: true };
+        const known = featureEnabled('narratorInfo');
+        const base: Hover = { name: text, x: bounds.left + bounds.width / 2, y: bounds.bottom, node: null, profile: null, loading: known };
         setHover(base);
+        if (!known) return;
         void (async () => {
           const node = Number.isInteger(research) && research > 0 ? isnadNodeFor(text, await chainOf(research)) : null;
           // The chain stores ids as numbers; the narrator lookup takes text.
@@ -91,7 +95,10 @@ export function NarratorHover({ t }: { t: SunnahTranslate }) {
   return <>
     {hover && place && <div ref={measure} role="tooltip" data-narrator-hover-card className="sunnah-narrator-hover" style={{ left: place.left, top: place.top, width: CARD_WIDTH }}
       onPointerEnter={() => clear(closeTimer)}>
-      {hover.loading ? <p role="status">{t('sunnahNarratorHoverLoading')}</p> : <>
+      {!featureEnabled('narratorInfo') ? <>
+        <strong dir="rtl" lang="ar">{hover.name}</strong>
+        <p className="text-muted" data-narrators-soon>{t('sunnahNarratorsSoon')}</p>
+      </> : hover.loading ? <p role="status">{t('sunnahNarratorHoverLoading')}</p> : <>
         <strong dir="rtl" lang="ar">{profile?.name || hover.node?.resolved_name || hover.name}</strong>
         {profile ? <>
           {death && <p><span>{t('sunnahNarratorDied')}:</span> <bdi dir="auto">{death}</bdi></p>}

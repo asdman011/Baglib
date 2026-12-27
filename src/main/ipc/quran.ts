@@ -1,3 +1,4 @@
+import { isAppPage } from './app-frame';
 import { slashLane } from '../services/slash-search-jobs';
 import { validPhraseQuery } from '../../shared/phrase-search';
 import { renderingQuery, validRenderingQuery } from '../../shared/renderings';
@@ -143,7 +144,7 @@ export function registerQuranIpc(): void {
     if (changeTimer) return;
     changeTimer = setTimeout(() => {
       changeTimer = undefined;
-      for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed() && (window.webContents.getURL().startsWith('file:') || window.webContents.getURL().startsWith('http://localhost:3000'))) window.webContents.send('quran:changed');
+      for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed() && isAppPage(window.webContents.getURL())) window.webContents.send('quran:changed');
     }, 250);
   };
   const fetchHtml = async (source: string, signal?: AbortSignal) => {

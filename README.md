@@ -73,7 +73,7 @@ Do everything twice, once in English and once in Arabic (Settings → Language).
 5. Knowledge cards (from the launcher): add a card and check each field says Front or Back, deck options, review: a new card answered "Again" must come back in the same session; "Good" twice graduates it. Browse and statistics.
 6. Research: a project with sources; the research and book editor.
 7. Planner and statistics.
-8. Quran (pages, tafsir, translation, search, word morphology), Sunnah (search, narrator chains, gradings), Al-Bayan poetry (poet and poem search), dictionaries.
+8. Quran (pages, tafsir, translation, search, word morphology), Sunnah (search, gradings), Al-Bayan poetry (poet and poem search), dictionaries.
 9. Global search with an Arabic word, with and without diacritics.
 10. PDF tools (merge, split, OCR), lectures, offline transcription of a short audio file if available.
 11. Settings: every section.
@@ -119,13 +119,13 @@ It stands on these principles:
 
 ### Quran, Sunnah and Arabic
 - Mushaf reader in Hafs and Warsh with translations, tafsirs, word meanings, roots, topics, similar verses, recitations and khatmah plans. Resources and reciters are named in Arabic and English.
-- Hadith collections with chains, narrators, commentaries and links to the Quran.
+- Hadith collections with their chains, commentaries and links to the Quran.
 - *Al-Bayan*: more than 250,000 Arabic poems with their metres, eras and poets.
 - Eleven Arabic dictionaries, including *Lisān al-ʿArab*, *al-Qāmūs al-Muḥīṭ*, *al-Muʿjam al-Wasīṭ*, Lane and Hans Wehr, with lookup from any text.
 
 ### Study and memory
 - Notes with links, tags, pictures, tables, formulas and voice, plus visual boards and a knowledge graph.
-- Spaced repetition (FSRS) with cards from books, notes, Quran, hadith, poems, narrators and dictionaries, image occlusion, and Anki package import and export.
+- Spaced repetition (FSRS) with cards from books, notes, Quran, hadith, poems and dictionaries, image occlusion, and Anki package import and export.
 - Study planner with tasks, lists, repeating schedules and reminders. Gregorian and Hijri calendar, prayer times, adhan and a pause for prayer.
 - Reading statistics, goals, streaks and sessions.
 

@@ -20,7 +20,7 @@ app.on('browser-window-created', (_, win) => {
     win.setContentSize(1300, 900); win.show();
     await until('!!window.electronAPI?.sunnah && !!document.querySelector("[data-app-shell]")', 'app');
     await evaluate(`localStorage.setItem('baglib-lang', '${lang}')`);
-    await win.loadURL('http://localhost:3000');
+    await win.loadURL('app://-/');
     await until(`document.documentElement.lang === '${lang}'`, 'language'); await until("!document.querySelector('[data-splash-brand]')", 'splash'); await pause(1500);
     const results = [];
     const check = (name, value, more) => { results.push(Boolean(value)); console.log('CHECK', lang, name, value ? 'ok' : 'FAULT', more === undefined ? '' : JSON.stringify(more)); };
@@ -29,27 +29,25 @@ app.on('browser-window-created', (_, win) => {
     check('isnad names carry no dictionary hover', await evaluate("document.querySelectorAll('[data-isnad] [data-card-hover]').length === 0"));
     // Bukhari 1: «عَلَى الْمِنْبَرِ» comes after the honorific and is not a narrator.
     check('words after an honorific are not a name', await evaluate("(() => { const names = [...document.querySelectorAll('[data-hadith-research] [data-narrator-name]')].map(name => name.textContent.replace(/[\\u064B-\\u0652]/gu, '')); return names.length > 0 && !names.some(name => name.includes('المنبر')); })()"));
-    // Rest the pointer on isnad names until one is identified in its chain.
-    let card = null, tried = 0;
-    const count = await evaluate("document.querySelectorAll('[data-hadith-research] [data-narrator-name]').length");
-    for (let index = 0; index < Math.min(count, 25) && !card; index++) {
-      tried++;
-      await evaluate(`(() => { const name = document.querySelectorAll('[data-hadith-research] [data-narrator-name]')[${index}]; name.scrollIntoView({ block: 'center' }); document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); name.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); })()`);
-      await pause(150);
-      const shown = await until("(() => { const c = document.querySelector('[data-narrator-hover-card]'); return c && c.querySelector('strong') && !c.querySelector('[role=status]') ? { name: c.querySelector('strong')?.textContent, text: c.innerText, more: c.querySelector('[data-narrator-view-more]')?.textContent } : null; })()", 'hover card', 80).catch(() => null);
-      if (shown && /^(View more|عرض المزيد)$/u.test((shown.more ?? '').trim())) card = { index, ...shown };
-      else if (index === 0) await shot('hover-first');
-    }
-    check('a hover on an identified name shows its narrator card', Boolean(card?.name), { tried, card });
+    // Since 2026-12-27 a name only says that information about the narrators is coming soon.
+    const soon = lang === 'ar' ? 'معلومات الرواة قادمة قريبًا إن شاء الله.' : 'Information about the narrators is coming soon.';
+    await evaluate(`(() => { const name = document.querySelectorAll('[data-hadith-research] [data-narrator-name]')[2]; name.scrollIntoView({ block: 'center' }); document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); name.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); })()`);
+    const card = await until("(() => { const c = document.querySelector('[data-narrator-hover-card]'); return c ? { text: c.innerText, soon: c.querySelector('[data-narrators-soon]')?.textContent, more: !!c.querySelector('button') } : null; })()", 'hover card', 40).catch(() => null);
+    check('a name says that the information is coming soon', card?.soon === soon && !card.more, card);
     check('no dictionary card opened from the isnad', await evaluate("!document.querySelector('[data-knowledge-card]')"));
     await shot('hover');
-    if (card) {
-      await evaluate("document.querySelector('[data-narrator-view-more]').click()");
-      const full = await until("(() => { const w = document.querySelector('[data-narrator-window] [data-sunnah-narrator]'); return w ? w.innerText.slice(0, 300) : null; })()", 'narrator window', 120).catch(() => null);
-      check('View more opens the full narrator window', Boolean(full), full);
-      await shot('window');
-      await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))"); await pause(500);
-    }
+    // A link to an ayah names the surah and the ayah, never the script the text came from.
+    // Opening the Quran once sets it up in a new profile.
+    await evaluate("document.querySelector('[data-nav-item=quran]').click()");
+    await until("window.electronAPI.quran.readerCatalog().then(r => r.ok && r.data.sources.some(s => s.kind === 'script' && s.profile === 'hafs'))", 'the Quran is set up', 500);
+    await evaluate("document.querySelector('[data-nav-item=home], [data-nav-item=dashboard]').click()");
+    const opened = await until("(() => { const box = document.querySelector('[data-dashboard-module=quick-note-scratchpad]'); if (!box) return false; box.scrollIntoView({ block: 'center' }); if (box.querySelector('[data-study-link-picker]')) return true; const add = box.querySelector('[data-scratchpad-add-source]') || box.querySelector('[data-note-tools-toggle]'); if (add) add.click(); else box.querySelector('[data-note-box] button, [data-note-box] [role=textbox], [data-note-box] textarea')?.click(); return false; })()", 'the link box of the quick note', 20).catch(() => false);
+    if (opened) {
+      await evaluate("(() => { const input = document.querySelector('[data-study-link-picker] input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '/quran رحمة'); input.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      const labels = await until("(() => { const all = [...document.querySelectorAll('[data-study-link-picker] .overflow-y-auto button')].map(b => b.textContent); return all.length ? all : null; })()", 'ayat to link', 80).catch(() => null);
+      check('a link to an ayah does not name the script', Boolean(labels?.length) && !labels.some(text => /KFGQPC|Hafs script|خط/u.test(text)), labels?.slice(0, 2));
+      await shot('ayah-link');
+    } else check('the quick note is on Home', false);
     console.log('RESULT', lang, results.every(Boolean) ? 'PASS' : 'FAIL', `${results.filter(Boolean).length}/${results.length}`);
     app.exit(results.every(Boolean) ? 0 : 1);
   })().catch(async error => { console.log('RESULT', lang, 'ERROR', error.message); try { await shot('failure'); } catch {} app.exit(2); });

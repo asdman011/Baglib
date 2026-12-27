@@ -42,7 +42,9 @@ for (const language of ['ar','en'] as const) for (const surface of ['dialog','gl
         const jump=surface==='picker'?[...window.document.querySelectorAll('button')].find(b=>b.textContent?.startsWith(label)):$('[data-quran-reference]');
         assert.ok(jump, text);assert.ok(jump.textContent?.includes(language==='ar'?'البقرة':'Al-Baqarah'));
       }
-      for(const text of ['الصلاة','mercy']){await change(text);assert.equal($('[data-quran-reference]'),null);assert.ok(window.document.body.textContent.includes('Mercy رَحْمَة'));}
+      for(const text of ['الصلاة','mercy']){await change(text);assert.equal($('[data-quran-reference]'),null);assert.ok(window.document.body.textContent.includes('Mercy رَحْمَة'));
+        // A link names the ayah, never the script or translation the text came from.
+        if(surface==='picker'){const hit=[...window.document.querySelectorAll('button')].find(b=>b.textContent?.includes('Mercy رَحْمَة'))!;assert.ok(!hit.textContent!.includes('Saheeh'));assert.ok(hit.textContent!.includes(language==='ar'?'الفاتحة':'Al-Fatihah'),hit.textContent!);}}
       assert.ok(requests.some(q=>q.translations?.includes('translation')));
       if(surface==='dialog'){
         await change('2:255');await act(async()=>$('[data-quran-reference]')!.click());assert.deepEqual(opened,[{script:'script',surah:2,ayah:255}]);

@@ -177,12 +177,14 @@ export class SunnahResearchCorpus {
       await new Promise(resolve => setImmediate(resolve));
     }
     const total = (table: string) => (this.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count;
-    const narrators = this.db.prepare(`SELECT n.rijal_id AS id,r.primary_name_ar AS name,n.mentions FROM
+    // A corpus made without the narrators (2026-12-27) has neither of their tables.
+    const hasNarrators = Boolean(this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rijal_narrators'").get());
+    const narrators = !hasNarrators ? [] : this.db.prepare(`SELECT n.rijal_id AS id,r.primary_name_ar AS name,n.mentions FROM
       (SELECT rijal_id,COUNT(*) AS mentions FROM hadith_narrators WHERE rijal_id IS NOT NULL GROUP BY rijal_id ORDER BY mentions DESC LIMIT 20) n
       LEFT JOIN rijal_narrators r ON r.rijal_id=n.rijal_id ORDER BY n.mentions DESC`).all() as { id: string; name: string | null; mentions: number }[];
     return {
       collections: this.catalog.collections.map(item => ({ id: item.id, hadiths: item.hadithCount, chapters: item.chapters.length, commentary: counts.get(item.id)?.commentary ?? 0, corroborated: counts.get(item.id)?.corroborated ?? 0 })),
-      totals: { hadiths: this.catalog.hadithCount, narratorProfiles: total('rijal_narrators'), chainLinks: total('hadith_narrators'), rootLinks: total('quran_hadith_root_bridge') },
+      totals: { hadiths: this.catalog.hadithCount, narratorProfiles: hasNarrators ? total('rijal_narrators') : 0, chainLinks: hasNarrators ? total('hadith_narrators') : 0, rootLinks: total('quran_hadith_root_bridge') },
       topNarrators: narrators.map(row => ({ id: String(row.id), name: row.name ?? String(row.id), mentions: row.mentions })),
     };
   }

@@ -46,6 +46,9 @@ it('opens all nine collections read-only, retains row identities and exposes ind
     assert.equal(corpus.catalog.hadithCount,10);
     assert.equal(corpus.chapter('Bukhari',1).hadiths[1].id,'Bukhari:1:2');
     assert.equal(corpus.chapter('SunanDarimi',0).hadithCount,1);
+    // This corpus has no narrator profiles, like the one BagLib ships: the statistics still answer.
+    const statistics = await corpus.statistics();
+    assert.deepEqual([statistics.totals.hadiths, statistics.totals.narratorProfiles, statistics.totals.chainLinks, statistics.topNarrators], [10, 0, 0, []]);
     assert.equal(corpus.chapter('Tirmizi',1).collection,'Tirmizi');
     assert.equal(corpus.chapter('IbnMaja',1).collection,'IbnMaja');
     assert.deepEqual(corpus.chapter('IbnMaja',1).hadiths[0].section,{ number: '', title: { ar: 'باب النية', en: '' } });
