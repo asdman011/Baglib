@@ -1,6 +1,7 @@
 import {
   float32ToPcm16,
   WHISPER_SAMPLE_RATE,
+  type TranscriptionProgress,
   type WhisperLanguage,
 } from '../../shared/transcription';
 import {
@@ -110,6 +111,8 @@ export interface VoiceRecorderStartOptions {
   language: WhisperLanguage;
   model?: string;
   ownerRef?: string;
+  /** KEY-839: write down what is said, while recording and once more at the end. Off unless asked for. */
+  transcribe?: boolean;
   callbacks?: VoiceRecorderCallbacks;
 }
 
@@ -139,6 +142,7 @@ export class VoiceRecorderSession {
 
   private chunkQueue: Promise<void> = Promise.resolve();
   private transcriptionAvailable = true;
+  private transcribing = false;
   private language: WhisperLanguage = 'auto';
   private model?: string;
   private ownerRef?: string;
@@ -148,6 +152,7 @@ export class VoiceRecorderSession {
     this.language = options.language;
     this.model = options.model;
     this.ownerRef = options.ownerRef;
+    this.transcribing = options.transcribe === true;
     this.callbacks = options.callbacks ?? {};
 
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -208,16 +213,7 @@ export class VoiceRecorderSession {
       this.setupScriptProcessor(source, pushSamples);
     }
 
-    try {
-      const status = await window.electronAPI?.transcription?.status(this.model);
-      this.transcriptionAvailable = Boolean(status?.available);
-      if (!this.transcriptionAvailable) {
-        this.callbacks.onTranscriptionUnavailable?.();
-      }
-    } catch {
-      this.transcriptionAvailable = false;
-      this.callbacks.onTranscriptionUnavailable?.();
-    }
+    if (this.transcribing) await this.lookForEngine();
 
     this.activeSegmentStart = Date.now();
     this.callbacks.onStatus?.('recording');
@@ -240,9 +236,31 @@ export class VoiceRecorderSession {
     }, 66);
 
     this.chunkTimer = setInterval(() => {
-      if (this.paused || this.stopped || !this.transcriptionAvailable) return;
+      if (this.paused || this.stopped || !this.transcribing || !this.transcriptionAvailable) return;
       this.scheduleRollingChunk();
     }, 1000);
+  }
+
+  private async lookForEngine(): Promise<void> {
+    try {
+      const status = await window.electronAPI?.transcription?.status(this.model);
+      this.transcriptionAvailable = Boolean(status?.available);
+    } catch {
+      this.transcriptionAvailable = false;
+    }
+    if (!this.transcriptionAvailable) this.callbacks.onTranscriptionUnavailable?.();
+  }
+
+  /** Turned on or off while recording. What was said before it was turned on is written down too. */
+  setTranscribing(on: boolean): void {
+    if (this.stopped || on === this.transcribing) return;
+    this.transcribing = on;
+    if (on) void this.lookForEngine();
+    else { this.liveCues = []; this.lastSentEndSample = 0; this.callbacks.onLiveCues?.([]); }
+  }
+
+  setLanguage(language: WhisperLanguage): void {
+    this.language = language;
   }
 
   private setupScriptProcessor(
@@ -301,7 +319,7 @@ export class VoiceRecorderSession {
 
     const slice = concatFloat32(this.pcmChunks, plan.startSample, plan.endSample);
     this.chunkQueue = this.chunkQueue.then(async () => {
-      if (this.stopped || !this.transcriptionAvailable) return;
+      if (this.stopped || !this.transcribing || !this.transcriptionAvailable) return;
       const api = window.electronAPI?.transcription;
       if (!api) return;
       try {
@@ -314,7 +332,7 @@ export class VoiceRecorderSession {
           model: this.model,
           offsetMs: plan.offsetMs,
         });
-        if (this.stopped) return;
+        if (this.stopped || !this.transcribing) return;
         this.liveCues = mergeLiveCues(this.liveCues, result.cues);
         this.callbacks.onLiveCues?.(this.liveCues);
       } catch (err) {
@@ -396,7 +414,7 @@ export class VoiceRecorderSession {
     let usedLanguage: WhisperLanguage = this.language;
 
     const transcribeApi = window.electronAPI?.transcription;
-    if (transcribeApi && this.totalSamples > 0) {
+    if (this.transcribing && transcribeApi && this.totalSamples > 0) {
       dbg('finalPassStatus');
       try {
         const status = await transcribeApi.status(this.model);
@@ -492,7 +510,8 @@ export class VoiceRecorderSession {
 export async function retranscribeVoiceNote(
   voiceId: string,
   language: WhisperLanguage,
-  model?: string
+  model?: string,
+  how: { signal?: AbortSignal; onProgress?: (progress: TranscriptionProgress) => void } = {}
 ): Promise<VoiceNoteRecord> {
   const voiceApi = window.electronAPI?.voiceNotes;
   if (!voiceApi) throw new Error('voice-notes-unavailable');
@@ -506,6 +525,8 @@ export async function retranscribeVoiceNote(
     filePath: audioPath,
     language,
     model,
+    signal: how.signal,
+    onProgress: how.onProgress,
   });
 
   const finalCues = finalizeTranscriptCues(result.cues);

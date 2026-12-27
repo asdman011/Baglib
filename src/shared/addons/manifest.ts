@@ -189,7 +189,7 @@ export const ADDONS: readonly AddonManifestEntry[] = [
     descriptionKey: 'featureTranscriptionHint',
     defaultEnabled: true,
     requires: [],
-    contributes: {},
+    contributes: { settings: ['transcribeRecordings', 'transcribeLectures'] },
     mainModule: 'transcription',
   }),
 

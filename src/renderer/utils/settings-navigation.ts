@@ -20,7 +20,7 @@ export const SCREEN_SETTINGS_SECTION = {
   cards: 'cards',
   courses: 'courses',
   pathways: 'courses',
-  lectures: 'courses',
+  lectures: 'library',
   coursera: 'courses',
   feed: 'feed',
   statistics: 'today',

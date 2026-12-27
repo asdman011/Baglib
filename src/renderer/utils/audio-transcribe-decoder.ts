@@ -183,7 +183,8 @@ export async function decodeAndTranscribeMedia(
         language: options.language,
         model: options.model,
         audioDurationSeconds: targetDuration,
-        waitMs: 60_000,
+        // Another one may be running: a lecture of the queue, a recording. This one waits for its turn.
+        waitMs: 600_000,
       });
     } finally {
       options.signal?.removeEventListener('abort', onAbort);

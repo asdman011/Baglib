@@ -125,7 +125,7 @@ export const QuickNoteFrameHost: React.FC = () => {
         runCleanup: request => window.electronAPI.voiceNotes.runCleanup(request),
         cancelCleanup: jobId => window.electronAPI.voiceNotes.cancelCleanup(jobId),
         onCleanupProgress: cb => window.electronAPI.voiceNotes.onCleanupProgress(cb),
-        retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model),
+        retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model, { signal: opts.signal, onProgress: opts.onProgress }),
         transcriptionStatus: () => window.electronAPI.transcription.status(),
         // "Voice" in the "/" menu: the note that has the editor opens its recorder.
         requestRecord: () => { window.dispatchEvent(new CustomEvent('baglib:note-record')); },

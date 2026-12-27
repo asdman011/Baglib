@@ -47,6 +47,7 @@ import {
   DeferredExplainBackHost,
   DeferredGlobalAssistant,
   DeferredKnowledgeCardLayer,
+  DeferredLectureTranscribing,
   DeferredMemoriseHost,
   DeferredQuickNoteFrameHost,
   DeferredQuickNoteModal,
@@ -428,6 +429,7 @@ const AppLayoutContent: React.FC = () => {
       <PanelResizer />
       <ActionOverlays />
       <DeferredSendToNoteDialog />
+      <DeferredLectureTranscribing />
       {isAddonOn('ai') && <DeferredGlobalAssistant />}
       <DeferredExplainBackHost /><DeferredMemoriseHost />
       <DeferredBookRevisionHost />

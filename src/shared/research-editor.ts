@@ -98,7 +98,7 @@ export interface ResearchEditorBridge {
     runCleanup(request: import('./voice-transcript-cleanup').VoiceCleanupRunRequest): Promise<import('./voice-transcript-cleanup').VoiceCleanupResult>;
     cancelCleanup(jobId?: string): Promise<boolean>;
     onCleanupProgress(callback: (progress: import('./voice-transcript-cleanup').VoiceCleanupProgress) => void): () => void;
-    retranscribe(voiceId: string, options: { language: import('./transcription').WhisperLanguage; model?: string }): Promise<import('./voice-notes').VoiceNoteRecord | null>;
+    retranscribe(voiceId: string, options: { language: import('./transcription').WhisperLanguage; model?: string; signal?: AbortSignal; onProgress?: (progress: import('./transcription').TranscriptionProgress) => void }): Promise<import('./voice-notes').VoiceNoteRecord | null>;
     transcriptionStatus(): Promise<import('./transcription').WhisperAvailability>;
     requestRecord?(): void;
     remove(voiceId: string): Promise<boolean>;

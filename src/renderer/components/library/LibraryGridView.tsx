@@ -112,6 +112,7 @@ import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
 import { routeBookDrop } from '../../utils/book-drop';
+import { offerTranscription } from '../../libs/lecture-transcribing';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
 import { ListFilterBar, ListItemControls, listMenuItems } from '../lists/PersonalListControls';
 import { bookListRef } from '../../../shared/personal-lists';
@@ -1012,7 +1013,7 @@ export const LibraryGridView: React.FC = () => {
     try {
       const paths: string[] = [];
       for (const file of files) paths.push(await resolveDroppedFilePath(file));
-      const outcome = await routeBookDrop(paths, window.electronAPI);
+      const outcome = await routeBookDrop(paths, window.electronAPI, added => void offerTranscription(added));
       if (outcome.kind === 'media') {
         await refreshBooks();
         setDropNotice({ text: t('lectureDropAdded', { count: outcome.count }), error: false });

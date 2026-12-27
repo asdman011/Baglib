@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Pencil, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
+import { Captions, Check, Pencil, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue } from '../../../shared/subtitles';
@@ -49,6 +49,10 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
   const [language, setLanguage] = useState<WhisperLanguage>('auto');
   const [model, setModel] = useState<string>('');
   const [retranscribing, setRetranscribing] = useState(false);
+  // KEY-839: how far the writing down is, how it ended, and the way to stop it.
+  const [percent, setPercent] = useState(0);
+  const [transcribeNote, setTranscribeNote] = useState<'unavailable' | 'failed' | 'silent' | null>(null);
+  const stopper = useRef<AbortController | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
 
   // KEY-452: AI transcript cleanup state
@@ -118,13 +122,16 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
 
   const handleRetranscribe = async () => {
     if (!record || retranscribing) return;
-    setRetranscribing(true);
+    if (!availability?.available) { setTranscribeNote('unavailable'); return; }
+    const stop = stopper.current = new AbortController();
+    setTranscribeNote(null); setPercent(0); setRetranscribing(true);
     try {
-      const updated = await retranscribeVoiceNote(voiceId, language, model || undefined);
+      const updated = await retranscribeVoiceNote(voiceId, language, model || undefined, { signal: stop.signal, onProgress: progress => { if (progress.stage === 'transcribing') setPercent(progress.percentage); } });
       setRecord(updated);
       onUpdated?.(updated);
+      if (!updated.cues.length) setTranscribeNote('silent');
     } catch {
-      // Errors handled gracefully without crash.
+      if (!stop.signal.aborted) setTranscribeNote('failed');
     } finally {
       setRetranscribing(false);
     }
@@ -341,7 +348,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
             <option value="en">{t('transcribeLangEn')}</option>
           </select>
 
-          {availability?.models && availability.models.length > 0 && (
+          {hasCues && availability?.models && availability.models.length > 0 && (
             <select
               aria-label={t('transcribeModelLabel')}
               data-voice-block-model
@@ -355,18 +362,17 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
             </select>
           )}
 
-          {availability?.available && (
-            <button
-              type="button"
-              data-voice-retranscribe
-              disabled={retranscribing}
-              onClick={() => void handleRetranscribe()}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border border-subtle bg-surface hover:bg-canvas text-main disabled:opacity-50"
-            >
-              <RefreshCw className={`size-3 ${retranscribing ? 'animate-spin' : ''}`} />
-              <span>{t('voiceRetranscribe')}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            data-voice-retranscribe
+            aria-busy={retranscribing}
+            title={retranscribing ? t('transcribeCancel') : undefined}
+            onClick={() => { if (retranscribing) stopper.current?.abort(); else void handleRetranscribe(); }}
+            className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border border-subtle bg-surface hover:bg-canvas text-main"
+          >
+            {retranscribing ? <X className="size-3" /> : hasCues ? <RefreshCw className="size-3" /> : <Captions className="size-3" />}
+            <span>{t(retranscribing ? 'transcribeCancel' : hasCues ? 'voiceRetranscribe' : 'transcribeStart')}</span>
+          </button>
 
           <button
             type="button"
@@ -685,15 +691,15 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
         </div>
       )}
 
-      {availability && !availability.available && (
-        <p data-voice-block-unavailable className="text-xs text-muted">
+      {transcribeNote === 'unavailable' && (
+        <p role="status" data-voice-block-unavailable className="text-xs text-muted">
           {t('transcribeUnavailableTitle')} — {t('transcribeUnavailableDesc')}
         </p>
       )}
 
-      {record.cues.length === 0 ? (
-        <p className="text-xs text-muted">{t('voiceCueEmpty')}</p>
-      ) : (
+      {retranscribing && <p role="status" data-voice-transcribing className="text-xs text-muted">{t('transcribeRunning', { percent })}</p>}
+      {(transcribeNote === 'failed' || transcribeNote === 'silent') && <p role={transcribeNote === 'failed' ? 'alert' : 'status'} data-voice-transcribe-note className={`text-xs ${transcribeNote === 'failed' ? 'text-danger' : 'text-muted'}`}>{t(transcribeNote === 'failed' ? 'transcribeFailed' : 'voiceNothingSaid')}</p>}
+      {hasCues && (
         <div data-voice-cue-list className="space-y-1.5 max-h-60 overflow-y-auto">
           {record.cues.map((cue, idx) => (
             <div

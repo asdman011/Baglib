@@ -9,6 +9,7 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { BrowserExtensionsSettings } from './BrowserExtensionsSettings';
 import { SaveSettings } from './SaveSettings';
 import { FeedCleanupSettings } from './FeedCleanupSettings';
+import { TranscribeLecturesChoice, TranscribeRecordingsSwitch } from './TranscriptionPreferences';
 import { FeedReaderBlurSettings } from './FeedReaderBlurSettings';
 import { FeedRssHubSettings } from './FeedRssHubSettings';
 import { FeedSourceListSettings } from './FeedSourceListSettings';
@@ -819,6 +820,8 @@ export function SettingsDirectory({
         />
       );
     }
+    if (entry.id === 'transcribeRecordings') return <TranscribeRecordingsSwitch label={t(entry.label)} />;
+    if (entry.id === 'transcribeLectures') return <TranscribeLecturesChoice label={t(entry.label)} />;
     const plannerPrefKey = INLINE_PLANNER_PREF_SETTINGS[entry.id];
     if (plannerPrefKey) {
       return (

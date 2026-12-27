@@ -9,7 +9,6 @@ import type { Database } from 'better-sqlite3';
 import { parseSubtitles, type SubtitleCue } from '../../../shared/subtitles';
 import {
   createWavHeader,
-  DEFAULT_WHISPER_MODEL,
   encodePcm16Wav,
   formatSrtFromCues,
   formatVttFromCues,
@@ -19,6 +18,7 @@ import {
   sanitizeWhisperModelName,
   WHISPER_SAMPLE_RATE,
   WHISPER_SETTINGS_KEY,
+  whisperSettings,
   type TranscribeChunkRequest,
   type TranscribeFileRequest,
   type TranscriptionProgress,
@@ -135,6 +135,8 @@ export interface TranscriptionServiceOptions {
 
 export class TranscriptionService {
   private activeJob: ActiveJob | null = null;
+  /** Jobs that wait for the engine; true once one was cancelled. */
+  private readonly waiting = new Map<string, boolean>();
   private readonly uploads = new Map<string, WavUploadSession>();
   private readonly listeners = new Set<(progress: TranscriptionProgress) => void>();
 
@@ -170,23 +172,16 @@ export class TranscriptionService {
     if (db) {
       try {
         const repo = new SqliteSettingsRepository(db);
-        const saved = repo.get<Partial<WhisperSettings>>(WHISPER_SETTINGS_KEY);
-        const model = sanitizeWhisperModelName(saved?.model) ?? DEFAULT_WHISPER_MODEL;
-        const language: WhisperLanguage = isValidWhisperLanguage(saved?.language) ? saved.language : 'auto';
-        return { model, language };
+        return whisperSettings(repo.get<Partial<WhisperSettings>>(WHISPER_SETTINGS_KEY));
       } catch {
         // Fallback to defaults.
       }
     }
-    return { model: DEFAULT_WHISPER_MODEL, language: 'auto' };
+    return whisperSettings(null);
   }
 
   saveSettings(input: Partial<WhisperSettings>): WhisperSettings {
-    const current = this.getSettings();
-    const next: WhisperSettings = {
-      model: sanitizeWhisperModelName(input?.model) ?? current.model,
-      language: isValidWhisperLanguage(input?.language) ? input.language : current.language,
-    };
+    const next = whisperSettings(input, this.getSettings());
     const db = this.getDb();
     if (db) {
       const repo = new SqliteSettingsRepository(db);
@@ -267,6 +262,8 @@ export class TranscriptionService {
   }
 
   async cancel(jobId?: string): Promise<{ cancelled: boolean }> {
+    // One that still waits for the engine never starts.
+    if (jobId && this.waiting.has(jobId)) { this.waiting.set(jobId, true); return { cancelled: true }; }
     const job = this.activeJob;
     if (!job) return { cancelled: false };
     if (jobId && job.jobId !== jobId) return { cancelled: false };
@@ -331,8 +328,16 @@ export class TranscriptionService {
       // transcript (2026-12-17); others are still refused at once.
       const waitMs = typeof request.waitMs === 'number' && Number.isFinite(request.waitMs) ? Math.min(Math.max(0, request.waitMs), 600_000) : 0;
       const until = Date.now() + waitMs;
-      while (this.activeJob && Date.now() < until) {
+      const waiting = request.jobId;
+      if (waiting) this.waiting.set(waiting, false);
+      while (this.activeJob && Date.now() < until && !(waiting && this.waiting.get(waiting))) {
         await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      const left = waiting && this.waiting.get(waiting);
+      if (waiting) this.waiting.delete(waiting);
+      if (left) {
+        if (request.uploadId) await this.abortWavUpload(request.uploadId).catch(() => {});
+        throw new Error('transcription-cancelled');
       }
       if (this.activeJob) throw new Error('transcription-busy');
     }

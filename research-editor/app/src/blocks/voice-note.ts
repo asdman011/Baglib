@@ -31,11 +31,15 @@ const labels = () => isArabic()
   ? {
       name: 'تسجيل صوتي',
       group: 'مصادر بغداد',
+      transcribe: 'بدء التفريغ',
       retranscribe: 'إعادة التفريغ',
+      stopTranscribing: 'إلغاء التفريغ',
+      transcribing: 'جارٍ التفريغ الصوتي…',
+      transcribeFailed: 'تعذّر إكمال التفريغ الصوتي.',
+      silent: 'لم يُسمع كلام في هذا التسجيل.',
       delete: 'حذف التسجيل',
       confirmDelete: 'هل تريد حذف هذا التسجيل الصوتي وملفه نهائيًا؟',
       unavailable: 'مكوّن التفريغ الصوتي غير مثبّت — التفريغ الصوتي المحلي (Whisper) مكوّن اختياري في المثبّت.',
-      empty: 'لا يوجد نص مفرّغ بعد.',
       auto: 'تلقائي',
       ar: 'العربية',
       en: 'الإنجليزية',
@@ -68,11 +72,15 @@ const labels = () => isArabic()
   : {
       name: 'Voice recording',
       group: 'BagLib sources',
+      transcribe: 'Transcribe',
       retranscribe: 'Re-transcribe',
+      stopTranscribing: 'Cancel',
+      transcribing: 'Transcribing audio…',
+      transcribeFailed: 'Transcription failed.',
+      silent: 'No speech was heard in this recording.',
       delete: 'Delete recording',
       confirmDelete: 'Delete this voice recording and its audio file?',
       unavailable: 'Transcription component is not installed — Local speech-to-text (Whisper) is an optional installer component.',
-      empty: 'No transcript text yet.',
       auto: 'Auto',
       ar: 'Arabic',
       en: 'English',
@@ -350,6 +358,10 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
   private selectedLang: WhisperLanguage = 'auto';
   private selectedModel = '';
   private retranscribing = false;
+  /** KEY-839: how far the writing down is, how it ended, and the way to stop it. */
+  private percent = 0;
+  private transcribeNote: 'unavailable' | 'failed' | 'silent' | null = null;
+  private stopper: AbortController | null = null;
   private offAppearance?: () => void;
   private offVoice?: () => void;
 
@@ -429,17 +441,26 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
 
   private async retranscribe() {
     if (!this.record || !bridge?.voiceNotes || this.retranscribing) return;
+    if (!this.availability?.available) { this.transcribeNote = 'unavailable'; this.requestUpdate(); return; }
+    const stop = this.stopper = new AbortController();
+    this.transcribeNote = null;
+    this.percent = 0;
     this.retranscribing = true;
     this.requestUpdate();
     try {
       const updated = await bridge.voiceNotes.retranscribe(this.record.id, {
         language: this.selectedLang,
         model: this.selectedModel || undefined,
+        signal: stop.signal,
+        onProgress: progress => { if (progress.stage === 'transcribing') { this.percent = progress.percentage; this.requestUpdate(); } },
       });
       if (updated) {
         this.record = updated;
         this.model.store.updateBlock(this.model, { transcriptText: updated.text });
+        if (!updated.cues.length) this.transcribeNote = 'silent';
       }
+    } catch {
+      if (!stop.signal.aborted) this.transcribeNote = 'failed';
     } finally {
       this.retranscribing = false;
       this.requestUpdate();
@@ -602,10 +623,10 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
             <option value="ar">${l.ar}</option>
             <option value="en">${l.en}</option>
           </select>
-          ${this.availability?.models?.length ? html`<select data-voice-block-model .value=${this.selectedModel} @change=${(e: Event) => { this.selectedModel = (e.target as HTMLSelectElement).value; }}>
+          ${hasCues && this.availability?.models?.length ? html`<select data-voice-block-model .value=${this.selectedModel} @change=${(e: Event) => { this.selectedModel = (e.target as HTMLSelectElement).value; }}>
             ${this.availability.models.map(m => html`<option value=${m.id}>${m.name}</option>`)}
           </select>` : ''}
-          ${this.availability?.available ? html`<button type="button" data-voice-retranscribe ?disabled=${this.retranscribing} @click=${() => void this.retranscribe()}>${l.retranscribe}</button>` : ''}
+          ${rec ? html`<button type="button" data-voice-retranscribe aria-busy=${this.retranscribing} @click=${() => { if (this.retranscribing) this.stopper?.abort(); else void this.retranscribe(); }}>${this.retranscribing ? l.stopTranscribing : hasCues ? l.retranscribe : l.transcribe}</button>` : ''}
           <button type="button" class="danger" data-voice-delete @click=${() => void this.removeBlock()}>${l.delete}</button>
         </div>
       </div>
@@ -723,9 +744,12 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
         </div>
       ` : ''}
 
-      ${this.availability && !this.availability.available ? html`<div class="notice" data-voice-block-unavailable>${l.unavailable}</div>` : ''}
+      ${this.retranscribing ? html`<div class="notice" role="status" data-voice-transcribing>${l.transcribing} ${this.percent}${isArabic() ? '٪' : '%'}</div>` : ''}
+      ${this.transcribeNote === 'unavailable' ? html`<div class="notice" role="status" data-voice-block-unavailable>${l.unavailable}</div>` : ''}
+      ${this.transcribeNote === 'failed' ? html`<div class="error-msg" role="alert" data-voice-transcribe-note>${l.transcribeFailed}</div>` : ''}
+      ${this.transcribeNote === 'silent' ? html`<div class="notice" role="status" data-voice-transcribe-note>${l.silent}</div>` : ''}
       ${!rec || rec.cues.length === 0
-        ? html`<div class="notice">${l.empty}</div>`
+        ? ''
         : html`<div class="cue-list" data-voice-cue-list>
             ${rec.cues.map((cue, idx) => html`<div class="cue-row" data-voice-cue=${idx}>
               <button type="button" class="cue-time" data-voice-cue-seek=${cue.start} @click=${() => this.seek(cue.start)}>${clockTime(cue.start)}</button>

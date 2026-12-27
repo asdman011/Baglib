@@ -3,7 +3,7 @@
  * KEY-823: one lecture. Under the video there is only the sentence that is being said and one line to write in; beside it, what
  * is said and one's notes. Everything else is in ⋯.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Check, ExternalLink, EyeOff, FileText, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, RotateCcw, RotateCw, Settings, SkipForward, Trash2, WandSparkles } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
@@ -21,6 +21,7 @@ import { YouTubePlayer } from '../../libs/youtube-player';
 import type { LecturePlayer } from './lecture-player';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { isRtlCue, type SubtitleCue } from '../../../shared/subtitles';
+import { LECTURE_TRANSCRIBED_EVENT, lectureTranscribing } from '../../libs/lecture-transcribing';
 import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 import { LectureColumn, type LectureTab } from './LectureColumn';
 import { LectureContinueNext } from './LectureContinueNext';
@@ -70,6 +71,17 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     }).catch(() => { if (alive && request === subtitleRequest.current) setFault('subtitles'); });
     return () => { alive = false; };
   }, [api, lecture.id, lecture.path]);
+  // KEY-839: it may be written down in the background, asked for when it was added.
+  const beingWritten = useSyncExternalStore(lectureTranscribing.subscribe, lectureTranscribing.state, lectureTranscribing.state).queue.find(item => item.id === lecture.id && (item.state === 'waiting' || item.state === 'working'));
+  useEffect(() => {
+    const written = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== lecture.id) return;
+      const request = ++subtitleRequest.current;
+      void api.subtitles(lecture.id).then(loaded => { if (request === subtitleRequest.current) setCues(loaded?.cues ?? []); }, () => {});
+    };
+    window.addEventListener(LECTURE_TRANSCRIBED_EVENT, written);
+    return () => window.removeEventListener(LECTURE_TRANSCRIBED_EVENT, written);
+  }, [api, lecture.id]);
   const loadSubtitles = async () => {
     const request = ++subtitleRequest.current;
     try {
@@ -208,7 +220,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const mark = 'size-4';
   const more = (): MenuItemProps[] => [
     { id: 'load-transcript', label: t('lectureLoadSubtitles'), icon: <FileText className={mark} />, marks: { 'data-load-subtitles': true }, onClick: () => { void loadSubtitles(); } },
-    ...(online ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => setDialog('transcribe') }]),
+    ...(online || beingWritten ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => setDialog('transcribe') }]),
     { id: 'sections', label: `${t('lectureSections')}…`, icon: <ListOrdered className={mark} />, marks: { 'data-lecture-sections-open': true }, onClick: () => setDialog('sections') },
     { id: 'linked-book', label: linkedBook ? `${t('lectureLinkedBook')}: ${linkedBook.title}` : `${t('lectureLinkedBook')}…`, icon: <Link2 className={mark} />, separator: true, marks: { 'data-lecture-book-open': true }, onClick: () => setDialog('book') },
     ...(linkedBook ? [{ id: 'open-book', label: t('lectureOpenLinkedBook'), icon: <BookOpen className={mark} />, marks: { 'data-lecture-open-linked-book': true }, onClick: () => openBookForReading(linkedBook) }] : []),
@@ -253,8 +265,8 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
         <LectureNoteLine ref={line} lecture={lecture} media={media} workId={linkedWorkId} onShot={shot} />
       </div>
       <LectureColumn lectureId={lecture.id} cues={cues} sections={lecture.sections} notes={linked} allNotes={notes} active={active} query={query} tab={tab} onTab={setTab} onSeek={go} onNote={at => line.current?.write(at)} onList={toList}
-        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{t(online ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
-          <div className="flex flex-wrap gap-2">{!online && <button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
+        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: beingWritten.percent }) : t('lectureTranscribeWaits') : t(online ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
+          <div className="flex flex-wrap gap-2">{!online && !beingWritten && <button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
     </div>
     {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} />}
     {dialog === 'book' && <LectureBookDialog books={attachable} value={linkedWorkId} onPick={id => void linkBook(id)} onClose={() => setDialog(null)} />}

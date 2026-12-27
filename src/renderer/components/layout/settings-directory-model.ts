@@ -8,6 +8,7 @@ import { WORKSPACE_PREFS_SETTING } from '../../../shared/workspace-tabs';
 import { BROWSER_EXTENSIONS_SETTING } from '../../../shared/browser-extensions';
 import { NOTIFICATION_PREFERENCES_SETTING } from '../../../shared/notification-preferences';
 import { STORAGE_LIMIT_SETTING } from '../../../shared/app-storage';
+import { WHISPER_SETTINGS_KEY } from '../../../shared/transcription';
 import {
   ADDONS_STATE_SETTING,
   isAddonEnabled,
@@ -128,6 +129,8 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'bookFinished', group: 'notes', section: 'cards', label: 'settingBookFinished', description: 'settingBookFinishedDescription', action: 'bookFinished', keys: ['revision.finishedPrompt'] },
   { id: 'quoteInline', group: 'notes', section: 'notes', label: 'settingQuoteInline', description: 'settingQuoteInlineDescription', action: 'quoteInline', keys: ['notes.quoteInline.v1'] },
   { id: 'honorifics', group: 'notes', section: 'notes', label: 'settingHonorifics', description: 'settingHonorificsDescription', action: 'honorifics', keys: ['notes.honorifics.autoExpand.v1'] },
+  { id: 'transcribeRecordings', group: 'notes', section: 'notes', label: 'settingTranscribeRecordings', description: 'settingTranscribeRecordingsDescription', action: 'transcribeRecordings', keys: [WHISPER_SETTINGS_KEY] },
+  { id: 'transcribeLectures', group: 'library', section: 'library', label: 'settingTranscribeLectures', description: 'settingTranscribeLecturesDescription', action: 'transcribeLectures', keys: [WHISPER_SETTINGS_KEY] },
   { id: 'questions', group: 'notes', section: 'notes', label: 'settingQuestions', description: 'settingQuestionsDescription', action: 'questions', keys: ['knowledge.questions.enabled'] },
   { id: 'quran', group: 'islamic', section: 'quran', label: 'settingProfile', description: 'settingProfileDescription', action: 'quran', keys: [QURAN_PROFILE_SETTING] },
   { id: 'quranOnline', group: 'islamic', section: 'quran', label: 'settingQuranOnline', description: 'settingQuranOnlineDescription', action: 'quranOnline', keys: [QURAN_ONLINE_SETTING] },

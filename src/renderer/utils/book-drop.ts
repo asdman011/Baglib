@@ -17,12 +17,13 @@ export function splitLectureDrop(paths: string[]): { media: string[]; books: str
   return groups;
 }
 
-export async function routeBookDrop(paths: string[], api: DropAPI): Promise<{ kind: 'batch'; paths: string[] } | { kind: 'single'; result: DigitalImportResult } | { kind: 'media'; count: number }> {
+export async function routeBookDrop(paths: string[], api: DropAPI, onLectures?: (added: Lecture[]) => void): Promise<{ kind: 'batch'; paths: string[] } | { kind: 'single'; result: DigitalImportResult } | { kind: 'media'; count: number }> {
   const split = splitLectureDrop(paths);
   if (split.unsupported.length) throw new Error('unsupported-media');
   if (split.media.length) {
     if (!api.lectures) throw new Error('unsupported-media');
     const added = await api.lectures.addPaths(split.media);
+    onLectures?.(added);
     if (!split.books.length) return { kind: 'media', count: added.length };
     paths = split.books;
   }

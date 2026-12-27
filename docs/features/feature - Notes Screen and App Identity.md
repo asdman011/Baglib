@@ -116,3 +116,17 @@ Asked of Gemini (with search and a source for each claim, `gemini.google.com/app
 Checked live by `scripts/notes-everywhere-live/comments.cjs` in Arabic and English, light and dark: Quran (ayah, one word, some words, over two ayahs), poetry (word, some words, two verses), Sunnah (whole hadith, a word of the chain, a word of the text, some words, a sentence, voice), books (words of a sentence, voice only, a page, an Arabic PDF, EPUB).
 
 Known limit: in an Arabic PDF whose text is kept in drawing order, a choice that runs over several lines still follows the file's order while dragging; within a line it is right.
+
+## KEY-839 — Words of a recording only when they are asked for, 2026-12-27
+
+The user's request: transcribing takes long, so it must be off by default for recordings, reachable everywhere, and started by the reader; for lectures it must be a choice, asked when one or several are added.
+
+- **Recordings.** A comment or a note keeps the sound only and is there as soon as "Stop & save" is pressed. "Transcribe" in the recorder writes the words down for this recording, also when it is pressed in the middle; the language can be changed while recording.
+- **Afterwards.** A kept recording without words shows its player, the language and one button, "Transcribe", in a comment, in Notes and in every place that shows the note. It says how far it is, can be cancelled, and says so when no speech was heard. The model and "Re-transcribe" show once there are words.
+- **Lectures.** After one or several are added (button, folder, dropped on Lectures or on the library) BagLib asks "Transcribe this lecture?" / "Transcribe these N lectures?". "Don't transcribe" is the one that Enter presses. With several, each can be left out. "Do the same from now on" keeps the answer.
+- **In the background.** Chosen lectures are written down one after another while the reader works; a small note says which one and how far, can be folded, and has "Stop". One that fails does not hold up the next and is named at the end. Closing BagLib ends the round; what is done stays, the rest can be started on each lecture's page.
+- **Not asked:** lectures that bring their own subtitles, lectures from YouTube, and when transcription is not installed.
+- **Settings.** "Transcribe my recordings" (Notes, off) and "Transcribe new lectures" (Library: ask, always, never). Both are kept in `transcription.settings.v1` as `recordings` and `lectures`; no database change.
+- **The engine does one thing at a time.** A second job waits up to ten minutes for its turn; one that is cancelled while it waits never starts.
+
+Code: `src/renderer/libs/lecture-transcribing.ts` (question and queue), `components/lectures/LectureTranscribing.tsx`, `utils/voice-recorder.ts`, `components/notes/VoiceNoteRecorder.tsx`, `VoiceNoteBlockView.tsx`, `research-editor/app/src/blocks/voice-note.ts`, `components/layout/TranscriptionPreferences.tsx`. Checks: `tests/services/transcription-by-choice.test.ts` and `scripts/notes-everywhere-live/transcribing.cjs` (real lectures, real speech as the microphone).

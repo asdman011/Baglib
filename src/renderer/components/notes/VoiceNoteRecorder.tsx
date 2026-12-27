@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, Pause, Play, Settings2, Square } from 'lucide-react';
+import { Captions, Mic, Pause, Play, Settings2, Square } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { clockTime } from '../../../shared/lectures';
@@ -36,6 +36,9 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   const [devices, setDevices] = useState<MicDeviceOption[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [language, setLanguage] = useState<WhisperLanguage>('auto');
+  // KEY-839: nothing is written down unless the reader asks, here for this recording or in the settings for all.
+  const [transcribing, setTranscribing] = useState(false);
+  const wish = useRef({ transcribe: false, language: 'auto' as WhisperLanguage });
   const [transcribeUnavailable, setTranscribeUnavailable] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -44,10 +47,16 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   const running = useRef(false);
   const left = useRef(false);
 
+  /** Also for a recording that already runs. */
+  const want = (on: boolean) => { wish.current.transcribe = on; setTranscribing(on); sessionRef.current?.setTranscribing(on); };
+  const speak = (next: WhisperLanguage) => { wish.current.language = next; setLanguage(next); sessionRef.current?.setLanguage(next); };
+
   useEffect(() => {
     let alive = true;
     void window.electronAPI?.transcription?.getSettings?.().then(s => {
-      if (alive && s?.language) setLanguage(s.language);
+      if (!alive || !s) return;
+      if (s.language) speak(s.language);
+      if (s.recordings) want(true);
     }).catch(() => {});
     void window.electronAPI?.transcription?.status?.().then(st => {
       if (alive && st && !st.available) setTranscribeUnavailable(true);
@@ -56,7 +65,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   }, []);
 
   const handleLanguageChange = (next: WhisperLanguage) => {
-    setLanguage(next);
+    speak(next);
     void window.electronAPI?.transcription?.saveSettings?.({ language: next }).catch(() => {});
   };
 
@@ -73,7 +82,8 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
     try {
       await session.start({
         deviceId: selectedDeviceId || undefined,
-        language,
+        language: wish.current.language,
+        transcribe: wish.current.transcribe,
         ownerRef,
         callbacks: {
           onLevel: setLevel,
@@ -85,6 +95,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
       });
       if (direct && left.current) { sessionRef.current = null; void session.stop().catch(() => {}); return; }
       running.current = true;
+      session.setTranscribing(wish.current.transcribe); session.setLanguage(wish.current.language); // Chosen while the microphone was opening.
       // Refresh device labels after permission has been granted on first Record.
       void listAudioInputDevices().then(list => {
         setDevices(list);
@@ -204,6 +215,12 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
           {clockTime(Math.floor(elapsedMs / 1000))}
         </span>}
 
+        {/* KEY-839: write down what is said. A choice for this recording; the settings have the one for all. */}
+        {!quiet && <button type="button" data-voice-transcribe aria-pressed={transcribing} disabled={state === 'finalizing'} title={t(transcribing ? 'voiceTranscribeOnHint' : 'voiceTranscribeOffHint')} onClick={() => want(!transcribing)}
+          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs disabled:opacity-50 ${transcribing ? 'border-primary-text/40 bg-primary/10 font-semibold text-primary-text' : 'border-subtle text-muted hover:bg-surface hover:text-main'}`}>
+          <Captions className="size-3.5" aria-hidden="true" />{t('transcribeStart')}
+        </button>}
+
         {/* Input level meter */}
         {!quiet && <div
           role="meter"
@@ -220,11 +237,11 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
           />
         </div>}
 
-        {/* Language choice */}
-        {options && <select
+        {/* Language choice: only what is written down needs it. */}
+        {!quiet && transcribing && <select
           aria-label={t('transcribeLanguageLabel')}
           data-voice-lang-select
-          disabled={state !== 'idle'}
+          disabled={state === 'finalizing'}
           value={language}
           onChange={e => handleLanguageChange(e.target.value as WhisperLanguage)}
           className="text-xs rounded-lg border border-subtle bg-surface px-2 py-1 text-main outline-none"
@@ -254,7 +271,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
         {state !== 'idle' && (
           <span className="text-xs text-muted ms-auto" role="status">
             {state === 'finalizing'
-              ? t('voiceFinalizing')
+              ? t(transcribing ? 'voiceFinalizing' : 'voiceSaving')
               : state === 'paused'
                 ? t('voicePausedStatus')
                 : t('voiceRecordingStatus')}
@@ -268,7 +285,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
         </p>
       )}
 
-      {transcribeUnavailable && options && (
+      {transcribeUnavailable && transcribing && !quiet && (
         <p data-voice-transcribe-unavailable className="text-xs text-muted">
           {t('transcribeUnavailableTitle')} — {t('transcribeUnavailableDesc')}
         </p>

@@ -34,6 +34,7 @@ import {
   type CardRequest,
 } from '../../libs/knowledge-card-context';
 import { quickNoteFrame } from '../../libs/quick-note-frame';
+import { lectureTranscribing } from '../../libs/lecture-transcribing';
 import { QUICK_NOTE_OPEN } from '../../utils/study-navigation';
 import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from '../search/GlobalSearchActionBridge';
 
@@ -51,6 +52,9 @@ const LazyExplainBackModal = React.lazy(() =>
 );
 const LazyGlobalAssistant = React.lazy(() =>
   import('../ai/GlobalAssistant').then(m => ({ default: m.GlobalAssistant }))
+);
+const LazyLectureTranscribing = React.lazy(() =>
+  import('../lectures/LectureTranscribing').then(m => ({ default: m.LectureTranscribing }))
 );
 const LazyMemoriseHost = React.lazy(() =>
   import('../knowledge/MemoriseModal').then(m => ({ default: m.MemoriseHost }))
@@ -490,4 +494,10 @@ export function DeferredSearchHubModal() {
       <LazySearchHubModal initialSearch={initialSearch} />
     </Suspense>
   );
+}
+
+/** KEY-839: asks about lectures that were added, and shows how far writing them down is. */
+export function DeferredLectureTranscribing() {
+  const { asked, queue } = useSyncExternalStore(lectureTranscribing.subscribe, lectureTranscribing.state, lectureTranscribing.state);
+  return asked.length || queue.length ? <Suspense fallback={null}><LazyLectureTranscribing /></Suspense> : null;
 }

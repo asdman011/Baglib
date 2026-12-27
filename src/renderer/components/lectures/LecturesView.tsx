@@ -14,6 +14,7 @@ import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-s
 import { readSnapshot } from '../../../shared/workspace-tabs';
 import { LectureHome } from './LectureHome';
 import { LecturePage } from './LecturePage';
+import { offerTranscription } from '../../libs/lecture-transcribing';
 
 /** Local lectures and talks. Audiobooks stay in the reader, paired with their text. */
 export function LecturesView() {
@@ -73,7 +74,9 @@ export function LecturesView() {
   const lecture = lectures.find(item => item.id === selected?.id);
   // One file opens at once; several stand in the list, to choose from.
   const acceptAdded = async (added: string[], open = added.length === 1) => {
-    setLectures(await api.list());
+    const all = await api.list();
+    setLectures(all);
+    void offerTranscription(all.filter((item: Lecture) => added.includes(item.id)));
     if (open && added[0]) setSelected({ id: added[0], seek: null });
     await refreshBooks();
     await refreshTags();

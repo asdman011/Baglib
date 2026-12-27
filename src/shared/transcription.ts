@@ -7,9 +7,28 @@ export const DEFAULT_WHISPER_MODEL = 'ggml-small-q8_0.bin';
 export const WHISPER_SETTINGS_KEY = 'transcription.settings.v1';
 export const WHISPER_SAMPLE_RATE = 16000;
 
+/** What happens with the sound of lectures that are added: ask each time, always write it down, or never. */
+export const LECTURE_TRANSCRIBING = ['ask', 'always', 'never'] as const;
+export type LectureTranscribing = (typeof LECTURE_TRANSCRIBING)[number];
+
 export interface WhisperSettings {
   model: string;
   language: WhisperLanguage;
+  /** KEY-839: a recording of the reader is written down by itself. Off unless the reader turns it on. */
+  recordings: boolean;
+  /** KEY-839: lectures that are added. Nothing is written down without a yes, now or once for all. */
+  lectures: LectureTranscribing;
+}
+
+/** The settings as kept, with what is missing or wrong in them replaced by the defaults. */
+export function whisperSettings(saved: unknown, current?: WhisperSettings): WhisperSettings {
+  const input = saved && typeof saved === 'object' ? saved as Partial<WhisperSettings> : {};
+  return {
+    model: sanitizeWhisperModelName(input.model) ?? current?.model ?? DEFAULT_WHISPER_MODEL,
+    language: isValidWhisperLanguage(input.language) ? input.language : current?.language ?? 'auto',
+    recordings: typeof input.recordings === 'boolean' ? input.recordings : current?.recordings ?? false,
+    lectures: (LECTURE_TRANSCRIBING as readonly unknown[]).includes(input.lectures) ? input.lectures as LectureTranscribing : current?.lectures ?? 'ask',
+  };
 }
 
 export interface WhisperModelInfo {
