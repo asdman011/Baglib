@@ -1,3 +1,10 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-843, KEY-852, KEY-858: the Add material window, online search and one Save button
+
+- **Approved:** the user approved the whole design on 2026-12-27 and asked for all of it to be built. Pathway sources: a mix (a side column with a fold button; folded, a strip at the edge and each stage's sources in the margin, without "For the whole pathway"). Recorded in the plan.
+- **Built:** one window for files, a followed folder (migration 045), a web article, a YouTube playlist and an online search in seven sources plus five sites. It replaces the Add books tabs everywhere (`AddBooksTabs.tsx` removed). One Save button (text or PDF, Undo, Open, downloads) on opened sites and in the Feed's reader and browser. "Save Later" is now "Read later".
+- **Interim:** the "Scan document" tile is hidden until KEY-787 is built (`SCANNER_READY`), and "Physical books" opens the present cover scanner until KEY-854.
+- **Checked:** types, both builds, all 3,882 tests, and live in Arabic dark and English light with made-up books, a local test site and real online sources. IslamWay's own site answered with empty pages that day.
+- **Next:** KEY-787, then KEY-854 and 861, 853, 857, 862, all on the user's approval.
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-857, KEY-862: a progress circle and "Add to pathway" (design only, nothing built)
 
 - The user's comment on the canvas: the strip in the lecture and the reader became a small circle with a percentage. Drawn on pictures of the real reader, lecture, review and Coursera screens, English light and Arabic dark. A click shows what is left, the next step and the other steps under way.
