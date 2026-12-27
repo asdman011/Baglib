@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { BLURRED, FIND_EDGE, WHOLE, cleanPage, findPage, pageSize, quarterTurn, refinePage, sharpness, straighten, tiltQuad } from '../../../../shared/page-finder';
+import { BLURRED, FIND_EDGE, cleanPage, findPage, pageFrame, pageSize, quarterTurn, refinePage, sharpness, straighten } from '../../../../shared/page-finder';
 import type { MadePage, PageChange } from '../../../../shared/document-scan';
 
 /** KEY-787: makes a page from a photo, away from the screen: outline, straight, clean, turned, and a small picture of it. */
@@ -38,12 +38,12 @@ async function make(photo: ArrayBuffer, change: PageChange, cover = false): Prom
   const middle = points(bitmap, 1200);
   let quad = change.trim === 'hand' ? change.quad : null;
   if (change.trim === 'auto') {
-    const small = points(bitmap, FIND_EDGE), found = findPage(small.data, small.width, small.height);
+    const small = points(bitmap, FIND_EDGE), found = findPage(small.data, small.width, small.height, !cover);
     if (found) quad = refinePage(middle.data, middle.width, middle.height, found.quad);
   }
   const image = points(bitmap, PHOTO_LONG);
   bitmap.close();
-  const outline = tiltQuad(quad ?? WHOLE, change.tilt, image.width, image.height), size = pageSize(outline, image.width, image.height, cover ? COVER_LONG : LONG);
+  const outline = pageFrame(quad, change.tilt, image.width, image.height), size = pageSize(outline, image.width, image.height, cover ? COVER_LONG : LONG);
   const page = straighten(image.data, image.width, image.height, outline, size.width, size.height);
   if (change.trim !== 'whole' && !cover) cleanPage(page, size.width, size.height);
   const turned = quarterTurn(page, size.width, size.height, change.turn);

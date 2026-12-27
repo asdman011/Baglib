@@ -7,7 +7,7 @@
  */
 import {
   dropEmpty, judgeScan, sameTitle, matchShamela, mergeFields, queryTitle, readCover, titleSimilarity, usableOnlineCover, volumeKey,
-  uniqueNames, visionLines, type CoverLine, type ImageSize, type ScanDuplicate, type ScanFields, type ScanItem, type ShamelaEntry,
+  uniqueNames, visionLines, type CoverLine, type ImageSize, type ScanCover, type ScanDuplicate, type ScanFields, type ScanItem, type ShamelaEntry,
 } from '../../../shared/book-scanner';
 import { bookVolumeIssue } from '../../../shared/book-volumes';
 import type { ScanStore } from './scan-store';
@@ -35,6 +35,8 @@ export interface ScanDeps {
   editionFromText(text: string): { label?: string; number?: number; publisher?: string; year?: number } | undefined;
   lookup(query: { title?: string; author?: string; isbn?: string }): Promise<CatalogueMatch | null>;
   fetchCover(query: { coverUrl?: string; isbn?: string; title?: string; author?: string }): Promise<string | undefined>;
+  /** KEY-865: a picture on the web that looks like the photographed cover. */
+  coverLike?(item: ScanItem, fields: ScanFields): Promise<ScanCover | undefined>;
   imageSize(file: string): ImageSize | undefined;
   shamela(): readonly ShamelaEntry[];
   findDuplicate(fields: ScanFields): Promise<ScanDuplicate | undefined>;
@@ -221,6 +223,10 @@ export class ScanPipeline {
         const size = file ? this.deps.imageSize(file) : undefined;
         if (file && usableOnlineCover(size)) onlineCover = { path: file, size, source: provider };
       }
+
+      // Most books carry no ISBN on the cover: then the pictures on the web are compared with the photo.
+      const online = (now.coverChoice ?? this.store.get(sessionId).defaultCover) === 'online';
+      if (!onlineCover && !now.onlineCover && online && merged.title && this.deps.coverLike) onlineCover = await withTimeout(this.deps.coverLike(now, merged), LOOKUP_TIMEOUT_MS).catch(() => undefined) ?? undefined;
 
       const duplicate = await this.deps.findDuplicate(merged).catch(() => undefined);
       const sameSession = this.store.get(sessionId).items.find(other => other.id !== itemId && other.status !== 'skipped' && sameBook(other.fields, merged));

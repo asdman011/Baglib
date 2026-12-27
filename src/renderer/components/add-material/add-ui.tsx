@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useRef } from 'react';
-import { ChevronLeft, ChevronRight, Route, X } from 'lucide-react';
+import React, { useId, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Info as InfoIcon, Route, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Layer } from '../ui/Layer';
 import { Modal } from '../ui/Modal';
@@ -28,6 +28,32 @@ export const Fact = ({ icon, children }: { icon?: React.ReactNode; children: Rea
   <span className="inline-flex w-fit items-center gap-1.5 rounded-lg bg-canvas px-2.5 py-1.5 text-[13px] leading-none text-text [&>svg]:size-3.5 [&>svg]:text-primary-text">{icon}{children}</span>;
 
 export const Hint = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => <p className={`text-sm leading-normal text-text-muted ${className}`}>{children}</p>;
+
+/** A few choices in one line, of which one holds. `mark` names it in the page, with the choice as its value. */
+export function Segments<T extends string>({ value, options, onChange, mark, label, labelledBy }: { value: T | null; options: { id: T; label: string; disabled?: boolean; title?: string }[]; onChange: (id: T) => void; mark: string; label?: string; labelledBy?: string }) {
+  const move = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')], along = event.key.endsWith('Right') || event.key.endsWith('Left') ? (getComputedStyle(event.currentTarget).direction === 'rtl' ? -step : step) : step;
+    const to = buttons[(buttons.indexOf(document.activeElement as HTMLButtonElement) + along + buttons.length) % buttons.length];
+    to?.focus(); to?.click();
+  };
+  return <div role="radiogroup" aria-label={label} aria-labelledby={labelledBy} onKeyDown={move} className="flex w-fit max-w-full flex-wrap gap-1 rounded-[14px] border border-border bg-canvas p-1">
+    {options.map((option, index) => <button key={option.id} type="button" role="radio" aria-checked={value === option.id} tabIndex={value === option.id || value === null && index === 0 ? 0 : -1} disabled={option.disabled} title={option.title} {...{ [`data-${mark}`]: option.id }} onClick={() => onChange(option.id)}
+      className={`min-h-10 cursor-pointer rounded-[10px] px-3.5 text-[15px] focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50 ${value === option.id ? 'bg-primary font-bold text-primary-contrast' : 'hover:bg-text/6'}`}>{option.label}</button>)}
+  </div>;
+}
+
+/** One short sentence behind an "i": shown while it is pointed at, and kept by a click or a tap. */
+export function Info({ label, children, mark }: { label: string; children: React.ReactNode; mark: string }) {
+  const id = useId(), [open, setOpen] = useState(false), [near, setNear] = useState(false);
+  return <span className="relative inline-flex" onMouseEnter={() => setNear(true)} onMouseLeave={() => setNear(false)}>
+    <button type="button" data-info={mark} aria-label={label} aria-expanded={open || near} aria-controls={id} onClick={() => setOpen(!open)} onBlur={() => setOpen(false)} onKeyDown={event => { if (event.key === 'Escape' && open) { event.stopPropagation(); setOpen(false); } }}
+      className="grid size-9 cursor-pointer place-items-center rounded-full text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-focus"><InfoIcon className="size-[18px]" aria-hidden="true" /></button>
+    <span id={id} role="status" className="contents">{(open || near) && <span data-info-text className="absolute start-0 top-full z-10 w-64 rounded-xl border border-border bg-surface-raised px-3.5 py-2.5 text-sm font-normal leading-normal text-text shadow-lg">{children}</span>}</span>
+  </span>;
+}
 
 /** The window over the app: title, a way back, and what is asked now. The same frame for every step. */
 export function AddWindow({ title, width = 800, onBack, onClose, head, context, children, initialFocus, foot, ...rest }: {

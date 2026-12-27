@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Crop, Image as ImageIcon, LoaderCircle, RotateCcw, RotateCw, Smartphone, Trash2, WandSparkles } from 'lucide-react';
 import type { DocumentScan, PageChange, ScanPage } from '../../../../shared/document-scan';
-import { WHOLE, tiltQuad } from '../../../../shared/page-finder';
+import { WHOLE, pageFrame, tiltQuad } from '../../../../shared/page-finder';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { AddButton, AddWindow, Hint } from '../add-ui';
 import { numberWord } from '../words';
@@ -16,7 +16,7 @@ const Tool = ({ Icon, label, on, onClick, mark, disabled }: { Icon: typeof Crop;
     <Icon className="size-5 shrink-0" aria-hidden="true" /><span>{label}</span>
   </button>;
 
-/** One page: its photo with the outline that can be pulled, turned and tilted. The photo itself is never changed. */
+/** One page: its photo with the outline that can be pulled, and the photo turned under it by any angle. The photo itself is never changed. */
 export function ScanEdit({ scan, page, onPage, onAgain, onRemove, onClose }: Props) {
   const { t, lang, dir } = useThemeLanguage();
   const at = scan.pages.indexOf(page), rtl = dir === 'rtl', word = (value: number) => numberWord(lang, value);
@@ -27,7 +27,7 @@ export function ScanEdit({ scan, page, onPage, onAgain, onRemove, onClose }: Pro
   const layer = useRef<SVGGElement>(null);
   const now: PageChange = draft ?? { trim: page.trim, quad: page.quad, tilt: page.tilt, turn: page.turn };
   const { w, h } = size && size.url === url ? size : { w: 3, h: 4 };
-  const base = now.trim === 'whole' ? [...WHOLE] : now.quad ?? [...WHOLE], shown = tiltQuad(base, now.tilt, w, h);
+  const quad = now.trim === 'whole' ? null : now.quad, base = quad ?? [...WHOLE], shown: number[] = pageFrame(quad, now.tilt, w, h);
   const making = !page.ready && !draft && now.trim === 'auto';
 
   const send = (change: PageChange) => { void window.electronAPI.documentScan.change(scan.id, page.id, change); };
@@ -68,11 +68,19 @@ export function ScanEdit({ scan, page, onPage, onAgain, onRemove, onClose }: Pro
     if (!step) return;
     event.preventDefault();
     // The keys go by what is seen, also when the photo is shown turned.
-    const angle = -now.turn * Math.PI / 2, x = step[0] * Math.cos(angle) - step[1] * Math.sin(angle), y = step[0] * Math.sin(angle) + step[1] * Math.cos(angle), far = event.shiftKey ? 0.02 : 0.004;
+    const angle = -(now.turn * 90 - now.tilt) * Math.PI / 180, x = step[0] * Math.cos(angle) - step[1] * Math.sin(angle), y = step[0] * Math.sin(angle) + step[1] * Math.cos(angle), far = event.shiftKey ? 0.02 : 0.004;
     move(x * far, y * far);
   };
 
-  const sideways = now.turn % 2 !== 0, vw = sideways ? h : w, vh = sideways ? w : h, unit = Math.max(vw / 560, vh / 600);
+  const sideways = now.turn % 2 !== 0;
+  // The page stays upright and the photo turns under it, about the middle of the page; the view holds all of the photo.
+  const middle = [0, 1].map(axis => [0, 2, 4, 6].reduce((sum, i) => sum + base[i + axis], 0) / 4 * (axis ? h : w)), lean = -now.tilt * Math.PI / 180;
+  const seen = (x: number, y: number) => {
+    const dx = x - middle[0], dy = y - middle[1], px = middle[0] + dx * Math.cos(lean) - dy * Math.sin(lean), py = middle[1] + dx * Math.sin(lean) + dy * Math.cos(lean);
+    return [[px, py], [h - py, px], [w - px, h - py], [py, w - px]][now.turn];
+  };
+  const edges = [[0, 0], [w, 0], [w, h], [0, h], ...[0, 2, 4, 6].map(i => [shown[i] * w, shown[i + 1] * h])].map(([x, y]) => seen(x, y));
+  const [left, top] = [0, 1].map(axis => Math.min(...edges.map(edge => edge[axis]))), vw = Math.max(...edges.map(edge => edge[0])) - left, vh = Math.max(...edges.map(edge => edge[1])) - top, unit = Math.max(vw / 560, vh / 600);
   const p = (i: number) => [shown[i * 2] * w, shown[i * 2 + 1] * h], line = [0, 1, 2, 3].map(i => p(i).join(' ')).join(' L');
   const across = Math.hypot(p(1)[0] - p(0)[0], p(1)[1] - p(0)[1]), down = Math.hypot(p(3)[0] - p(0)[0], p(3)[1] - p(0)[1]), wide = (sideways ? down / across : across / down) > 1.12 && !page.half;
   const split = async () => {
@@ -88,18 +96,18 @@ export function ScanEdit({ scan, page, onPage, onAgain, onRemove, onClose }: Pro
         {url && <>
           {/* eslint-disable-next-line @next/next/no-img-element -- only read for its size */}
           <img src={url} alt="" className="hidden" onLoad={event => setSize({ url, w: event.currentTarget.naturalWidth, h: event.currentTarget.naturalHeight })} />
-          {size?.url === url && <svg role="group" aria-label={t('scanPhotoLabel')} viewBox={`${-vw * 0.03} ${-vh * 0.03} ${vw * 1.06} ${vh * 1.06}`} className="absolute inset-0 size-full touch-none select-none">
-            <g ref={layer} transform={[`translate(0 0)`, `translate(${h} 0) rotate(90)`, `translate(${w} ${h}) rotate(180)`, `translate(0 ${w}) rotate(270)`][now.turn]}>
+          {size?.url === url && <svg role="group" aria-label={t('scanPhotoLabel')} viewBox={`${left - vw * 0.03} ${top - vh * 0.03} ${vw * 1.06} ${vh * 1.06}`} className="absolute inset-0 size-full touch-none select-none">
+            <g ref={layer} transform={`${[`translate(0 0)`, `translate(${h} 0) rotate(90)`, `translate(${w} ${h}) rotate(180)`, `translate(0 ${w}) rotate(270)`][now.turn]} rotate(${-now.tilt} ${middle.join(' ')})`}>
               <image href={url} width={w} height={h} preserveAspectRatio="none" />
-              <path d={`M0 0 H${w} V${h} H0 Z M${line} Z`} fill="rgba(10,14,16,.55)" fillRule="evenodd" />
+              {quad && <path d={`M0 0 H${w} V${h} H0 Z M${line} Z`} fill="rgba(10,14,16,.55)" fillRule="evenodd" />}
               <path d={`M${line} Z`} fill="none" stroke="#8fd0a8" strokeWidth={4 * unit} strokeLinejoin="round" />
-              {!making && [0, 1, 2, 3].map(i => {
+              {!making && (quad || !now.tilt) && [0, 1, 2, 3].map(i => {
                 const [x1, y1] = p(i), [x2, y2] = p((i + 1) % 4), long = Math.hypot(x2 - x1, y2 - y1) || 1, mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ux = (x2 - x1) / long * 25 * unit, uy = (y2 - y1) / long * 25 * unit, d = `M${mx - ux} ${my - uy} L${mx + ux} ${my + uy}`;
                 return <g key={`s${i}`} role="button" tabIndex={0} aria-label={t('scanEdge', { n: word(i + 1) })} data-scan-side={i} className="cursor-move outline-none [&:focus-visible>path]:stroke-focus" {...drag((_x, _y, dx, dy) => side(i, dx, dy))} onKeyDown={keys((dx, dy) => side(i, dx, dy))}>
                   <path d={d} stroke="transparent" strokeWidth={40 * unit} strokeLinecap="round" /><path d={d} stroke="#1e3e2b" strokeWidth={14 * unit} strokeLinecap="round" /><path d={d} stroke="#fff" strokeWidth={8 * unit} strokeLinecap="round" className="!stroke-white" />
                 </g>;
               })}
-              {!making && [0, 1, 2, 3].map(i => { const [x, y] = p(i); return <g key={`c${i}`} role="button" tabIndex={0} aria-label={t('scanCorner', { n: word(i + 1) })} data-scan-corner={i} className="cursor-move outline-none [&:focus-visible>circle]:stroke-focus" {...drag((nx, ny) => corner(i, nx, ny))} onKeyDown={keys((dx, dy) => corner(i, shown[i * 2] + dx, shown[i * 2 + 1] + dy))}>
+              {!making && (quad || !now.tilt) && [0, 1, 2, 3].map(i => { const [x, y] = p(i); return <g key={`c${i}`} role="button" tabIndex={0} aria-label={t('scanCorner', { n: word(i + 1) })} data-scan-corner={i} className="cursor-move outline-none [&:focus-visible>circle]:stroke-focus" {...drag((nx, ny) => corner(i, nx, ny))} onKeyDown={keys((dx, dy) => corner(i, shown[i * 2] + dx, shown[i * 2 + 1] + dy))}>
                 <circle cx={x} cy={y} r={26 * unit} fill="transparent" stroke="none" className="!stroke-none" /><circle cx={x} cy={y} r={13 * unit} fill="#fff" stroke="#1e3e2b" strokeWidth={5 * unit} />
               </g>; })}
             </g>
@@ -114,8 +122,8 @@ export function ScanEdit({ scan, page, onPage, onAgain, onRemove, onClose }: Pro
         <Tool Icon={ImageIcon} label={t('scanWhole')} mark="whole" on={now.trim === 'whole'} onClick={() => setDraft({ ...now, trim: 'whole', quad: null, tilt: 0 })} />
         {wide && <Tool Icon={BookOpen} label={t('scanTwo')} mark="two" onClick={() => void split()} />}
         <div className="flex flex-col gap-2 py-2">
-          <div className="flex justify-between text-[15px]"><label htmlFor="scan-tilt" className="font-bold">{t('scanTilt')}</label><span dir="ltr" className="tabular-nums">{word(now.tilt)}°</span></div>
-          <input id="scan-tilt" data-scan-tilt type="range" min={-15} max={15} step={0.5} value={now.tilt} onChange={event => setDraft({ ...now, tilt: Number(event.target.value) })} className="h-8 w-full cursor-pointer accent-[var(--primary-text)]" />
+          <div className="flex justify-between text-[15px]"><label htmlFor="scan-tilt" className="font-bold">{t('scanTilt')}</label><span dir="ltr" className="tabular-nums">{word(-now.tilt || 0)}°</span></div>
+          <input id="scan-tilt" data-scan-tilt dir="ltr" type="range" min={-45} max={45} step={0.5} value={-now.tilt} onChange={event => setDraft({ ...now, tilt: -Number(event.target.value) || 0 })} className="h-8 w-full cursor-pointer accent-[var(--primary-text)]" />
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           <Tool Icon={RotateCcw} label={t('scanLeft')} mark="left" onClick={() => setDraft({ ...now, turn: (now.turn + 3) % 4 })} />

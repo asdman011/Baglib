@@ -24,4 +24,4 @@ function next(): void {
 
 export const makePage = (photo: ArrayBuffer, change: PageChange, cover = false): Promise<MadePage> => new Promise((done, fail) => { waiting.push({ request: { job: ++jobs, photo, change, cover }, done, fail }); next(); });
 /** The cover of a book, cut out of its photo and seen from straight above, in its own colours (KEY-854). */
-export const cutCover = async (photo: ArrayBuffer): Promise<ArrayBuffer> => (await makePage(photo, { trim: 'auto', quad: null, tilt: 0, turn: 0 }, true)).page;
+export const cutCover = async (photo: ArrayBuffer, crop?: { quad: number[] | null; turn: number }): Promise<ArrayBuffer> => (await makePage(photo, { trim: crop?.quad ? 'hand' : 'auto', quad: crop?.quad ?? null, tilt: 0, turn: crop?.turn ?? 0 }, true)).page;

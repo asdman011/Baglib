@@ -25,6 +25,7 @@ import { ScanPipeline, type CatalogueMatch, type ScanDeps } from '../services/bo
 import { fileScan } from '../services/book-scanner/scan-filing';
 import { archiveFileUrl, findDigitalCopies, surestCopy } from '../services/book-scanner/scan-digital';
 import { picturesLike } from '../services/book-scanner/photo-search';
+import { SAME_COVER, coversLike, pictureBytes, searchCovers, type Decode, type LikedPicture } from '../services/book-scanner/cover-search';
 import { startPhoneCamera, stopPhoneCamera } from '../services/phone-camera/phone-camera';
 import { isbn10ToIsbn13 } from '../../shared/validators/metadata-validator';
 import { AIResearchService } from '../services/ai/ai-research.service';
@@ -32,7 +33,7 @@ import { AIProviderService } from '../services/ai/ai-provider.service';
 import { AiOperationError, aiOperationErrorCode } from '../../shared/ai-errors';
 import {
   dropEmpty, judgeScan, matchKey, scanId, usableOnlineCover, VISION_PROMPT, VISION_SCHEMA, visionConsented, visionFields, visionKey, visionModel, volumeKey,
-  type CoverChoice, type DigitalCandidate, type OtherPerson, type ScanField, type ScanFields, type ScanItem, type ScanSession, type ShamelaEntry,
+  type CoverChoice, type DigitalCandidate, type OtherPerson, type ScanCover, type ScanField, type ScanFields, type ScanItem, type ScanSession, type ShamelaEntry,
 } from '../../shared/book-scanner';
 import { FIRST_CHOICES, beingRead, canAdd, changeBook, changeRow, freeCopy, inList, unnamed, type BookChange, type BookChoices, type BooksAdded, type PaperBooks, type RowPlace } from '../../shared/paper-books';
 import { orderPhotos, photoTaken } from '../../shared/document-scan';
@@ -179,6 +180,26 @@ function savePicture(sessionId: string, bytes: unknown, name: string) {
 }
 const letGo = (file: string | undefined) => { if (file && services().store.owns(file)) fs.rmSync(file, { force: true }); };
 
+// ---- Covers on the web (KEY-865)
+
+const decode: Decode = (bytes, width, height) => {
+  const image = nativeImage.createFromBuffer(bytes);
+  if (image.isEmpty()) return null;
+  return width && height ? { data: image.resize({ width, height, quality: 'best' }).toBitmap(), width, height } : { data: new Uint8Array(0), ...image.getSize() };
+};
+const findCovers = async (photo: string, fields: ScanFields) => coversLike(await readFile(photo), await searchCovers(fields.title, fields.authors?.[0]), decode);
+/** The large copy of a picture that was found small, when there is one with the same shape; kept with the photos of the list. */
+async function keepCover(sessionId: string, itemId: string, picture: LikedPicture): Promise<ScanCover> {
+  const large = picture.full === picture.small ? null : await pictureBytes(picture.full), size = large && decode(large), shape = picture.width / picture.height;
+  const best = large && size && size.width > picture.width && Math.abs(size.width / size.height - shape) < 0.05 ? large : picture.bytes;
+  let image = nativeImage.createFromBuffer(best);
+  const { width, height } = image.getSize(), scale = Math.min(1, 1600 / Math.max(width, height));
+  if (scale < 1) image = image.resize({ width: Math.round(width * scale), height: Math.round(height * scale), quality: 'best' });
+  return { ...savePicture(sessionId, image.toJPEG(90), `${itemId}-online-${Date.now().toString(36)}`), source: picture.source };
+}
+/** What was found for a book whose details are open, until the reader picks one. */
+let offered: { item: string; pictures: LikedPicture[] } = { item: '', pictures: [] };
+
 /** A cover has come. It is read as soon as the window has cut it out of its photo. */
 function addCover(sessionId: string, photo: Uint8Array | ArrayBuffer, name: string): ScanItem {
   const id = scanId();
@@ -186,6 +207,22 @@ function addCover(sessionId: string, photo: Uint8Array | ArrayBuffer, name: stri
   services().store.update(sessionId, session => { session.items.push(item); });
   return item;
 }
+
+/** The cover of a book in the list, photographed again: what the reader typed stays, everything read from the first photo goes. */
+function retakeCover(sessionId: string, itemId: string, photo: Uint8Array): ScanItem {
+  const { store: inbox } = services(), fresh = savePicture(sessionId, photo, `${itemId}-photo-${Date.now().toString(36)}`);
+  return inbox.updateItem(sessionId, itemId, item => {
+    if (!inList(item)) throw new Error('already-filed');
+    for (const old of [item.photo, item.raw, item.onlineCover]) letGo(old?.path);
+    letGo(item.ocrPath);
+    const fields = Object.fromEntries(Object.entries(item.fields).filter(([name]) => item.edited?.includes(name as ScanField))) as ScanFields;
+    Object.assign(item, { photo: fresh, fresh: true, cut: (item.cut ?? 0) + 1, status: 'queued', reasons: [], confidence: 0, fields } satisfies Partial<ScanItem>);
+    for (const old of ['raw', 'crop', 'ocrPath', 'onlineCover', 'readLines', 'readBy', 'matchedBy', 'matchProvider', 'duplicate', 'digital'] as const) delete item[old];
+    if (item.coverChoice === 'online') delete item.coverChoice;
+  });
+}
+/** Its cover is cut out of the photo again, as the reader wants it. */
+function cutAgain(item: ScanItem, crop: NonNullable<ScanItem['crop']>): void { item.crop = crop; item.fresh = true; item.cut = (item.cut ?? 0) + 1; }
 
 /** The title page of a book in the list; the book is read again with it. */
 function addTitlePage(sessionId: string, itemId: string, photo: Uint8Array): ScanItem {
@@ -288,6 +325,16 @@ export function scannerDeps(): ScanDeps {
     },
     imageSize,
     shamela,
+    async coverLike(item, fields) {
+      const best = (await findCovers(item.photo.path, fields)).find(picture => picture.like >= SAME_COVER);
+      const session = best && services().store.list().find(entry => entry.items.some(other => other.id === item.id));
+      if (!best || !session) return undefined;
+      const cover = await keepCover(session.id, item.id, best);
+      // Too small to be better than the photo.
+      if (cover.size && cover.size.width >= 300) return cover;
+      letGo(cover.path);
+      return undefined;
+    },
     async findDuplicate(fields) {
       if (!fields.title && !fields.isbn) return undefined;
       const result = await DuplicateDetectorService.getInstance().checkDuplicate({ filePath: '', title: fields.title, author: fields.authors?.[0], isbn: fields.isbn });
@@ -445,17 +492,18 @@ export function registerBookScannerIpc(isAiEnabled: () => boolean = () => false)
   });
   handle('picture', async (rawId, itemId, which) => {
     const item = inbox().get(key(rawId)).items.find(entry => entry.id === itemId);
-    const cover = which === 'online' ? item?.onlineCover : which === 'own' ? item?.own : item?.photo;
+    const cover = which === 'online' ? item?.onlineCover : which === 'own' ? item?.own : which === 'raw' ? item?.raw ?? item?.photo : item?.photo;
     if (!cover) throw new Error('scan-not-found');
     const bytes = await readFile(cover.path);
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
   });
-  handle('trimmed', (rawId, rawItem, cover) => {
-    const id = key(rawId), itemId = key(rawItem);
-    if (!inbox().get(id).items.find(entry => entry.id === itemId)?.fresh) return inbox().get(id);
-    const cut = cover ? savePicture(id, cover, `${itemId}-cover`) : null;
+  handle('trimmed', (rawId, rawItem, cover, version) => {
+    const id = key(rawId), itemId = key(rawItem), asked = inbox().get(id).items.find(entry => entry.id === itemId);
+    // It was taken or trimmed again meanwhile: that one is on its way.
+    if (!asked?.fresh || (asked.cut ?? 0) !== (version ?? 0)) return inbox().get(id);
+    const cut = cover ? savePicture(id, cover, `${itemId}-cover-${Date.now().toString(36)}`) : null;
     inbox().updateItem(id, itemId, item => {
-      if (cut) { letGo(item.photo.path); item.photo = cut; }
+      if (cut) { if (item.raw) letGo(item.photo.path); else item.raw = item.photo; item.photo = cut; }
       const copy = ocrCopyOf(item.photo.path);
       if (copy) item.ocrPath = savePicture(id, copy, `${itemId}-ocr`).path;
       item.fresh = undefined;
@@ -565,16 +613,61 @@ export function registerBookScannerIpc(isAiEnabled: () => boolean = () => false)
     return true;
   });
 
-  handle('phone-start', (rawId, address) => {
+  /** The pictures of an online cover, those most like the photo first. */
+  handle('find-covers', async (rawId, rawItem) => {
+    const id = key(rawId), itemId = key(rawItem), item = inbox().get(id).items.find(entry => entry.id === itemId);
+    if (!item?.fields.title) return [];
+    const pictures = (await findCovers(item.photo.path, item.fields)).slice(0, 8);
+    offered = { item: itemId, pictures };
+    return pictures.map(picture => ({ source: picture.source, picture: new Uint8Array(picture.bytes).buffer }));
+  });
+  handle('take-cover', async (rawId, rawItem, index) => {
+    const id = key(rawId), itemId = key(rawItem), picture = offered.item === itemId && typeof index === 'number' ? offered.pictures[index] : undefined;
+    if (!picture) throw new Error('invalid-request');
+    const cover = await keepCover(id, itemId, picture);
+    return alter(id, itemId, item => { letGo(item.onlineCover?.path); item.onlineCover = cover; item.coverChoice = 'online'; });
+  });
+
+  handle('phone-start', (rawId, address, lang) => {
     const id = key(rawId);
     inbox().get(id);
+    const mine = () => { const session = inbox().get(id); return session.items.filter(item => inList(item) || item.status === 'filed' && item.filedIn === (session.row ?? 0)); };
+    const small = (file: string) => { const image = nativeImage.createFromPath(file); return image.isEmpty() ? readFile(file) : Promise.resolve(image.resize({ height: 480, quality: 'good' }).toJPEG(82)); };
     return startPhoneCamera(id, 'covers', path.join(app.getPath('userData'), 'phone-camera'), {
-      state: () => { const session = inbox().get(id); return { count: session.items.filter(item => inList(item) || item.status === 'filed' && item.filedIn === (session.row ?? 0)).length, again: null }; },
-      addPhoto: (bytes, about) => { const item = about.title && about.again ? addTitlePage(id, about.again, bytes) : addCover(id, bytes, about.name ?? ''); tell(id); return item; },
+      state: () => {
+        const all = mine();
+        return { count: all.length, again: null, shots: all.flatMap((item, i) => !inList(item) ? [] : [
+          { id: item.id, n: i + 1, v: path.basename(item.photo.path) + (item.cut ?? 0), ready: !item.fresh, quad: item.crop?.quad ?? null },
+          ...(item.imprint ? [{ id: item.id, n: i + 1, v: path.basename(item.imprint.path), ready: true, title: true }] : []),
+        ]) };
+      },
+      addPhoto: (bytes, about) => {
+        const known = about.again ? mine().find(item => item.id === about.again && inList(item)) : undefined;
+        const item = !known ? addCover(id, bytes, about.name ?? '') : about.title ? addTitlePage(id, known.id, bytes) : retakeCover(id, known.id, bytes);
+        tell(id);
+        return item;
+      },
+      picture: (itemId, which) => {
+        const item = mine().find(entry => entry.id === itemId), file = which === 'title' ? item?.imprint?.path : which === 'photo' ? (item?.raw ?? item?.photo)?.path : item?.photo.path;
+        if (!file) throw new Error('scan-not-found');
+        return which === 'thumb' ? small(file) : readFile(file);
+      },
+      alter: change => {
+        const all = mine(), at = all.findIndex(item => item.id === change.id), item = all[at];
+        if (change.do === 'restore') { alter(id, change.id, back => { if (back.status === 'skipped') { back.status = back.fresh || !back.readLines ? 'queued' : 'review'; rejudge(back); } }); services().pipeline.resume(id); return; }
+        if (!item || !inList(item)) return;
+        if (change.do === 'remove') alter(id, item.id, gone => { if (change.title) { letGo(gone.imprint?.path); delete gone.imprint; } else gone.status = 'skipped'; });
+        else if (change.do === 'turn') alter(id, item.id, turned => cutAgain(turned, { quad: turned.crop?.quad ?? null, turn: ((turned.crop?.turn ?? 0) + 1) % 4 }));
+        else if (change.do === 'trim') alter(id, item.id, cut => cutAgain(cut, { quad: change.quad, turn: cut.crop?.turn ?? 0 }));
+        else if (change.do === 'is-title' && at > 0 && inList(all[at - 1])) {
+          addTitlePage(id, all[at - 1].id, fs.readFileSync((item.raw ?? item.photo).path));
+          alter(id, item.id, gone => { gone.status = 'skipped'; });
+        }
+      },
       onChange: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
       onConnected: connected => tellAll('book-scanner:phone', { id, connected }),
       onStopped: () => tellAll('book-scanner:phone', { id, connected: false, stopped: true }),
-    }, typeof address === 'string' ? address : undefined);
+    }, typeof address === 'string' ? address : undefined, lang === 'ar' ? 'ar' : 'en');
   });
   handle('phone-stop', () => stopPhoneCamera());
 

@@ -244,6 +244,45 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 - **"Add to pathway"** puts a book or a lecture in the stage that is under way. A deck or a course becomes a step of its own (at most 20 cards). Undo also takes away the pathway's tag, unless the book had it before. "New pathway" opens its window over what is open, with that material in it.
 - **Database:** migration 047 (`pathway_step_part`), see the data dictionary.
 
+## 7c. After the user's first real use (2026-12-28)
+
+The user scanned real books with a real phone, then listed what was wrong. What changed:
+
+**The phone's page (KEY-863)**
+
+- It speaks the language BagLib is set to, not the phone's own.
+- The first step is now "Tap **Open the camera** below", then the steps for the browser's warning.
+- The picture is asked for in 4:3 and fills the screen between two thin bars.
+- **The pictures can be opened on the phone:** a list, then one picture with *Retake*, *Turn*, *Trim* and *Delete* (with Undo). Turning and trimming are kept as an instruction for the computer; the original photo is never changed.
+- **The title page is a mode of its own, in yellow,** and it names the book it belongs to. It is offered after a cover and it is never confused with the next book. A picture taken as a book by mistake can be made the title page of the book before it.
+
+**Automatic capture (KEY-864)**
+
+- Measured on 99 frames made from the user's own photos: the page was framed rightly in 78 of 99, before in 41.
+- The next page beside the wanted one, a tilted page and a dark table are handled better. A new page is noticed by a change of the picture, not only by an empty table.
+- Still hard: a cover of nearly the same colour as the table, and glossy covers under a lamp. The button always works.
+
+**The whole picture can be turned** in the scanner's editing window, together with its corners.
+
+**Covers from the internet (KEY-865)**
+
+- Google Books and Open Library know few Arabic books. The cover is now also looked for on Goodreads and with Bing's picture search. **What is sent:** the title and the author, nothing else, and only when "Online" is chosen for covers.
+- A picture is taken only when the title surely agrees and its shape is a book's. On ten of the user's own books: 4 to 5 right, none wrong. When none is found the photo of the cover stays, and an "i" says so.
+
+**Pathways (KEY-866)**
+
+- Every pathway has the new page: curriculum, research project, template, own outline and AI draft. The old research page is deleted.
+- "Stages, dates and templates" became two quiet parts, *Plan* and *Exam or deadline*, each a row of buttons with only the chosen one open.
+- **A video has minutes, not pages.** It is whole by default ("The whole video"). A small button opens a small menu for a part of it. Older steps that gave videos pages are put right by themselves.
+
+**Study links (KEY-842)**
+
+- Every kind opens its place: ayah, range, hadith, poem, book, page, moment of a lecture, note, paragraph.
+- A link whose target is gone says so, with a button that removes the link. An ayah link shows the surah's name in the language of BagLib.
+- **Not covered:** links to people made with @ in notes open nothing yet (a task of its own).
+
+**Checked with a real Coursera course:** a step on a course the user follows shows the course's real share and opens its next lesson. Finishing a lesson was not tried, because it would change the user's course.
+
 ## 8. Risks
 
 | Risk | Answer |
@@ -280,4 +319,6 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 | KEY-787 | The document scanner (phases 2 and 3) |
 | KEY-852 | Online search in several sources (phase 4) |
 | KEY-842 | Bug: study links must open the exact place |
+| KEY-863, KEY-864, KEY-865 | The phone's page, automatic capture, covers from the internet (section 7c) |
+| KEY-866 | Every pathway in the new view; minutes for videos (section 7c) |
 | KEY-840 | Separate epic: a daily wird for everything (KEY-844 to KEY-851) |

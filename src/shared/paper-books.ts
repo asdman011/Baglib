@@ -35,8 +35,10 @@ export interface PaperBooksAPI {
   setChoices(id: string, choices: BookChoices): Promise<ScanSession>;
   setRow(id: string, row: RowPlace): Promise<ScanSession>;
   addPhotos(id: string, photos: { name: string; modified: number; bytes: ArrayBuffer }[]): Promise<ScanSession>;
-  /** A picture of the book: the photo, the one found online, or the reader's own. */ picture(id: string, itemId: string, which: CoverChoice): Promise<ArrayBuffer>;
-  /** The cover cut out of its photo; null keeps the photo as it is. */ trimmed(id: string, itemId: string, cover: ArrayBuffer | null): Promise<ScanSession>;
+  /** A picture of the book: the photo, the one found online, or the reader's own. */ picture(id: string, itemId: string, which: CoverChoice | /** The photo before its cover was cut out. */ 'raw'): Promise<ArrayBuffer>;
+  /** The cover cut out of its photo; null keeps the photo as it is. */ trimmed(id: string, itemId: string, cover: ArrayBuffer | null, /** `cut` of the book when this was begun. */ version: number): Promise<ScanSession>;
+  /** KEY-865: covers on the web for this book, those most like the photo first. Its title and author are sent. */ findCovers(id: string, itemId: string): Promise<{ source: string; picture: ArrayBuffer }[]>;
+  /** Uses one of those just found. */ takeCover(id: string, itemId: string, index: number): Promise<ScanSession>;
   change(id: string, itemId: string, change: BookChange): Promise<ScanSession>;
   chooseCover(id: string, itemId: string, picture: ArrayBuffer): Promise<ScanSession>;
   /** Looks for a better picture with the photo itself. Says whether one was found. */ searchByPhoto(id: string, itemId: string): Promise<{ session: ScanSession; found: boolean }>;
@@ -46,7 +48,7 @@ export interface PaperBooksAPI {
   undo(id: string, workIds: string[]): Promise<void>;
   /** Saves the key for searching by a photo, or takes it away. */ setPhotoKey(key: string | null): Promise<boolean>;
   hasPhotoKey(): Promise<boolean>;
-  phoneStart(id: string, address?: string): Promise<PhoneCameraStart>;
+  phoneStart(id: string, address: string | undefined, lang: 'ar' | 'en'): Promise<PhoneCameraStart>;
   phoneStop(): Promise<void>;
   onChange(listener: (session: ScanSession) => void): () => void;
   onPhone(listener: (state: { id: string; connected: boolean; stopped?: boolean }) => void): () => void;

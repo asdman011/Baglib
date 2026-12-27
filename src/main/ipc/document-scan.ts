@@ -47,16 +47,25 @@ export function registerDocumentScanIpc(): void {
   handle('discard', async (_event, id) => { await stopPhoneCamera(text(id)); store().close(text(id), 'gone'); });
   handle('restore', (_event, id) => { store().reopen(text(id)); });
 
-  handle('phone-start', (_event, raw, address) => {
-    const id = text(raw);
+  handle('phone-start', (_event, raw, address, lang) => {
+    const id = text(raw), gone = new Map<string, { page: ScanPage; at: number }>();
     store().get(id);
     return startPhoneCamera(id, 'pages', path.join(app.getPath('userData'), 'phone-camera'), {
-      state: () => { const { pages, again } = store().get(id), at = pages.findIndex(page => page.id === again); return { count: pages.length, again: at < 0 ? null : { id: pages[at].id, number: at + 1 } }; },
+      state: () => { const { pages, again } = store().get(id), at = pages.findIndex(page => page.id === again); return { count: pages.length, again: at < 0 ? null : { id: pages[at].id, number: at + 1 }, shots: pages.map((page, i) => ({ id: page.id, n: i + 1, v: `${page.version}`, ready: page.ready && !page.failed, quad: page.quad })) }; },
+      picture: (pageId, which) => readFile(store().file(id, pageId, which === 'title' ? 'photo' : which)),
+      alter: change => {
+        const { pages } = store().get(id), at = pages.findIndex(page => page.id === change.id), page = pages[at];
+        if (change.do === 'restore') { const back = gone.get(change.id); if (back && !page) { gone.delete(change.id); tell(store().putBack(id, back.page, back.at)); } return; }
+        if (!page) return;
+        if (change.do === 'remove') { gone.set(page.id, { page, at }); tell(store().remove(id, page.id)); }
+        else if (change.do === 'turn') tell(store().alter(id, page.id, { trim: page.trim, quad: page.quad, tilt: page.tilt, turn: page.turn + 1 }));
+        else if (change.do === 'trim') tell(store().alter(id, page.id, { trim: 'hand', quad: change.quad, tilt: 0, turn: page.turn }));
+      },
       addPhoto: (bytes, about) => { const page = store().addPhoto(id, bytes, about); tell(store().get(id)); return page; },
       onChange: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
       onConnected: connected => tellAll('document-scan:phone', { id, connected }),
       onStopped: () => tellAll('document-scan:phone', { id, connected: false, stopped: true }),
-    }, typeof address === 'string' ? address : undefined);
+    }, typeof address === 'string' ? address : undefined, lang === 'ar' ? 'ar' : 'en');
   });
   handle('phone-stop', () => stopPhoneCamera());
 
@@ -80,7 +89,7 @@ export function registerDocumentScanIpc(): void {
   handle('change', (_event, id, pageId, raw) => {
     const change = raw as PageChange;
     if (!['auto', 'hand', 'whole'].includes(change?.trim)) throw new Error('invalid-request');
-    tell(store().alter(text(id), text(pageId), { trim: change.trim, quad: change.trim === 'hand' ? quadOf(change.quad) : null, tilt: number(change.tilt, -15, 15), turn: Math.round(number(change.turn, -8, 8)) }));
+    tell(store().alter(text(id), text(pageId), { trim: change.trim, quad: change.trim === 'hand' ? quadOf(change.quad) : null, tilt: number(change.tilt, -45, 45), turn: Math.round(number(change.turn, -8, 8)) }));
   });
   handle('order', (_event, id, pageIds) => { if (!Array.isArray(pageIds)) throw new Error('invalid-request'); tell(store().order(text(id), pageIds.map(value => text(value)))); });
   handle('split', (_event, id, pageId, rightFirst) => tell(store().split(text(id), text(pageId), rightFirst === true)));

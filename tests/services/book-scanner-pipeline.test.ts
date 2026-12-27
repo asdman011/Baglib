@@ -83,6 +83,25 @@ test('an ISBN match fills catalogue fields, keeps the online cover and the reade
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('without an ISBN the web is asked for the cover, only for readers who want online covers', async () => {
+  for (const wanted of ['online', 'photo'] as const) {
+    const root = temp(), store = new ScanStore(root), session = store.create('x', {}, wanted);
+    addScan(store, session.id, root);
+    const asked: string[] = [];
+    const pipeline = new ScanPipeline(store, deps({ coverLike: async (item, fields) => { asked.push(`${item.id} ${fields.title}`); return { path: 'web.jpg', size: { width: 500, height: 750 }, source: 'Goodreads' }; } }));
+    pipeline.enqueue(session.id, 'scan-0001');
+    await pipeline.idle();
+    const item = store.get(session.id).items[0];
+    assert.deepEqual(asked, wanted === 'online' ? ['scan-0001 رياض الصالحين'] : []);
+    assert.equal(item.onlineCover?.source, wanted === 'online' ? 'Goodreads' : undefined);
+    // Searching again does not take away what is there.
+    pipeline.enqueue(session.id, 'scan-0001', false);
+    await pipeline.idle();
+    assert.equal(asked.length, wanted === 'online' ? 1 : 0);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('a catalogue answer that does not match the cover is not used and the scan asks for a look', async () => {
   const root = temp();
   const store = new ScanStore(root);

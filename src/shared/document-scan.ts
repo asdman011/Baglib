@@ -15,7 +15,7 @@ export interface ScanPage {
   /** Made from its photo. Until then it is still being worked on. */ ready: boolean;
   trim: PageTrim;
   /** Corners as shares of the photo: top left, top right, bottom right, bottom left. */ quad: number[] | null;
-  /** Degrees added by hand, -15 to 15. */ tilt: number;
+  /** Degrees the outline is turned by hand, -45 to 45; the picture is seen turned the other way. */ tilt: number;
   /** Quarter turns clockwise. */ turn: number;
   /** One side of an open book. */ half?: 'left' | 'right';
   blurred?: boolean;
@@ -50,7 +50,7 @@ export interface DocumentScanAPI {
   rename(id: string, name: string): Promise<void>;
   /** Puts it away; its photos stay 30 days, so `restore` can bring it back. */ discard(id: string): Promise<void>;
   restore(id: string): Promise<void>;
-  phoneStart(id: string, address?: string): Promise<PhoneCameraStart>;
+  phoneStart(id: string, address: string | undefined, lang: 'ar' | 'en'): Promise<PhoneCameraStart>;
   phoneStop(): Promise<void>;
   addPhotos(id: string, photos: { name: string; modified: number; bytes: ArrayBuffer }[]): Promise<void>;
   /** The files behind a page: the photo as it came, the page as it is now, or its small picture. */ picture(id: string, pageId: string, which: 'photo' | 'page' | 'thumb'): Promise<ArrayBuffer>;

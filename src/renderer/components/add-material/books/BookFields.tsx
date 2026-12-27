@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
-import { Download, ImagePlus, LoaderCircle, Search, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Globe, ImagePlus, LoaderCircle, Search, Trash2 } from 'lucide-react';
 import type { CoverChoice, OtherPerson, ScanFields, ScanItem } from '../../../../shared/book-scanner';
 import { coverNow, freeCopy, listFrom, peopleText, readPeople, readYear, type BookChange, type BookPlace } from '../../../../shared/paper-books';
 import type { UsedShelf } from '../../../../shared/shelf-place';
@@ -13,6 +13,7 @@ import { DayField, NumberField, PickOrType, ShelfFields } from '../../library/Sh
 import type { TranslationKey } from '../../../translations';
 import { AddButton } from '../add-ui';
 import { asJpeg } from '../scan/as-jpeg';
+import { numberWord } from '../words';
 import { Cover, PickField, SPAN, TextField } from './book-parts';
 
 const Part = ({ children }: { children: React.ReactNode }) => <h3 className="col-span-full -mb-1 mt-2 text-base font-bold leading-snug text-primary-text">{children}</h3>;
@@ -47,6 +48,13 @@ export function BookFields({ session, item, place, defaultCover, used, photoSear
     setSearching(true);
     try { if (!(await window.electronAPI.bookScanner.searchByPhoto(session, item.id)).found) onFault('booksNothingFound'); } catch (error) { console.error('[books] search', error); onFault('booksSearchFailed'); } finally { setSearching(false); }
   };
+  const [found, setFound] = useState<{ source: string; url: string }[] | null>(null), [looking, setLooking] = useState(false);
+  useEffect(() => () => { for (const { url } of found ?? []) URL.revokeObjectURL(url); }, [found]);
+  const lookOnline = async () => {
+    setLooking(true);
+    try { const covers = await window.electronAPI.bookScanner.findCovers(session, item.id); if (covers.length) setFound(covers.map(({ source, picture }) => ({ source, url: URL.createObjectURL(new Blob([picture])) }))); else onFault('booksNoCovers'); } catch (error) { console.error('[books] covers', error); onFault('booksCoversFailed'); } finally { setLooking(false); }
+  };
+  const take = async (index: number) => { try { await window.electronAPI.bookScanner.takeCover(session, item.id, index); setFound(null); } catch (error) { console.error('[books] cover', error); onFault('booksPictureFailed'); } };
   const Tile = ({ which, label }: { which: CoverChoice; label: string }) => <button type="button" role="radio" aria-checked={now === which} data-book-cover={which} onClick={() => onChange({ coverChoice: which })}
     className={`flex cursor-pointer items-center gap-2.5 rounded-xl py-1.5 pe-3 ps-1.5 text-[15px] focus-visible:outline-2 focus-visible:outline-focus ${now === which ? 'border-2 border-primary-text bg-primary-subtle font-bold' : 'm-px border border-border font-medium hover:bg-text/5'}`}><Cover session={session} item={item} which={which} className="h-[54px] w-[38px]" />{label}</button>;
 
@@ -65,8 +73,13 @@ export function BookFields({ session, item, place, defaultCover, used, photoSear
         </div>
         <input ref={file} type="file" accept="image/*" data-book-picture className="hidden" onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }} />
         <AddButton kind="ghost" className="px-2.5 text-[15px]" data-book-choose icon={<ImagePlus className="size-[18px]" aria-hidden="true" />} onClick={() => file.current?.click()}>{t('booksChoosePicture')}</AddButton>
+        {fields.title && <AddButton kind="ghost" className="px-2.5 text-[15px]" data-book-online disabled={looking} icon={looking ? <LoaderCircle className="size-[18px] animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Globe className="size-[18px]" aria-hidden="true" />} onClick={() => void lookOnline()}>{t('booksFindOnline')}</AddButton>}
         {photoSearch && <AddButton kind="ghost" className="px-2.5 text-[15px]" data-book-search disabled={searching} title={t('booksSearchPhotoHint')} icon={searching ? <LoaderCircle className="size-[18px] animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Search className="size-[18px]" aria-hidden="true" />} onClick={() => void search()}>{t('booksSearchPhoto')}</AddButton>}
       </div>
+      {found && <div data-book-found className="col-span-full flex flex-col gap-1.5"><p role="status" className="text-sm text-text-muted">{t('booksFoundOnline')}</p>
+        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">{found.map(({ source, url }, i) => <button key={url} type="button" data-book-take={i} aria-label={t('booksPickCover', { n: numberWord(lang, i + 1), source })} title={source} onClick={() => void take(i)} className="h-[92px] w-16 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-border bg-canvas hover:border-primary-text focus-visible:outline-2 focus-visible:outline-focus">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a picture held in memory */}
+          <img src={url} alt="" className="size-full object-contain" /></button>)}</div></div>}
       <Part>{t('booksEdition')}</Part>
       <TextField mark="publisher" label={t('booksPublisher')} value={fields.publisher ?? ''} onChange={publisher => set({ publisher })} max={200} />
       <TextField mark="edition" span="quarter" label={t('booksEdition')} value={fields.edition ?? ''} onChange={edition => set({ edition })} max={120} />

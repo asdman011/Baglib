@@ -30,14 +30,28 @@ export interface PhotoAbout {
   /** The title page of the book taken before it. */ title?: boolean;
   /** The page or book it takes the place of. */ again?: string;
 }
-/** What the phone is told: how many there are, and whether one of them is to be taken again. */
-export interface CameraState { count: number; again: { id: string; number: number } | null }
+/** A picture the phone can look at and change (KEY-863). */
+export interface PhoneShot {
+  id: string;
+  /** Which page or book it is. */ n: number;
+  /** Changes whenever the picture does. */ v: string;
+  /** The page or cover was made from the photo. */ ready: boolean;
+  /** The title page of book `n`. */ title?: boolean;
+  quad?: number[] | null;
+}
+/** What the phone is told: BagLib's language, how many there are, whether one is to be taken again, and the pictures. */
+export interface CameraState { lang?: 'ar' | 'en'; count: number; again: { id: string; number: number } | null; shots?: PhoneShot[] }
+export type ShotPicture = 'thumb' | 'page' | 'photo' | 'title';
+/** What the reader wants done with a picture. The work itself is done on the computer. */
+export type ShotChange = { id: string } & ({ do: 'remove'; title: boolean } | { do: 'restore' | 'turn' | 'is-title' } | { do: 'trim'; quad: number[] });
 
 export type CameraPage = 'welcome' | 'camera';
 export interface CameraLinkDeps {
   page(which: CameraPage, nonce: string, acceptLanguage: string | undefined, addresses: { camera: string; plain: string }): string;
   state(): CameraState;
   addPhoto(bytes: Buffer, about: PhotoAbout): { id: string };
+  /** A picture as JPEG. */ picture?(id: string, which: ShotPicture): Promise<Buffer>;
+  alter?(change: ShotChange): void;
   onChange(listener: () => void): () => void;
   /** A phone has the page open, or none has any more. */ onConnected?(connected: boolean): void;
   /** It stopped by itself. */ onStopped?(): void;
@@ -45,6 +59,14 @@ export interface CameraLinkDeps {
 
 const words = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/[\p{Cc}]/gu, ' ').trim().slice(0, max) || undefined : undefined;
 const whole = (value: unknown, max: number) => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max ? value : undefined;
+const outline = (value: unknown): number[] | undefined => Array.isArray(value) && value.length === 8 && value.every(part => typeof part === 'number' && part >= 0 && part <= 1) ? value as number[] : undefined;
+export function cleanShotChange(raw: unknown): ShotChange | null {
+  const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, id = value.id, quad = outline(value.quad);
+  if (typeof id !== 'string' || !UPLOAD_ID.test(id)) return null;
+  if (value.do === 'remove') return { id, do: 'remove', title: value.title === true };
+  if (value.do === 'trim') return quad ? { id, do: 'trim', quad } : null;
+  return value.do === 'restore' || value.do === 'turn' || value.do === 'is-title' ? { id, do: value.do } : null;
+}
 export function cleanAbout(raw: unknown): PhotoAbout {
   const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, about: PhotoAbout = {};
   const batch = words(value.batch, 64), again = words(value.again, 64);
@@ -52,7 +74,8 @@ export function cleanAbout(raw: unknown): PhotoAbout {
   if (again && UPLOAD_ID.test(again)) about.again = again;
   about.name = words(value.name, 200);
   about.modified = whole(value.modified, 8e15);
-  if (Array.isArray(value.quad) && value.quad.length === 8 && value.quad.every(part => typeof part === 'number' && part >= 0 && part <= 1)) about.quad = value.quad as number[];
+  const quad = outline(value.quad);
+  if (quad) about.quad = quad;
   if (value.title === true) about.title = true;
   return about;
 }
@@ -128,7 +151,8 @@ export class CameraLink {
     this.idle.unref?.();
   }
 
-  private push(): void {
+  /** Tells the phone what is so now. */
+  push(): void {
     const message = `event: state\ndata: ${JSON.stringify(this.deps.state())}\n\n`;
     for (const stream of this.streams) stream.write(message);
   }
@@ -194,6 +218,8 @@ export class CameraLink {
         return;
       }
       if (method === 'POST' && route === 'photo') { await this.photo(req, res); return; }
+      if (method === 'GET' && parts[2] === 'shot' && parts.length === 5 && this.deps.picture) { await this.shot(res, parts[3], parts[4]); return; }
+      if (method === 'POST' && route === 'shot' && this.deps.alter) { await this.alter(req, res); return; }
       throw new HttpError(404, 'not-found');
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;
@@ -201,6 +227,27 @@ export class CameraLink {
       if (!(error instanceof HttpError)) console.warn('[phone-camera] request failed:', error);
       this.send(res, status, { error: error instanceof HttpError ? error.message : 'failed' });
     }
+  }
+
+  private async shot(res: http.ServerResponse, id: string, which: string): Promise<void> {
+    if (!UPLOAD_ID.test(id) || which !== 'thumb' && which !== 'page' && which !== 'photo' && which !== 'title') throw new HttpError(400, 'invalid-request');
+    let bytes: Buffer;
+    // It was deleted a moment ago, or is being made again.
+    try { bytes = await this.deps.picture!(id, which); } catch { throw new HttpError(404, 'not-found'); }
+    this.headers(res, 'image/jpeg');
+    res.setHeader('Content-Length', bytes.length);
+    res.end(bytes);
+  }
+
+  private async alter(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (String(req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') throw new HttpError(415, 'json-only');
+    let body = '';
+    for await (const chunk of req) { body += String(chunk); if (body.length > 4096) throw new HttpError(413, 'too-large'); }
+    let change: ShotChange | null = null;
+    try { change = cleanShotChange(JSON.parse(body)); } catch { /* not JSON */ }
+    if (!change) throw new HttpError(400, 'invalid-request');
+    this.deps.alter!(change);
+    this.send(res, 200, { ok: true });
   }
 
   private async photo(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

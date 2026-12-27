@@ -11,11 +11,11 @@ export const Status = ({ on, children }: { on?: boolean; children: React.ReactNo
 </span>;
 
 /** The code the phone's camera opens, and what to do when it does not work. Used for documents and for the covers of books. */
-export function PhoneCode({ start, connected, stopped, children }: { start: (address?: string) => Promise<PhoneCameraStart>; connected: boolean; /** It stopped by itself after a while. */ stopped?: boolean; children: React.ReactNode }) {
-  const { t } = useThemeLanguage();
+export function PhoneCode({ start, connected, stopped, children }: { start: (address: string | undefined, lang: 'ar' | 'en') => Promise<PhoneCameraStart>; connected: boolean; /** It stopped by itself after a while. */ stopped?: boolean; children: React.ReactNode }) {
+  const { t, lang } = useThemeLanguage(), speaks = lang === 'ar' ? 'ar' : 'en';
   const [answer, setAnswer] = useState<PhoneCameraStart | null>(null);
   const [slow, setSlow] = useState(false);
-  const ask = useCallback((address?: string) => start(address).then(setAnswer, () => setAnswer({ ok: false, reason: 'start-failed', addresses: [] })), [start]);
+  const ask = useCallback((address?: string) => start(address, speaks).then(setAnswer, () => setAnswer({ ok: false, reason: 'start-failed', addresses: [] })), [speaks, start]);
   const again = (address?: string) => { setAnswer(null); void ask(address); };
   useEffect(() => { void ask(); }, [ask]);
   useEffect(() => { if (connected) return; const timer = setTimeout(() => setSlow(true), 25_000); return () => clearTimeout(timer); }, [connected]);

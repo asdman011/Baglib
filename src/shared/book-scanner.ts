@@ -116,6 +116,12 @@ export interface ScanItem {
   own?: ScanCover;
   /** The photo has just come and its cover is not cut out yet. */
   fresh?: boolean;
+  /** KEY-863: the photo as it came, once the cover was cut out of it, so that it can be cut again. */
+  raw?: ScanCover;
+  /** How the reader trimmed and turned it on the phone. */
+  crop?: { quad: number[] | null; turn: number };
+  /** Counts how often its cover was asked for anew; an answer about an earlier one is dropped. */
+  cut?: number;
   /** KEY-854: where it stands, when the reader set it for this book alone. An empty text or null means nowhere. */
   place?: { room?: string; shelf?: string; shelfNumber?: number | null };
   /** The free digital copy is not wanted for this book. */

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { numberInName, orderPhotos, photoTaken, timeInName, type PhotoTime } from '../../src/shared/document-scan';
-import { FIND_EDGE, WHOLE, cleanPage, findPage, halves, pageSize, quarterTurn, refinePage, sharpness, straighten, tiltQuad } from '../../src/shared/page-finder';
+import { FIND_EDGE, WHOLE, cleanPage, findPage, halves, pageFrame, pageSize, quarterTurn, refinePage, sharpness, straighten, tiltQuad, turnedFrame } from '../../src/shared/page-finder';
 
 const order = (photos: PhotoTime[]) => orderPhotos(photos).map(item => item.index);
 
@@ -80,6 +80,33 @@ test('the sheet is found on tables of any colour, and nothing is found where the
   }
   const random = noise(3), plain = new Uint8ClampedArray(w * h * 4).map((_, i) => i % 4 === 3 ? 255 : 200 + random() * 10);
   assert.equal(findPage(plain, w, h), null);
+});
+
+test('a strip of the facing page is left out of a page, and kept with a cover', () => {
+  const w = 192, h = 256, quad = [0.08, 0.14, 0.88, 0.14, 0.88, 0.88, 0.08, 0.88], page = photo(w, h, quad, [242, 240, 235], [60, 40, 25]);
+  // The book opens at 0.24: a dark fold, and paper that bends into it on both sides.
+  for (let y = Math.round(h * 0.15); y < h * 0.87; y++) for (let x = 0; x < w; x++) { const near = Math.abs(x / w - 0.24); if (near < 0.05) for (let c = 0; c < 3; c++) page[(y * w + x) * 4 + c] *= 0.35 + near * 13; }
+  const whole = findPage(page, w, h), leaf = findPage(page, w, h, true);
+  assert.ok(whole && Math.abs(whole.quad[0] - 0.08) < 0.03, String(whole?.quad));
+  assert.ok(leaf && Math.abs(leaf.quad[0] - 0.24) < 0.03 && Math.abs(leaf.quad[6] - 0.24) < 0.03, String(leaf?.quad));
+  assert.ok(Math.abs(leaf.quad[2] - 0.88) < 0.03);
+  // A page without a fold stays whole.
+  const plain = photo(w, h, [0.2, 0.16, 0.83, 0.11, 0.86, 0.87, 0.15, 0.9], [242, 240, 235], [60, 40, 25]);
+  assert.ok(far(findPage(plain, w, h, true)!.quad, [0.2, 0.16, 0.83, 0.11, 0.86, 0.87, 0.15, 0.9]) < 0.03);
+});
+
+test('a whole photo that is turned keeps every corner', () => {
+  const w = 300, h = 400;
+  assert.deepEqual(turnedFrame(0, w, h), [...WHOLE]);
+  for (const degrees of [-45, -20, 7, 30, 45]) {
+    const frame = pageFrame(null, degrees, w, h), p = frame.map((value, i) => value * (i % 2 ? h : w));
+    const size = pageSize(frame, w, h, 5000), angle = Math.abs(degrees) * Math.PI / 180;
+    assert.ok(Math.abs(size.width / size.height - (w * Math.cos(angle) + h * Math.sin(angle)) / (w * Math.sin(angle) + h * Math.cos(angle))) < 0.01);
+    for (const [x, y] of [[0, 0], [w, 0], [w, h], [0, h]]) for (let a = 0; a < 4; a++) { const b = (a + 1) % 4; assert.ok((p[b * 2] - p[a * 2]) * (y - p[a * 2 + 1]) - (p[b * 2 + 1] - p[a * 2 + 1]) * (x - p[a * 2]) > -1e-6, `${degrees}: ${x} ${y}`); }
+    assert.ok(frame.every(value => value >= -1 && value <= 2));
+  }
+  const quad = [0.3, 0.3, 0.7, 0.3, 0.7, 0.7, 0.3, 0.7];
+  assert.deepEqual(pageFrame(quad, 10, w, h), tiltQuad(quad, 10, w, h));
 });
 
 test('a sheet that runs off the photo is known to be cut', () => {

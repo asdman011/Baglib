@@ -9,7 +9,7 @@ import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ShelfFields, useShelves } from '../../library/ShelfPlace';
 import { useToast } from '../../ui/Toast';
 import type { AddViewProps } from '../AddMaterialWindow';
-import { AddButton, AddWindow, Hint } from '../add-ui';
+import { AddButton, AddWindow, Hint, Info } from '../add-ui';
 import { openAddMaterial } from '../open';
 import { PhoneCode, Status } from '../scan/PhoneCode';
 import { asJpeg } from '../scan/as-jpeg';
@@ -33,7 +33,7 @@ export function BooksView({ request, work, onBack, onClose }: AddViewProps) {
   if (items.length !== seen) { setSeen(items.length); if (items.length > seen) setCode(false); }
 
   const places = useMemo(() => session ? rowPlaces(session) : new Map(), [session]);
-  const start = useCallback((address?: string) => { setPhone(before => ({ connected: before.connected && !address, stopped: false })); return api().phoneStart(id!, address); }, [id, setPhone]);
+  const start = useCallback((address: string | undefined, lang: 'ar' | 'en') => { setPhone(before => ({ connected: before.connected && !address, stopped: false })); return api().phoneStart(id!, address, lang); }, [id, setPhone]);
   const fault = useCallback((key: TranslationKey) => showToast({ message: t(key), type: 'warning', duration: 6000 }), [showToast, t]);
   const again = () => openAddMaterial({ view: 'books', context: request.context, onAdded: request.onAdded });
   const close = () => {
@@ -104,7 +104,7 @@ function Choices({ books, onChange }: { books: PaperBooks; onChange: (choices: B
   const now: BookChoices = { defaultCover: session.defaultCover === 'photo' ? 'photo' : 'online', digital: !!session.digital, vision: !!session.vision };
   const allow = async () => { await window.electronAPI.ai.saveSettings({ visionConsent: 'gemini' }); window.dispatchEvent(new Event('baglib:ai-settings-changed')); setAllowed(true); setAsks(false); onChange({ ...now, vision: true }); };
   return <>
-    <div className="flex flex-col gap-2"><b id="books-cover">{t('booksCoverPicture')}</b>
+    <div className="flex flex-col gap-2"><span className="flex items-center gap-1"><b id="books-cover">{t('booksCoverPicture')}</b><Info label={t('booksOnlineHelp')} mark="online">{t('booksOnlineWhy')}</Info></span>
       <div role="radiogroup" aria-labelledby="books-cover" className="inline-flex w-fit gap-1 rounded-[14px] border border-border bg-canvas p-1">{(['online', 'photo'] as const).map(which => <button key={which} type="button" role="radio" aria-checked={now.defaultCover === which} data-books-choice={which} onClick={() => onChange({ ...now, defaultCover: which })}
         className={`min-h-11 cursor-pointer rounded-[10px] px-4.5 font-bold focus-visible:outline-2 focus-visible:outline-focus ${now.defaultCover === which ? 'bg-primary text-primary-contrast' : 'hover:bg-text/6'}`}>{t(which === 'online' ? 'booksOnline' : 'booksMyPhoto')}</button>)}</div></div>
     <Switch mark="digital" on={now.digital} label={t('booksFindCopies')} hint={t('booksFindCopiesHint')} onChange={digital => onChange({ ...now, digital })} />

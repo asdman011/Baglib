@@ -12,8 +12,9 @@ export const FIND_EDGE = 256;
 /**
  * The four corners, or null when no outline is clear enough. It must stay in one piece and call nothing outside itself:
  * its text is sent to the phone. `cut` is how many sides lie outside the photo: the sheet runs off it there.
+ * `leaf`: a page of an open book. A strip of the facing page beside it is left out, up to its fold (KEY-864).
  */
-export function findPage(data: Uint8ClampedArray | Uint8Array, w: number, h: number): { quad: number[]; sure: number; cut: number } | null {
+export function findPage(data: Uint8ClampedArray | Uint8Array, w: number, h: number, leaf = false): { quad: number[]; sure: number; cut: number } | null {
   const n = w * h;
   // Light and two colour differences, softened, so that small print does not look like an edge.
   const planes = [new Float32Array(n), new Float32Array(n), new Float32Array(n)];
@@ -125,10 +126,10 @@ export function findPage(data: Uint8ClampedArray | Uint8Array, w: number, h: num
     }
     // A line of print stops short of the corners; the edge of a sheet goes all the way.
     const ends = Math.min(near, far) < 0.35 ? 0.75 : 1;
-    return { held: ends * (Math.max(up, down) - Math.min(up, down) * 0.5) / Math.max(1, seen), out: up > down };
+    return { held: ends * (Math.max(up, down) - Math.min(up, down) * 0.5) / Math.max(1, seen), out: up > down, whole: Math.min(near, far) };
   };
 
-  let best: { quad: number[]; sure: number; cut: number; score: number } | null = null;
+  let best: { quad: number[]; sure: number; cut: number; score: number; lines: Line[] } | null = null;
   const margin = 0.03;
   for (let a = 0; a < uprights.length; a++) for (let b = 0; b < uprights.length; b++) {
     const l = uprights[a], r = uprights[b];
@@ -163,10 +164,29 @@ export function findPage(data: Uint8ClampedArray | Uint8Array, w: number, h: num
       // A side outside the photo is not held against the sheet, or the block of print on it would win over the paper.
       const known = held.filter((_, i) => real[i]), firm = Math.min.apply(null, known) * 0.5 + known.reduce((sum, value) => sum + value, 0) / known.length * 0.5;
       const score = firm * same * even * Math.pow(area, 0.42) * (cut === 2 ? 0.62 : cut ? 0.84 : 1);
-      if (!best || score > best.score) best = { quad: q, sure, cut, score };
+      if (!best || score > best.score) best = { quad: q, sure, cut, score, lines: [l, r, t, u] };
     }
   }
   if (!best || best.sure < 0.5) return null;
+  if (leaf) {
+    // The fold runs from the upper edge to the lower one; a frame or a column of print stops short of them.
+    const [l, r, t, u] = best.lines, from = place(l, true), wide_ = place(r, true) - from;
+    let fold: { quad: number[]; held: number; cut: number } | null = null;
+    for (const line_ of uprights) {
+      if (line_.edge) continue;
+      const share = (place(line_, true) - from) / wide_, right = share > 0.5, strip = right ? 1 - share : share;
+      if (strip < 0.055 || strip > 0.42) continue;
+      const a = meet(line_, t), b = meet(line_, u);
+      if (!a || !b) continue;
+      const seam = side(a[0], a[1], b[0], b[1]);
+      if (seam.held < 0.42 || seam.whole < 0.45) continue;
+      if (fold && fold.held >= seam.held) continue;
+      const q = best.quad.slice();
+      if (right) { q[2] = a[0]; q[3] = a[1]; q[4] = b[0]; q[5] = b[1]; } else { q[0] = a[0]; q[1] = a[1]; q[6] = b[0]; q[7] = b[1]; }
+      fold = { quad: q, held: seam.held, cut: best.cut - ((right ? r : l).edge ? 1 : 0) };
+    }
+    if (fold) { best.quad = fold.quad; best.cut = fold.cut; }
+  }
   return { quad: best.quad.map((value, i) => Math.min(1, Math.max(0, value / (i % 2 ? h : w)))), sure: best.sure, cut: best.cut };
 }
 
@@ -338,6 +358,16 @@ export function tiltQuad(quad: readonly number[], degrees: number, w: number, h:
   }
   return out as Quad;
 }
+
+/** The upright frame that holds the whole photo when it is turned: seen from the photo it is the frame that is turned. */
+export function turnedFrame(degrees: number, w: number, h: number): Quad {
+  if (!degrees) return [...WHOLE];
+  const angle = degrees * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+  const across = (w * Math.abs(cos) + h * Math.abs(sin)) / 2, down = (w * Math.abs(sin) + h * Math.abs(cos)) / 2;
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([i, j]) => { const x = i * across, y = j * down; return [0.5 + (x * cos - y * sin) / w, 0.5 + (x * sin + y * cos) / h]; }) as Quad;
+}
+/** What of the photo becomes the page: the outline as it is turned, or the whole photo with nothing cut off (KEY-864). */
+export const pageFrame = (quad: readonly number[] | null, degrees: number, w: number, h: number): Quad => quad ? tiltQuad(quad, degrees, w, h) : turnedFrame(degrees, w, h);
 
 /** The two halves of an open book, left and right. */
 export function halves(quad: readonly number[]): [Quad, Quad] {

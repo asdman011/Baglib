@@ -77,7 +77,7 @@ export function ScanView({ request, work, onBack, onClose }: { request: AddReque
     }
   }, [scan]);
 
-  const start = useCallback((address?: string) => { setPhone(before => ({ connected: before.connected && !address, stopped: false })); return api().phoneStart(id!, address); }, [id]);
+  const start = useCallback((address: string | undefined, lang: 'ar' | 'en') => { setPhone(before => ({ connected: before.connected && !address, stopped: false })); return api().phoneStart(id!, address, lang); }, [id]);
   // The phone keeps sending while the pages are looked at; the code is only hidden.
   const close = () => {
     if (scan?.pages.length) showToast({ message: t('scanKept'), type: 'default', duration: 8000, action: { label: t('scanGoOn'), onClick: () => openAddMaterial({ view: 'scan', scan: scan.id, context: request.context, forWork: request.forWork, onAdded: request.onAdded }) }, wide: { mark: 'scan-kept', detail: t('scanKeptHint') } });

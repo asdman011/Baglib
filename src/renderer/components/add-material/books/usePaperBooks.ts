@@ -37,14 +37,14 @@ export function usePaperBooks() {
   /** Every cover that has just come is cut out of its photo. */
   useEffect(() => {
     if (!kept) return;
-    for (const { id: item, fresh } of kept.items) {
-      const key = `${kept.id} ${item}`;
+    for (const { id: item, fresh, crop, cut = 0 } of kept.items) {
+      const key = `${kept.id} ${item} ${cut}`;
       if (!fresh || cutting.has(key)) continue;
       cutting.add(key);
       void (async () => {
         try {
-          const cover = await cutCover(await api().picture(kept.id, item, 'photo')).catch(error => { console.error('[books] cover', error); return null; });
-          await api().trimmed(kept.id, item, cover);
+          const cover = await cutCover(await api().picture(kept.id, item, 'raw'), crop).catch(error => { console.error('[books] cover', error); return null; });
+          await api().trimmed(kept.id, item, cover, cut);
         } catch (error) { console.error('[books]', error); } finally { cutting.delete(key); }
       })();
     }
