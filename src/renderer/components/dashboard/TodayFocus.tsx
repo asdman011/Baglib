@@ -574,7 +574,7 @@ function BooksCard({ className }: { className: string }) {
               >
                 {first ? (
                   <div className="h-16 w-11 shrink-0 overflow-hidden rounded-md border border-border bg-surface shadow-xs">
-                    <BookCoverThumbnail url={book.coverImage} title={book.title} className="h-full w-full object-cover" />
+                    <BookCoverThumbnail url={book.coverImage} title={book.title} thumb="small" className="h-full w-full object-cover" />
                   </div>
                 ) : (
                   <span className="w-11 shrink-0 text-center text-xs font-semibold tabular-nums text-text-muted">{numberFormat(index + 1)}</span>

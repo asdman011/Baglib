@@ -1627,7 +1627,7 @@ export const LibraryGridView: React.FC = () => {
                             {visibleColumns.includes('cover') && (
                               <td className="w-12 py-2 px-2">
                                 <div className={listDensity === 'compact' ? 'w-8' : 'w-10'}>
-                                  <LibraryBookCover url={book.coverImage} title={book.title} />
+                                  <LibraryBookCover url={book.coverImage} title={book.title} thumb="small" />
                                 </div>
                               </td>
                             )}

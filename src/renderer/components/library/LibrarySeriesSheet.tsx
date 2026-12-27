@@ -141,7 +141,7 @@ export function LibrarySeriesSheet({ entry, total, series, books, listControls, 
             className={'flex items-center gap-1 rounded-xl border p-2 ' + (over === book.id ? 'border-primary' : 'border-border')}>
             <GripVertical className="size-4 shrink-0 cursor-grab text-text-muted" aria-hidden="true" />
             <button type="button" data-series-item={book.id} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-start leading-relaxed hover:bg-primary/10" onClick={() => onOpenBook(book)}>
-              <span className="w-10 shrink-0"><LibraryBookCover url={book.coverImage} title={book.title} /></span>
+              <span className="w-10 shrink-0"><LibraryBookCover url={book.coverImage} title={book.title} thumb="small" /></span>
               <span className="min-w-0"><bdi className="block break-words text-sm">{book.title}</bdi>{part !== undefined && <span data-series-part className="text-xs text-text-muted">{t('seriesPart', { value: number(part) })}</span>}</span>
             </button>
             <span className="flex shrink-0 flex-col sm:flex-row">

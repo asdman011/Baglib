@@ -1176,8 +1176,10 @@ export const API = {
       ipcRenderer.invoke('feed:mark-all-read', scope),
     getCleanup: (): Promise<{ days: import('../shared/feed').FeedCleanupDays }> =>
       ipcRenderer.invoke('feed:get-cleanup'),
-    setCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ days: import('../shared/feed').FeedCleanupDays; removed: number }> =>
-      ipcRenderer.invoke('feed:set-cleanup', days),
+    previewCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ count: number }> =>
+      ipcRenderer.invoke('feed:preview-cleanup', days),
+    setCleanup: (days: import('../shared/feed').FeedCleanupDays, removeOld: boolean): Promise<{ days: import('../shared/feed').FeedCleanupDays; removed: number }> =>
+      ipcRenderer.invoke('feed:set-cleanup', days, removeOld),
     makeFlashcards: (payload: { feedItemId?: string; deckName: string }): Promise<{ deckName: string; added: number; alreadyMade: number; skipped: number }> =>
       ipcRenderer.invoke('feed:make-flashcards', payload),
     findOpenAccess: (itemId: string): Promise<import('../shared/feed').FeedOpenAccessResult> => ipcRenderer.invoke('feed:find-open-access', itemId),

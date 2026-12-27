@@ -888,7 +888,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                           <div className="w-12 h-16 rounded-lg bg-canvas border border-subtle overflow-hidden flex items-center justify-center shrink-0 shadow-inner relative">
                             {book.coverImage ? (
                               <img
-                                src={formatCoverUrl(book.coverImage)}
+                                src={formatCoverUrl(book.coverImage, { thumb: 'small' })}
                                 alt={book.title}
                                 className="w-full h-full object-cover"
                                 onError={(e) => {

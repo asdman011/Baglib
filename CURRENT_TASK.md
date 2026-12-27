@@ -1,3 +1,10 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-859, KEY-860: covers in the trash bin, and a question before the Feed clean-up
+
+- **Request (user, 2026-12-27):** deleted books show no cover in the trash bin; compact lists should load only a small icon. In the Feed clean-up, choosing an age must not delete by itself: an Apply button, then a question with the number of articles, Yes or No.
+- **KEY-859:** the trash list used the raw file address. It now uses `BookCoverThumbnail`. New size `thumb: 'small'` (`?thumb=small`, 96 px, own cache name; existing 360 px files stay valid), also in the library table, series sheet, lend, metadata check, course picture and Today lists. `EditionComparisonModal` had the same raw address.
+- **KEY-860:** choosing an age is only a choice until Apply. `feed:preview-cleanup` counts what would go (same `oldUnreadIds` as the clean-up). Yes deletes; No stores `cleanup.keepBefore` in `feed_meta`, so older news stays while news that passes the age later is removed. Applying again asks again. "Never", or nothing old: saved without a question. No database change.
+- **Checks:** types, both builds, all 3,869 tests (dictionary speed test run on its own: it fails when the computer is busy), live in Arabic dark and English light with made-up data. No "before" picture of the Feed setting: that run timed out.
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-858, KEY-843: one Save button, also in the Feed (design only, nothing built)
 
 - **Request (user, 2026-12-27, comments on the design and in chat):** clearer folder message; "Physical books" / «كتبك الورقية»; one Save button with a text or PDF menu instead of two buttons; the same button and message in the Feed's reader and integrated browser, in place of "Promote to Library" and "Save page as article".

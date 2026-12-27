@@ -38,7 +38,7 @@ export function CoursePictureButton({ kind, id, title }: { kind: CoursePictureKi
   });
 
   return <div data-course-picture={rowId} className="flex flex-wrap items-center gap-2">
-    {picture && <BookCoverThumbnail url={picture} title={title} className="size-9 shrink-0 rounded-lg border border-subtle" />}
+    {picture && <BookCoverThumbnail url={picture} title={title} thumb="small" className="size-9 shrink-0 rounded-lg border border-subtle" />}
     <button type="button" data-course-picture-choose className={button} disabled={busy} onClick={() => void choose()}>
       <ImagePlus aria-hidden="true" className="size-3.5" />{t(picture ? 'coursePictureChange' : 'coursePictureChoose')}
     </button>

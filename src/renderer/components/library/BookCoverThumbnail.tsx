@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { formatCoverUrl } from '../../utils/file-path-helper';
 
-export function BookCoverThumbnail({ url, title, className = '', thumb = true }: { url?: string; title: string; className?: string; thumb?: boolean }) {
+export function BookCoverThumbnail({ url, title, className = '', thumb = true }: { url?: string; title: string; className?: string; thumb?: boolean | 'small' }) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const source = url ? formatCoverUrl(url, { thumb }) : undefined;
   return <div className={`relative overflow-hidden flex items-center justify-center bg-surface text-muted ${className}`} data-book-cover>

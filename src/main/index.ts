@@ -111,7 +111,7 @@ import { COURSERA_PARTITION } from "./services/courses/coursera-personal";
 import { offscreenShim } from "./services/browser/offscreen-shim";
 import { installPdfDiagnosticFilter } from "./services/digital/pdf-diagnostics";
 import { streamAssetResponse } from './services/digital/asset-range';
-import { getOrCreateCoverThumbnail } from './services/cover-thumbnail.service';
+import { getOrCreateCoverThumbnail, thumbnailWidthFromQuery } from './services/cover-thumbnail.service';
 import { createWindowRegistry } from './window-registry';
 import { shouldQuitAfterClose } from './last-window';
 import { createTabTransferBroker } from './workspace-windows';
@@ -373,10 +373,10 @@ async function handleAssetProtocolRequest(request: Request): Promise<Response> {
       return new Response("File not found on disk", { status: 404 });
     }
 
-    const wantsThumb = queryString.length > 0 && new URLSearchParams(queryString).get('thumb') === '1';
-    if (wantsThumb) {
+    const thumbWidth = queryString ? thumbnailWidthFromQuery(new URLSearchParams(queryString).get('thumb')) : null;
+    if (thumbWidth) {
       const thumbsDir = path.join(app.getPath('userData'), 'covers', 'thumbs');
-      const thumb = await getOrCreateCoverThumbnail(filePath, { thumbsDir });
+      const thumb = await getOrCreateCoverThumbnail(filePath, { thumbsDir, width: thumbWidth });
       if (thumb) {
         return await streamAssetResponse(request, thumb.path, thumb.mimeType, {
           ...corsHeaders,

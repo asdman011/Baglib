@@ -68,3 +68,34 @@ test('a refresh does not bring back news the cleanup removed', () => {
   assert.equal(result.inserted, 1);
   assert.equal(repo.listItems({ sourceId: source.id }).length, before + 1);
 });
+
+test('looking at how many items an age would remove changes nothing (KEY-860)', () => {
+  const { repo, byAge } = setup();
+  assert.equal(repo.oldUnreadIds(14, new Set(), NOW).length, 8);
+  assert.equal(repo.oldUnreadIds(30, new Set(), NOW).length, 1);
+  assert.equal(repo.oldUnreadIds(0, new Set(), NOW).length, 0);
+  assert.equal(repo.getCleanupDays(), 0);
+  for (const days of [20, 26, 40]) assert.ok(byAge(days));
+});
+
+test('"No" keeps the news that is already old, and what becomes old later is still removed (KEY-860)', () => {
+  const { repo, source, byAge } = setup();
+  repo.upsertItems(source.id, [5, 6].map(days => ({ guid: `g${days}`, title: `Item ${days} days old`, url: `https://example.com/${days}`, publishedAt: new Date(NOW - days * DAY).toISOString() })));
+  assert.equal(repo.applyCleanup(7, false, new Set(), NOW), 7);
+  assert.equal(repo.pruneOldUnread(new Set(), NOW), 0, 'nothing goes at once');
+  assert.equal(repo.pruneOldUnread(new Set(), NOW + 3 * DAY), 2, 'items that were 5 and 6 days old have now passed a week');
+  for (const days of [20, 26, 40]) assert.ok(byAge(days), `kept ${days}`);
+  // A longer age applied with "No" does not take back the promise to the items kept before.
+  repo.applyCleanup(14, false, new Set(), NOW);
+  assert.equal(repo.pruneOldUnread(new Set(), NOW), 0);
+  assert.ok(byAge(20));
+});
+
+test('"Yes" removes the news that is already old, also what was kept before (KEY-860)', () => {
+  const { repo, byAge } = setup();
+  repo.applyCleanup(14, false, new Set(), NOW);
+  repo.applyCleanup(14, true, new Set(), NOW);
+  assert.equal(repo.pruneOldUnread(new Set(), NOW), 8);
+  assert.equal(byAge(20), undefined);
+  assert.ok(byAge(4));
+});

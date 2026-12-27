@@ -10,6 +10,8 @@ import {
   getOrCreateCoverThumbnail,
   COVER_THUMB_WIDTH,
   COVER_THUMB_QUALITY,
+  COVER_THUMB_SMALL_WIDTH,
+  thumbnailWidthFromQuery,
 } from '../../src/main/services/cover-thumbnail.service';
 import { formatCoverUrl } from '../../src/renderer/utils/file-path-helper';
 
@@ -70,6 +72,25 @@ describe('KEY-746 Cover Thumbnail Service & URL helper', () => {
       assert.equal(third.cached, false);
       assert.notEqual(third.path, first.path);
       assert.equal(resizeCalls, 2);
+    } finally {
+      await fs.rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('KEY-859: a small list icon is made and kept apart from the card size', async () => {
+    assert.equal(thumbnailWidthFromQuery('1'), COVER_THUMB_WIDTH);
+    assert.equal(thumbnailWidthFromQuery('small'), COVER_THUMB_SMALL_WIDTH);
+    assert.equal(thumbnailWidthFromQuery('9000'), null);
+    assert.equal(formatCoverUrl('C:\\covers\\book.jpg', { thumb: 'small' }), 'baglib-asset://C:/covers/book.jpg?thumb=small');
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'baglib-thumb-small-'));
+    try {
+      const srcPath = path.join(tmpRoot, 'cover.png'), thumbsDir = path.join(tmpRoot, 'thumbs'), widths: number[] = [];
+      await fs.writeFile(srcPath, Buffer.from('original'));
+      const resizeImage = (_src: string, width: number) => { widths.push(width); return Buffer.from([0xff, 0xd8, width % 256]); };
+      const card = await getOrCreateCoverThumbnail(srcPath, { thumbsDir, resizeImage });
+      const icon = await getOrCreateCoverThumbnail(srcPath, { thumbsDir, resizeImage, width: COVER_THUMB_SMALL_WIDTH });
+      assert.deepEqual(widths, [COVER_THUMB_WIDTH, COVER_THUMB_SMALL_WIDTH]);
+      assert.notEqual(card?.path, icon?.path);
     } finally {
       await fs.rm(tmpRoot, { recursive: true, force: true });
     }

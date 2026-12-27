@@ -49,18 +49,22 @@ export async function resolveDroppedFilePath(file: File): Promise<string> {
 }
 
 export interface FormatCoverUrlOptions {
-  /** Request a cached ~360px JPEG thumbnail for local `baglib-asset://` images (KEY-746). */
-  thumb?: boolean;
+  /**
+   * Request a cached JPEG thumbnail for local `baglib-asset://` images: `true` is ~360px for cards (KEY-746),
+   * `'small'` is ~96px for an icon up to 48px wide in a compact list (KEY-859).
+   */
+  thumb?: boolean | 'small';
 }
 
-function appendThumbQuery(assetUrl: string): string {
+function appendThumbQuery(assetUrl: string, thumb: true | 'small'): string {
+  const value = thumb === 'small' ? 'small' : '1';
   const hashIdx = assetUrl.indexOf('#');
   const base = hashIdx === -1 ? assetUrl : assetUrl.slice(0, hashIdx);
   const hash = hashIdx === -1 ? '' : assetUrl.slice(hashIdx);
   const qIdx = base.indexOf('?');
-  if (qIdx === -1) return `${base}?thumb=1${hash}`;
+  if (qIdx === -1) return `${base}?thumb=${value}${hash}`;
   const params = new URLSearchParams(base.slice(qIdx + 1));
-  if (!params.has('thumb')) params.set('thumb', '1');
+  if (!params.has('thumb')) params.set('thumb', value);
   return `${base.slice(0, qIdx)}?${params.toString()}${hash}`;
 }
 
@@ -83,7 +87,7 @@ function fileUrlToLocalPath(fileUrl: string): string | null {
  * Safely format a cover image URL for renderer <img> tags.
  * Resolves local filesystem paths (e.g. C:\... or /...) and legacy `file://` URLs to the registered
  * `baglib-asset://` custom scheme, while allowing data: URLs, http/https, and blob: URLs to pass through untouched.
- * When `options.thumb` is true, appends `?thumb=1` only to local `baglib-asset://` URLs.
+ * When `options.thumb` is true, appends `?thumb=1` (or `?thumb=small`) only to local `baglib-asset://` URLs.
  */
 export function formatCoverUrl(coverUrl?: string | null, options?: FormatCoverUrlOptions): string {
   if (!coverUrl) return '';
@@ -99,19 +103,19 @@ export function formatCoverUrl(coverUrl?: string | null, options?: FormatCoverUr
     return trimmed;
   }
   if (trimmed.startsWith('baglib-asset://')) {
-    return options?.thumb ? appendThumbQuery(trimmed) : trimmed;
+    return options?.thumb ? appendThumbQuery(trimmed, options.thumb) : trimmed;
   }
   if (trimmed.startsWith('file://')) {
     const localPath = fileUrlToLocalPath(trimmed);
     if (localPath) {
       const assetUrl = `baglib-asset://${localPath.replace(/\\/g, '/')}`;
-      return options?.thumb ? appendThumbQuery(assetUrl) : assetUrl;
+      return options?.thumb ? appendThumbQuery(assetUrl, options.thumb) : assetUrl;
     }
   }
   // Windows absolute path (e.g. C:\... or C:/...) or POSIX absolute path (/...)
   if (/^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('\\\\')) {
     const assetUrl = `baglib-asset://${trimmed.replace(/\\/g, '/')}`;
-    return options?.thumb ? appendThumbQuery(assetUrl) : assetUrl;
+    return options?.thumb ? appendThumbQuery(assetUrl, options.thumb) : assetUrl;
   }
   return trimmed;
 }

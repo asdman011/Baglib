@@ -12,12 +12,12 @@ import {
   Loader2,
   Calendar,
   CheckSquare,
-  Square,
-  BookOpen
+  Square
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { BookItem } from '../../types/library';
 import { Modal } from '../ui/Modal';
+import { BookCoverThumbnail } from './BookCoverThumbnail';
 
 interface TrashBinModalProps {
   isOpen: boolean;
@@ -327,17 +327,7 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
                     </div>
 
                     {/* Book Cover / Icon */}
-                    <div className="w-10 h-14 rounded-lg bg-surface-raised border border-border/80 overflow-hidden flex-shrink-0 flex items-center justify-center shadow-xs">
-                      {book.coverImage ? (
-                        <img
-                          src={book.coverImage}
-                          alt={book.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <BookOpen className="w-5 h-5 text-muted opacity-60" />
-                      )}
-                    </div>
+                    <BookCoverThumbnail url={book.coverImage} title={book.title} thumb="small" className="w-10 h-14 rounded-lg border border-border/80 flex-shrink-0 shadow-xs" />
 
                     {/* Book Details */}
                     <div className="flex-1 min-w-0">

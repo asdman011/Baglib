@@ -6,6 +6,7 @@ import {
   type FeedBootstrapPayload,
   type FeedBrowserBounds,
   type FeedBrowserState,
+  normalizeFeedCleanupDays,
   type FeedCleanupDays,
   type FeedCountsSnapshot,
   type FeedDomainPillar,
@@ -163,6 +164,9 @@ function warmFeedExtensions(): void {
 const FEED_CLEANUP_MIN_INTERVAL_MS = 60 * 60 * 1000;
 let lastFeedCleanupAt = 0;
 
+/** Feed items with the reader's notes, quotes or highlights. */
+const annotatedFeedItems = () => new Set(listFeedKnowledge().map((entry) => entry.feedItemId));
+
 /**
  * Old-news cleanup (Settings > Feed): drops unread items older than the chosen age. Items with the reader's notes,
  * quotes or highlights are kept along with read, saved, favourite and listed ones. At most once an hour unless forced.
@@ -173,7 +177,7 @@ export function runFeedCleanup(force = false): number {
   lastFeedCleanupAt = now;
   try {
     const repo = getFeedRepository();
-    const annotated = new Set(listFeedKnowledge().map((entry) => entry.feedItemId));
+    const annotated = annotatedFeedItems();
     // KEY-660: one-time per-profile cleanup of homepage/feed/section items on the source's own host.
     repo.hideListingItemsOnce(isCleanupListingItem, annotated);
     if (repo.getCleanupDays() === 0) return 0;
@@ -288,9 +292,15 @@ export function registerFeedIpc(): void {
     return { days: getFeedRepository().getCleanupDays() };
   });
 
-  ipcMain.handle('feed:set-cleanup', (event, days: unknown): { days: FeedCleanupDays; removed: number } => {
+  // KEY-860: how many items an age would remove now. Changes nothing.
+  ipcMain.handle('feed:preview-cleanup', (event, days: unknown): { count: number } => {
     authorize(event);
-    const next = getFeedRepository().setCleanupDays(days);
+    return { count: getFeedRepository().oldUnreadIds(normalizeFeedCleanupDays(days), annotatedFeedItems()).length };
+  });
+
+  ipcMain.handle('feed:set-cleanup', (event, days: unknown, removeOld: unknown): { days: FeedCleanupDays; removed: number } => {
+    authorize(event);
+    const next = getFeedRepository().applyCleanup(days, removeOld === true, annotatedFeedItems());
     return { days: next, removed: runFeedCleanup(true) };
   });
 

@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 export const COVER_THUMB_WIDTH = 360;
+/** For covers drawn as a small icon in a compact list, up to 48px wide (KEY-859). */
+export const COVER_THUMB_SMALL_WIDTH = 96;
 export const COVER_THUMB_QUALITY = 82;
 
 const THUMB_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.ico']);
@@ -17,16 +19,22 @@ export type ImageResizer = (sourcePath: string, width: number, quality: number) 
 
 const inFlight = new Map<string, Promise<CoverThumbnailResult | null>>();
 
-/**
- * Deterministic cache key for a cover thumbnail: sha1(resolvedPath|size|mtimeMs).
- */
-export function thumbnailCacheKey(filePath: string, size: number, mtimeMs: number): string {
-  const normalized = path.resolve(filePath);
-  return crypto.createHash('sha1').update(`${normalized}|${size}|${Math.trunc(mtimeMs)}`).digest('hex');
+/** Width asked for by `?thumb=`: `1` for cards, `small` for list icons, null for the original file. */
+export function thumbnailWidthFromQuery(value: string | null): number | null {
+  return value === '1' ? COVER_THUMB_WIDTH : value === 'small' ? COVER_THUMB_SMALL_WIDTH : null;
 }
 
-export function thumbnailCachePath(thumbsDir: string, filePath: string, size: number, mtimeMs: number): string {
-  return path.join(thumbsDir, `${thumbnailCacheKey(filePath, size, mtimeMs)}.jpg`);
+/**
+ * Deterministic cache key for a cover thumbnail: sha1(resolvedPath|size|mtimeMs), plus the width when it is not the
+ * card width, so thumbnails made before other widths existed stay valid.
+ */
+export function thumbnailCacheKey(filePath: string, size: number, mtimeMs: number, width = COVER_THUMB_WIDTH): string {
+  const normalized = path.resolve(filePath);
+  return crypto.createHash('sha1').update(`${normalized}|${size}|${Math.trunc(mtimeMs)}${width === COVER_THUMB_WIDTH ? '' : `|w${width}`}`).digest('hex');
+}
+
+export function thumbnailCachePath(thumbsDir: string, filePath: string, size: number, mtimeMs: number, width = COVER_THUMB_WIDTH): string {
+  return path.join(thumbsDir, `${thumbnailCacheKey(filePath, size, mtimeMs, width)}.jpg`);
 }
 
 export function isThumbnailableImagePath(filePath: string): boolean {
@@ -66,7 +74,7 @@ export function resizeWithElectronNativeImage(sourcePath: string, width: number,
 }
 
 /**
- * Returns a cached ~360px JPEG thumbnail for a local image file, generating it once on first request.
+ * Returns a cached JPEG thumbnail (~360px unless `width` is given) for a local image file, generating it once.
  * Returns `null` on any failure (missing file, non-image, corrupt image, or write error) so the caller
  * can fall back seamlessly to serving the original file.
  */
@@ -91,7 +99,7 @@ export async function getOrCreateCoverThumbnail(
 
   const width = options.width ?? COVER_THUMB_WIDTH;
   const quality = options.quality ?? COVER_THUMB_QUALITY;
-  const thumbPath = thumbnailCachePath(options.thumbsDir, filePath, info.size, info.mtimeMs);
+  const thumbPath = thumbnailCachePath(options.thumbsDir, filePath, info.size, info.mtimeMs, width);
 
   // Fast path: already cached on disk
   try {

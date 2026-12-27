@@ -13,8 +13,8 @@ export interface LibraryBookCoverProps {
   className?: string;
   aspectRatio?: string;
   noCoverLabel?: string;
-  /** Use cached downscaled thumbnails for local covers (default true for grid/list cards, KEY-746). */
-  thumb?: boolean;
+  /** Use cached downscaled thumbnails for local covers (default true for cards, KEY-746); 'small' for list icons. */
+  thumb?: boolean | 'small';
 }
 
 export const LibraryBookCover: React.FC<LibraryBookCoverProps> = ({

@@ -34,6 +34,7 @@ export const FEED_SUBJECT_BACKFILL_META = 'subjects.backfill.v1.done';
 export const FEED_SUBJECT_CORRECTIONS_CAP = 5000;
 const FEED_SUBJECT_SENTINEL_NONE = '_none';
 const FEED_ITEM_CATEGORIES_MAX = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const FEED_ITEM_CATEGORY_MAX_CHARS = 80;
 const FEED_CORRECTION_SUMMARY_MAX_CHARS = 600;
 
@@ -859,20 +860,41 @@ export class FeedRepository {
     return next;
   }
 
+  /**
+   * News from before this time stays although it is old: the reader chose to keep it when applying a new age (KEY-860).
+   * News that passes the age later is still removed.
+   */
+  private cleanupKeepBeforeMs(): number | null {
+    const value = this.getMeta<unknown>('cleanup.keepBefore', null);
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  }
+
+  /** Saves a new age. With `removeOld` false, the news that is already older than it is kept. */
+  applyCleanup(days: unknown, removeOld: boolean, protectedIds: ReadonlySet<string>, now = Date.now()): FeedCleanupDays {
+    const next = normalizeFeedCleanupDays(days);
+    this.db.transaction(() => {
+      if (removeOld) this.setMeta('cleanup.keepBefore', null);
+      else if (next > 0 && this.oldUnreadIds(next, protectedIds, now).length > 0) {
+        this.setMeta('cleanup.keepBefore', Math.max(this.cleanupKeepBeforeMs() ?? 0, now - next * DAY_MS));
+      }
+      this.setCleanupDays(next);
+    })();
+    return next;
+  }
+
   /** The time before which unread news counts as old, or null when cleanup is off. */
   private cleanupCutoffMs(now = Date.now()): number | null {
     const days = this.getCleanupDays();
-    return days > 0 ? now - days * 24 * 60 * 60 * 1000 : null;
+    return days > 0 ? now - days * DAY_MS : null;
   }
 
   /**
-   * Old-news cleanup: removes unread items older than the chosen number of days. Never touches read, favourite,
-   * saved-for-later or listed items, items in `protectedIds` (those with notes, quotes or highlights), or each
-   * source's newest few items.
+   * Unread items older than `days`, or only those from `keepBefore` on. Never read, favourite, saved-for-later or
+   * listed items, items in `protectedIds` (those with notes, quotes or highlights), or each source's newest few items.
    */
-  pruneOldUnread(protectedIds: ReadonlySet<string>, now = Date.now()): number {
-    const cutoff = this.cleanupCutoffMs(now);
-    if (cutoff === null) return 0;
+  oldUnreadIds(days: FeedCleanupDays, protectedIds: ReadonlySet<string>, now = Date.now(), keepBefore: number | null = null): string[] {
+    if (days === 0) return [];
+    const cutoff = now - days * DAY_MS;
     const rows = this.db.prepare(`
       SELECT id, source_id, published_at, fetched_at FROM feed_items
       WHERE is_read = 0
@@ -890,7 +912,7 @@ export class FeedRepository {
       if (protectedIds.has(row.id)) continue;
       const published = row.published_at ? Date.parse(row.published_at) : NaN;
       const age = Number.isFinite(published) ? published : Date.parse(row.fetched_at);
-      if (!Number.isFinite(age) || age >= cutoff) continue;
+      if (!Number.isFinite(age) || age >= cutoff || (keepBefore !== null && age < keepBefore)) continue;
       let kept = keptBySource.get(row.source_id);
       if (!kept) {
         kept = new Set((newest.all(row.source_id, FEED_CLEANUP_KEEP_PER_SOURCE) as { id: string }[]).map(r => r.id));
@@ -898,6 +920,12 @@ export class FeedRepository {
       }
       if (!kept.has(row.id)) stale.push(row.id);
     }
+    return stale;
+  }
+
+  /** Old-news cleanup: removes the unread items older than the saved age, except those the reader chose to keep. */
+  pruneOldUnread(protectedIds: ReadonlySet<string>, now = Date.now()): number {
+    const stale = this.oldUnreadIds(this.getCleanupDays(), protectedIds, now, this.cleanupKeepBeforeMs());
     if (!stale.length) return 0;
     const delItem = this.db.prepare('DELETE FROM feed_items WHERE id = ?');
     const delFts = this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?');

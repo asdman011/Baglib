@@ -5,6 +5,7 @@ import { MetadataModalLayout } from './MetadataModalLayout';
 import React, { useState, useEffect } from 'react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { BookItem } from '../../../shared/types/work';
+import { formatCoverUrl } from '../../utils/file-path-helper';
 import type { TranslationKey } from '../../translations';
 import {
   EnrichmentCandidateEdition,
@@ -568,8 +569,8 @@ export const EditionComparisonModal: React.FC<EditionComparisonModalProps> = ({
                 const diff = comparison.diffs[fieldKey];
                 return {
                   id: fieldKey, label: t(fieldLabels[fieldKey]),
-                  current: fieldKey === 'coverImage' && diff.currentValue ? <img src={String(diff.currentValue)} alt={t('diffCurrent')} className="h-20 max-w-full object-contain" /> : renderFieldValue(diff.currentValue),
-                  incoming: fieldKey === 'coverImage' && diff.incomingValue ? <img src={String(diff.incomingValue)} alt={t('diffIncoming')} className="h-20 max-w-full object-contain" /> : renderFieldValue(diff.incomingValue),
+                  current: fieldKey === 'coverImage' && diff.currentValue ? <img src={formatCoverUrl(String(diff.currentValue), { thumb: true })} alt={t('diffCurrent')} className="h-20 max-w-full object-contain" /> : renderFieldValue(diff.currentValue),
+                  incoming: fieldKey === 'coverImage' && diff.incomingValue ? <img src={formatCoverUrl(String(diff.incomingValue), { thumb: true })} alt={t('diffIncoming')} className="h-20 max-w-full object-contain" /> : renderFieldValue(diff.incomingValue),
                   hasCurrent: diff.hasCurrent, hasIncoming: diff.hasIncoming, different: diff.isDifferent,
                   selected: Boolean(selectedFieldKeys[fieldKey]),
                 };
