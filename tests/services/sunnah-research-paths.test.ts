@@ -22,5 +22,5 @@ test('development builds keep the local alignment output and never look in resou
 
 test('the installer ships the merged database into resources/sunnah', () => {
   const builder = fs.readFileSync(path.resolve('electron-builder.yml'), 'utf8');
-  assert.match(builder, /- from: tools\/hadith-alignment\/data\/output\/sunnah_merged_quranlab_v1\.sqlite\r?\n\s+to: sunnah\/sunnah_merged_quranlab_v1\.sqlite/u);
+  assert.match(builder, /- from: tools\/hadith-alignment\/data\/ship\/sunnah_merged_quranlab_v1\.sqlite\r?\n\s+to: sunnah\/sunnah_merged_quranlab_v1\.sqlite/u);
 });

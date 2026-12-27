@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { BookmarkPlus, Check, Globe, Layers, Loader2, Repeat2, X } from 'lucide-react';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { cardPosition, cardScience, KNOWLEDGE_CARD_SAVED, type CardRequest } from '../../libs/knowledge-card-context';
 import type { AggregateDictionaryLookupResult, WikipediaSummaryCard } from '../../../shared/types/dictionary';
@@ -40,7 +41,7 @@ async function quranSections({ context }: CardRequest, t: (key: TranslationKey) 
 
 async function narratorSections({ text, context }: CardRequest, t: (key: TranslationKey) => string, lang: string): Promise<CardSection[]> {
   const api = window.electronAPI.sunnah;
-  if (!context.researchId || !api.research || !api.narrator) return [];
+  if (!featureEnabled('narratorInfo') || !context.researchId || !api.research || !api.narrator) return [];
   const research = await api.research(context.researchId);
   if (!research.ok) return [];
   const node = research.data.nodes.find(item => item.rijal_id && (text.includes(item.surface) || item.surface.includes(text)));

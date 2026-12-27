@@ -21,6 +21,7 @@ import { requestAssistant } from '../ai/AssistantContext';
 import { formatPassageWithAnnotations } from '../../utils/share-with-annotations';
 import { SunnahResearchPanel } from './SunnahResearchPanel';
 import { NarratorHover } from './NarratorHover';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { NoteMarker } from '../notes/NoteMarker';
 import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
 import { PASSAGE_HIGHLIGHT_COLORS } from '../../../shared/passage-highlights';
@@ -93,7 +94,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
   const deckItems = () => [
     { id: 'deck-book', label: t('sunnahAddBookDeck'), onClick: () => openDeck(bookSource()) },
     { id: 'deck-collection', label: t('sunnahAddCollectionDeck'), onClick: () => openDeck({ kind: 'hadith_collection', ref: chapter.collection, label: collectionName }) },
-    { id: 'deck-narrators', label: t('sunnahAddNarratorDeck'), onClick: () => openDeck(bookSource(), 'narrator') },
+    ...(featureEnabled('narratorInfo') ? [{ id: 'deck-narrators', label: t('sunnahAddNarratorDeck'), onClick: () => openDeck(bookSource(), 'narrator') }] : []),
   ];
   // KEY-340: highlights on hadith text: the selected words (or the whole matn when nothing is selected).
   const highlights = usePassageHighlights('sunnah:');

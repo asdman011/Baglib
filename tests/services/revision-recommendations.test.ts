@@ -2,13 +2,16 @@
  * KEY-412 "Revise next": the rule-based recommendations (backlog, leeches, coverage gaps) and dismissals.
  */
 
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { migrations } from '../../src/main/database/migrations';
 import { runMigrations } from '../../src/main/database/migrator';
 import { RevisionRecommendationService } from '../../src/main/services/revision-recommendations';
+import { setFeatureOverridesForTests } from '../../src/shared/feature-flags';
 import { activeDismissals, validateRecommendationId, RECOMMENDATIONS_DISMISSED_SETTING } from '../../src/shared/revision-recommendations';
+
+afterEach(() => setFeatureOverridesForTests({}));
 
 const NOW = '2026-11-18T12:00:00.000Z';
 const OLD = '2026-10-01T00:00:00.000Z';
@@ -88,6 +91,9 @@ test('coverage gaps: finished book without a deck, highlights without questions,
   // New cards in d1, untouched.
   for (let i = 0; i < 3; i++) card(db, { id: `n${i}`, deck: 'd1', state: 'new' });
 
+  // While the narrators are "coming soon" nothing about them is suggested.
+  assert.ok(!service.list().some(i => i.kind === 'narrators'));
+  setFeatureOverridesForTests({ narratorInfo: true });
   const byKind = new Map(service.list().map(i => [i.kind, i]));
   assert.deepEqual([byKind.get('finished-book')?.workId, byKind.get('finished-book')?.count], ['w1', 1]);
   assert.deepEqual([byKind.get('book-questions')?.workId, byKind.get('book-questions')?.count], ['w2', 3]);

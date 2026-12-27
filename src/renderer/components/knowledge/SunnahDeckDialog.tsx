@@ -8,6 +8,7 @@
  *   mastered; the user chooses which narrator details go on the cards.
  */
 
+import { featureEnabled } from '../../../shared/feature-flags';
 import { Layer } from '../ui/Layer';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Layers, Users, X } from 'lucide-react';
@@ -60,7 +61,7 @@ export function SunnahDeckDialog({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const narratorAllowed = source?.kind !== 'hadith_collection';
+  const narratorAllowed = featureEnabled('narratorInfo') && source?.kind !== 'hadith_collection';
   const onPicked = useCallback((ref: string) => setPickedRef(ref), []);
 
   useEffect(() => {
@@ -161,7 +162,7 @@ export function SunnahDeckDialog({
         )}
         <div role="tablist" className="inline-flex gap-1 rounded-xl border border-subtle p-1">
           {tab('hadith', t('sunnahDeckModeHadith'), <Layers className="size-4" />, !source)}
-          {tab('narrator', t('sunnahDeckModeNarrator'), <Users className="size-4" />, !narratorAllowed)}
+          {featureEnabled('narratorInfo') && tab('narrator', t('sunnahDeckModeNarrator'), <Users className="size-4" />, !narratorAllowed)}
         </div>
 
         <label className="block space-y-1 text-xs text-muted">

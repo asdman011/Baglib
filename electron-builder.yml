@@ -13,9 +13,9 @@ extraResources:
     to: research-editor
     filter:
       - "**/*"
-  # KEY-265: the merged Sunnah research database (about 1.56 GB raw), opened read-only from resources/sunnah.
+  # KEY-265: the merged Sunnah research database (about 1.28 GB raw), without the narrators (2026-12-27: made by scripts/sunnah-lean/build.py), opened read-only from resources/sunnah.
   # The owners authorized bundling it; it is built locally by tools/hadith-alignment and never committed.
-  - from: tools/hadith-alignment/data/output/sunnah_merged_quranlab_v1.sqlite
+  - from: tools/hadith-alignment/data/ship/sunnah_merged_quranlab_v1.sqlite
     to: sunnah/sunnah_merged_quranlab_v1.sqlite
   # KEY-740: its chapter counts, written by scripts/sunnah-chapters/build.mjs (npm run package runs it), so the first
   # start after installing doesn't read the whole file to count them. Used only when they match the shipped file.

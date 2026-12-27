@@ -434,6 +434,8 @@ The Sunnah reader can attach `sunnah_kutub_tisah_itqan.sqlite` read-only through
 
 `sunnah_merged_quranlab_v1.sqlite` is a separate artifact built from a copy of the corpus above. It is not part of `baglib.db`. All original `hadiths`, narrator, chain, root and FTS rows are unchanged, and `id` values stay the same; separate source books are appended after them with their own `book_key`. `SunnahResearchCorpus` reads it only when `merge_metadata.schema_kind` is `baglib-sunnah-merged` and `merge_schema_version` is `1`; any other file reads as the base corpus. Optional reader fields: `SunnahHadith.gradingSummary`, `SunnahHadith.translation`, `SunnahCatalog.merged`, `SunnahResearch.merged`.
 
+**Without the narrators (KEY-841, 2026-12-27).** What ships is a copy made by `scripts/sunnah-lean/build.py` into `tools/hadith-alignment/data/ship/`: the same 73,325 hadiths and ids and every other table, without `rijal_narrators` and `hadith_narrators`, and with `Itqan_Narrator_Chain_JSON` set to `[]`. The reader works with both files; the narrators show only when the feature flag `narratorInfo` is on.
+
 | Addition | Purpose |
 |---|---|
 | `hadiths.source_datasets_json` | Datasets behind the row |

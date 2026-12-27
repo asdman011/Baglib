@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
 import { AddonRequiredCard } from '../features/AddonRequiredCard';
@@ -141,7 +142,7 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
         onOpenBookRevision={() => setSourceGenModalOpen(true)}
         onOpenPersonDeck={() => setPersonDialogOpen(true)}
         onOpenLexiconDeck={() => setLexiconDialogOpen(true)}
-        onOpenSunnahDeck={() => setNarratorDialogOpen(true)}
+        onOpenSunnahDeck={featureEnabled('narratorInfo') ? () => setNarratorDialogOpen(true) : undefined}
         onOpenPreserved={() => {
           void loadPreserved();
           setPreservedModalOpen(true);

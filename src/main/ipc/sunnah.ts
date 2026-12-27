@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { featureEnabled } from '../../shared/feature-flags';
 import { validPhraseQuery } from '../../shared/phrase-search';
 import { validRenderingQuery } from '../../shared/renderings';
 import { slashLane } from '../services/slash-search-jobs';
@@ -37,11 +38,11 @@ let syncNarrators: ((hadithIds: number[]) => Promise<string[]>) | null = null;
 let syncNarrator: ((id: string) => Promise<import('../../shared/types/sunnah').SunnahNarrator | null>) | null = null;
 let syncNarratorSearch: ((query: string, limit?: number) => Promise<Array<{ id: string; name: string; detail?: string }>>) | null = null;
 /** KEY-396: narrator ids for hadith research ids; empty without the research corpus. */
-export const readNarratorIdsForHadiths = (hadithIds: number[]) => syncNarrators ? syncNarrators(hadithIds) : Promise.resolve([]);
+export const readNarratorIdsForHadiths = (hadithIds: number[]) => syncNarrators && featureEnabled('narratorInfo') ? syncNarrators(hadithIds) : Promise.resolve([]);
 /** KEY-396: one narrator's profile, or null. */
-export const readNarrator = (id: string) => syncNarrator ? syncNarrator(id) : Promise.resolve(null);
+export const readNarrator = (id: string) => syncNarrator && featureEnabled('narratorInfo') ? syncNarrator(id) : Promise.resolve(null);
 /** KEY-432: search narrators in the Sunnah research corpus; empty when unavailable. */
-export const searchSunnahNarrators = (query: string, limit = 20) => syncNarratorSearch ? syncNarratorSearch(query, limit) : Promise.resolve([]);
+export const searchSunnahNarrators = (query: string, limit = 20) => syncNarratorSearch && featureEnabled('narratorInfo') ? syncNarratorSearch(query, limit) : Promise.resolve([]);
 /** KEY-409: the chapter numbers of one collection, for following a whole collection. */
 export const readSunnahChapterNumbers = (collection: string) => syncChapterNumbers ? syncChapterNumbers(collection) : Promise.resolve([]);
 

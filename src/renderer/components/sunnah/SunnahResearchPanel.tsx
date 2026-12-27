@@ -8,6 +8,7 @@ import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import type { TranslationKey } from '../../translations';
 import { SunnahNarratorCard, tierKeys } from './SunnahNarratorCard';
+import { featureEnabled } from '../../../shared/feature-flags';
 import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { SunnahGradingList, SunnahSourcesList } from './SunnahGradingPanel';
 
@@ -117,7 +118,7 @@ export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, 
       {!data && !failed && <p role="status">{t('sunnahLoading')}</p>}
       {data && <>
         <div className="sunnah-research-tabs" role="group" aria-label={t('sunnahResearch')}>
-          {([...(data.merged ? ['grading'] as const : []), 'commentary', 'chain', 'roots', 'related', ...(data.merged ? ['sources'] as const : [])] as const).map(item => <button type="button" key={item} aria-pressed={tab === item} onClick={() => { setTab(item); setRelated(null); setNarrator(null); }}>
+          {([...(data.merged ? ['grading'] as const : []), 'commentary', ...(featureEnabled('narratorInfo') ? ['chain'] as const : []), 'roots', 'related', ...(data.merged ? ['sources'] as const : [])] as const).map(item => <button type="button" key={item} aria-pressed={tab === item} onClick={() => { setTab(item); setRelated(null); setNarrator(null); }}>
             {t(({ grading: 'sunnahGradingTab', commentary: 'sunnahTafseel', chain: 'sunnahChain', roots: 'sunnahRoots', related: 'sunnahRelated', sources: 'sunnahSourcesTab' } as const)[item])}
             <bdi>{item === 'grading' ? data.merged?.judgments.length ?? 0 : item === 'sources' ? (data.merged?.variants.length ?? 0) + (data.merged?.explanations.length ?? 0) : item === 'chain' ? data.nodes.length : item === 'roots' ? data.roots.length : item === 'related' ? data.related.length : data.commentary ? '1' : '0'}</bdi>
           </button>)}

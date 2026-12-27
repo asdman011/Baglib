@@ -6,6 +6,7 @@
  * `app_settings` key for `RECOMMENDATION_DISMISS_DAYS`. Every item names the rule behind it.
  */
 
+import { featureEnabled } from '../../shared/feature-flags';
 import type { Database } from 'better-sqlite3';
 import { fsrs } from 'ts-fsrs';
 import { getSrsDayBounds, SRS_ROLLOVER_SETTING_KEY } from '../../shared/srs';
@@ -159,6 +160,7 @@ export class RevisionRecommendationService {
 
   /** Enough mastered hadith, but no narrator cards yet. */
   private narrators(): Recommendation[] {
+    if (!featureEnabled('narratorInfo')) return [];
     const hasNarrators = this.db
       .prepare(`SELECT 1 FROM card_note WHERE source_ref LIKE 'narrator:%' UNION ALL SELECT 1 FROM card_detail WHERE source_ref LIKE 'narrator:%' LIMIT 1`)
       .get();

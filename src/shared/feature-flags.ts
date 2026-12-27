@@ -9,6 +9,12 @@ export const FEATURE_FLAGS = {
    * daily wird. General memorisation (poems, hadith), Make a card (KEY-651) and saved Quran cards are not affected.
    */
   quranMemorisation: false,
+  /**
+   * Who the narrators of a hadith are (the user, 2026-12-27): the data is not complete, so it is left out of the app and
+   * a name in the isnad says that it is coming soon. Off, it hides the chain tab, the narrator cards, their decks, their
+   * search and their numbers. The names stay coloured: that comes from the text of the hadith, not from this data.
+   */
+  narratorInfo: false,
 } as const;
 
 export type FeatureFlag = keyof typeof FEATURE_FLAGS;
