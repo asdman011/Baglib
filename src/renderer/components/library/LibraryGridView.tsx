@@ -111,8 +111,7 @@ import { useOptionalTab, useTabView, useThemeLanguage, useWorkspaceLibrary, useW
 import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
-import { routeBookDrop } from '../../utils/book-drop';
-import { offerTranscription } from '../../libs/lecture-transcribing';
+import { openAddMaterial } from '../add-material/open';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
 import { ListFilterBar, ListItemControls, listMenuItems } from '../lists/PersonalListControls';
 import { bookListRef } from '../../../shared/personal-lists';
@@ -381,14 +380,10 @@ export const LibraryGridView: React.FC = () => {
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isNewBook, setIsNewBook] = useState(false);
   const setSaveToast = (message: string | null) => { if (message) showToast({ message, type: 'success' }); };
-  const setDropNotice = (notice: { text: string; error: boolean } | null) => {
-    if (notice) showToast({ message: notice.text, type: notice.error ? 'danger' : 'success' });
-  };
   const [isImportingBook, setIsImportingBook] = useState(false);
-  const dropImporting = useRef(false);
   const [importMessage, setImportMessage] = useState<string>('');
   const [isStorageModalOpen, setIsStorageModalOpen] = useState(false);
-  const { isImportWizardOpen, setIsImportWizardOpen, setDroppedImportPaths } = useWorkspaceOverlays();
+  const { isImportWizardOpen, setIsImportWizardOpen } = useWorkspaceOverlays();
   const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState(false);
   const [isOpdsHubOpen, setIsOpdsHubOpen] = useState(false);
   const [isWebClipperOpen, setIsWebClipperOpen] = useState(false);
@@ -1001,39 +996,11 @@ export const LibraryGridView: React.FC = () => {
     dragCounterRef.current = 0;
     setIsDragActive(false);
 
-    if (isImportWizardOpen || isImportingBook || dropImporting.current) return;
+    if (isImportWizardOpen || isImportingBook) return;
     const files = Array.from(e.dataTransfer.files);
-    if (!files || files.length === 0) return;
-
-    dropImporting.current = true;
-    setDropNotice(null);
-    setSaveToast(null);
-    setIsImportingBook(true);
-    setImportMessage(t('singleDropImporting'));
-    try {
-      const paths: string[] = [];
-      for (const file of files) paths.push(await resolveDroppedFilePath(file));
-      const outcome = await routeBookDrop(paths, window.electronAPI, added => void offerTranscription(added));
-      if (outcome.kind === 'media') {
-        await refreshBooks();
-        setDropNotice({ text: t('lectureDropAdded', { count: outcome.count }), error: false });
-      } else if (outcome.kind === 'batch') {
-        setDroppedImportPaths(outcome.paths);
-        setIsImportWizardOpen(true);
-      } else if (!outcome.result.success) {
-        setDropNotice({ text: t('singleDropFailed'), error: true });
-      } else if (outcome.result.skipped) {
-        setDropNotice({ text: t('singleDropAlreadyImported'), error: false });
-      } else {
-        await refreshBooks();
-        setDropNotice({ text: t('bookAddedFromDrop', { title: outcome.result.extractedMetadata?.title || outcome.result.fileName }), error: false });
-      }
-    } catch (error) {
-      setDropNotice({ text: t(error instanceof Error && error.message.includes('unsupported-media') ? 'lectureUnsupportedDrop' : 'singleDropFailed'), error: true });
-    } finally {
-      dropImporting.current = false;
-      setIsImportingBook(false);
-    }
+    if (!files.length) return;
+    const paths = (await Promise.all(files.map(resolveDroppedFilePath))).filter(Boolean);
+    if (paths.length) openAddMaterial({ paths });
   };
 
   const bookMenu = (book: BookItem): MenuItemProps[] => {
@@ -1192,21 +1159,11 @@ export const LibraryGridView: React.FC = () => {
             librarySortChoice(sortState, handleSortChange, t),
           ]}>{close => <button type="button" data-advanced-filter-button aria-pressed={isAdvancedFiltersOpen} onClick={() => { close(); if (window.innerWidth < 768) setIsFilterSheetOpen(true); else setIsAdvancedFiltersOpen(prev => !prev); }}
             className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-start hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"><SlidersHorizontal className="size-4 text-text-muted" aria-hidden="true" /><span className="flex-1">{t(isAdvancedFiltersOpen ? 'libraryFiltersHide' : 'libraryFiltersAll')}</span>{advancedFilterCount > 0 && <span className="text-xs tabular-nums text-text-muted">{formatLocalizedNumber(advancedFilterCount, lang)}</span>}</button>}</FilterMenu>}
-          action={<BarAction data-library-add-books onClick={() => setIsImportWizardOpen(true)} icon={<Plus className="size-4" aria-hidden="true" />}>{t('addBooks')}</BarAction>}
+          action={<BarAction data-library-add-books onClick={() => openAddMaterial()} icon={<Plus className="size-4" aria-hidden="true" />}>{t('addBooks')}</BarAction>}
           menu={<LibraryMoreMenu
             onAddNewBook={handleAddNewBook}
             onNewSeries={() => setNewSeriesFrom([])}
-            onImportFolder={async () => {
-              try {
-                const folder = await window.electronAPI?.openDirectoryDialog?.();
-                if (folder) {
-                  setDroppedImportPaths([folder]);
-                  setIsImportWizardOpen(true);
-                }
-              } catch (err) {
-                console.error('Failed to open directory dialog:', err);
-              }
-            }}
+            onImport={() => setIsImportWizardOpen(true)}
             onOpenScanner={() => setIsScannerOpen(true)}
             onOpenWebClipper={() => setIsWebClipperOpen(true)}
             onOpenPdfTools={() => setIsStirlingHubOpen(true)}
@@ -1349,7 +1306,7 @@ export const LibraryGridView: React.FC = () => {
           ) : books.length === 0 && !storedSeries.length ? (
             <div data-library-empty className="mx-auto w-fit"><EmptyState title={t('emptyLibraryDesc')} icon={<FolderOpen className="size-6" />}
               action={<div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setIsImportWizardOpen(true)}>{t('addBooks')}</Button>
+                <Button onClick={() => openAddMaterial()}>{t('addBooks')}</Button>
                 <Button variant="secondary" data-library-first-book onClick={() => window.dispatchEvent(new Event('baglib:replay-tour'))}>{t('welcomeStart')}</Button>
               </div>} /></div>
           ) : filteredAndSortedBooks.length > 0 || libraryEntries.length > 0 ? (

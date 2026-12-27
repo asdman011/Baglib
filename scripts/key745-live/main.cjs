@@ -93,7 +93,7 @@ app.on('browser-window-created', (_event, win) => {
         items,
         hasAddMaterialInMenu: !!document.querySelector('[role="menu"] [data-library-add-material]'),
         hasNewSeriesInMenu: !!document.querySelector('[role="menu"] [data-library-new-series]'),
-        hasImportFolderInMenu: !!document.querySelector('[role="menu"] [data-library-import-folder]'),
+        hasImportFolderInMenu: !!document.querySelector('[role="menu"] [data-library-import-options]'),
         hasImportWizardInMenu: items.some(x => /Import Wizard|معالج استيراد/i.test(x)),
         hasOnlineLibrariesInMenu: items.some(x => /Online libraries|Open Library|المكتبات/i.test(x)),
       };

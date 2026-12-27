@@ -205,7 +205,7 @@ const chapters = {
       screen('Library › More', 'Ways to add books, and tools that keep the library in order');
       await opt('[data-library-dialog=more-menu]', 'More', 'Opens the library’s other tools.', { click: true });
       await opt('[data-library-add-material]', 'Add material', 'Adds a book, article, lecture, magazine, thesis or manuscript.');
-      await opt('[data-library-import-folder]', 'Import folder', 'Adds a whole folder of files at once.');
+      await opt('[data-library-import-options]', 'Import with options', 'Choose what happens to tags and copies.');
       await opt('[data-library-new-series]', 'New series', 'Starts a set for a work in several volumes.');
       await opt('text=Scan paper books', 'Scan paper books', 'Adds printed books from photos of their covers.');
       await opt('text=Web Article & Novel Clipper', 'Web clipper', 'Saves a web article or novel as a book.');
@@ -347,7 +347,7 @@ const chapters = {
       await opt('button >> text=Reader', 'Reader', 'The clean text of the article.');
       await opt('button >> text=Integrated Browser', 'Integrated browser', 'The original page, inside BagLib.');
       await opt('button >> text=Save Later', 'Save later', 'Keeps the article for another time.');
-      await opt('button >> text=Promote to Library', 'Promote to library', 'Turns the article into a book in your library.');
+      await opt('[data-page-save-now]', 'Save', 'Keeps the article in your library.');
       await opt('button >> text=Knowledge', 'Knowledge', 'Makes a note or a card from it.');
       await page.moveTo(1330, 560); await page.scroll(500); await pause(1500); await page.scroll(-600);
       await opt('text=Read Later', 'Read later', 'Items you saved for another time.');

@@ -13,13 +13,13 @@ import { usePausedWhenHidden, YouTubeFrame } from './OnlineLectureFilm';
 import { GOOGLE_PRIVACY_URL, PLAYLIST_LIMIT, readOnlineAddress, YOUTUBE_TERMS_URL, type OnlineAdded, type OnlineAddress, type OnlineFound, type OnlineProgress } from '../../../shared/online-lectures';
 import type { LectureSeries } from '../../../shared/lecture-series';
 
-type Fault = 'gone' | 'blocked' | 'unreachable' | 'empty';
-const faultOf = (error: unknown): Fault => { const said = String(error); return said.includes('online-gone') || said.includes('invalid-request') ? 'gone' : said.includes('online-blocked') ? 'blocked' : 'unreachable'; };
-const FAULT_WORDS = { gone: 'lectureOnlineNotFound', blocked: 'lectureOnlineBlockedAdd', unreachable: 'lectureOnlineUnreachable', empty: 'lectureOnlineEmpty' } as const;
+export type Fault = 'gone' | 'blocked' | 'unreachable' | 'empty';
+export const faultOf = (error: unknown): Fault => { const said = String(error); return said.includes('online-gone') || said.includes('invalid-request') ? 'gone' : said.includes('online-blocked') ? 'blocked' : 'unreachable'; };
+export const FAULT_WORDS = { gone: 'lectureOnlineNotFound', blocked: 'lectureOnlineBlockedAdd', unreachable: 'lectureOnlineUnreachable', empty: 'lectureOnlineEmpty' } as const;
 const EMPTY_AFTER_MS = 8000;
 
 /** What was found, in YouTube's player; for a playlist it says which videos are in it. */
-function Found({ found, onVideos, onFault }: { found: OnlineFound; onVideos: (ids: string[]) => void; onFault: (what: Fault) => void }) {
+export function Found({ found, onVideos, onFault }: { found: OnlineFound; onVideos: (ids: string[]) => void; onFault: (what: Fault) => void }) {
   const [player] = useState(() => new YouTubePlayer(found.kind === 'video' ? found.id : null));
   const box = useRef<HTMLDivElement>(null);
   usePausedWhenHidden(player, box);

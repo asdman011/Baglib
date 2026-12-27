@@ -7,12 +7,10 @@ import {
   Bookmark,
   BookmarkPlus,
   BookOpen,
-  BookPlus,
   Check,
   Clock,
   Copy,
   ExternalLink,
-  FileDown,
   Globe,
   ListPlus,
   Loader2,
@@ -20,7 +18,6 @@ import {
   MessageSquare,
   MessageSquareText,
   Minimize2,
-  Puzzle,
   Quote,
   RotateCw,
   Star,
@@ -30,9 +27,7 @@ import {
 import {
   extractYouTubeVideoId,
   FEED_OPEN_URL_EVENT,
-  FEED_PARTITION,
   isValidHttpUrl,
-  type FeedBrowserBounds,
   type FeedBrowserState,
   type FeedItem,
   type FeedKnowledgeAnchor,
@@ -43,27 +38,12 @@ import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
 import { FeedKnowledgeDrawer, formatFeedTimestamp } from './FeedKnowledgeDrawer';
 import { FeedSelectionMenu } from './FeedSelectionMenu';
+import { getVisibleBounds } from './browser-bounds';
+import { BrowserExtensionStrip } from './BrowserExtensionStrip';
+import { PageSave } from '../add-material/PageSave';
 import { filterArticlePictures, togglePatchAt } from '../../utils/modesty-filter';
 
-const OVERLAY_SELECTOR =
-  '[role="dialog"], [role="menu"], [role="listbox"], [role="alertdialog"], dialog[open], [data-floating-overlay]';
-
-export function getVisibleBounds(el: HTMLElement | null, doc: Document = document): FeedBrowserBounds | null {
-  if (!el || !el.isConnected) return null;
-  const rect = el.getBoundingClientRect();
-  if (rect.width < 12 || rect.height < 12) return null;
-  if (el.closest('[hidden], [aria-hidden="true"], [inert]')) return null;
-  const overlays = [...doc.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(
-    (node) => !el.contains(node) && !node.closest('details:not([open])') && node.getClientRects().length > 0,
-  );
-  if (overlays.length > 0) return null;
-  return {
-    x: Math.round(rect.left),
-    y: Math.round(rect.top),
-    width: Math.round(rect.width),
-    height: Math.round(rect.height),
-  };
-}
+export { getVisibleBounds };
 
 function sameFeedUrl(a: string, b: string): boolean {
   try {
@@ -98,12 +78,11 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   onPromoteSuccess,
   onPageSaved,
 }) => {
-  const { t, dir, lang, refreshBooks, openBookForReading } = useWorkspace();
+  const { t, dir, lang } = useWorkspace();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
 
   const [mode, setMode] = useState<'reader' | 'browser'>(() => (standaloneBrowserUrl && !item ? 'browser' : 'reader'));
   const [browserUrl, setBrowserUrl] = useState(() => standaloneBrowserUrl || item?.url || '');
-  const [extensionsReady, setExtensionsReady] = useState(false);
   const [immersive, setImmersive] = useState(false);
   // Knowledge Layer stays collapsed by default to maximize clean reading room
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
@@ -116,7 +95,6 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   const [readerTitle, setReaderTitle] = useState(item?.title || '');
   const [readerAuthor, setReaderAuthor] = useState(item?.author || '');
 
-  const [promoting, setPromoting] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [savingPage, setSavingPage] = useState(false);
   const [savePageNotice, setSavePageNotice] = useState<{
@@ -384,20 +362,6 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
-  useEffect(() => {
-    if (mode !== 'browser' || extensionsReady) return;
-    let cancelled = false;
-    const waitReady =
-      window.baglib?.extensions?.waitUntilReady ??
-      window.electronAPI?.browserExtensions?.waitUntilReady;
-    void Promise.resolve(waitReady ? waitReady().catch(() => {}) : undefined).finally(() => {
-      if (!cancelled) setExtensionsReady(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, extensionsReady]);
-
   // Synchronize integrated WebContentsView bounds with LRU cacheKey without spamming IPC on DOM mutations
   const activeBrowserUrl = browserUrl || standaloneBrowserUrl || item?.url || '';
   const lastSyncedBoundsRef = useRef<string>('');
@@ -655,39 +619,18 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     }
   };
 
-  const extensionStrip = (
-    <div className="flex items-center gap-1 shrink-0" data-feed-browser-extensions-strip>
-      {extensionsReady && (
-        <browser-action-list partition={FEED_PARTITION} tab={browserState.tabId} />
-      )}
-      <button
-        type="button"
-        data-feed-manage-extensions
-        aria-label={t('browserExtensionsManageShortcut')}
-        title={t('browserExtensionsManageShortcut')}
-        onClick={() =>
-          window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }))
-        }
-        className="rounded-lg p-1 text-text-muted hover:bg-surface-raised hover:text-text cursor-pointer"
-      >
-        <Puzzle className="w-4 h-4" />
-      </button>
-    </div>
-  );
+  const extensionStrip = <BrowserExtensionStrip tabId={browserState.tabId} />;
 
+  // KEY-858: the one Save button of the browser. The article of the Feed itself takes what was marked in it along.
+  const openPage = browserState.url || activeBrowserUrl;
   const savePageButton = (
-    <button
-      type="button"
-      data-feed-save-page-article
-      disabled={savingPage || !isValidHttpUrl(browserState.url || activeBrowserUrl)}
-      aria-label={t('feedSavePageAsArticle')}
-      title={t('feedSavePageAsArticle')}
-      onClick={() => void handleSaveBrowserPage()}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary hover:text-primary-text disabled:opacity-45 cursor-pointer shrink-0 transition-colors"
-    >
-      {savingPage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BookmarkPlus className="w-3.5 h-3.5" />}
-      <span>{savingPage ? t('feedSavingPageAsArticle') : t('feedSavePageAsArticle')}</span>
-    </button>
+    <PageSave
+      over
+      page={openPage}
+      disabled={!isValidHttpUrl(openPage)}
+      save={(as) => (item && sameFeedUrl(openPage, item.url) ? window.electronAPI.pageSave.feedItem(item.id, as) : window.electronAPI.pageSave.page(as))}
+      onSaved={(saved) => onPromoteSuccess?.(saved.workId)}
+    />
   );
 
   const savePageBanner = savePageNotice ? (
@@ -840,39 +783,10 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   }
 
   const youtubeVideoId = extractYouTubeVideoId(item.url);
-  const isPdfPaper =
-    item.mediaType === 'pdf_paper' ||
-    Boolean(item.mediaUrl && (/\.pdf($|\?)/i.test(item.mediaUrl) || /\/article\/download\//i.test(item.mediaUrl)));
-
   const handleDeleteKnowledge = async (id: string) => {
     if (!feedApi) return;
     await feedApi.knowledgeDelete(id);
     setKnowledgeItems((prev) => prev.filter((k) => k.id !== id));
-  };
-
-  const handlePromote = async (preferPdf: boolean) => {
-    if (!feedApi) return;
-    setPromoting(true);
-    setStatusMsg(null);
-    try {
-      const res = await feedApi.promoteToLibrary({ itemId: item.id, preferPdf });
-      if (res.success && res.workId) {
-        setStatusMsg(res.notesCopied ? `${t('feedPromotedSuccess')} ${t('feedPromotedNotesCopied', { count: res.notesCopied })}` : t('feedPromotedSuccess'));
-        await refreshBooks();
-        onPromoteSuccess?.(res.workId);
-        if (preferPdf && window.electronAPI?.getAllBooks) {
-          const allBooks = (await window.electronAPI.getAllBooks()) as { id: string }[];
-          const promoted = allBooks.find((b) => b.id === res.workId);
-          if (promoted) {
-            openBookForReading(promoted as Parameters<typeof openBookForReading>[0]);
-          }
-        }
-      } else if (res.error) {
-        setStatusMsg(res.error);
-      }
-    } finally {
-      setPromoting(false);
-    }
   };
 
   const handleReadVideoTimestamp = async (): Promise<number | null> => {
@@ -1063,29 +977,16 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
             </div>
           )}
 
-          {isPdfPaper ? (
-            <button
-              type="button"
-              disabled={promoting}
-              onClick={() => void handlePromote(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-            >
-              <FileDown className="w-3.5 h-3.5" />
-              <span>{promoting ? t('feedPromoting') : t('feedDownloadOpenPdf')}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={promoting}
-              onClick={() => void handlePromote(false)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50 cursor-pointer"
-            >
-              <BookPlus className="w-3.5 h-3.5" />
-              <span>{promoting ? t('feedPromoting') : t('feedPromoteLibrary')}</span>
-            </button>
+          {mode === 'reader' && (
+            <PageSave
+              align="start"
+              page={item.id}
+              save={(as) => window.electronAPI.pageSave.feedItem(item.id, as)}
+              onSaved={(saved) => onPromoteSuccess?.(saved.workId)}
+            />
           )}
 
-          {/* Collapsed-by-default Knowledge Layer toggle right next to Promote to Library */}
+          {/* Collapsed-by-default Knowledge Layer toggle right next to Save */}
           <button
             type="button"
             data-feed-knowledge-toggle

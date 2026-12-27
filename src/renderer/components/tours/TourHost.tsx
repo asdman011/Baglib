@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Compass, X } from 'lucide-react';
 import { useTabReading, useTabView, useThemeLanguage, useWorkspaceLibraryActions, useWorkspaceOverlayActions } from '../context/WorkspaceContext';
+import { openAddMaterial } from '../add-material/open';
 import { Button, useToast } from '../ui';
 import { queueAnkiView, requestRevisionIntent } from '../../libs/revision-intent';
 import { firstBookLang } from '../../../shared/first-book';
@@ -158,7 +159,7 @@ export function TourHost({ ready }: { ready: boolean }) {
     setPlaying(null);
     void saveOnboarding({ tours: { done: { firstBook: true }, at: undefined } });
     setViewMode('library');
-    setIsImportWizardOpen(true);
+    openAddMaterial();
   };
   const onMove = useCallback((move: TourMove) => {
     if (move.open === 'review') requestRevisionIntent({ kind: 'review', deckId: null });

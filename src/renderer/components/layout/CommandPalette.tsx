@@ -15,7 +15,8 @@ import { Layer } from '../ui/Layer';
 import { Modal } from '../ui/Modal';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { GroupedSearchView } from '../search/GroupedSearchView';
-import { GLOBAL_SEARCH_HUB_OPEN_EVENT, useExecuteGlobalSearchAction } from '../search/GlobalSearchActionBridge';
+import { findBooksOnline } from '../../utils/search-hub';
+import { useExecuteGlobalSearchAction } from '../search/GlobalSearchActionBridge';
 import { buildAppCommands, executeAppCommand } from './command-items';
 import { useAddons } from '../features/useAddons';
 import { hasActiveNoteInserter, onActiveNoteChange } from '../../utils/active-note-insert';
@@ -110,11 +111,7 @@ export const CommandPalette: React.FC = () => {
       type="button"
       data-global-search-online-hub
       onClick={() => {
-        window.dispatchEvent(
-          new CustomEvent<{ query: string; scope: 'online' }>(GLOBAL_SEARCH_HUB_OPEN_EVENT, {
-            detail: { query: query.trim(), scope: 'online' },
-          })
-        );
+        findBooksOnline(query.trim());
         close();
       }}
       className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-text hover:underline"

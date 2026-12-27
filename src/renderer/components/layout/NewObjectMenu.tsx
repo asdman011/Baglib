@@ -7,12 +7,13 @@ import { Menu, type MenuItemProps } from '../ui/Menu';
 import { filterNewObjectActions } from './nav-model';
 import { useAddons } from '../features/useAddons';
 import { openQuickNoteModal } from '../../utils/study-navigation';
+import { openAddMaterial } from '../add-material/open';
 import { queueAnkiView } from '../../libs/revision-intent';
 
-export function runNewObjectAction(id: string, { setViewMode, setIsImportWizardOpen }: Pick<ReturnType<typeof useWorkspace>, 'setViewMode' | 'setIsImportWizardOpen'>) {
+export function runNewObjectAction(id: string, { setViewMode }: Pick<ReturnType<typeof useWorkspace>, 'setViewMode'>) {
     switch (id) {
       case 'import-book':
-        setIsImportWizardOpen(true);
+        openAddMaterial();
         break;
       case 'add-physical-book':
         setViewMode('library');
@@ -48,11 +49,11 @@ export const NewObjectMenu: React.FC<NewObjectMenuProps> = ({
   className = '',
   onActionComplete,
 }) => {
-  const { t, setViewMode, setIsImportWizardOpen } = useWorkspace();
+  const { t, setViewMode } = useWorkspace();
   const { enabledMap } = useAddons();
 
   const handleAction = (id: string) => {
-    runNewObjectAction(id, { setViewMode, setIsImportWizardOpen });
+    runNewObjectAction(id, { setViewMode });
     onActionComplete?.();
   };
 

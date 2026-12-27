@@ -15,6 +15,15 @@ export interface ToastOptions {
   action?: {
     label: string;
     onClick: () => unknown;
+    icon?: React.ReactNode;
+  };
+  /** The message that ends every way of adding (KEY-843): in the middle, larger, with a second line and what can be done about it. */
+  wide?: {
+    detail?: React.ReactNode;
+    /** Words in the second line that do something. */ link?: { label: string; onClick: () => unknown };
+    second?: { label: string; onClick: () => unknown; icon?: React.ReactNode };
+    /** 0 to 1 while it is still going on. */ progress?: number;
+    mark?: string;
   };
 }
 
@@ -60,6 +69,14 @@ const SingleToast: React.FC<{
   const remainingTimeRef = useRef(toast.duration ?? 5000);
   const startTimeRef = useRef<number | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  // A message that turns from "going on" into "done" gets its own time from then on.
+  const lastDuration = useRef(toast.duration);
+  useEffect(() => {
+    if (lastDuration.current === toast.duration) return;
+    lastDuration.current = toast.duration;
+    remainingTimeRef.current = toast.duration ?? 5000;
+    startTimeRef.current = null;
+  }, [toast.duration]);
 
   useEffect(() => {
     if (toast.duration === 0) return; // Persistent toast
@@ -85,6 +102,52 @@ const SingleToast: React.FC<{
 
   const type = toast.type || 'default';
   const isAssertive = type === 'danger';
+  const run = async (act: () => unknown) => {
+    if (actionPending.current) return;
+    actionPending.current = true;
+    setBusy(true);
+    try {
+      await act();
+    } catch (error) {
+      const disabledMessage = formatAddonDisabledToast(error, (key, params) => t(key as TranslationKey, params));
+      showToast({
+        message: disabledMessage ?? t('feedbackActionFailed'),
+        type: disabledMessage ? 'warning' : 'danger',
+      });
+    } finally {
+      actionPending.current = false;
+      setBusy(false);
+      onDismiss(toast.id);
+    }
+  };
+
+  if (toast.wide) {
+    const { detail, link, second, progress, mark } = toast.wide;
+    const button = 'inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-border-hover bg-surface-raised px-3.5 text-base font-bold text-text hover:bg-text/5 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50';
+    return (
+      <div
+        role={isAssertive ? 'alert' : 'status'}
+        data-feedback-toast data-wide-message={mark ?? ''}
+        onFocus={() => setPaused(true)}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        className="pointer-events-auto flex w-full flex-col gap-3 rounded-[18px] border border-border-hover bg-surface-raised py-[18px] pe-3 ps-5 font-sans text-text shadow-xl animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none"
+      >
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 sm:flex-nowrap">
+          <span className="shrink-0 [&>svg]:size-6.5">{type === 'default' ? <CheckCircle className="text-primary-text" aria-hidden="true" /> : iconMap[type]}</span>
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-[17px] font-bold leading-snug">{toast.message}</p>
+            {(detail || link) && <p className="mt-0.5 break-words text-sm leading-normal text-text-muted">{detail}{link && <>{' '}<button type="button" disabled={busy} onClick={() => void run(link.onClick)} className="cursor-pointer font-bold text-primary-text underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-focus">{link.label}</button></>}</p>}
+          </div>
+          {toast.action && <button type="button" data-message-action disabled={busy} onClick={() => void run(toast.action!.onClick)} className={button}>{toast.action.icon}{toast.action.label}</button>}
+          {second && <button type="button" data-message-second disabled={busy} onClick={() => void run(second.onClick)} className={button.replace('border-border-hover bg-surface-raised', 'border-primary bg-primary').replace('text-text hover:bg-text/5', 'text-primary-contrast hover:opacity-95')}>{second.icon}{second.label}</button>}
+          <button type="button" onClick={() => onDismiss(toast.id)} aria-label={t('close')} title={t('close')} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
+        </div>
+        {progress !== undefined && <span role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label={typeof toast.message === 'string' ? toast.message : undefined} className="me-2 block h-1.5 overflow-hidden rounded-full bg-text/12"><span className="block h-full rounded-full bg-primary-text transition-[width] motion-reduce:transition-none" style={{ width: `${Math.max(3, progress * 100)}%` }} /></span>}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -106,22 +169,7 @@ const SingleToast: React.FC<{
         <button
           type="button"
           disabled={busy}
-          onClick={async () => {
-            if (actionPending.current) return;
-            actionPending.current = true;
-            setBusy(true);
-            try {
-              await toast.action?.onClick();
-            } catch (error) {
-              const disabledMessage = formatAddonDisabledToast(error, (key, params) => t(key as TranslationKey, params));
-              showToast({
-                message: disabledMessage ?? t('feedbackActionFailed'),
-                type: disabledMessage ? 'warning' : 'danger',
-              });
-            } finally {
-              onDismiss(toast.id);
-            }
-          }}
+          onClick={() => void run(toast.action!.onClick)}
           className="shrink-0 font-bold text-primary-text hover:underline px-2 py-1 rounded focus-visible:outline-2 focus-visible:outline-focus cursor-pointer"
         >
           {toast.action.label}
@@ -185,10 +233,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         dir={dir}
         className="fixed bottom-9 start-4 end-4 z-[10000] flex flex-col gap-2 pointer-events-none sm:end-auto sm:w-96"
       >
-        {toasts.map((toast) => (
+        {toasts.filter(toast => !toast.wide).map((toast) => (
           <SingleToast key={toast.id} toast={toast} onDismiss={dismissToast} />
         ))}
       </div>
+      {toasts.some(toast => toast.wide) && <div dir={dir} className="pointer-events-none fixed inset-x-4 bottom-10 z-[10000] mx-auto flex max-w-[640px] flex-col gap-2">
+        {toasts.filter(toast => toast.wide).map(toast => <SingleToast key={toast.id} toast={toast} onDismiss={dismissToast} />)}
+      </div>}
     </ToastContext.Provider>
   );
 };

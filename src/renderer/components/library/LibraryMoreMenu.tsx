@@ -11,7 +11,8 @@ import { BAR_ICON } from '../ui/ScreenBar';
 export interface LibraryMoreMenuProps {
   onAddNewBook?: () => void;
   onNewSeries?: () => void;
-  onImportFolder: () => void;
+  /** The detailed import: tags, folders and duplicates are chosen before anything is added. */
+  onImport: () => void;
   onOpenScanner: () => void;
   onOpenWebClipper: () => void;
   onOpenPdfTools: () => void;
@@ -31,7 +32,7 @@ export interface LibraryMoreMenuProps {
 export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
   onAddNewBook,
   onNewSeries,
-  onImportFolder,
+  onImport,
   onOpenScanner,
   onOpenWebClipper,
   onOpenPdfTools,
@@ -65,7 +66,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
     { id: 'add', label: t('libraryAddOther'), icon: icon(PlusCircle), children: some([
       onAddNewBook && { id: 'add-material', label: t('addBook'), icon: icon(Plus), marks: { 'data-library-add-material': true }, onClick: onAddNewBook },
       onNewSeries && { id: 'new-series', label: t('seriesNew'), icon: icon(Layers), marks: { 'data-library-new-series': true }, onClick: onNewSeries },
-      { id: 'import-folder', label: t('importFolder'), icon: icon(FolderPlus), marks: { 'data-library-import-folder': true }, onClick: onImportFolder },
+      { id: 'import-options', label: t('addWithOptions'), icon: icon(FolderPlus), marks: { 'data-library-import-options': true }, onClick: onImport },
       showScanner && { id: 'scanner', label: t('scannerMenu'), icon: icon(Camera), onClick: onOpenScanner },
       showWebClipper && { id: 'web-clipper', label: t('webClipperTitle'), icon: icon(Scissors), onClick: onOpenWebClipper },
     ]) },

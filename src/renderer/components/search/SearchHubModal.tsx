@@ -38,7 +38,6 @@ import { StudySourcesSearch } from './StudySourcesSearch';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from './GlobalSearchActionBridge';
-import { AddBooksTabs } from '../library/AddBooksTabs';
 
 export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: SearchScope } | null }> = ({ initialSearch = null }) => {
   const {
@@ -46,7 +45,6 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     setSearchHubOpen,
     refreshBooks,
     setViewMode,
-    setIsImportWizardOpen,
     books,
     openBookForReading,
     setReadingPage,
@@ -58,14 +56,11 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
 
   const [query, setQuery] = useState(initialSearch?.query ?? '');
   const [scope, setScope] = useState<SearchScope>(initialSearch?.scope ?? 'all');
-  /** Opened to find books online, as a part of Add books (KEY-807). */
-  const [addingBooks, setAddingBooks] = useState(initialSearch?.scope === 'online');
   const pendingHubSearchRef = useRef<{ query: string; scope: SearchScope } | null>(initialSearch);
   useEffect(() => {
     const search = (event: Event) => {
       setQuery((event as CustomEvent<string>).detail);
       setScope('local');
-      setAddingBooks(false);
       setSearchHubOpen(true);
     };
     const openWith = (event: Event) => {
@@ -75,7 +70,6 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
       pendingHubSearchRef.current = { query: nextQuery, scope: nextScope };
       setQuery(nextQuery);
       setScope(nextScope);
-      setAddingBooks(nextScope === 'online');
       setSearchHubOpen(true);
     };
     window.addEventListener('baglib:search-selection', search);
@@ -364,7 +358,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
             </div>
             <div>
               <h2 className="text-base font-bold text-main font-display">
-                {t(addingBooks ? 'addBooks' : 'searchHubTitle')}
+                {t('searchHubTitle')}
               </h2>
               <p className="text-xs text-muted font-sans hidden sm:block">
                 {t('searchHubSubtitle')}
@@ -382,11 +376,6 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
           </button>
         </div>
 
-        {addingBooks && (
-          <div className="relative z-10 shrink-0 border-b border-subtle px-3 py-3 sm:px-5">
-            <AddBooksTabs here="online" onOther={() => { setSearchHubOpen(false); setViewMode('library'); setIsImportWizardOpen(true); }} />
-          </div>
-        )}
         {/* 2. Control Zone: Search Input, Scopes, and Provider Pills */}
         <div className="max-h-[45%] overflow-y-auto overscroll-contain p-3 sm:p-4 border-b border-subtle bg-surface/80 space-y-3 relative z-10 shrink-0">
           {/* Main Search Input */}

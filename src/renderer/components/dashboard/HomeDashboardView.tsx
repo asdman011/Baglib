@@ -32,6 +32,7 @@ import { DashboardCalendarModule } from './DashboardCalendarModule';
 import { DashboardCustomizeModal } from './DashboardCustomizeModal';
 import { DashboardSnoozeModal } from './DashboardSnoozeModal';
 import { Modal } from '../ui/Modal';
+import { openAddMaterial } from '../add-material/open';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
 import {
   DEFAULT_DASHBOARD_MODULES,
@@ -46,9 +47,6 @@ const LazyCoursesLeftModule = React.lazy(() =>
 );
 const LazyReadingStatisticsModal = React.lazy(() =>
   import('../statistics/ReadingStatisticsModal').then((m) => ({ default: m.ReadingStatisticsModal }))
-);
-const LazyImportWizardModal = React.lazy(() =>
-  import('../library/ImportWizardModal').then((m) => ({ default: m.ImportWizardModal }))
 );
 const LazyDashboardQuranCard = React.lazy(() =>
   import('./DashboardQuranCard').then((m) => ({ default: m.DashboardQuranCard }))
@@ -157,7 +155,6 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
 
   const [showCompanionTile, setShowCompanionTile] = useState<boolean>(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState<boolean>(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState<boolean>(false);
   const [isSnoozeModalOpen, setIsSnoozeModalOpen] = useState<boolean>(false);
   const [isRhythmModalOpen, setIsRhythmModalOpen] = useState<boolean>(false);
@@ -279,7 +276,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
       case 'activeReads':
         return (
           <div key="activeReads" data-dashboard-item="activeReads" className="@container col-span-full xl:col-span-1">
-            <ActiveReadsModule onOpenImportWizard={() => setIsImportModalOpen(true)} />
+            <ActiveReadsModule onOpenImportWizard={() => openAddMaterial()} />
           </div>
         );
       case 'studyProgress':
@@ -401,7 +398,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
           <button
             type="button"
             data-dashboard-add-book
-            onClick={() => setIsImportModalOpen(true)}
+            onClick={() => openAddMaterial()}
             className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface hover:bg-surface-raised border border-border text-text transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Plus aria-hidden="true" className="w-3.5 h-3.5 text-text-muted" />
@@ -499,7 +496,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
       )}
 
       <TodayFocus
-        onAddBooks={() => setIsImportModalOpen(true)}
+        onAddBooks={() => openAddMaterial()}
         quran={
           quranAddonEnabled ? (
             <React.Suspense fallback={null}>
@@ -593,20 +590,6 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             isOpen={isStatsModalOpen}
             onClose={() => setIsStatsModalOpen(false)}
             lang={lang}
-          />
-        </React.Suspense>
-      )}
-
-      {/* Import Wizard Modal */}
-      {isImportModalOpen && (
-        <React.Suspense fallback={null}>
-          <LazyImportWizardModal
-            isOpen={isImportModalOpen}
-            onClose={() => setIsImportModalOpen(false)}
-            onImportComplete={() => {
-              refreshBooks();
-              setIsImportModalOpen(false);
-            }}
           />
         </React.Suspense>
       )}

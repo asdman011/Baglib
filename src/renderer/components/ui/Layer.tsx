@@ -55,7 +55,7 @@ export function Layer({ children, inPlace = false }: { children: React.ReactNode
  * A small popup under (or over) its button, at the top of the page: a panel that scrolls or clips does not cut it.
  * Clicks in it do not reach the page under it.
  */
-export function AnchoredPopup({ anchor, align = 'end', onClose, className = '', children, ...rest }: { anchor: React.RefObject<HTMLElement | null>; align?: 'start' | 'end'; onClose: () => void; className?: string; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
+export function AnchoredPopup({ anchor, align = 'end', stay = false, onClose, className = '', children, ...rest }: { anchor: React.RefObject<HTMLElement | null>; align?: 'start' | 'end'; /** A click elsewhere leaves it open. */ stay?: boolean; onClose: () => void; className?: string; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'className' | 'children'>) {
   const panel = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number; maxHeight: number } | null>(null);
   const close = useRef(onClose);
@@ -73,13 +73,13 @@ export function AnchoredPopup({ anchor, align = 'end', onClose, className = '', 
       setPlace({ left, top: under ? button.bottom + 4 : Math.max(8, button.top - 4 - Math.min(box.height, maxHeight)), maxHeight });
     };
     measure();
-    const outside = (event: MouseEvent) => { if (!panel.current?.contains(event.target as Node) && !anchor.current?.contains(event.target as Node)) close.current(); };
+    const outside = (event: MouseEvent) => { if (!stay && !panel.current?.contains(event.target as Node) && !anchor.current?.contains(event.target as Node)) close.current(); };
     const key = (event: KeyboardEvent) => { if (event.key !== 'Escape') return; event.preventDefault(); event.stopImmediatePropagation(); close.current(); };
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     document.addEventListener('mousedown', outside);
     document.addEventListener('keydown', key, true);
     return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', key, true); };
-  }, [anchor, align]);
+  }, [anchor, align, stay]);
   return createPortal(<div {...rest} ref={panel} className={`fixed overflow-y-auto ${className}`} style={{ ...rest.style, zIndex: 8900, left: place?.left ?? 0, top: place?.top ?? 0, maxHeight: place?.maxHeight, visibility: place ? undefined : 'hidden' }} onClick={event => { event.stopPropagation(); rest.onClick?.(event); }}>{children}</div>, document.fullscreenElement ?? document.body);
 }

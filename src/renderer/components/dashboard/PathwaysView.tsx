@@ -3,6 +3,7 @@
 // or one pathway on its own page. Plan and research: docs/features/feature - Pathways redesign (KEY-754).md.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MATERIAL_ADDED_EVENT } from '../add-material/open';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { PATHWAY_OPEN_EVENT, consumePathway } from '../../utils/pathway-navigation';
 import { isTabEventTarget, navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
@@ -78,6 +79,8 @@ export function PathwaysView() {
     window.addEventListener(PATHWAY_OPEN_EVENT, openPending);
     return () => { window.removeEventListener('baglib:new-pathway', showNew); window.removeEventListener(PATHWAY_OPEN_EVENT, openPending); };
   }, [openPending]);
+  // What came in from "Add material", or was taken back there.
+  useEffect(() => { const again = () => { void load(); }; window.addEventListener(MATERIAL_ADDED_EVENT, again); return () => window.removeEventListener(MATERIAL_ADDED_EVENT, again); }, [load]);
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [openId]);
   // A pathway opened from Today shows with its step in view.
   useEffect(() => {

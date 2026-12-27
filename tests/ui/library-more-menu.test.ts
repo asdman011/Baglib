@@ -45,7 +45,7 @@ for (const language of ['ar', 'en'] as const) {
             createElement(LibraryMoreMenu, {
               onAddNewBook: noop,
               onNewSeries: noop,
-              onImportFolder: noop,
+              onImport: noop,
               onOpenScanner: noop,
               onOpenWebClipper: noop,
               onOpenPdfTools: noop,
@@ -73,7 +73,7 @@ for (const language of ['ar', 'en'] as const) {
       // Kept Add items
       assert.ok(menuLabels.includes(translations[language].addBook), 'Add material must be present');
       assert.ok(menuLabels.includes(translations[language].seriesNew), 'New series must be present');
-      assert.ok(menuLabels.includes(translations[language].importFolder), 'Import folder must be present');
+      assert.ok(menuLabels.includes(translations[language].addWithOptions), 'Import with options must be present');
       // Removed Add items
       assert.equal(menuLabels.includes(translations[language].importWizardTitle), false, 'Import wizard must be removed');
       assert.equal(menuLabels.includes(translations[language].openLibraryHubBtn), false, 'Online libraries must be removed from toolbar More menu');

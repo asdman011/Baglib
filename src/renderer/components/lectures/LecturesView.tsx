@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EyeOff } from 'lucide-react';
+import { MATERIAL_ADDED_EVENT } from '../add-material/open';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { isTabEventTarget } from '../../utils/study-navigation';
@@ -71,6 +72,12 @@ export function LecturesView() {
     return () => window.removeEventListener(LECTURE_OPEN_EVENT, open);
   }, [api]);
   const refreshSeries = useCallback(async () => { setSeries(await api.series.list()); }, [api]);
+  // What came in from "Add material", or was taken back there.
+  useEffect(() => {
+    const again = () => { void Promise.all([api.list(), api.series.list()]).then(([rows, groups]) => { setLectures(rows); setSeries(groups); }).catch(() => {}); };
+    window.addEventListener(MATERIAL_ADDED_EVENT, again);
+    return () => window.removeEventListener(MATERIAL_ADDED_EVENT, again);
+  }, [api]);
   const lecture = lectures.find(item => item.id === selected?.id);
   // One file opens at once; several stand in the list, to choose from.
   const acceptAdded = async (added: string[], open = added.length === 1) => {
