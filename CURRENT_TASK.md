@@ -1,3 +1,12 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-843, KEY-853, KEY-787, KEY-857: second version of the Add material design (nothing built)
+
+- **Request (user, 2026-12-27):** the library's layout must stay as it is; trim or tilt a scanned page by tapping it; 3 or 4 ways to show a pathway's sources in the empty sides instead of the bottom; a step opens its exact pages or the exact moment of a lecture.
+- **Design:** 66 linked screens (33 English light, 33 Arabic dark) at https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE. The library, reader, lecture and pathway screens are pictures of the real app with made-up books.
+- **Plan:** `docs/features/feature - Add Material and Document Scanner.md`, new section 6b (findings with sources, the four choices, exact steps).
+- **Waiting for the user:** approval, and which of the four choices. Recommended: 1, the fixed shelf, folding into the strip of choice 3 in a smaller window. **Do not build KEY-843, 852, 853, 854, 787 or 857 before that.**
+- **Jira:** KEY-857 created (exact steps, under KEY-224); comments on KEY-843, KEY-853 and KEY-787.
+- **Checks:** every screen rendered and measured for cut-off text (none), all links between screens work, the changed screens looked at in both languages. No app code changed, so no test suite was run.
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-838, KEY-839, KEY-856: comments in Notes, transcribing by choice, the PDF engine notice
 - **Request (user, 2026-12-27):** test every kind of comment (books, Quran, Sunnah chain and text, poetry, by voice) and make it easy to see in Notes what is the source and what is one's own; a comment on a page says only the page and the book; transcribing off by default with a button, and a question when lectures are added.
 - **KEY-838:**

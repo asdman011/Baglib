@@ -1,7 +1,7 @@
 # Feature: one "Add material" window, the document scanner and the paper-book scanner fixes
 
 - **Status:** plan and design only. Nothing below is built. Written 2026-12-27 by Claude Code. Building starts after the user approves the design.
-- **Design:** 40 linked screens (20 English in the light theme, 20 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
+- **Design, second version (2026-12-27, after the user's feedback):** 66 linked screens (33 English in the light theme, 33 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
 - **Jira:** the tasks are listed in §10. The scanner itself is KEY-787, under the epic KEY-625.
 - **Inputs:** three answers from Gemini (Neon, high, web search on), then checked by Claude: pages opened, services called live on 2026-12-27. "Checked" below means Claude opened or called it itself. "Unverified idea" means no source, kept only as an idea.
 - **Not part of version one** (30 December 2026) unless the user says so.
@@ -18,6 +18,13 @@
 6. **Document scanner:** say "document", not "a whole book". A very small line about permission, never a dialog, a click or an extra step. QR to the phone, photos one after another, trimmed and cleaned, numbered, one readable document.
 7. **Paper-book scanner fixes:** photos one after another with no "OK" after each; automatic trim and improvement; a small "i" that explains the title page; better online covers, also by picture; choose before starting "my photo or online cover" and whether to look for digital copies in the background, with a small legal line (automatic downloads only from free and open sources).
 
+**Feedback on the first design (2026-12-27)**
+
+8. **The library's layout does not change.** The design now shows pictures of the real library. The existing "Add books" button opens the new window; nothing else there changes.
+9. **Trim or tilt a scanned page by hand:** tap a page after it arrives.
+10. **Pathways:** the sources must not sit at the bottom. Use the empty sides of the full screen, with three or four choices to pick from; covers fixed in place, grey, coloured when pointed at.
+11. **A step covers certain pages, not the whole book,** and opens at the exact page, or the exact moment of a lecture.
+
 ## 2. What BagLib already has (reuse, do not rebuild)
 
 | Need | Already there |
@@ -29,7 +36,7 @@
 | Online sources | Open Library, Internet Archive, LibGen, Anna's Archive, Shamela, Gutenberg, OpenAlex, arXiv |
 | Pathways, tags, links from pathway to work | `dashboard/pathways`, the tag tables, planner links |
 
-No database change is expected: a scan is a normal file source, the pathway's name is a normal tag, and a playlist is already a lecture series that can also be listed in the library.
+The exact parts of section 6b need a small addition (a source, a start and an end for a step). Otherwise no database change is expected: a scan is a normal file source, the pathway's name is a normal tag, and a playlist is already a lecture series that can also be listed in the library.
 
 ## 3. The Add material window
 
@@ -103,6 +110,8 @@ Google Books stays out, as decided earlier.
 
 **Order and numbering:** the rules already written in KEY-787 hold. Photos chosen from the phone or the computer are ordered by the time they were taken, then by the time and number in their names, and doubtful ones are marked. With two facing pages of an Arabic book the right one comes first. A paper book already in the library gets the same scanner from its own menu, and the document joins that book.
 
+**Correcting a page by hand:** a tap on a page opens it with four corners and four edges to drag, a tilt slider, turn left or right, "Automatic" (trim again), "Whole photo", "Take it again", and the previous and next page. The original photo is always kept, so nothing done here is final.
+
 **The permission line**: "For documents you own or may copy." Small, under the QR code. No dialog, no tick box.
 
 ## 6. Paper books
@@ -115,13 +124,41 @@ Google Books stays out, as decided earlier.
 - With no key, the search by picture does not show, and covers come from the sources BagLib already uses plus the user's own trimmed photo.
 - Automatic downloads only from free and open libraries. Others are offered by hand in the online search, as today.
 
+## 6b. Pathways: the sources beside the plan, and exact steps
+
+**Today** (checked in the running app at 1920 × 1030): one column 768 wide in the middle, both sides empty, and the sources as small chips at the very end of the page. A step holds only a stage and a title, and its source is guessed. Links that open a book at a page and a lecture at a second already work.
+
+**Findings** (Gemini, Neon, high, web search on)
+
+- Sources beside the content: [Readwise Reader](https://readwise.io/reader/update-aug2026), [Obsidian](https://obsidian.md/help/sidebar). Notes in the margin: [Tufte CSS](https://edwardtufte.github.io/tufte-css/).
+- Things at the bottom are missed, because the page looks finished before them: [NN/g, illusion of completeness](https://www.nngroup.com/articles/illusion-of-completeness/).
+- Hidden drawers are not discovered and give two scrolls: [Moodle forum](https://moodle.org/mod/forum/discuss.php?d=434187). Side columns are ignored when they have nothing to do with the present step: [C&RL study](https://crl.acrl.org/index.php/crl/article/view/24754/32577).
+- Grey is read as "switched off": [NN/g, button states](https://www.nngroup.com/articles/button-states-communicate-interaction/). So only the cover is grey, never the name; the colour also comes with the keyboard; on a touch screen covers are always coloured; the present step's source is always coloured. No study about grey book covers was found.
+- A part needs an end as well as a start: [W3C media fragments](https://www.w3.org/TR/media-frags/). Progress must be measured on the part, not on the whole file: [a Canvas Studio fault](https://community.instructure.com/en/en/kb/articles/660526-how-do-i-view-studio-analytics-for-individual-viewers).
+
+**Four choices for the sources. The user picks one.**
+
+| Choice | Good | Less good |
+| :--- | :--- | :--- |
+| **1. Fixed shelf at one side (recommended)** | nothing hidden; the present step's source is large, on top, with its pages and "Read"; one place to look | uses one side only; folds into the strip of choice 3 in a smaller window |
+| 2. Books on one side, lectures and articles on the other | fills both sides, larger covers | two places to look; needs the full screen |
+| 3. Strip at the edge that slides open, can be kept open | calmest page, works in any window | names are hidden until it opens |
+| 4. In the margin, each source beside its stage | clearest link between a source and its stage | long pathways scroll the sources away |
+
+**Exact steps**
+
+- A step's source has a start and an end: pages 24 to 31, or 12:40 to 25:00. Chapters of the book can be picked instead of typing.
+- The button says what it opens ("Read pages 24 to 31"). In the reader and the lecture a thin strip shows the step, how much of the part is left, "Mark as done", and the way back.
+- At the end of the part the step is marked done, with Undo, and the next one is offered. A step without a part works as today.
+
 ## 7. Phases
 
 1. **The window.** One box and four tiles in place of the tabs, everywhere. "From library" and "Add new" in pathways. "Find a reference" removed. Playlists in the library, Lectures and pathways.
 2. **The phone.** Secure page, live camera, photos one after another, nothing lost. Cover scanner fixes. No new dependency.
 3. **The document.** Trim, straighten, clean, number, reorder, retake, one PDF, text recognition in the background.
 4. **Search online.** The sources of §4, one by one, each with a test against a saved answer.
-5. **Optional extras, after a yes.** The two small models, cover search by picture.
+5. **Exact steps in pathways** (section 6b, KEY-857). The sources beside the plan come with phase 1.
+6. **Optional extras, after a yes.** The two small models, cover search by picture.
 
 Phases 1 and 2 give the most relief and depend on nothing new.
 
@@ -140,7 +177,7 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 
 ## 9. Decisions for the user
 
-1. The design itself.
+1. The design itself, and **which of the four choices** of section 6b.
 2. The phone's one-time warning (recommended), or a server of BagLib's own.
 3. The two small models, about 36 MB together, and the runtime they need. Recommended: later, after trying step 1 on real pages.
 4. Optional keys: OpenAlex (free), Google Vision (free up to 1,000 a month).
@@ -152,7 +189,8 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 | Key | What |
 | :--- | :--- |
 | KEY-843 | The Add material window (phase 1) |
-| KEY-853 | Pathways: From library and Add new, no "Find a reference", playlists in both places (phase 1) |
+| KEY-853 | Pathways: From library and Add new, no "Find a reference", playlists in both places, sources beside the plan (phase 1) |
+| KEY-857 | Pathways: a step opens its own pages or minutes (phase 5) |
 | KEY-854 | Paper books: the fixes of section 6 (phase 2) |
 | KEY-787 | The document scanner (phases 2 and 3) |
 | KEY-852 | Online search in several sources (phase 4) |
