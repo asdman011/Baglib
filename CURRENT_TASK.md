@@ -1,3 +1,11 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-843, KEY-853: closing checks of Add material
+
+- **Commits of the entry below:** 794aebe0 (data) and e67d4e2c (screens), pushed. Jira: KEY-853, 857, 862 and 843 Done, each with a comment; with them the whole approved design is built.
+- **Playlists (live, a public one of 200 videos, added from a pathway, both languages):** one source in the pathway, one series in the library, one in Lectures; it stays in the library when it leaves the pathway.
+- **The Feed's browser in Arabic** checked again, with "Open" on the message after saving: passes.
+- **Still not checked:** a real phone, a real Google Vision key, Gemini reading covers in the new window, a signed-in Coursera course.
+- **Left running, not mine to stop:** a development server of the other session on port 3101 with its copy in `.baglib-data/look-base` (398 MB; `node_modules` there is a junction: remove the junction first).
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-853, KEY-857, KEY-862: pathway sources, steps with their own part, the circle, "Add to pathway"
 
 - **Request:** the user approved the whole Add material design on 2026-12-27 ("build it all, Option A"), with the pathway mix as drawn (`PathMixOpen`, `PathMixFolded`).
