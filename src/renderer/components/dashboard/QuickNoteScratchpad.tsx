@@ -15,6 +15,7 @@ import { NoteFramePlace } from '../notes/NoteFramePlace';
 import { useNoteKeeper } from '../../hooks/useNoteKeeper';
 import { quickNoteFrame, type QuickNoteFormatCommand, type QuickNoteFormatState } from '../../libs/quick-note-frame';
 import { calculateHijriDate } from '../../../shared/athan-calculator';
+import { noteMedia } from '../../../shared/note-media';
 import { searchCorpus } from '../../utils/corpus-lookup';
 import { cardsFromLine } from '../../../shared/note-cards';
 import { anchorParagraph } from '../../../shared/note-paragraphs';
@@ -174,7 +175,7 @@ export const QuickNoteScratchpad: React.FC<{
   const noteId = useRef(initialNote?.id);
   const savingRef = useRef(false);
   const pendingDraft = useRef<{ key: string; value: object } | null>(null);
-  const effectiveDir = direction === 'auto' ? detectTextDirection(content, dir) : direction;
+  const effectiveDir = direction === 'auto' ? detectTextDirection(noteMedia(content).words, dir) : direction;
   const clear = () => { setTitle(''); setContent(''); setTagsInput(''); setAliasesInput(''); setWorkId(''); if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, ''); };
 
   useEffect(() => {

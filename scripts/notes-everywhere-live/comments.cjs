@@ -111,5 +111,6 @@ require('./lib.cjs').start({ app, name: media ? 'notes-media' : 'notes-forms', l
     await shot(`c-${media ? 'm' : 't'}${String(index + 1).padStart(2, '0')}`);
     check(`${name}: read in Notes`, !bad.length, { ...(bad.length ? { bad } : {}), marks: now.marks, from: now.from, row: now.row, quote: `${now.quote}`.slice(0, 160), color: now.color });
   }
+  check('Something was commented on', made.length > 0, only ?? '');
   console.log('took', Math.round(process.uptime()), 's'); console.log('page errors', JSON.stringify([...new Set(w.errors)].slice(0, 6)));
 } });

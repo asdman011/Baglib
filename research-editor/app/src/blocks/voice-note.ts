@@ -609,7 +609,7 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
           : cuesToPlainText(this.editedCues))
       : '';
 
-    return html`<figure class="voice-card" dir=${document.documentElement.dir || 'auto'} data-voice-block=${this.model.props.voiceId}>
+    return html`<figure class="voice-card" dir=${isArabic() ? 'rtl' : 'ltr'} data-voice-block=${this.model.props.voiceId}>
       <div class="voice-header">
         <div class="voice-title-row">
           <span class="voice-title">${this.model.props.title || l.name}${rec ? ` (${clockTime(Math.round(rec.durationSeconds))})` : ''}</span>

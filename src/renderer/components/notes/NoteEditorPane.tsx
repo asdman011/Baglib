@@ -47,6 +47,7 @@ import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
 import type { LinkOpenOptions } from '../../utils/use-study-link';
 import { lineSide } from '../../../shared/line-side';
+import { noteMedia } from '../../../shared/note-media';
 import { ownHeading, titleIsDerived, withSource } from '../../../shared/note-source';
 import { cite, sourceOf, readyFacts, useNoteSource } from '../../libs/source-facts';
 import { NotePassage } from './NotePassage';
@@ -461,7 +462,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   keepCanvasRef.current = keepCanvas;
   const noteIdRef = useRef(note?.id);
   noteIdRef.current = note?.id;
-  const side = lineSide(content);
+  // The address of a recording is no word: a note with only a voice stands on the interface's side.
+  const side = lineSide(noteMedia(content).words);
   const effectiveFrameDir = side === 'auto' ? dir : side;
   useEffect(() => {
     if (!useBlockSuite || preview || !ready || !slotRef.current) return;
@@ -618,6 +620,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const status = saving || keeper.state() === 'saving' ? t('notesSaving') : keeper.state() === 'failed' ? t('noteSaveFailedKept') : keeper.state() === 'too-long' ? t('noteTooLong')
     : keeper.state() === 'conflict' ? t('noteConflictShort') : isDirty ? t('notesSaving') : note ? t('notesSaved') : '';
   const small = noteMode === 'edgeless' || scrolled;
+  // A note that is only drawn has its name as its text (EditorBringIn): on the canvas that text is not seen, so its name is.
+  const named = titled || (noteMode === 'edgeless' && content.trim() === title.trim());
   const quiet = 'rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
@@ -697,7 +701,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           <div className={small ? 'flex min-w-0 items-baseline gap-5' : ''}>
             <input
               type="text"
-              value={titled ? title : ''}
+              value={named ? title : ''}
               dir={lineSide(title) === 'auto' ? dir : lineSide(title)}
               placeholder={t('noteTitle')}
               aria-label={t('noteTitle')}

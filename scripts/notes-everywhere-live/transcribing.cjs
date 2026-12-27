@@ -41,7 +41,7 @@ require('./lib.cjs').start({ app, name: 'transcribing', limit: 200_000, run: asy
   const both = await js('window.electronAPI.lectures.list()'), ours = both.find(item => item.path === mine), theirs = both.find(item => item.path === other);
   await press(`[data-lecture-ask-item="${theirs.id}"]`); await shot('ask-two'); check('Several: each can be left out', /1.*2|١.*٢/su.test(await js("document.querySelector('[data-lecture-ask-count]').innerText")));
   await press('[data-lecture-ask-yes]'); await until("document.querySelector('[data-lecture-transcribing]')?.dataset.lectureTranscribing === 'working'", 'the work begins', 8000); await pause(700); await shot('working');
-  await press('[data-lecture-transcribing-fold]'); await shot('folded'); await go('notes'); check('It goes on while another screen is open', await js("!!document.querySelector('[data-lecture-transcribing=working]')"));
+  await press('[data-lecture-transcribing-fold]'); await shot('folded'); await go('notes'); const still = await js("document.querySelector('[data-lecture-transcribing]')?.dataset.lectureTranscribing ?? 'gone'"); check('It goes on while another screen is open', /^(working|ended)$/u.test(still), still); // A short piece may be done by then.
   await until("document.querySelector('[data-lecture-transcribing]')?.dataset.lectureTranscribing === 'ended'", 'the end', 90_000); await shot('ended');
   check('The chosen one has its text, the other has none', await said(ours.id) > 0 && await said(theirs.id) === 0, { ours: await said(ours.id), theirs: await said(theirs.id) });
 
@@ -61,6 +61,7 @@ require('./lib.cjs').start({ app, name: 'transcribing', limit: 200_000, run: asy
   const plain = await record(false), kept = await newest();
   check('A recording is off by default, keeps the sound, and is there at once', plain.off === 'false' && !plain.live && kept.cues === 0 && plain.took < 5000, { ...plain, ...kept });
   const quiet = await js(`(() => { const r = ${player}; return { audio: !!r.querySelector('audio'), button: r.querySelector('[data-voice-retranscribe]')?.innerText, model: !!r.querySelector('[data-voice-block-model]'), text: r.querySelector('.voice-card').innerText }; })()`);
+  check('The recording stands on the side of the interface', await js(`getComputedStyle(${player}.querySelector('.voice-card')).direction`) === (ar ? 'rtl' : 'ltr'));
   check('Its player has one button for the words, and says nothing of missing text', quiet.audio && quiet.button === (ar ? 'بدء التفريغ' : 'Transcribe') && !quiet.model, quiet); await shot('player');
   await js(`${player}.querySelector('[data-voice-retranscribe]').click()`); await until(`!!${player}.querySelector('[data-voice-transcribing]')`, 'it says that it works', 4000); await shot('player-working');
   await until(`!!${player}.querySelector('[data-voice-cue-list]')`, 'the words', 60_000); const words = await newest(); check('Pressing it writes the words', words.cues > 0 && words.text.trim().length > 8, words); await shot('player-with-text');
