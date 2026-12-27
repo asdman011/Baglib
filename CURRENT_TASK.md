@@ -1,3 +1,12 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-858, KEY-843: one Save button, also in the Feed (design only, nothing built)
+
+- **Request (user, 2026-12-27, comments on the design and in chat):** clearer folder message; "Physical books" / «كتبك الورقية»; one Save button with a text or PDF menu instead of two buttons; the same button and message in the Feed's reader and integrated browser, in place of "Promote to Library" and "Save page as article".
+- **Design:** 86 linked screens (43 English light, 43 Arabic dark) at https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE. Row 2: opened site; new row 9: the Feed, on pictures of the real Feed with made-up articles.
+- **Plan:** `docs/features/feature - Add Material and Document Scanner.md`, points 12 to 15 and new section 4b.
+- **Waiting for the user:** approval of the design, and which of the four pathway choices. **Do not build KEY-843, 852, 853, 854, 787, 857 or 858 before that.**
+- **Checks:** the changed and new screens rendered, no cut-off text, no broken links, looked at in both languages. No app code changed, so no test suite was run.
+- **Jira:** KEY-858 created (To Do, under KEY-294).
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-843, KEY-853, KEY-787, KEY-857: second version of the Add material design (nothing built)
 
 - **Request (user, 2026-12-27):** the library's layout must stay as it is; trim or tilt a scanned page by tapping it; 3 or 4 ways to show a pathway's sources in the empty sides instead of the bottom; a step opens its exact pages or the exact moment of a lecture.

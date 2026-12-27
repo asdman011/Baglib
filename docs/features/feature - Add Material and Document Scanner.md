@@ -1,7 +1,7 @@
 # Feature: one "Add material" window, the document scanner and the paper-book scanner fixes
 
 - **Status:** plan and design only. Nothing below is built. Written 2026-12-27 by Claude Code. Building starts after the user approves the design.
-- **Design, second version (2026-12-27, after the user's feedback):** 66 linked screens (33 English in the light theme, 33 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
+- **Design, second version (2026-12-27, after the user's feedback):** 86 linked screens (43 English in the light theme, 43 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
 - **Jira:** the tasks are listed in §10. The scanner itself is KEY-787, under the epic KEY-625.
 - **Inputs:** three answers from Gemini (Neon, high, web search on), then checked by Claude: pages opened, services called live on 2026-12-27. "Checked" below means Claude opened or called it itself. "Unverified idea" means no source, kept only as an idea.
 - **Not part of version one** (30 December 2026) unless the user says so.
@@ -24,6 +24,13 @@
 9. **Trim or tilt a scanned page by hand:** tap a page after it arrives.
 10. **Pathways:** the sources must not sit at the bottom. Use the empty sides of the full screen, with three or four choices to pick from; covers fixed in place, grey, coloured when pointed at.
 11. **A step covers certain pages, not the whole book,** and opens at the exact page, or the exact moment of a lecture.
+
+**Comments on the second design (2026-12-27)**
+
+12. **The folder message** is "Files stay in your folder. Anything added there is added here."
+13. **"Paper books" is now "Physical books"**, in Arabic «كتبك الورقية».
+14. **One Save button** in place of "Save the text" and "Download the file", at the top beside the extensions, with a small menu for the format. Messages, downloads too, drop down under it.
+15. **The same Save button in the Feed**, in the reader and in the integrated browser (section 4b).
 
 ## 2. What BagLib already has (reuse, do not rebuild)
 
@@ -51,7 +58,7 @@ The exact parts of section 6b need a small addition (a source, a start and an en
 **Design**
 
 - One box, "Paste a link or type a title". A link is recognised by itself: a YouTube link shows the playlist, any other link shows the article. Words start the online search. Three small buttons under it (Web article, YouTube, Search online) say what the box can do.
-- Four tiles: Files, Folder, Scan document, Paper books. Files can also be dropped anywhere in the window.
+- Four tiles: Files, Folder, Scan document, Physical books. Files can also be dropped anywhere in the window.
 
 | Scenario | Steps |
 | :--- | :--- |
@@ -61,7 +68,7 @@ The exact parts of section 6b need a small addition (a source, a start and an en
 | YouTube | paste → **Add playlist** (or Choose videos) |
 | Online | type → **Add** beside a result |
 | Document | Scan document → point the phone → photograph → **Finish** (or Done on the phone) |
-| Paper books | Paper books → point the phone → photograph → **Add books** |
+| Physical books | Physical books → point the phone → photograph → **Add books** |
 | In a pathway | Add material → **From library** (tick covers, Add) or **Add new** (the same window) |
 
 ## 4. Online search: several sources in one
@@ -77,12 +84,28 @@ Results are grouped by kind (Books, Hadith, Tafsir, Articles, Lectures), each wi
 | **DOAJ**, [API](https://doaj.org/api/docs) | Checked: 5,630 results for القرآن. Data CC0 | free journal articles |
 | **Arabic Wikisource**, [API](https://ar.wikisource.org/w/api.php) | Checked: answers | classical texts |
 | **OpenAlex**, [API](https://help.openalex.org/api/) | Checked: CC0, but refused anonymous searches (429) | articles, better with the user's own free key |
-| IslamWeb, IslamWay, Dorar, Alukah, Hindawi | No usable open search service found. IslamWay's feed was empty, Dorar's old address was closed to us | "Look on these sites too": the site's own search opens inside BagLib, with Save the text and Download the file |
+| IslamWeb, IslamWay, Dorar, Alukah, Hindawi | No usable open search service found. IslamWay's feed was empty, Dorar's old address was closed to us | "Look on these sites too": the site's own search opens inside BagLib, with the Save button of section 4b |
 | [Sunnah.com](https://sunnah.com/developers) | needs a key granted by them | later, if the user asks them for one |
 | [Quran Foundation](https://api-docs.quran.foundation/docs/updates/) | needs a registered app since December 2026 | not needed: the Quran is already in BagLib |
 | [Unpaywall](https://unpaywall.org/products/api) | its title search is retired | look-up by DOI only |
 
 Google Books stays out, as decided earlier.
+
+## 4b. One Save button, wherever a page or an article is open
+
+- **Places:** a site opened from the online search, the Feed's integrated browser, and the Feed's reader.
+- **Save** saves as text at once. Its small arrow offers **As text** and **As PDF**. Either way the result is an article in the library.
+- **The message** is the same everywhere and drops down under the button: "Saved to your library", "As an article", with **Undo** and **Open**.
+- **A download started on a page** shows its progress in the same place, with Cancel, and ends in the library.
+
+| In the Feed today | After |
+| :--- | :--- |
+| Reader: "Promote to Library", with the line "Added to Baglib Library" across the top | Save, with the message above |
+| Browser: "Save page as article", which saves to Read Later | Save, into the library, with the message above |
+| Both buttons at once when an article is open in the browser | one: the one in the browser's own bar |
+| "Save Later" on the bookmark (English) | "Read later", so that it is not mistaken for Save. The bookmark works as today |
+
+To settle while building: a paper that is already a PDF ("Download & Open PDF") should be saved as that PDF; notes and highlights still move to the library with the article; Undo must also take back what was copied; a menu over the integrated browser must not be hidden behind the page, which is a separate native view.
 
 ## 5. The document scanner
 
@@ -157,6 +180,7 @@ Google Books stays out, as decided earlier.
 2. **The phone.** Secure page, live camera, photos one after another, nothing lost. Cover scanner fixes. No new dependency.
 3. **The document.** Trim, straighten, clean, number, reorder, retake, one PDF, text recognition in the background.
 4. **Search online.** The sources of §4, one by one, each with a test against a saved answer.
+   The Save button of section 4b, in the Feed and on opened sites, comes with this phase or earlier: it needs none of the sources (KEY-858).
 5. **Exact steps in pathways** (section 6b, KEY-857). The sources beside the plan come with phase 1.
 6. **Optional extras, after a yes.** The two small models, cover search by picture.
 
@@ -191,7 +215,8 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 | KEY-843 | The Add material window (phase 1) |
 | KEY-853 | Pathways: From library and Add new, no "Find a reference", playlists in both places, sources beside the plan (phase 1) |
 | KEY-857 | Pathways: a step opens its own pages or minutes (phase 5) |
-| KEY-854 | Paper books: the fixes of section 6 (phase 2) |
+| KEY-858 | One Save button in the Feed's reader, the integrated browser and opened sites (section 4b) |
+| KEY-854 | Physical books: the fixes of section 6 (phase 2) |
 | KEY-787 | The document scanner (phases 2 and 3) |
 | KEY-852 | Online search in several sources (phase 4) |
 | KEY-842 | Bug: study links must open the exact place |
