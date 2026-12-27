@@ -33,6 +33,8 @@
 15. **The same Save button in the Feed**, in the reader and in the integrated browser (section 4b).
 16. **Physical books open in place.** A click on a book in the list opens its details under it, about two books high, scrolling inside. No other screen, and no screen for choosing a cover: the cover follows the choice made at the start (section 6).
 17. **The place of a book is a shelf and a number**, not four fields, here and in the book details card. A room only for those who need one (section 6).
+18. **A small circle, not a strip.** The progress of a step is a small circle with a percentage in the material's own bar; a click shows what is left and the next step. Several steps can be under way at once (section 6b).
+19. **"Add to pathway"** in the three-dot menus of the reader, lectures, Coursera courses and review decks (section 6b).
 
 ## 2. What BagLib already has (reuse, do not rebuild)
 
@@ -183,7 +185,12 @@ To settle while building: a paper that is already a PDF ("Download & Open PDF") 
 **Exact steps**
 
 - A step's source has a start and an end: pages 24 to 31, or 12:40 to 25:00. Chapters of the book can be picked instead of typing.
-- The button says what it opens ("Read pages 24 to 31"). In the reader and the lecture a thin strip shows the step, how much of the part is left, "Mark as done", and the way back.
+- The button says what it opens ("Read pages 24 to 31"). A review ("12 cards") and a Coursera lesson ("5 parts") are steps in the same way.
+- **The circle (KEY-857).** A small circle with a percentage, in the theme's green, never yellow. In the reader: in the top bar, before the panel button. In a lecture and on Coursera: next to Note. In a review: beside More. No circle when the open material is not part of a step.
+- **A click on the circle** shows what is left (pages, minutes, cards or parts), "Mark as done", the next step whatever its kind, the other steps under way with a circle each, and the pathway's name as the way back.
+- **Several steps at once:** the circle always belongs to the open material only. If one material is in two steps, it shows the step it was opened from.
+- **The day's progress is something else.** It comes later, when the day can be planned by the user's preferences and abilities: KEY-665, planned with the epic KEY-840. The circle never counts the day.
+- **"Add to pathway" (KEY-862)** in the three-dot menu of the reader, a lecture and a Coursera course, in the menu of each review deck, and in More while reviewing. The pathways open beside the menu, with "New pathway" last and a check mark on those that already hold the material. Then a short message with Undo, and "Choose pages" or "Choose minutes" where that fits.
 - At the end of the part the step is marked done, with Undo, and the next one is offered. A step without a part works as today.
 
 ## 7. Phases
@@ -230,6 +237,7 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 | KEY-858 | One Save button in the Feed's reader, the integrated browser and opened sites (section 4b) |
 | KEY-854 | Physical books: the fixes of section 6, books opening in the list (phase 2) |
 | KEY-861 | The place of a book: one shelf and a number (with KEY-854) |
+| KEY-862 | "Add to pathway" in the three-dot menus |
 | KEY-787 | The document scanner (phases 2 and 3) |
 | KEY-852 | Online search in several sources (phase 4) |
 | KEY-842 | Bug: study links must open the exact place |

@@ -1,3 +1,10 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-857, KEY-862: a progress circle and "Add to pathway" (design only, nothing built)
+
+- The user's comment on the canvas: the strip in the lecture and the reader became a small circle with a percentage. Drawn on pictures of the real reader, lecture, review and Coursera screens, English light and Arabic dark. A click shows what is left, the next step and the other steps under way.
+- New rows and screens: a review and a course as pathway steps, and "Add to pathway" in the menus of the reader, lecture, Coursera, a review deck and More while reviewing. 118 screens, no broken links.
+- Jira: KEY-857 rewritten, KEY-862 created. The future daily progress bar already existed as KEY-665; the user's note (preferences and abilities) was added there and on the epic KEY-840.
+- Plan: section 6b. Still waiting for the user's approval and for their choice among the four pathway layouts. No app code changed, so no test suite was run.
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-854, KEY-861: physical books open in the list, one shelf and a number (design only, nothing built)
 
 - **Request:** a click on a photographed book opens its details under it, about two books high, not another screen; no separate step for the cover; a much simpler place than room, bookcase, shelf and section, in the book details card too.
