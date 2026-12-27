@@ -1,3 +1,12 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-854, KEY-861: physical books open in the list, one shelf and a number (design only, nothing built)
+
+- **Request:** a click on a photographed book opens its details under it, about two books high, not another screen; no separate step for the cover; a much simpler place than room, bookcase, shelf and section, in the book details card too.
+- **Done:** canvas https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE, row 5 redrawn in English and Arabic (list, one shelf for all, open book, every field, book details on a picture of the real card). The cover screen is removed. Pathway choice 1 is now called "a side column, always in view" (the user asked what "fixed shelf" meant). Plan section 6 and points 16 and 17.
+- **Checked:** no cut-off text, no broken links; opening and closing a book works in the canvas's own runtime. No app code changed, no test suite run.
+- **To settle while building:** where the number is stored, and joining bookcases and sections already filled in, with nothing lost.
+- **Next:** the user's approval of the design, and the choice among the four pathway layouts.
+- **Files:** `docs/features/feature - Add Material and Document Scanner.md`, `CURRENT_TASK.md`.
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-859, KEY-860: covers in the trash bin, and a question before the Feed clean-up
 
 - **Request (user, 2026-12-27):** deleted books show no cover in the trash bin; compact lists should load only a small icon. In the Feed clean-up, choosing an age must not delete by itself: an Apply button, then a question with the number of articles, Yes or No.

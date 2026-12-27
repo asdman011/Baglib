@@ -31,6 +31,8 @@
 13. **"Paper books" is now "Physical books"**, in Arabic «كتبك الورقية».
 14. **One Save button** in place of "Save the text" and "Download the file", at the top beside the extensions, with a small menu for the format. Messages, downloads too, drop down under it.
 15. **The same Save button in the Feed**, in the reader and in the integrated browser (section 4b).
+16. **Physical books open in place.** A click on a book in the list opens its details under it, about two books high, scrolling inside. No other screen, and no screen for choosing a cover: the cover follows the choice made at the start (section 6).
+17. **The place of a book is a shelf and a number**, not four fields, here and in the book details card. A room only for those who need one (section 6).
 
 ## 2. What BagLib already has (reuse, do not rebuild)
 
@@ -137,12 +139,22 @@ To settle while building: a paper that is already a PDF ("Download & Open PDF") 
 
 **The permission line**: "For documents you own or may copy." Small, under the QR code. No dialog, no tick box.
 
-## 6. Paper books
+## 6. Physical books
 
 - The same secure camera removes the "OK" after each cover. The photo is taken by itself when the cover is still, or by the button.
 - A small "i" beside **Title page**: "The title page shows the edition, the year and the publisher, so the right edition is found."
 - Before starting, on the same screen as the QR code: cover picture **Online** or **My photo**, and **Find digital copies too** with "Only from free and open libraries." Both choices are remembered.
 - The list at the end only asks about what could not be read. Everything else is added with one button.
+- **A click on a book opens it in the list** (KEY-854). The open part is about two books high (202 px) and scrolls inside; one book is open at a time; the list and the "Add" button stay where they are. It holds every field of the book details card in small groups: title, author, shelf, number; cover; edition; part of a set; your copy; more. Changes are kept as they are typed. The reading log and lending come after the book is added, so they are not here.
+- **The cover** comes by itself from the first screen's choice, "Online" or "My photo". If there is no online cover, the photo is used. Changing it is one click inside the open book.
+- **One shelf for all the books**, at the top of the list: pick a shelf already used, or type a new name. The first number is filled in from the last one on that shelf, and the rest follow in the order they were photographed. A book changed by hand keeps its own place.
+
+**The place of a book (KEY-861).** Today there are four fields: room, bookcase, shelf, section.
+
+- Two fields: **Shelf** (any name or number) and **Number on the shelf**. "Add a room" shows a third, for a room or a wing; once a room has been used the field shows by itself.
+- In the book details card they join condition, date bought and price in one card, "Your copy". The line repeating the place above them goes.
+- A bookcase or section already filled in is kept, joined to the shelf's name. The number needs a place in the database: decide while building between a new column and the present "section" column. A copy of the old values is kept before anything is joined.
+- To adapt with it: the library's cards, the location filter and grouping, search, lending, export, and the scanner's shelf fields.
 - Covers by picture: [Google Cloud Vision web detection](https://cloud.google.com/vision/pricing), checked: the first 1,000 a month free, then $3.50 per 1,000, with the user's own key. Others: [SerpApi's Google Lens](https://serpapi.com/google-lens-api), 250 free a month; [Brave image search](https://api-dashboard.search.brave.com/documentation/services/image-search), by words only. [Google's Custom Search](https://developers.google.com/custom-search/v1/overview) closes on 1 January 2027, so it is not an option.
 - With no key, the search by picture does not show, and covers come from the sources BagLib already uses plus the user's own trimmed photo.
 - Automatic downloads only from free and open libraries. Others are offered by hand in the online search, as today.
@@ -163,7 +175,7 @@ To settle while building: a paper that is already a PDF ("Download & Open PDF") 
 
 | Choice | Good | Less good |
 | :--- | :--- | :--- |
-| **1. Fixed shelf at one side (recommended)** | nothing hidden; the present step's source is large, on top, with its pages and "Read"; one place to look | uses one side only; folds into the strip of choice 3 in a smaller window |
+| **1. A column at one side, always in view (recommended)** | nothing hidden; the present step's source is large, on top, with its pages and "Read"; one place to look | uses one side only; folds into the strip of choice 3 in a smaller window |
 | 2. Books on one side, lectures and articles on the other | fills both sides, larger covers | two places to look; needs the full screen |
 | 3. Strip at the edge that slides open, can be kept open | calmest page, works in any window | names are hidden until it opens |
 | 4. In the margin, each source beside its stage | clearest link between a source and its stage | long pathways scroll the sources away |
@@ -216,7 +228,8 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 | KEY-853 | Pathways: From library and Add new, no "Find a reference", playlists in both places, sources beside the plan (phase 1) |
 | KEY-857 | Pathways: a step opens its own pages or minutes (phase 5) |
 | KEY-858 | One Save button in the Feed's reader, the integrated browser and opened sites (section 4b) |
-| KEY-854 | Physical books: the fixes of section 6 (phase 2) |
+| KEY-854 | Physical books: the fixes of section 6, books opening in the list (phase 2) |
+| KEY-861 | The place of a book: one shelf and a number (with KEY-854) |
 | KEY-787 | The document scanner (phases 2 and 3) |
 | KEY-852 | Online search in several sources (phase 4) |
 | KEY-842 | Bug: study links must open the exact place |
