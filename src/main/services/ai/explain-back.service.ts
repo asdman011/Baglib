@@ -9,7 +9,7 @@ import { providerErrorCode, providerErrorDetail } from '../../../shared/ai-error
 import { aiPrivacyError } from '../../../shared/ai-consent';
 import { moduleFromStudyTarget, resolveLearningMode } from '../../../shared/ai-learning-mode';
 import { providerReady } from '../../../shared/research-ai';
-import { parseQuranTarget, studyLinks } from '../../../shared/study-notes';
+import { parseQuranTarget, parseSunnahTarget, studyLinks } from '../../../shared/study-notes';
 import type { AISettings } from '../../../shared/types/ai';
 import type { ISettingsRepository } from '../../database/repositories/settings.repository';
 import { StudyNotesService } from '../study-notes';
@@ -86,9 +86,9 @@ export class ExplainBackCheckService {
     }
 
     if (request.kind === 'hadith') {
-      const match = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(request.target);
+      const match = parseSunnahTarget(request.target);
       if (match && this.deps.readHadithWithSharh) {
-        for (const item of await this.deps.readHadithWithSharh(match[1], Number(match[2]), match[3])) {
+        for (const item of await this.deps.readHadithWithSharh(match.collection, match.chapter, match.id)) {
           add({ kind: item.kind, title: item.title, ref: item.ref, text: item.text });
         }
       }
@@ -113,9 +113,9 @@ export class ExplainBackCheckService {
           }
           continue;
         }
-        const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(link.target);
+        const sunnah = parseSunnahTarget(link.target);
         if (sunnah && this.deps.readHadithWithSharh) {
-          for (const item of await this.deps.readHadithWithSharh(sunnah[1], Number(sunnah[2]), sunnah[3]).catch(() => [])) {
+          for (const item of await this.deps.readHadithWithSharh(sunnah.collection, sunnah.chapter, sunnah.id).catch(() => [])) {
             add({ kind: item.kind, title: item.title, ref: item.ref, text: item.text });
           }
         }

@@ -26,6 +26,7 @@ import {
   ZoomIn,
   ZoomOut,
   Link2,
+  PenLine,
 } from 'lucide-react';
 import { Modal } from '../ui';
 import { NOTE_TEMPLATES, noteHtmlDocument, noteTemplateMarkdown, withPassageHtml } from '../../../shared/note-export-html';
@@ -46,7 +47,7 @@ import { VoiceNoteBlockView } from './VoiceNoteBlockView';
 import { extractVoiceIdsFromMarkdown } from '../../../shared/voice-notes';
 import type { LinkOpenOptions } from '../../utils/use-study-link';
 import { lineSide } from '../../../shared/line-side';
-import { withSource } from '../../../shared/note-source';
+import { ownHeading, titleIsDerived, withSource } from '../../../shared/note-source';
 import { cite, sourceOf, readyFacts, useNoteSource } from '../../libs/source-facts';
 import { NotePassage } from './NotePassage';
 import { NoteOutline } from './NoteOutline';
@@ -231,7 +232,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     contentRef.current = next;
     setIsDirty(true);
     if (useBlockSuite && slotRef.current) void loadFrame(next);
-    if (!title.trim() && template.defaultTitle) setTitle(template.defaultTitle[frameLang]);
+    if (!title.trim() && template.defaultTitle) { setTitle(template.defaultTitle[frameLang]); setTitled(true); }
     showToast({ message: t('noteTemplateApplied'), type: 'success' });
   };
   const { notes: hookNotes } = useStudyNotes({ enabled: !propNotes });
@@ -240,8 +241,13 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const draftKey = ownDraftKey ?? (initialContent !== undefined ? 'study.capture.draft.v1' : DRAFT_KEY);
 
   const [title, setTitle] = useState(note?.title || '');
+  /** A title that is only the note's first words, or its source, is not one the reader gave: it goes on being those, and is not written over them again. */
+  const givenTitle = (value: string, text: string) => { const about = sourceOf(text); return !!value.trim() && !titleIsDerived(value, text, about ? [cite(about.target, about.label, { lang, t, books }), about.label] : [], about); };
+  const [retitled, setTitled] = useState(false);
+  // Compared with the note as it is kept, and not with what is being written in it.
+  const titled = retitled || (note ? givenTitle(note.title, note.content) : !!title.trim());
   const [content, setContent] = useState(note?.content || initialContent || '');
-  const { source, shown: about, passage } = useNoteSource(content, note ?? undefined);
+  const { source, shown: about, passage, marked } = useNoteSource(content, note ?? undefined);
   const [tagsInput, setTagsInput] = useState(note?.tags.join(', ') || '');
   const [aliasesInput, setAliasesInput] = useState(note?.aliases.join(', ') || '');
   const [workId, setWorkId] = useState(note?.workId || '');
@@ -297,7 +303,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           aliasesInput?: string;
           workId?: string;
         };
-        setTitle(draft.title || '');
+        setTitle(draft.title || ''); setTitled(!!draft.title?.trim());
         const draftContent = initialContent && !draft.content?.includes(initialContent.trim())
           ? [draft.content, initialContent].filter(Boolean).join('\n\n')
           : draft.content || initialContent || '';
@@ -316,11 +322,12 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
   const split = (value: string) => [...new Set(value.split(',').map(part => part.trim()).filter(Boolean))];
   const savedNewRef = useRef(false);
-  const fieldsRef = useRef({ title, tagsInput, aliasesInput, workId });
-  useEffect(() => { fieldsRef.current = { title, tagsInput, aliasesInput, workId }; });
+  const fieldsRef = useRef({ title, titled, tagsInput, aliasesInput, workId });
+  useEffect(() => { fieldsRef.current = { title, titled, tagsInput, aliasesInput, workId }; });
   const currentValue = () => {
     const fields = fieldsRef.current;
-    return { title: fields.title.trim(), content: contentRef.current, tags: split(fields.tagsInput), aliases: split(fields.aliasesInput), workId: fields.workId };
+    const own = fields.title.trim();
+    return { title: fields.titled || !own ? own : ownHeading(contentRef.current, sourceOf(contentRef.current)) || own, content: contentRef.current, tags: split(fields.tagsInput), aliases: split(fields.aliasesInput), workId: fields.workId };
   };
   const showText = (text: string) => {
     contentRef.current = text;
@@ -339,7 +346,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       if (savedNote) onSaved?.(savedNote);
     },
     onClean: () => setIsDirty(false),
-    onShow: shown => { setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); showText(shown.content); },
+    onShow: shown => { setTitle(shown.title); setTitled(givenTitle(shown.title, shown.content)); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); showText(shown.content); },
   }, freshId);
   const keeperRef = useRef(keeper);
   useEffect(() => { keeperRef.current = keeper; });
@@ -615,7 +622,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
 
   return (
     <div
-      data-note-editor-pane
+      data-note-editor-pane data-note-open={note?.id}
       className="flex-1 min-w-0 min-h-0 flex flex-col bg-surface-raised border-subtle select-text overflow-hidden"
       dir={dir}
     >
@@ -690,19 +697,19 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
           <div className={small ? 'flex min-w-0 items-baseline gap-5' : ''}>
             <input
               type="text"
-              value={title}
+              value={titled ? title : ''}
               dir={lineSide(title) === 'auto' ? dir : lineSide(title)}
               placeholder={t('noteTitle')}
               aria-label={t('noteTitle')}
-              onChange={(e) => { setTitle(e.target.value); setIsDirty(true); }}
+              onChange={(e) => { setTitle(e.target.value); setTitled(true); setIsDirty(true); }}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void handleSave(); }
                 else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (useBlockSuite) quickNoteFrame.focusSlot(slotRef.current); }
               }}
               data-note-editor-title
-              className={`min-w-0 bg-transparent font-display font-semibold text-main outline-none text-ellipsis placeholder:text-muted/70 ${small ? source ? 'w-2/5 shrink-0 text-lg' : 'w-full text-lg' : 'w-full text-[1.9rem] leading-[1.45]'}`}
+              className={`min-w-0 bg-transparent font-display font-semibold text-main outline-none text-ellipsis placeholder:text-muted/70 ${small ? source ? 'w-2/5 shrink-0 text-lg' : 'w-full text-lg' : titled || !about ? 'w-full text-[1.9rem] leading-[1.45]' : 'w-full text-base leading-relaxed'}`}
             />
-            {small && about && <NotePassage small source={about} passage={passage} onOpen={() => openTarget(about.target)} />}
+            {small && about && <NotePassage small source={about} passage={passage} marked={marked} onOpen={() => openTarget(about.target)} />}
           </div>
           {!small && <div data-note-tags className="mt-1 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {tagsList.map(tag => <span key={tag} className="group inline-flex items-center gap-0.5"><bdi>#{tag}</bdi><button type="button" onClick={() => handleRemoveTag(tag)} aria-label={t('noteTagRemove', { tag })} title={t('noteTagRemove', { tag })} className="rounded p-0.5 opacity-0 hover:text-danger focus-visible:opacity-100 group-hover:opacity-100"><X className="size-3" aria-hidden="true" /></button></span>)}
@@ -716,7 +723,8 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
               {books.map(b => <option key={b.id} value={b.id}>{b.title}</option>)}
             </select>}
           </div>}
-          {!small && about && !preview && <NotePassage source={about} passage={passage} onOpen={() => openTarget(about.target)} onDetach={useBlockSuite && source ? detachSource : undefined} />}
+          {!small && about && !preview && <NotePassage source={about} passage={passage} marked={marked} onOpen={() => openTarget(about.target)} onDetach={useBlockSuite && source ? detachSource : undefined} />}
+          {!small && about && !preview && <p data-note-mine className="mt-5 flex items-center gap-1.5 text-sm text-muted"><PenLine className="size-3.5" aria-hidden="true" />{t('noteMyComment')}</p>}
           {recording && <div data-note-insert-row className="mt-4 flex items-start gap-2 rounded-xl border border-subtle p-3">
             <div className="min-w-0 flex-1"><VoiceNoteRecorder ownerRef={note?.id ? `note:${note.id}` : undefined} onRecorded={async record => {
               const token = `![[voice:${record.id}|${t('voiceBlockTitle')}]]`;

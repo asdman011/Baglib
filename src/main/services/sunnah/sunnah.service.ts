@@ -38,6 +38,13 @@ export class SunnahService {
     return this.researchCorpus.research(id);
   }
 
+  /** KEY-838: the study targets of hadiths by their number in the research corpus. */
+  async places(ids: number[]) {
+    await this.catalog();
+    if (!this.researchCorpus) throw new Error('Research corpus unavailable');
+    return this.researchCorpus.places(ids);
+  }
+
   async narrator(id: string) {
     await this.catalog();
     if (!this.researchCorpus) throw new Error('Research corpus unavailable');

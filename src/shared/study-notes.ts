@@ -1,5 +1,6 @@
 import { SUNNAH_COLLECTION_IDS, SUNNAH_SOURCE_BOOK_IDS } from './types/sunnah';
 import { picturesAsWords, replacePictures } from './note-pictures';
+import { passageTarget, wordsOfTarget, type WordSpan } from './passage-words';
 import { normalizeArabicText } from './utils/text-normalizer';
 
 export function normalizeStudySearchText(value: string): string {
@@ -78,6 +79,8 @@ export function matchesStudyNoteTokens(
 export interface StudyNote {
   kind?: string;
   sourceRef?: string;
+  /** A comment on a hadith: its place as it is stored, by the hadith's number; `sourceRef` has the hadith's own address. */
+  commentRef?: string;
   revision?: number;
   id: string;
   title: string;
@@ -181,8 +184,15 @@ export function validStudyTarget(target: string): boolean {
   if (/^voice:[0-9a-f-]{36}$/iu.test(target)) return true;
   if (target.startsWith('quran:')) return !!parseQuranTarget(target);
   if (target.startsWith('person:')) return !!parsePersonTarget(target);
-  const sunnah = /^sunnah:([^:]+):(\d+):([^\s\[\]|]{1,180})$/u.exec(target);
-  return !!sunnah && [...SUNNAH_COLLECTION_IDS, ...SUNNAH_SOURCE_BOOK_IDS, 'MuwattaMalik', 'MusnadAhmad', 'SunanDarimi'].includes(sunnah[1]) && +sunnah[2] >= 0 && +sunnah[2] <= 1000;
+  return !!parseSunnahTarget(target);
+}
+
+/** `sunnah:<collection>:<chapter>:<id>`, a hadith, or some of its words, `sunnah:…#w3-5` (KEY-838). */
+export function parseSunnahTarget(target: string): { collection: string; chapter: number; id: string; words: WordSpan | null } | null {
+  const sunnah = /^sunnah:([^:]+):(\d+):([^\s\[\]|#]{1,180})$/u.exec(passageTarget(target));
+  if (!sunnah || ![...SUNNAH_COLLECTION_IDS, ...SUNNAH_SOURCE_BOOK_IDS, 'MuwattaMalik', 'MusnadAhmad', 'SunanDarimi'].includes(sunnah[1]) || +sunnah[2] > 1000) return null;
+  const words = wordsOfTarget(target);
+  return words && words.to < words.from ? null : { collection: sunnah[1], chapter: +sunnah[2], id: sunnah[3], words };
 }
 
 /** `person:scholar:<id>`, `person:author:<id>`, `person:narrator:<id>`, or `person:card:<id>`. */
@@ -191,21 +201,26 @@ export function parsePersonTarget(target: string): { kind: 'scholar' | 'author' 
   return match ? { kind: match[1] as 'scholar' | 'author' | 'narrator' | 'card', id: match[2] } : null;
 }
 
-/** `poetry:ashaar:<poem>:<from>:<to>`, some lines of a poem, or one word of them, `poetry:ashaar:<poem>:<from>:<to>#w3` (KEY-821). */
-export function parsePoetryTarget(target: string): { poem: number; from: number; to: number; word?: number } | null {
-  const match = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w([1-9]\d{0,2}))?$/u.exec(target);
+/** `poetry:ashaar:<poem>:<from>:<to>`, some lines of a poem, or words of them, `poetry:ashaar:<poem>:<from>:<to>#w3` or `#w3-5` (KEY-821, KEY-838). */
+export function parsePoetryTarget(target: string): { poem: number; from: number; to: number; word?: number; lastWord?: number } | null {
+  const match = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w([1-9]\d{0,3})(?:-([1-9]\d{0,3}))?)?$/u.exec(target);
   if (!match) return null;
   const [poem, from, to] = [+match[1], +match[2], +match[3]];
-  return Number.isSafeInteger(poem) && poem > 0 && to >= from && to <= 100000 ? { poem, from, to, ...(match[4] ? { word: +match[4] } : {}) } : null;
+  if (match[5] && +match[5] < +match[4]) return null;
+  return Number.isSafeInteger(poem) && poem > 0 && to >= from && to <= 100000 ? { poem, from, to, ...(match[4] ? { word: +match[4] } : {}), ...(match[5] ? { lastWord: +match[5] } : {}) } : null;
 }
 
-/** `quran:hafs:2:255`, a range in one surah, `quran:hafs:2:255-257`, or one word of an ayah, `quran:hafs:2:255#w3`. */
-export function parseQuranTarget(target: string): { profile: 'hafs' | 'warsh'; surah: number; from: number; to: number; word?: number } | null {
-  const match = /^quran:(hafs|warsh):(\d{1,3}):(\d{1,3})(?:-(\d{1,3})|#w([1-9]\d{0,2}))?$/u.exec(target);
+/**
+ * `quran:hafs:2:255`, a range in one surah, `quran:hafs:2:255-257`, or words: one, `quran:hafs:2:255#w3`, some of an ayah,
+ * `quran:hafs:2:255#w3-5`, or from a word of the first ayah to one of the last, `quran:hafs:2:255-256#w3-5` (KEY-838).
+ */
+export function parseQuranTarget(target: string): { profile: 'hafs' | 'warsh'; surah: number; from: number; to: number; word?: number; lastWord?: number } | null {
+  const match = /^quran:(hafs|warsh):(\d{1,3}):(\d{1,3})(?:-(\d{1,3}))?(?:#w([1-9]\d{0,2})(?:-([1-9]\d{0,2}))?)?$/u.exec(target);
   if (!match) return null;
   const surah = +match[2], from = +match[3], to = match[4] ? +match[4] : from;
   if (surah < 1 || surah > 114 || from < 1 || to < from || to > 300) return null;
-  return { profile: match[1] as 'hafs' | 'warsh', surah, from, to, ...(match[5] ? { word: +match[5] } : {}) };
+  if (match[5] && (to > from ? !match[6] : match[6] && +match[6] < +match[5])) return null;
+  return { profile: match[1] as 'hafs' | 'warsh', surah, from, to, ...(match[5] ? { word: +match[5] } : {}), ...(match[6] ? { lastWord: +match[6] } : {}) };
 }
 
 /** The ayah of a note that holds nothing but a link to it: how saving an ayah was kept before lists (KEY-817). */

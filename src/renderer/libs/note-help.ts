@@ -1,4 +1,4 @@
-import { parsePoetryTarget, parseQuranTarget } from '../../shared/study-notes';
+import { parsePoetryTarget, parseQuranTarget, parseSunnahTarget } from '../../shared/study-notes';
 import { normalizeSunnahSearch, isnadTokens, splitSunnahPassage } from './sunnah/text';
 import type { SunnahCollectionId, SunnahHadith } from '../../shared/types/sunnah';
 import type { AggregateDictionaryLookupResult } from '../../shared/types/dictionary';
@@ -33,22 +33,23 @@ export function firstMeaning(definition: string): string {
 export async function noteHelp(target: string, word: string, lang: 'ar' | 'en', t: (key: 'noteBoxRoot', params: Record<string, string>) => string): Promise<NoteHelp | null> {
   const api = window.electronAPI;
   const quran = parseQuranTarget(target);
-  if (quran?.word) {
+  if (quran?.word && !quran.lastWord) {
     const catalog = await api.quran.readerCatalog();
     const script = catalog.ok ? catalog.data.sources.find(source => source.kind === 'script' && source.profile === quran.profile)?.id : undefined;
     const found = script ? await api.quran.morphology({ script, surah: quran.surah, ayah: quran.from }) : null;
     const root = found?.ok ? found.data.find(item => item.location.endsWith(`:${quran.word}`))?.root : undefined;
     return root ? { text: t('noteBoxRoot', { root }) } : null;
   }
-  if (parsePoetryTarget(target)?.word && word) {
+  const verse = parsePoetryTarget(target);
+  if (verse?.word && !verse.lastWord && word) {
     const found = await api.dictionaryLookup(word, { lang: 'ar', uiLang: lang, includeWikipedia: false }) as AggregateDictionaryLookupResult | null;
     const entry = found?.entries?.[0];
     return entry?.definitionText ? { text: firstMeaning(entry.definitionText), source: entry.dictTitle } : null;
   }
-  const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(target);
+  const sunnah = parseSunnahTarget(target);
   if (sunnah) {
-    const chapter = await api.sunnah.chapter(sunnah[1] as SunnahCollectionId, +sunnah[2]);
-    const hadith = chapter.ok ? chapter.data.hadiths.find(item => item.id === sunnah[3]) : undefined;
+    const chapter = await api.sunnah.chapter(sunnah.collection as SunnahCollectionId, sunnah.chapter);
+    const hadith = chapter.ok ? chapter.data.hadiths.find(item => item.id === sunnah.id) : undefined;
     const text = hadith && (hadithTeller(hadith.text, lang) || hadithTeller(hadith.text, lang === 'ar' ? 'en' : 'ar'));
     return text ? { text } : null;
   }

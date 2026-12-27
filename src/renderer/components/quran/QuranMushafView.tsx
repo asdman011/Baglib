@@ -6,7 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { QuranAyahTheme, QuranMushafPage } from '../../../shared/types/quran';
 import { QuranNoteMarks, QuranRibbons, QuranThemeTitles } from './QuranPageMarks';
 import { pageLines, regionBoxes, regionPath, type Box, type LineBand, type PageFrame, type WordBox } from './quran-regions';
-import type { QuranNoteMark } from './useQuranNotes';
+import { wordNoted, type QuranNoteMark } from './useQuranNotes';
 import type { QuranPlaceMark } from './useQuranPlaces';
 import type { TranslationKey } from '../../translations';
 
@@ -296,7 +296,7 @@ export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSe
     return list.map(({ chosen, ...region }) => ({ ...region, boxes: regionBoxes(lines, chosen, region.kind !== 'theme') })).filter(region => region.boxes.length).map(region => ({ ...region, path: regionPath(region.boxes) }));
   }, [lines, themes, highlights, page.profile, preview]);
   // A word with a note has a light dotted line under it, unlike any highlight.
-  const underlined = useMemo(() => preview ? [] : lines.flatMap(line => line.words.filter(word => notes?.some(note => note.word === (word.position ?? word.word) && note.surah === word.surah && note.from === word.ayah)).map(word => ({ key: `${word.surah}:${word.ayah}:${word.word}`, left: word.left + 2, right: word.right - 2, y: line.bottom - 3 }))), [lines, notes, preview]);
+  const underlined = useMemo(() => preview ? [] : lines.flatMap(line => line.words.filter(word => notes?.some(note => wordNoted(note, { surah: word.surah, ayah: word.ayah, word: word.position ?? word.word }))).map(word => ({ key: `${word.surah}:${word.ayah}:${word.word}`, left: word.left + 2, right: word.right - 2, y: line.bottom - 3 }))), [lines, notes, preview]);
   const live = [
     hovered && !range && { key: 'hover', fill: 'rgb(16 185 129 / .09)', chosen: inAyah(Number(hovered.split(':')[0]), Number(hovered.split(':')[1])) },
     activeAudio?.isPlaying && { key: 'playing', fill: 'rgb(16 185 129 / .16)', chosen: inAyah(activeAudio.surah, activeAudio.ayah) },

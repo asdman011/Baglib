@@ -16,7 +16,8 @@ import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/us
 import { noteHashtags, parsePoetryTarget, parseQuranTarget, studyLinkText, studyNoteExcerpt, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import { quranRangeLocation, type PassageHighlightColor } from '../../../shared/passage-highlights';
 import { COMMENTARY_KINDS, type CommentaryKind } from '../../../shared/personal-commentary';
-import { noteSource, withSource } from '../../../shared/note-source';
+import { passageTarget, sameWords, wordsOfTarget } from '../../../shared/passage-words';
+import { noteSource, quotation, titleIsDerived, withSource } from '../../../shared/note-source';
 import { notesForTarget } from '../../../shared/note-targets';
 import type { CardSourceKind } from '../../../shared/types/knowledge-cards';
 import type { Area } from '../../../shared/beside';
@@ -68,8 +69,11 @@ export function NoteSidePanel() {
 /** What is highlighted when a colour is chosen: the ayah or its word, the line or its word, the hadith. */
 function markLocation(target: string): string | null {
   const quran = parseQuranTarget(target);
-  if (quran) return quran.word ? quranRangeLocation(quran.profile, { surah: quran.surah, ayah: quran.from, word: quran.word }, { surah: quran.surah, ayah: quran.from, word: quran.word }) : target;
-  return parsePoetryTarget(target) || target.startsWith('sunnah:') ? target : null;
+  if (quran) return quran.word ? quranRangeLocation(quran.profile, { surah: quran.surah, ayah: quran.from, word: quran.word }, { surah: quran.surah, ayah: quran.to, word: quran.lastWord ?? quran.word }) : target;
+  // Several words of a line have no colour of their own yet: the line has it. A hadith's highlight is known by its words.
+  const poetry = parsePoetryTarget(target);
+  if (poetry) return poetry.lastWord ? passageTarget(target) : target;
+  return target.startsWith('sunnah:') ? passageTarget(target) : null;
 }
 const cardKind = (target: string): CardSourceKind => target.startsWith('quran:') ? 'quran' : target.startsWith('sunnah:') ? 'hadith' : target.startsWith('poetry:') ? 'poetry' : 'note';
 /** The kind of a personal comment, or null for a note. */
@@ -98,7 +102,7 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
   const [kind, setKind] = useState<CommentaryKind | null>(commentKind);
   const kindRef = useRef(kind);
   const from = cite(request.target, request.label, { lang, t, books });
-  const word = parseQuranTarget(request.target)?.word || parsePoetryTarget(request.target)?.word ? request.text?.trim() || request.label.split(' · ').at(-1)!.trim() : '';
+  const word = wordsOfTarget(request.target) ? request.text?.trim() || request.label.split(' · ').at(-1)!.trim() : '';
   const [help, setHelp] = useState<NoteHelp | null>(null);
   useEffect(() => {
     let alive = true;
@@ -108,7 +112,7 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
 
   const location = markLocation(request.target);
   const highlights = usePassageHighlights(location ?? 'none:');
-  const mark = highlights.find(item => item.location === location);
+  const mark = highlights.find(item => item.location === location && (!request.target.startsWith('sunnah:') || !word || sameWords(item.quotedText, word)));
   const highlightActions = usePassageHighlightActions();
   const paint = async (tone: string) => {
     if (!location) return;
@@ -118,11 +122,11 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
   };
 
   const revision = useRef<number | undefined>(opened?.revision ?? (opened ? undefined : 0));
-  const lead = source?.lead ?? (opened ? '' : [studyLinkText(request.target, request.label, request.embed), request.text?.trim()].filter(Boolean).join('\n\n'));
+  const lead = source?.lead ?? (opened ? '' : [studyLinkText(request.target, request.label, request.embed), quotation(request.text)].filter(Boolean).join('\n\n'));
   const whole = (words: string) => lead ? withSource({ lead }, words) : words;
   const save = async (words: string) => {
     if (kindRef.current) {
-      const reference = opened?.sourceRef?.slice('commentary:'.length).replace(/:[^:]+$/u, '') ?? request.comment!;
+      const reference = (opened?.commentRef ?? opened?.sourceRef)?.slice('commentary:'.length).replace(/:[^:]+$/u, '') ?? request.comment!;
       const saved = await window.electronAPI.commentary.save({ ...(revision.current ? { id: commentId.current ?? id } : {}), reference, kind: kindRef.current, text: words, expectedRevision: revision.current || undefined });
       commentId.current = saved.id; setOwn(saved.id); revision.current = saved.revision;
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
@@ -130,7 +134,7 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
     }
     const content = whole(words);
     // A title the user gave stays; one that was the note's first words goes on being that.
-    const own = opened?.title && opened.title !== studyNoteHeading(opened.content) && opened.title !== from ? opened.title : '';
+    const own = opened?.title && !titleIsDerived(opened.title, opened.content, [from], source) ? opened.title : '';
     const tags = [...new Set([...(opened?.tags ?? []), ...noteHashtags(words)])];
     const saved = await window.electronAPI.studyNotes.save({ id, title: own || studyNoteHeading(words) || from, content, aliases: opened?.aliases ?? [], tags, workId: opened?.workId, expectedRevision: revision.current });
     revision.current = saved.revision;
@@ -150,7 +154,8 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
     onClose();
   };
   const live = found ?? opened;
-  const words = live ? noteSource(live.content, passageOf(request.target))?.body ?? live.content : '';
+  // What this box put over the words is taken off again as it was put, also when the source's text is not known.
+  const words = !live ? '' : lead && live.content.startsWith(lead) ? live.content.slice(lead.length).replace(/^(?:[ \t]*\n)+/u, '') : noteSource(live.content, passageOf(request.target))?.body ?? live.content;
   const current = useRef(words);
   const changeKind = async (next: CommentaryKind) => { kindRef.current = next; setKind(next); if (current.current.trim()) await save(current.current); };
   const menu: MenuItemProps[] = [

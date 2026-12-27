@@ -125,6 +125,8 @@ export interface SunnahAPI {
   importCorpus: (language?: SunnahLanguage) => Promise<SunnahResult<SunnahCatalog | null>>;
   chapter: (collection: SunnahCollectionId, number: number) => Promise<SunnahResult<SunnahChapter>>;
   research?: (id: number) => Promise<SunnahResult<SunnahResearch>>;
+  /** The study targets of hadiths that are known by their number in the research database (comments name them so). */
+  places?: (ids: number[]) => Promise<SunnahResult<{ [id: string]: string }>>;
   openSource?: (id: number, kind?: 'commentary' | 'matn') => Promise<SunnahResult<null>>;
   narrator?: (id: string) => Promise<SunnahResult<SunnahNarrator>>;
   search?: (query: SunnahResearchQuery) => Promise<SunnahResult<SunnahSearchHit[]>>;

@@ -13,6 +13,7 @@
  *   page   `book:<workId>[@<sourceId>]#p=<page>` or `…#cfi=<epubcfi>` (an exact place in a book; KEY-415)
  */
 
+import { passageTarget } from './passage-words';
 import { parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget, matchesStudyQuery } from './study-notes';
 
 export const PERSONAL_LIST_KINDS = ['book', 'ayah', 'hadith', 'poem', 'lecture', 'note', 'page'] as const;
@@ -82,7 +83,7 @@ export function canonicalItemRef(kind: PersonalListItemKind, ref: unknown): stri
       return parsed.to > parsed.from ? `quran:${parsed.profile}:${parsed.surah}:${parsed.from}-${parsed.to}` : `quran:${parsed.profile}:${parsed.surah}:${parsed.from}`;
     }
     case 'hadith':
-      return ref.startsWith('sunnah:') && validStudyTarget(ref) ? ref : null;
+      return ref.startsWith('sunnah:') && validStudyTarget(ref) ? passageTarget(ref) : null;
     case 'poem': {
       const match = /^poetry:ashaar:(\d{1,9})(?::\d+:\d+)?$/u.exec(ref);
       return match && +match[1] > 0 ? `poetry:ashaar:${+match[1]}:0:0` : null;

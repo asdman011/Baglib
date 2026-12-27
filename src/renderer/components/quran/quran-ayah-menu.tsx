@@ -8,7 +8,7 @@ import { highlightItem } from '../actions/one-menu';
 import type { VerseTab } from './quran-reading-mode';
 
 /** What a menu or a button acts on: an ayah, one of its words, or words dragged over. */
-export interface AyahPick { surah: number; ayah: number; word?: number; wordText?: string; range?: { start: WordRef; end: WordRef }; /** The words chosen, or the whole ayah. */ text?: string }
+export interface AyahPick { surah: number; ayah: number; word?: number; wordText?: string; range?: { start: WordRef; end: WordRef }; /** The first and the last word of the range in the text of their ayahs. */ places?: { from: number; to: number }; /** The words chosen, or the whole ayah. */ text?: string }
 export interface Point { x: number; y: number }
 export type AyahExtra = 'plain' | 'share' | 'link' | 'cards' | 'explain' | 'assistant' | 'manuscript' | 'word' | 'memorise' | 'deck';
 export interface AyahActions {

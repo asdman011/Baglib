@@ -2,7 +2,8 @@ export const COMMENTARY_KINDS = ['reflection', 'question', 'research', 'cross-re
 export type CommentaryKind = typeof COMMENTARY_KINDS[number];
 
 const MAX_TEXT = 100_000;
-const REFERENCE = /^(quran:(?:(?:hafs|warsh):)?\d{1,3}:\d{1,3}|hadith:\d{1,12})$/u;
+// An ayah, some ayahs or a hadith; with `#w3-5` it is about those of its words (`passage-words.ts`).
+const REFERENCE = /^(quran:(?:(?:hafs|warsh):)?\d{1,3}:\d{1,3}(?:-\d{1,3})?(?:#w[1-9]\d{0,2}(?:-[1-9]\d{0,2})?)?|hadith:\d{1,12}(?:#[wt][1-9]\d{0,3}(?:-[1-9]\d{0,3})?)?)$/u;
 
 export interface CommentaryEntry {
   id: string;

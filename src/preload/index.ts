@@ -168,6 +168,7 @@ const sunnah: SunnahAPI = {
   share: text => ipcRenderer.invoke('sunnah:share', text),
   catalog: () => ipcRenderer.invoke('sunnah:catalog'),
   research: id => ipcRenderer.invoke('sunnah:research', id),
+  places: ids => ipcRenderer.invoke('sunnah:places', ids),
   openSource: (id, kind) => ipcRenderer.invoke('sunnah:source', id, kind),
   narrator: id => ipcRenderer.invoke('sunnah:narrator', id),
   search: query => ipcRenderer.invoke('sunnah:search', query),

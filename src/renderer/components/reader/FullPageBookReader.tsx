@@ -195,6 +195,7 @@ import {
 } from '../../../shared/utils/ocr-overlay-layout';
 import { ocrEngineName, ocrFallbackMessage } from './ocr-status';
 import { useOcrEngines } from './useOcrEngines';
+import { blockOf, sentenceBeside, sentenceKept } from '../../utils/sentence-beside';
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
 import { BookFileMissingScreen, BookLoadErrorScreen } from './BookFileMissingScreen';
 import { useReadingSessions } from '../../hooks/useReadingSessions';
@@ -2696,6 +2697,7 @@ const SourceBookReader: React.FC = () => {
       return serializeEpubLocation({
         cfi, chapter: formatted?.chapterLabel, sectionIndex: sectionIdx, sectionId: formatted?.sectionId, page, style: mark.style, color: mark.color, text: words || undefined,
         occurrence: root && activeRange && words ? wordsOccurrence(root, activeRange, words) : undefined, comment: mark.comment,
+        ...(mark.marked && root && activeRange && words ? sentenceKept(sentenceBeside(activeRange, blockOf(activeRange, root))) : {}),
       });
     }
     if (mark.marked && pdfSelection && pdfSelection.rects.length > 0) {
@@ -2703,7 +2705,7 @@ const SourceBookReader: React.FC = () => {
         page: pdfSelection.pageNumber, rects: pdfSelection.rects, text: words || pdfSelection.text, color: mark.color,
         // Underline and strike-out are highlights drawn differently (Wave 9.1); a plain highlight stores no style.
         ...(mark.style ? { style: mark.style } : {}), ...(mark.comment ? { comment: true } : {}),
-        ...(!mark.style && !mark.comment ? wordInkOf(markerPrefs) : {}),
+        ...(!mark.style && !mark.comment ? wordInkOf(markerPrefs) : {}), ...sentenceKept(pdfSelection.around),
       });
     }
     return String(safePage);

@@ -20,3 +20,28 @@ export function pressedWord({ x, y }: { x: number; y: number }): { index: number
   }
   return null;
 }
+
+/** The words chosen inside one line of a poem, counted over both halves; null without a choice, or when it goes over more lines. */
+export function chosenWords(rowIndex: number): { from: number; to: number; text: string } | null {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+  const range = selection.getRangeAt(0), row = document.querySelector<HTMLElement>(`[data-poetry-row-index="${rowIndex}"]`);
+  if (!row || !row.contains(range.startContainer) || !row.contains(range.endContainer)) return null;
+  let count = 0;
+  const words: { index: number; text: string }[] = [];
+  for (const half of row.querySelectorAll('[data-poetry-hemistich]')) {
+    const walker = document.createTreeWalker(half, NodeFilter.SHOW_TEXT);
+    let before = 0;
+    const text = half.textContent ?? '', touched = [Infinity, -Infinity];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent?.length ?? 0;
+      if (range.intersectsNode(node)) {
+        touched[0] = Math.min(touched[0], before + (node === range.startContainer ? range.startOffset : 0));
+        touched[1] = Math.max(touched[1], before + (node === range.endContainer ? range.endOffset : length));
+      }
+      before += length;
+    }
+    for (const match of text.matchAll(/\S+/gu)) { count++; if (match.index < touched[1] && match.index + match[0].length > touched[0]) words.push({ index: count, text: match[0] }); }
+  }
+  return words.length ? { from: words[0].index, to: words[words.length - 1].index, text: words.map(word => word.text).join(' ') } : null;
+}

@@ -51,6 +51,14 @@ export function useAyahActions({ profile, script, tafsir, surahs, visible, highl
   const target = (pick: AyahPick) => `quran:${profile}:${pick.surah}:${pick.ayah}`;
   /** The target of what was chosen: the ayah, or the ayahs of one surah that were dragged over. */
   const wide = (pick: AyahPick) => pick.range && pick.range.end.surah === pick.surah && pick.range.end.ayah > pick.ayah ? `${target(pick)}-${pick.range.end.ayah}` : target(pick);
+  /** What a note or a comment on the choice is about: the ayahs, or the words of them that were chosen (999 is the end of an ayah). */
+  const chosen = (pick: AyahPick) => {
+    const end = pick.range?.end, words = pick.range && end?.surah === pick.surah && pick.range.start.word > 0 && end.word > 0 && !(pick.range.start.word === 1 && end.word >= 999);
+    if (!words) return { target: wide(pick), label: label(pick) };
+    const ayahs = end!.ayah > pick.ayah ? `-${end!.ayah}` : '', from = pick.places?.from ?? pick.range!.start.word, to = pick.places?.to ?? end!.word;
+    const said = (pick.text ?? '').replace(/[|[\]]/gu, ' ').replace(/\s+/gu, ' ').trim();
+    return { target: `${target(pick)}${ayahs}#w${from}${ayahs || to > from ? `-${to}` : ''}`, label: `${label(pick)}${said ? ` · ${said.length > 60 ? `${said.slice(0, 56).replace(/\s+\S*$/u, '')} …` : said}` : ''}` };
+  };
   const spanOf = (pick: AyahPick): { start: WordRef; end: WordRef } => pick.range ?? { start: { surah: pick.surah, ayah: pick.ayah, word: 0 }, end: { surah: pick.surah, ayah: pick.ayah, word: Number.MAX_SAFE_INTEGER } };
   const marksOn = (pick: AyahPick) => { const span = spanOf(pick); return highlights.filter(item => { const other = parseQuranHighlight(item.location); return other && other.profile === profile && compareWords(other.start, span.end) <= 0 && compareWords(span.start, other.end) <= 0; }); };
   const textOf = async (pick: AyahPick) => { if (pick.text) return pick.text; const result = await window.electronAPI.quran.inspectAyah({ script, surah: pick.surah, ayah: pick.ayah }); if (!result.ok) throw new Error(result.error); return result.data.canonical; };
@@ -78,8 +86,8 @@ export function useAyahActions({ profile, script, tafsir, surahs, visible, highl
       if (before.length) await highlightActions.remove(before.map(item => item.id));
       if (color) await highlightActions.save(pick.range ? quranRangeLocation(profile, pick.range.start, pick.range.end) : target(pick), color, await textOf(pick));
     })()),
-    note: (pick, onWord = false) => onWord && pick.word ? passageNote(`${target(pick)}#w${pick.word}`, `${label(pick)} · ${pick.wordText ?? ''}`, pick.wordText ?? '') : passageNote(wide(pick), label(pick), pick.range ? pick.text ?? '' : ''),
-    comment: pick => openPassageComment(`quran:${pick.surah}:${pick.ayah}`, target(pick), label(pick)),
+    note: (pick, onWord = false) => onWord && pick.word ? passageNote(`${target(pick)}#w${pick.word}`, `${label(pick)} · ${pick.wordText ?? ''}`, pick.wordText ?? '') : passageNote(chosen(pick).target, chosen(pick).label, pick.range ? pick.text ?? '' : ''),
+    comment: pick => { const about = chosen(pick); openPassageComment(about.target.replace(/^quran:hafs:/u, 'quran:'), about.target, about.label, false, pick.range ? pick.text : undefined); },
     copy: pick => guard(formatted(pick).then(onCopied)),
     extras: [...EXTRA_ORDER, ...(featureEnabled('quranMemorisation') ? ['memorise', ...(profile === 'hafs' ? ['deck'] : [])] as AyahExtra[] : [])],
     extra: (pick, id, at) => {
@@ -100,9 +108,9 @@ export function useAyahActions({ profile, script, tafsir, surahs, visible, highl
     isSaved: pick => (membership[ayahListRef(pick.surah, pick.ayah, pick.ayah, profile)]?.length ?? 0) > 0,
     marked: pick => marksOn(pick).length > 0,
   };
-  const noteTarget = (note: QuranNoteMark) => `quran:${profile}:${note.surah}:${note.from}${note.word ? `#w${note.word}` : note.to > note.from ? `-${note.to}` : ''}`;
+  const noteTarget = (note: QuranNoteMark) => `quran:${profile}:${note.surah}:${note.from}${note.to > note.from ? `-${note.to}` : ''}${note.word ? `#w${note.word}${note.lastWord ? `-${note.lastWord}` : ''}` : ''}`;
   const noteLabel = (note: QuranNoteMark) => `${nameOf(note.surah)} ${digits.format(note.surah)}:${digits.format(note.from)}${note.to > note.from ? `–${digits.format(note.to)}` : ''}`;
-  const openNote = (note: QuranNoteMark) => { if (note.kind === 'comment') openPassageComment(`quran:${note.surah}:${note.from}`, noteTarget(note), noteLabel(note), true); else passageNote(noteTarget(note), noteLabel(note), '', false, true); };
+  const openNote = (note: QuranNoteMark) => { if (note.kind === 'comment') openPassageComment(noteTarget(note).replace(/^quran:hafs:/u, 'quran:'), noteTarget(note), noteLabel(note), true); else passageNote(noteTarget(note), noteLabel(note), '', false, true); };
   /** One ayah's notes open at once; a mark shared by several ayahs asks which. */
   const openNotes = (notes: QuranNoteMark[], at: Point) => { if (notes.every(note => note.surah === notes[0].surah && note.from === notes[0].from && note.kind === notes[0].kind)) openNote(notes[0]); else setReading({ notes, at }); };
   const windows = <>

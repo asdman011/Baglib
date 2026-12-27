@@ -79,3 +79,40 @@ Every screen has the same bar: its name, one search, sorting and filters behind 
 - **Quran.** Main action: Recite, which turns into Stop. The surah's name opens the contents. The search goes to "2:255", "kahf 10", "page 300", a bare number or a surah's name, and finds words of the ayahs and of the translation; a surah's name finds both. There is no sort or filter, because there is nothing to sort. The page bar at the bottom stays, as approved in KEY-814 and KEY-817.
 - **Poetry.** Main action: Continue reading, or Open a poem before anything was read. Poems and Poets are two views of one screen with one search. Inside a poem the bar has the way back; the poem's title and its poet come into the bar once the page's own title is scrolled away.
 - **Not changed:** the bars inside a book, Sunnah's row of choices (only its height), and the other screens.
+
+## KEY-838 — The source's words and the reader's own words, 2026-12-27
+
+The user's question: when I come back to a comment, is it easy to see what the highlight is, where it stands, and what I wrote myself?
+
+### What was found
+
+Asked of Gemini (with search and a source for each claim, `gemini.google.com/app/f395b7e626ff5b8d`) and checked against web searches.
+
+- **The quotation stands first, the comment under it.** Hypothesis cards have the chosen passage at the top and the comment underneath (<https://web.hypothes.is/help/annotation-basics-in-the-hypothesis-lms-app/>). Kindle's notebook lists the highlight and puts the note directly below it (<https://www.kindleexport.com/blog/how-to-view-kindle-highlights>). Zotero's note template writes the highlight in quotation marks, then the citation, then the comment (<https://www.zotero.org/support/note_templates>).
+- **The two must look different.** Readers complain when they do not: their own notes come in looking like any highlight (<https://forum.obsidian.md/t/new-plugin-kindle-highlights/17740?page=3>), the few comments drown between highlights (<https://forums.zotero.org/discussion/109639/can-notes-and-highlights-be-separately-viewed-in-left-side-bar>), and text that is cut off has to be opened one by one (<https://forums.zotero.org/discussion/124490/is-there-a-way-to-make-the-text-highlight-sticky-note-underline-comment-text-visible-at-a-glance>).
+- **The colour of the highlight comes along.** Apple Books pairs a note with a highlight of the same colour (<https://www.idownloadblog.com/2020/01/22/highlights-notes-apple-books-app/>); PDF++ for Obsidian puts the quotation in a block of the highlight's colour (<https://obsidianmate.com/article/obsidian-pdf-annotation-pdf-plus>).
+- **Chosen words are kept with what stands around them.** The W3C annotation model keeps the exact words with a prefix and a suffix (<https://www.w3.org/TR/annotation-model/>).
+- **A comment on a page is a kind of its own.** Hypothesis keeps page notes apart, without any quoted text (<https://web.hypothes.is/help/annotation-basics-in-the-hypothesis-lms-app/>).
+- **Voice.** Obsidian puts a recording into the note as a player (<https://obsidian.md/help/plugins/audio-recorder>). No source was found for spoken comments in the lists of the other apps.
+- Unverified idea (ours): marking a word inside its whole ayah, hadith or verse, instead of quoting the word alone. No app was found that does this.
+
+### What BagLib does
+
+| Comment on | In Notes |
+| --- | --- |
+| a whole ayah, hadith or verse | the passage, then where it is from |
+| one word, some words, a sentence | the passage with those words marked and underlined |
+| words of a book | the sentence they stand in, with the words marked, in the colour of the highlight |
+| a page, with nothing chosen | "Page 5 · Al Tawhid" / «صفحة ٥ · …», and nothing else |
+| by voice | the same quotation, then a microphone sign and the player |
+
+- The source's words always have a bar on their starting side, a light background and a "— source" line. The reader's words stand under the sign and words "My comment" / «تعليقي», in the interface's own letters, bold in the list.
+- A note without a title of its own shows a quiet "Title of the note"; its first line no longer stands twice.
+- Words are addressed by their number at the end of the passage's address: `quran:hafs:1:4#w2-3`, `sunnah:Bukhari:1:1#w3-5`, `poetry:ashaar:5:1:1#w2`, and `#t3-5` for the English of a hadith (`src/shared/passage-words.ts`). A comment on words counts for its passage: the ayah shows its sign, and the ayah's list has the comment.
+- A comment in a book keeps the sentence around the words (`before`, `after` in its `location`). Earlier comments show the words alone.
+- Arabic PDF pages often keep a line as small pieces in drawing order, with letters named by their shape. Chosen words and their sentence are now read in reading order (`src/renderer/utils/pdf-passage.ts`); before, the quotation came out jumbled.
+- Words of a hadith, of a verse and over two ayahs can be chosen and commented on; before, a hadith forgot the chosen words and a verse could not be chosen in part.
+
+Checked live by `scripts/notes-everywhere-live/comments.cjs` in Arabic and English, light and dark: Quran (ayah, one word, some words, over two ayahs), poetry (word, some words, two verses), Sunnah (whole hadith, a word of the chain, a word of the text, some words, a sentence, voice), books (words of a sentence, voice only, a page, an Arabic PDF, EPUB).
+
+Known limit: in an Arabic PDF whose text is kept in drawing order, a choice that runs over several lines still follows the file's order while dragging; within a line it is right.

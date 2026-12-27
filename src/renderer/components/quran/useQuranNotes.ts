@@ -2,14 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { commentaryTarget, noteTargets } from '../../../shared/note-targets';
+import { wordInRange, type WordRef } from '../../../shared/passage-highlights';
 import { parseQuranTarget, savedAyahNote, studyNoteExcerpt } from '../../../shared/study-notes';
 
 /** A note or a comment as it stands on an ayah, some ayahs or one word. */
-export interface QuranNoteMark { key: string; id: string; kind: 'note' | 'comment'; surah: number; from: number; to: number; word?: number; start: string; updatedAt: string }
+export interface QuranNoteMark { key: string; id: string; kind: 'note' | 'comment'; surah: number; from: number; to: number; /** From this word … */ word?: number; /** … to this one, of the ayah `to`; without it, one word. */ lastWord?: number; start: string; updatedAt: string }
 interface Kept { id: string; title?: string; content: string; sourceRef?: string; tags: string[]; updatedAt: string }
 
 /** The first words of what was written, without the link the note begins with. */
 export const noteStart = (note: Pick<Kept, 'title' | 'content'>, most = 160) => studyNoteExcerpt(note.content.replace(/^(?:\s*!?\[\[[^\]]*\]\])+/u, ''), most) || note.title || '';
+
+/** Is this word one of those a note is about? A note on a whole ayah marks none. */
+export const wordNoted = (note: Pick<QuranNoteMark, 'surah' | 'from' | 'to' | 'word' | 'lastWord'>, word: WordRef): boolean =>
+  !!note.word && note.surah === word.surah && wordInRange(word, { start: { surah: note.surah, ayah: note.from, word: note.word }, end: { surah: note.surah, ayah: note.to, word: note.lastWord ?? note.word } });
 
 export function quranNoteMarks(notes: readonly Kept[]): QuranNoteMark[] {
   return notes.flatMap(note => {
@@ -17,7 +22,7 @@ export function quranNoteMarks(notes: readonly Kept[]): QuranNoteMark[] {
     const kind = commentaryTarget(note.sourceRef) ? 'comment' as const : 'note' as const;
     return noteTargets(note).flatMap(target => {
       const place = parseQuranTarget(target);
-      return place ? [{ key: `${note.id}|${target}`, id: note.id, kind, surah: place.surah, from: place.from, to: place.to, word: place.word, start: noteStart(note), updatedAt: note.updatedAt }] : [];
+      return place ? [{ key: `${note.id}|${target}`, id: note.id, kind, surah: place.surah, from: place.from, to: place.to, word: place.word, lastWord: place.lastWord, start: noteStart(note), updatedAt: note.updatedAt }] : [];
     });
   }).sort((a, b) => a.surah - b.surah || a.from - b.from || (a.word ?? 0) - (b.word ?? 0) || a.updatedAt.localeCompare(b.updatedAt));
 }

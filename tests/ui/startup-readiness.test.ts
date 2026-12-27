@@ -20,6 +20,11 @@ describe('Startup readiness (KEY-150)', () => {
     assert.deepEqual(await readReadiness({ getFtsStats: async () => { throw new Error('closed'); } } as never), { database: false, index: false, pdf: false });
   });
 
+  it('an engine nobody asked about is not reported as broken (add-on off, or add-ons not read yet)', async () => {
+    assert.equal((await readReadiness(healthy as never, { includePdf: false })).pdf, null);
+    assert.equal((await readReadiness(noEngine as never, { includePdf: false })).pdf, null);
+  });
+
   for (const lang of ['ar', 'en'] as const) {
     for (const [name, api, expectIssue] of [['healthy', healthy, false], ['missing optional PDF engine', noEngine, false], ['broken search index', noIndex, true]] as const) {
       it(`splash in ${lang} with a ${name} app ${expectIssue ? 'shows the problem' : 'shows no problem'} and still completes`, async () => {

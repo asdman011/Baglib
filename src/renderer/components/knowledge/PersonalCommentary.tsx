@@ -6,6 +6,7 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Skeleton } from '../ui/Skeleton';
 import { NoteHistory } from '../notes/NoteHistory';
 import { COMMENTARY_KINDS, type CommentaryEntry, type CommentaryKind } from '../../../shared/personal-commentary';
+import { passageTarget, wordsOfTarget } from '../../../shared/passage-words';
 import { validStudyTarget } from '../../../shared/study-notes';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -13,7 +14,7 @@ import { useOpenStudyLink } from '../../utils/use-study-link';
 /** KEY-251: a commentary reference that names a readable source (an ayah, a note, a book, a hadith) opens it. */
 export function commentaryStudyTarget(reference: string): string | null {
   // Ayah-menu comments use quran:<surah>:<ayah>; the reader's study target adds the Hafs profile.
-  const target = /^quran:\d{1,3}:\d{1,3}$/u.test(reference) ? reference.replace(/^quran:/u, 'quran:hafs:') : reference;
+  const target = /^quran:\d/u.test(reference) ? reference.replace(/^quran:/u, 'quran:hafs:') : reference;
   return validStudyTarget(target) ? target : null;
 }
 
@@ -51,7 +52,7 @@ export function PersonalCommentary({ reference }: { reference?: string }) {
   };
   const save = async () => {
     if (!reference) return;
-    if (await act(() => window.electronAPI.commentary.save({ id: editing?.id, reference, kind, text, expectedRevision: editing?.revision }))) { setText(''); setEditing(null); }
+    if (await act(() => window.electronAPI.commentary.save({ id: editing?.id, reference: editing?.reference ?? reference, kind, text, expectedRevision: editing?.revision }))) { setText(''); setEditing(null); }
   };
 
   return <details data-personal-commentary className="rounded-xl border border-dashed border-amber-500/50 bg-amber-500/5 p-3 text-sm" onToggle={event => { if (event.currentTarget.open) void refresh(); }}>
@@ -72,13 +73,13 @@ export function PersonalCommentary({ reference }: { reference?: string }) {
       <ul className="space-y-2">
         {entries.map(entry => <li key={entry.id} data-commentary-entry={entry.id} className="rounded border border-subtle p-2">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-xs text-muted">{t(KIND_LABELS[entry.kind])}{entry.reference !== reference && <> · {commentaryStudyTarget(entry.reference)
+            <p className="text-xs text-muted">{t(KIND_LABELS[entry.kind])}{entry.reference !== reference && <> · {passageTarget(entry.reference) === reference && wordsOfTarget(entry.reference) ? t('commentOnWords') : commentaryStudyTarget(entry.reference)
               ? <ContextMenu as="span" tabIndex={-1} className="inline" items={linkMenuItems(commentaryStudyTarget(entry.reference)!, { onError: () => setFailed(true) })}><button type="button" data-commentary-open={entry.reference} className="underline" {...linkHandlers(commentaryStudyTarget(entry.reference)!, { onError: () => setFailed(true) })}><bdi>{entry.reference}</bdi></button></ContextMenu>
               : <bdi>{entry.reference}</bdi>}</>}</p>
             <button type="button" onClick={() => void act(() => window.electronAPI.commentary.remove(entry.id))} title={t('savedCardsDelete')} aria-label={t('savedCardsDelete')} className="shrink-0 rounded p-1 text-muted hover:bg-canvas"><Trash2 className="size-3.5" /></button>
           </div>
           <p dir="auto" className="whitespace-pre-wrap break-words leading-loose">{entry.text}</p>
-          {entry.reference === reference && <button type="button" onClick={() => { setEditing(entry); setText(entry.text); setKind(entry.kind); }}>{t('studyEdit')}</button>}
+          {(entry.reference === reference || !!reference && passageTarget(entry.reference) === reference) && <button type="button" onClick={() => { setEditing(entry); setText(entry.text); setKind(entry.kind); }}>{t('studyEdit')}</button>}
           <NoteHistory id={entry.id} onChanged={() => void refresh()} />
         </li>)}
       </ul>

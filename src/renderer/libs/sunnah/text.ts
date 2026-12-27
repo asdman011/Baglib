@@ -29,6 +29,12 @@ export function splitSunnahPassage(passage: SunnahPassage): { isnad: string; mat
   return { isnad: passage.full.slice(0, boundary), matn: passage.full.slice(boundary), segmented: true };
 }
 
+/** All the words of a hadith as its page shows them, the chain first; a note's words are counted in this. */
+export function sunnahWords(passage: SunnahPassage): string {
+  const { isnad, matn } = splitSunnahPassage(passage);
+  return (isnad + (!passage.full && isnad && matn ? ' ' : '') + matn).trim();
+}
+
 const transmissionWords = new Set(['حدثنا', 'حدثني', 'حدث', 'حدثه', 'حدثناه', 'حدثنيه', 'حدثهم', 'اخبرنا', 'اخبرني', 'اخبره', 'اخبرناه', 'اخبرنيه', 'انبانا', 'انباني', 'عن', 'قال', 'قالت', 'قالا', 'قالوا', 'يقول', 'سمع', 'سمعت', 'سمعنا', 'انه', 'انها', 'ان', 'ح']);
 // Words of the story or of the chain's wording that are never part of a name, and after which no name follows.
 const narrativeWords = new Set(['فقال', 'فقالت', 'فقالوا', 'فقلت', 'قلت', 'قلنا', 'فقلنا', 'ثم', 'ف', 'او', 'يحدث', 'جميعا', 'كلاهما', 'كلهم']);

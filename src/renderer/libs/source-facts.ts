@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useReducer } from 'react';
-import { citation, commentSource, isSourceTarget, noteSource, type NoteSource, type SourceFacts } from '../../shared/note-source';
+import { citation, commentSource, isSourceTarget, labelWithoutWords, noteSource, pageCitation, quotedPassage, type NoteSource, type SourceFacts } from '../../shared/note-source';
+import { passageTarget, wholePassage, type MarkedPassage } from '../../shared/passage-words';
 import { parseBookTarget, studyLinks } from '../../shared/study-notes';
 import type { SunnahCollectionId } from '../../shared/types/sunnah';
 import type { TranslationKey } from '../translations';
@@ -40,6 +41,16 @@ export function factsOf(target: string, by: CiteWith): SourceFacts {
   return name ? { ...facts, collection: by.t(name) } : facts;
 }
 export const cite = (target: string, label: string, by: CiteWith): string => citation(target, label, by.lang, factsOf(target, by));
+/** A name in a line of the other direction keeps its own: a Latin author and title stand in their order in Arabic. */
+const apart = (name: string) => `\u2068${name}\u2069`;
+/** Where the passage over a note is from, as it is drawn there: its words are marked in the passage and are not named again. */
+export function citeSource(source: Pick<NoteSource, 'target' | 'label' | 'pageOnly'>, passage: MarkedPassage, by: CiteWith): string {
+  const facts = factsOf(source.target, by);
+  if (source.pageOnly) return pageCitation(source.target, by.lang, facts, apart);
+  if (!passage.marked) return citation(source.target, source.label, by.lang, facts, apart);
+  const whole = passageTarget(source.target);
+  return citation(whole, source.label === source.target ? whole : labelWithoutWords(source.target, source.label), by.lang, facts, apart);
+}
 
 /** The words of a source, once they are read. */
 export const passageOf = (target: string): string => known.get(target)?.passage ?? '';
@@ -63,14 +74,16 @@ export const sourceOf = (content: string): NoteSource | null => {
   const link = noteSource(content);
   return link && noteSource(content, known.get(link.target)?.passage);
 };
-/** `shown`: what the note is about, also when that is not in its text (a comment on an ayah). */
-export function useNoteSource(content: string, about: { sourceRef?: string; workId?: string } = {}): { source: NoteSource | null; shown: NoteSource | null; passage: string } {
+const NOTHING: MarkedPassage = { before: '', marked: '', after: '' };
+/** `shown`: what the note is about, also when that is not in its text (a comment on an ayah); `marked`: its words in the passage they stand in. */
+export function useNoteSource(content: string, about: { sourceRef?: string; workId?: string } = {}): { source: NoteSource | null; shown: NoteSource | null; passage: string; marked: MarkedPassage } {
   const { sourceRef, workId } = about;
   const target = useMemo(() => (noteSource(content) ?? commentSource({ content, sourceRef, workId }))?.target ?? null, [content, sourceRef, workId]);
   const version = useSourceFacts([target]);
   return useMemo(() => {
     const source = sourceOf(content), shown = source ?? commentSource({ content, sourceRef, workId });
-    return { source, shown, passage: shown ? shown.passage || known.get(shown.target)?.passage || '' : '' };
+    const marked = shown ? quotedPassage(shown, known.get(shown.target)) : NOTHING;
+    return { source, shown, passage: wholePassage(marked), marked };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [content, sourceRef, workId, version]);
 }

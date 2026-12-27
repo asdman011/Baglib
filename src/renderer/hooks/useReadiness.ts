@@ -23,7 +23,8 @@ export async function readReadiness(
   return {
     database: stats?.databaseReady === true,
     index: stats?.indexReady === true,
-    pdf: includePdf && pdf?.ok === true && pdf.data.configured === true && pdf.data.status !== 'error',
+    // Not asked is not a failure: with the PDF tools off, or before the add-ons are read, nothing is wrong to report.
+    pdf: includePdf ? pdf?.ok === true && pdf.data.configured === true && pdf.data.status !== 'error' : null,
   };
 }
 

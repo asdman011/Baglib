@@ -14,7 +14,7 @@ import { readHadithText } from './sunnah';
 import { readPoemForSync } from './poetry';
 import { LectureLibrary } from '../services/lectures/lecture-library';
 import { LectureSubtitles } from '../services/lectures/subtitles';
-import { bookStudyTarget, parseBookTarget, parseQuranTarget } from '../../shared/study-notes';
+import { bookStudyTarget, parseBookTarget, parsePoetryTarget, parseQuranTarget, parseSunnahTarget } from '../../shared/study-notes';
 import { providerErrorCode, providerErrorDetail } from '../../shared/ai-errors';
 import { isLocalAi, aiPrivacyError } from '../../shared/ai-consent';
 import { applyHintsPrompt, moduleFromStudyTarget, resolveLearningMode } from '../../shared/ai-learning-mode';
@@ -55,8 +55,8 @@ export function registerStudyAssistantIpc(): void {
       if (ayahs.length !== quran.to-quran.from+1) throw new Error('missing-source');
       return [{id:'S1',label:target,target,text:ayahs.map(a=>a.text).join('\n')}];
     }
-    const sunnah=/^sunnah:([^:]+):(\d+):(.+)$/u.exec(target);
-    const hadith=sunnah?await readHadithText(sunnah[1],+sunnah[2],sunnah[3]):null;
+    const sunnah=parseSunnahTarget(target);
+    const hadith=sunnah?await readHadithText(sunnah.collection,sunnah.chapter,sunnah.id):null;
     if(!hadith?.text)throw new Error('missing-source');
     return [{id:'S1',label:target,target,text:hadith.text}];
   }, async (request,claims,source) => {
@@ -138,8 +138,8 @@ export function registerStudyAssistantIpc(): void {
             }
             continue;
           }
-          const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(passage.target);
-          const hadith = sunnah ? await readHadithText(sunnah[1], +sunnah[2], sunnah[3]).catch(() => null) : null;
+          const sunnah = parseSunnahTarget(passage.target);
+          const hadith = sunnah ? await readHadithText(sunnah.collection, sunnah.chapter, sunnah.id).catch(() => null) : null;
           if (hadith?.text) add(passage.label, passage.target, hadith.text);
         }
         const fitted = budgetSources(sources);
@@ -201,15 +201,15 @@ export function registerStudyAssistantIpc(): void {
             const ayahs = await readAyahTexts(quran.surah, quran.from, quran.to, { profile: quran.profile });
             return ayahs.length ? [{ label, text: ayahs.map(ayah => `${ayah.text} (${ayah.number})`).join('\n') }] : [];
           }
-          const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(target);
-          const hadith = sunnah ? await readHadithText(sunnah[1], +sunnah[2], sunnah[3]).catch(() => null) : null;
+          const sunnah = parseSunnahTarget(target);
+          const hadith = sunnah ? await readHadithText(sunnah.collection, sunnah.chapter, sunnah.id).catch(() => null) : null;
           if (hadith?.text) return [{ label, text: hadith.text }];
-          const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w\d+)?$/u.exec(target);
+          const poetry = parsePoetryTarget(target);
           if (poetry) {
-            const poem = await readPoemForSync(+poetry[1]).catch(() => null);
+            const poem = await readPoemForSync(poetry.poem).catch(() => null);
             if (!poem) return [];
-            const from = Math.max(0, +poetry[2]);
-            const to = Math.min(poem.verses.length - 1, Math.max(from, +poetry[3]));
+            const from = Math.max(0, poetry.from);
+            const to = Math.min(poem.verses.length - 1, Math.max(from, poetry.to));
             const lines = poem.verses.slice(from, Math.min(to + 1, from + 24));
             const text = lines.length ? lines.join('\n') : poem.verses.slice(0, 12).join('\n');
             return text ? [{ label: [poem.poetName, poem.title].filter(Boolean).join(' — ') || label, text }] : [];

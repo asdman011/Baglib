@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { markerCounts } from '../../shared/note-targets';
+import { readHadithPlaces, shownPlace } from '../libs/hadith-places';
 
 /**
  * KEY-337: how many notes sit on each passage (bookmarks are not notes), for the small markers beside the text.
@@ -17,13 +18,14 @@ export function useNoteMarkers(): Map<string, number> {
         api.studyNotes.list().catch(() => []),
         Promise.resolve(api.knowledge?.getAll?.() ?? []).catch(() => []),
       ]);
+      await readHadithPlaces((Array.isArray(knowledge) ? knowledge : []).map(item => item.location));
       if (!alive) return;
       const seen = new Set(notes.map(note => note.id));
       const all = [
         ...notes.filter(note => !note.tags.includes('bookmark')),
         ...(Array.isArray(knowledge) ? knowledge : [])
           .filter(item => ['note', 'study_note', 'reading_reflection'].includes(item.knowledgeType) && typeof item.noteContent === 'string' && !seen.has(item.id))
-          .map(item => ({ id: item.id, content: item.noteContent as string, sourceRef: item.location })),
+          .map(item => ({ id: item.id, content: item.noteContent as string, sourceRef: shownPlace(item.location) })),
       ];
       setCounts(markerCounts(all));
     };

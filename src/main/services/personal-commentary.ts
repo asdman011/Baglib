@@ -27,9 +27,11 @@ export class PersonalCommentaryService {
   list(reference: string): CommentaryEntry[] {
     const canonical = commentaryReferenceKey(reference);
     const legacy = canonical.startsWith('quran:hafs:') ? canonical.replace('quran:hafs:', 'quran:') : canonical;
-    const query = SELECT.replace('k.location LIKE ?', '(k.location LIKE ? OR k.location LIKE ?)');
-    return (this.db.prepare(query + ' ORDER BY k.created_at DESC').all(PREFIX + canonical + ':%', PREFIX + legacy + ':%') as Row[])
-      .map(row => ({ ...this.entry(row), reference }));
+    // Also the comments on some of its words, `…#w3-5`, and those that go on into the next ayahs, `…-5` (KEY-838).
+    const places = [canonical, legacy].flatMap(place => [`${PREFIX}${place}:%`, `${PREFIX}${place}#%`, ...(place.startsWith('quran:') ? [`${PREFIX}${place}-%`] : [])]);
+    const query = SELECT.replace('k.location LIKE ?', `(${places.map(() => 'k.location LIKE ?').join(' OR ')})`);
+    return (this.db.prepare(query + ' ORDER BY k.created_at DESC').all(...places) as Row[])
+      .map(row => { const entry = this.entry(row); return { ...entry, reference: commentaryReferenceKey(entry.reference) === canonical ? reference : entry.reference }; });
   }
 
   /** Stored text stays as written; only the compared form drops diacritics. */

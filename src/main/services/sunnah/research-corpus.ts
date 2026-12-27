@@ -136,6 +136,21 @@ export class SunnahResearchCorpus {
       : this.db.prepare(`SELECT ${baseColumns} FROM hadiths WHERE book_key=? AND ${chapterExpr}=? ORDER BY id`).all(key, number)) as Row[];
     return { ...summary, collection, hadiths: rows.map((row, index) => this.record(row, index + 1)) };
   }
+  /** KEY-838: the study targets of hadiths by their number here; a number that is not here is left out. */
+  places(ids: readonly number[]): Record<string, string> {
+    const found: Record<string, string> = {}, read = this.db.prepare(`SELECT book_key,${chapterExpr} AS chapter FROM hadiths WHERE id=?`);
+    for (const id of new Set(ids)) {
+      const row = read.get(id) as Row | undefined, collection = row && collections[String(row.book_key)];
+      if (!row || !collection) continue;
+      const chapter = Number(row.chapter), first = this.chapterRanges.get(`${row.book_key}|${chapter}`)?.[0];
+      // As in `chapter()`: only its own stretch of the table is read.
+      const { n } = (first === undefined
+        ? this.db.prepare(`SELECT COUNT(*) AS n FROM hadiths WHERE book_key=? AND ${chapterExpr}=? AND id<=?`).get(row.book_key, chapter, id)
+        : this.db.prepare(`SELECT COUNT(*) AS n FROM hadiths NOT INDEXED WHERE id BETWEEN ? AND ? AND book_key=? AND ${chapterExpr}=?`).get(first, id, row.book_key, chapter)) as { n: number };
+      found[id] = `sunnah:${collection}:${chapter}:${collection}:${chapter}:${n}`;
+    }
+    return found;
+  }
   private hit(row: Row): SunnahSearchHit {
     const collection = collections[String(row.book_key)], number = Number(row.Chapter_Number || 0);
     const summary = this.catalog.collections.find(item => item.id === collection)!.chapters.find(item => item.number === number)!;

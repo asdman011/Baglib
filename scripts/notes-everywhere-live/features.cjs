@@ -39,7 +39,7 @@ require('./lib.cjs').start({ app, name: 'notes-forms', limit: 170_000, run: asyn
     await look(board.id, 2500); await shot('brought-board');
     const drawn = await js(`(() => { const s = ${frame}.querySelector('affine-editor-container').doc.root.children.find(c => c.flavour === 'affine:surface'); return s.elementModels.map(e => e.type + ':' + (e.text?.toString?.() ?? '')); })()`);
     check('Bring in: a board is a note with its cards and its line on the canvas', !!note && drawn.some(e => e.includes(ar ? 'السبب' : 'The cause')) && drawn.some(e => e.startsWith('connector')), drawn);
-    win.webContents.send('study:navigate', 'board:' + board.id); await pause(1200); check('A link to the old board opens that note', await js(`document.querySelector('[data-note-editor-title]')?.value`) === note?.title);
+    win.webContents.send('study:navigate', 'board:' + board.id); await until(`document.querySelector('[data-note-editor-title]')?.value === ${JSON.stringify(note?.title ?? '')}`, 'the note of the board', 8000).catch(() => {}); check('A link to the old board opens that note', await js(`document.querySelector('[data-note-editor-title]')?.value`) === note?.title);
     await press('[data-screen-more-menu="notes"]'); await pause(300); check('Bring in: it is not offered when nothing is left', await js("!document.querySelector('[data-menu-action=\"bring-in\"]')")); await key('Escape'); await pause(300);
     check('The Editor has no place of its own any more', await js("!document.querySelector('[data-nav-item=notes-editor]')"));
   });

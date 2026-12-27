@@ -30,6 +30,6 @@ export async function sharePassage(text: string) {
         throw new Error(result.error);
 }
 /** The user's own comment on an ayah or a hadith, in the note box; `target` and `label` name the passage as its notes do. */
-export function openPassageComment(reference: string, target: string, label: string, reading = false) {
-    window.dispatchEvent(new CustomEvent<NotePanelRequest>(NOTE_PANEL_EVENT, { detail: { target, label, comment: reference, ...(reading ? { reading } : {}) } }));
+export function openPassageComment(reference: string, target: string, label: string, reading = false, text = '') {
+    window.dispatchEvent(new CustomEvent<NotePanelRequest>(NOTE_PANEL_EVENT, { detail: { target, label, comment: reference, ...(text ? { text } : {}), ...(reading ? { reading } : {}) } }));
 }

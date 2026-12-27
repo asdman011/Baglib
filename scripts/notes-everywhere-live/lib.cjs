@@ -44,8 +44,8 @@ exports.start = ({ app, name, limit = 420_000, run }) => {
     /** Opens a note in Notes, waits for the editor, and reads all that is drawn there, also inside the editor's own parts. */
     const look = async (id, wait = 900) => {
       win.webContents.send('study:navigate', 'note:' + id);
-      const note = (await everything()).find(item => item.id === id), title = note?.title ?? '', loose = Boolean(note?.comment);
-      await until(`!!document.querySelector('[data-note-editor-pane]') && (${loose} || (document.querySelector('[data-note-editor-title]')?.value ?? '') === ${JSON.stringify(title)})`, 'the note ' + title, 15_000);
+      const note = (await everything()).find(item => item.id === id), title = note?.title ?? '';
+      await until(`document.querySelector('[data-note-editor-pane]')?.dataset.noteOpen === ${JSON.stringify(id)}`, 'the note ' + title, 15_000);
       await until("(() => { const f = document.querySelector('[data-quicknote-frame]'); return (f && getComputedStyle(f).visibility === 'visible' && !!f.contentDocument?.querySelector('.inline-editor')) || !!document.querySelector('[data-note-editor-pane] .cm-content'); })()", 'its editor', 25_000).catch(() => {});
       await pause(wait);
       return js(`(() => {
@@ -62,7 +62,8 @@ exports.start = ({ app, name, limit = 420_000, run }) => {
         const view = doc?.querySelector('.affine-page-viewport, affine-page-root, .affine-page-root-block-container, .edgeless-container') ?? doc?.body; if (view) walk(view);
         const plain = document.querySelector('[data-note-editor-pane] .cm-content');
         const row = document.querySelector('[data-study-note="${id}"]');
-        return { tall: Math.max(0, ...[...(doc?.querySelectorAll('affine-table tr') ?? [])].map(e => e.getBoundingClientRect().height)), text: texts.join('').replace(/[\\u200b\\ufeff]/g, '').replace(/\\n+/g, '\\n').trim(), plain: plain ? plain.innerText : null, count, pictures, broken, row: row ? row.innerText.replace(/\\n+/g, ' / ') : null, head: document.querySelector('[data-note-head]')?.innerText.replace(/\\n+/g, ' / ') ?? null, voices: document.querySelectorAll('[data-voice-block]').length };
+        return { tall: Math.max(0, ...[...(doc?.querySelectorAll('affine-table tr') ?? [])].map(e => e.getBoundingClientRect().height)), text: texts.join('').replace(/[\\u200b\\ufeff]/g, '').replace(/\\n+/g, '\\n').trim(), plain: plain ? plain.innerText : null, count, pictures, broken, row: row ? row.innerText.replace(/\\n+/g, ' / ') : null, head: document.querySelector('[data-note-head]')?.innerText.replace(/\\n+/g, ' / ') ?? null, title: document.querySelector('[data-note-editor-title]')?.value ?? null,
+          marks: [document.querySelector('[data-note-head] mark[data-note-words]')?.innerText ?? '', row?.querySelector('mark[data-note-words]')?.innerText ?? ''], quote: document.querySelector('[data-note-head] blockquote')?.innerText ?? '', from: document.querySelector('[data-note-head] [data-note-source]')?.innerText ?? '', color: document.querySelector('[data-note-head] [data-note-quote]')?.dataset.noteQuote ?? '', mine: document.querySelector('[data-note-head] [data-note-mine]')?.innerText ?? '', reference: row?.querySelector('[data-note-reference]')?.innerText ?? '', has: [...(row?.querySelectorAll('[data-note-has]') ?? [])].map(e => e.dataset.noteHas), voices: document.querySelectorAll('[data-voice-block]').length };
       })()`);
     };
     /** Real files for a note, from tests/real-files: { name, type, data } with the bytes in base64. */

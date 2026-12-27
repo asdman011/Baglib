@@ -7,7 +7,10 @@ const ONLY_MARKS = /^\s*\p{M}+\s*$/u;
 const PRESENTATION = /[ﭐ-﷿ﹰ-ﻼ]+/gu;
 
 /** Letters named by the shape they are drawn in, as the letters they are. */
-export const plainLetters = (text: string): string => text.replace(PRESENTATION, shapes => shapes.normalize('NFKC'))
+export const plainLetters = (text: string): string => text
+  // The sign of the name «الله» holds its first letter, which many books draw once more before it.
+  .replace(/[\u0627\ufe8d](?=\ufdf2)/gu, '')
+  .replace(PRESENTATION, shapes => shapes.normalize('NFKC'))
   // A sign that means nothing, which some Arabic fonts give for the last letter of «لدى».
   .replace(/(?<=[\u0621-\u064a]\p{M}*)\uffef/gu, 'ى');
 
@@ -47,20 +50,35 @@ function once(line: Piece[]): Piece[] {
 }
 
 function lineText(line: Piece[]): string {
-  const drawn = line.map(piece => piece.str).join('');
-  const rtl = isRtlLine(drawn);
+  const rtl = isRtlLine(line.map(piece => piece.str).join(''));
+  return readLine(line, rtl).map(({ piece, apart }) => (apart ? ' ' : '') + piece.str).join('');
+}
+
+/** The pieces of a line as they are read, and which of them stand apart from the piece before by a gap only. */
+export function readLine<T extends PlacedText & { size: number }>(line: T[], rtl: boolean): { piece: T; apart: boolean }[] {
   const ordered = rtl && line.length > 1 ? rtlReadingOrder(line) : line;
   let text = '';
-  let before: Piece | null = null;
-  for (const piece of ordered) {
+  let before: T | null = null;
+  return ordered.map(piece => {
+    let apart = false;
     if (before && !ONLY_MARKS.test(piece.str) && !/\s$/u.test(text) && !/^\s/u.test(piece.str)) {
       const gap = Math.max(before.x, piece.x) - Math.min(before.x + before.width, piece.x + piece.width);
-      if (gap > Math.min(before.size, piece.size) * (rtl ? 0.17 : 0.25)) text += ' ';
+      apart = gap > Math.min(before.size, piece.size) * (rtl ? 0.17 : 0.25);
     }
-    text += piece.str;
+    text += (apart ? ' ' : '') + piece.str;
     if (!ONLY_MARKS.test(piece.str) && piece.str) before = piece;
-  }
-  return text;
+    return { piece, apart };
+  });
+}
+
+const PLAIN_RUN = /(?<![\u0621-\u064a])(?:[\u0621-\u064a]{2}|[\u0621-\u064a]{3})(?![\u0621-\u064a])/gu;
+/**
+ * In a line whose letters are named by their shape, two or three plain letters together are one drawn sign («سم»), which
+ * pdf.js takes apart and then turns round with the rest of the line («مس»). They are put back.
+ */
+export function ligaturesInOrder(text: string, line: string): string {
+  const shaped = line.match(/[\ufb50-\ufdff\ufe70-\ufefc]/gu)?.length ?? 0, plain = line.match(/[\u0621-\u064a]/gu)?.length ?? 0;
+  return shaped > plain ? text.replace(PLAIN_RUN, run => [...run].reverse().join('')) : text;
 }
 
 /**

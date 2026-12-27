@@ -4,8 +4,9 @@
  * folders, links between notes, search and exports go on reading it, and notes written before change by themselves.
  */
 import { commentaryTarget } from './note-targets';
+import { findWords, markWords, sameWords, wordsOfTarget, type MarkedPassage } from './passage-words';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from './quran-wird';
-import { parseBookTarget, parsePoetryTarget, parseQuranTarget, splitRelation, studyLinks, validStudyTarget } from './study-notes';
+import { parseBookTarget, parseQuranTarget, splitRelation, studyLinks, studyNoteHeading, validStudyTarget } from './study-notes';
 import { normalizeArabicText } from './utils/text-normalizer';
 
 export type CitationLang = 'ar' | 'en';
@@ -13,6 +14,8 @@ export type CitationLang = 'ar' | 'en';
 export interface SourceFacts {
   /** The words of the source itself. */
   passage?: string;
+  /** Where the words that the target names stand in them. */
+  words?: { from: number; to: number };
   author?: string;
   title?: string;
   /** The hadith's collection and number. */
@@ -29,27 +32,48 @@ export function shortTitle(title: string): string {
   return cut.length >= 4 ? cut : whole;
 }
 
-/** The one word a target is about: as its label says it, or as it stands in the passage. */
-const wordOf = (word: number | undefined, label: string, passage = '') => word ? / · ([^·]+)$/u.exec(label)?.[1].trim() || passage.split(/\s+/u).filter(Boolean)[word - 1] || '' : '';
+/** The words a target is about, in short: as its label says them, or as they stand in the passage. */
+const wordsOf = (target: string, label: string, facts: SourceFacts) => {
+  if (!wordsOfTarget(target)) return '';
+  const words = / · ([^·]+)$/u.exec(label)?.[1].trim() || markWords(facts.passage ?? '', facts.words ?? null).marked;
+  return words.length > 48 ? `${words.slice(0, 44).replace(/\s+\S*$/u, '')} …` : words;
+};
 const withWord = (where: string, word: string) => word ? `${where} · ${word}` : where;
+/** The label of a link without the words it names, for a place where the words themselves are seen. */
+export const labelWithoutWords = (target: string, label: string): string => wordsOfTarget(target) ? label.replace(/ · [^·]+$/u, '') : label;
+
+const pageName = (page: number, lang: CitationLang) => lang === 'ar' ? `صفحة ${digits(page, lang)}` : `Page ${page}`;
+const KINDS: [RegExp, string, string][] = [[/^book:/u, 'كتاب', 'A book'], [/^media:/u, 'محاضرة', 'A lecture'], [/^sunnah:/u, 'حديث', 'A hadith'], [/^poetry:/u, 'بيت من الشعر', 'A verse of poetry']];
+/** Until BagLib knows the source, or when it is gone: what it is, never its address. */
+function unnamed(target: string, lang: CitationLang): string {
+  const page = parseBookTarget(target)?.page, kind = KINDS.find(([start]) => start.test(target));
+  return page ? pageName(page, lang) : kind ? kind[lang === 'ar' ? 1 : 2] : target;
+}
+
+/** A comment on a page itself says the page and the book, and nothing else. */
+export function pageCitation(target: string, lang: CitationLang, facts: SourceFacts = {}, apart: (name: string) => string = name => name): string {
+  const book = parseBookTarget(target);
+  if (!book?.page || !facts.title) return citation(target, target, lang, facts, apart);
+  return `${pageName(book.page, lang)} · ${apart(shortTitle(facts.title))}`;
+}
 
 /** Where a passage is from, without the dash. `label` is what the link was given when it was written. */
-export function citation(target: string, label: string, lang: CitationLang, facts: SourceFacts = {}): string {
+export function citation(target: string, label: string, lang: CitationLang, facts: SourceFacts = {}, apart: (name: string) => string = name => name): string {
   const said = label && label !== target ? label.trim() : '';
   const quran = parseQuranTarget(target);
   if (quran) {
     const name = (lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN)[quran.surah - 1] ?? String(quran.surah);
     const range = quran.to > quran.from ? `${digits(quran.from, lang)}–${digits(quran.to, lang)}` : digits(quran.from, lang);
-    return withWord(lang === 'ar' ? `${name}: ${range}` : `${name} ${quran.surah}:${range}`, wordOf(quran.word, said, facts.passage));
+    return withWord(lang === 'ar' ? `${name}: ${range}` : `${name} ${quran.surah}:${range}`, wordsOf(target, said, facts));
   }
-  if (target.startsWith('sunnah:') && facts.collection && facts.number) return lang === 'ar' ? `${facts.collection}: ${digits(facts.number, lang)}` : `${facts.collection} ${facts.number}`;
-  if (target.startsWith('poetry:') && facts.author) return withWord(facts.author.trim(), wordOf(parsePoetryTarget(target)?.word, said));
+  if (target.startsWith('sunnah:') && facts.collection && facts.number) return withWord(lang === 'ar' ? `${facts.collection}: ${digits(facts.number, lang)}` : `${facts.collection} ${facts.number}`, wordsOf(target, said, facts));
+  if (target.startsWith('poetry:') && facts.author) return withWord(facts.author.trim(), wordsOf(target, said, facts));
   const book = parseBookTarget(target);
   if (book && (facts.title || facts.author)) {
     const page = book.page ? lang === 'ar' ? `ص ${digits(book.page, lang)}` : `p. ${book.page}` : '';
-    return [facts.author?.trim(), facts.title && shortTitle(facts.title), page].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
+    return [facts.author && apart(facts.author.trim()), facts.title && apart(shortTitle(facts.title)), page].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
   }
-  return said || target;
+  return said || unnamed(target, lang);
 }
 
 const CITED = /^(?:quran|sunnah|poetry|book|media):/u;
@@ -64,6 +88,41 @@ export interface NoteSource {
   /** What the note begins with: the link and those words. The rest is the reader's own. */
   lead: string;
   body: string;
+  /** The sentence of a book around the words, as it was kept with the comment on them. */
+  around?: { before: string; after: string };
+  /** The colour the comment has in the book. */
+  color?: string;
+  /** A comment on a page itself: no words were chosen. */
+  pageOnly?: boolean;
+}
+
+/**
+ * KEY-838: the passage as it is read over a note, parted at the words the note is about: they are marked in their own
+ * ayah, hadith, verse or sentence. `facts` is what BagLib knows of the source; without it the words stand alone.
+ */
+export function quotedPassage(source: Pick<NoteSource, 'target' | 'passage' | 'around'>, facts: SourceFacts = {}): MarkedPassage {
+  const { passage: said, around } = source;
+  if (around && said) return { before: around.before, marked: said, after: around.after };
+  const whole = facts.passage ?? '';
+  if (!whole) return { before: said, marked: '', after: '' };
+  // The words as they were kept decide, when the text of a source was numbered otherwise at that time.
+  const named = facts.words ? markWords(whole, facts.words) : null;
+  if (named && (!said || !named.marked || sameWords(named.marked, said))) return named;
+  const found = said ? findWords(whole, said) : null;
+  return found ? markWords(whole, found) : named ?? markWords(whole, null);
+}
+
+/** The source's words as they begin a note: a quotation, so that they are not taken for the reader's. */
+export const quotation = (text = ''): string => text.trim().split('\n').map(line => `> ${line}`.trimEnd()).join('\n').replace(/^>$/u, '');
+
+/** Is this title only the note's first words, or its source? A title that the reader gave is neither. */
+export function titleIsDerived(title: string, content: string, names: readonly string[] = [], source: Pick<NoteSource, 'body'> | null = noteSource(content)): boolean {
+  const said = title.trim();
+  return !!said && (said === studyNoteHeading(content).trim() || said === ownHeading(content, source).trim() || names.some(name => name.trim() === said));
+}
+/** The first words of the reader's own in a note, without the source over them and a quotation from it. */
+export function ownHeading(content: string, source: Pick<NoteSource, 'body'> | null = noteSource(content)): string {
+  return studyNoteHeading(source ? source.body.replace(/^\s*(?:>[^\n]*(?:\n|$))+/u, '') : content);
 }
 
 const plain = (text: string) => normalizeArabicText(text.replace(/[*_>«»“”"﴿﴾]/gu, ' ').replace(/\p{M}|ـ/gu, ''), { normalizeTaaMarbuta: false }).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase();
@@ -81,22 +140,26 @@ export function noteSource(content: string, passage = ''): NoteSource | null {
   let at = first[0].length, said = '';
   const next = /^(?:[ \t]*\n)*([^\n]+(?:\n(?![ \t]*\n)[^\n]+)*)/u.exec(content.slice(at));
   if (next && passage) {
-    const words = plain(next[1]), whole = plain(passage);
-    if (words && whole && (whole === words || ` ${whole} `.includes(` ${words} `))) { said = next[1].replace(/^>\s?/gmu, '').trim(); at += next[0].length; }
+    // Ayahs chosen together are kept without the numbers that stand between them in the passage.
+    const words = plain(next[1]), whole = plain(passage), holds = (text: string, part: string) => !!part && ` ${text} `.includes(` ${part} `);
+    if (words && whole && (holds(whole, words) || holds(whole.replace(/(?<= )\p{N}+(?: |$)/gu, ''), words.replace(/(?<= )\p{N}+(?: |$)/gu, '').trim()))) { said = next[1].replace(/^>\s?/gmu, '').trim(); at += next[0].length; }
   }
+  // A quotation straight under a link to words is those words; and BagLib has no text of a page or a lecture to compare with.
+  if (!said && next && (/^(?:book|media):/u.test(link.target) || wordsOfTarget(link.target)) && next[1].split('\n').every(line => /^>\s?/u.test(line))) { said = next[1].replace(/^>\s?/gmu, '').trim(); at += next[0].length; }
   const gap = /^(?:[ \t]*\n)*/u.exec(content.slice(at))![0].length;
   return { target: link.target, label: link.label, passage: said, lead: content.slice(0, at).trimEnd(), body: content.slice(at + gap) };
 }
-/** Where a comment in a book stands: `{"page":5,"text":"…"}`, or `{"cfi":"…","text":"…"}` in a book without pages. */
-function bookPlace(sourceRef: string, workId: string): { target: string; passage: string } | null {
+/** Where a comment in a book stands: `{"page":5,"text":"…"}`, or `{"cfi":"…","text":"…"}` in a book without pages; `before` and `after` are its sentence. */
+function bookPlace(sourceRef: string, workId: string): Pick<NoteSource, 'target' | 'passage' | 'around' | 'color' | 'pageOnly'> | null {
   if (!sourceRef.startsWith('{')) return null;
   try {
-    const at = JSON.parse(sourceRef) as { page?: unknown; cfi?: unknown; text?: unknown }, said = typeof at.text === 'string' ? at.text.replace(/\s+/gu, ' ').trim() : '';
+    const at = JSON.parse(sourceRef) as Record<'page' | 'cfi' | 'text' | 'before' | 'after' | 'color', unknown>, said = typeof at.text === 'string' ? at.text.replace(/\s+/gu, ' ').trim() : '';
+    const beside = (text: unknown) => typeof text === 'string' && !/\p{Co}/u.test(text) ? text.slice(0, 400) : '', before = beside(at.before), after = beside(at.after);
     // Some PDF files name their letters by signs of their own, which no font can show; such words are not quoted.
     const passage = /\p{Co}/u.test(said) ? '' : said;
     const place = typeof at.cfi === 'string' && at.cfi ? `#cfi=${encodeURIComponent(at.cfi)}` : Number.isSafeInteger(at.page) && Number(at.page) > 0 ? `#p=${at.page}` : '';
     const exact = `book:${workId}${place}`;
-    return { target: isSourceTarget(exact) ? exact : `book:${workId}`, passage };
+    return { target: isSourceTarget(exact) ? exact : `book:${workId}`, passage, ...(passage && (before || after) ? { around: { before, after } } : {}), ...(typeof at.color === 'string' ? { color: at.color } : {}), ...(!said && place.startsWith('#p=') ? { pageOnly: true } : {}) };
   } catch { return null; }
 }
 /**
@@ -106,7 +169,7 @@ function bookPlace(sourceRef: string, workId: string): { target: string; passage
 export function commentSource(note: { content: string; sourceRef?: string; workId?: string }): NoteSource | null {
   const book = note.workId && note.sourceRef ? bookPlace(note.sourceRef, note.workId) : null;
   if (book) return isSourceTarget(book.target) ? { ...book, label: book.target, lead: '', body: note.content } : null;
-  const target = commentaryTarget(note.sourceRef) ?? (/^poetry:ashaar:\d+:\d+:\d+$/u.test(note.sourceRef ?? '') ? note.sourceRef : null);
+  const target = commentaryTarget(note.sourceRef) ?? (/^poetry:ashaar:\d+:\d+:\d+(?:#w\d+(?:-\d+)?)?$/u.test(note.sourceRef ?? '') ? note.sourceRef : null);
   return target && isSourceTarget(target) ? { target, label: target, passage: '', lead: '', body: note.content } : null;
 }
 /** The note again, with other words of the reader's own. */

@@ -814,6 +814,22 @@ mark.baglib-comment[data-mark-first]::before { content: ''; position: absolute; 
 [data-poetry-mark="sky"] { background-color: rgb(96 165 250 / .24); }
 [data-poetry-mark="violet"] { background-color: rgb(192 132 252 / .24); }
 
+/* KEY-838: what a note is about, apart from the reader's own words: a bar at its side, in the colour it is highlighted in. */
+[data-note-quote] { --quote: var(--color-citation-val); border-inline-start: 3px solid color-mix(in srgb, var(--quote) 60%, transparent); }
+[data-note-quote="amber"] { --quote: #ca8a04; }
+[data-note-quote="emerald"] { --quote: #16a34a; }
+[data-note-quote="rose"] { --quote: #e11d48; }
+[data-note-quote="sky"] { --quote: #2563eb; }
+[data-note-quote="violet"] { --quote: #9333ea; }
+[data-note-passage][data-note-quote]:not([data-note-passage="small"]) { background-color: color-mix(in srgb, var(--quote) 6%, transparent); }
+/* The words the note is about: a tint and a line under them, so that they are seen without the colour as well. */
+mark[data-note-words] {
+  color: inherit; border-radius: 3px; padding-block: .08em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  background-color: color-mix(in srgb, var(--quote, var(--color-citation-val)) 20%, transparent);
+  text-decoration: underline 2px color-mix(in srgb, var(--quote, var(--color-citation-val)) 75%, transparent); text-underline-offset: .38em; text-decoration-skip-ink: none;
+}
+.dark mark[data-note-words] { background-color: color-mix(in srgb, var(--quote, var(--color-citation-val)) 38%, transparent); }
+
 /* KEY-511: the free edge of a side panel. */
 html[data-panel-edge], html[data-panel-edge] * { cursor: col-resize !important; }
 html[data-panel-dragging] * { user-select: none !important; transition: none !important; }

@@ -7,6 +7,7 @@
 import { parseBookTarget, parseQuranTarget, savedAyahNote, studyLinks } from './study-notes';
 import type { PersonalList, PersonalListItemKind } from './personal-lists';
 import type { LectureSeries } from './lecture-series';
+import { labelWithoutWords } from './note-source';
 import { noteTargets } from './note-targets';
 import { inPlace, type NotesFiling } from './notes-filing';
 
@@ -146,7 +147,7 @@ export function folderLabels(notes: TreeNote[], series: readonly LectureSeries[]
   for (const note of notes) for (const link of studyLinks(note.content)) {
     const folder = filedFolder(link.target, series, filing);
     if (!folder || labels.has(folder) || !link.label || link.label === link.target) continue;
-    const label = link.label.replace(/\s*·\s*\d+:\d+(?::\d+)?\s*$/u, '').trim();
+    const label = labelWithoutWords(link.target, link.label).replace(/\s*·\s*\d+:\d+(?::\d+)?\s*$/u, '').trim();
     // An untitled poem's link carries only its poet's name; under the poet's folder that adds nothing.
     const poet = /^poetry\/poet-([^/]+)\/\d+$/u.exec(folder)?.[1];
     if (poet && labels.get(`poetry/poet-${poet}`) === label) continue;

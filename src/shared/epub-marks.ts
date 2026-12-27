@@ -25,6 +25,9 @@ export interface EpubLocationData {
   occurrence?: number;
   /** A comment on the words (KEY-514). */
   comment?: boolean;
+  /** The sentence on both sides of the words, to show them in it over a note (KEY-838). */
+  before?: string;
+  after?: string;
 }
 
 /** Check if a string has the standard EPUB CFI format (e.g. `epubcfi(...)` or `cfi(...)`). */
@@ -74,6 +77,8 @@ export function parseEpubLocation(location: string): EpubLocationData | null {
           style,
           ...(typeof obj.occurrence === 'number' && Number.isInteger(obj.occurrence) && obj.occurrence > 0 ? { occurrence: obj.occurrence } : {}),
           ...(obj.comment === true ? { comment: true } : {}),
+          ...(typeof obj.before === 'string' && obj.before ? { before: obj.before } : {}),
+          ...(typeof obj.after === 'string' && obj.after ? { after: obj.after } : {}),
         };
       }
     } catch {
@@ -98,6 +103,8 @@ export function serializeEpubLocation(data: EpubLocationData): string {
   if (data.style && data.style !== 'highlight') payload.style = data.style;
   if (data.occurrence) payload.occurrence = data.occurrence;
   if (data.comment) payload.comment = true;
+  if (data.before) payload.before = data.before;
+  if (data.after) payload.after = data.after;
 
   return JSON.stringify(payload);
 }

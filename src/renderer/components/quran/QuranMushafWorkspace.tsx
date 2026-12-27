@@ -48,7 +48,10 @@ export function QuranMushafWorkspace({ pages, page, onPage, total, layout, metad
   useEffect(() => { told.current(open); }, [open]);
   const pickOf = useCallback((reference: Reference): AyahPick => {
     const words = (current?.words ?? []).filter(item => item.type !== 'aya-mark' && (reference.range ? wordInRange({ surah: item.surah, ayah: item.ayah, word: item.wordIndex }, reference.range) : item.surah === reference.surah && item.ayah === reference.ayah));
-    return { surah: reference.surah, ayah: reference.ayah, word: reference.word && (current?.words.find(item => item.surah === reference.surah && item.ayah === reference.ayah && item.wordIndex === reference.word)?.position ?? reference.word), wordText: reference.wordText, range: reference.range, text: drawnText(words) };
+    const place = (at: { surah: number; ayah: number; word: number }) => current?.words.find(item => item.surah === at.surah && item.ayah === at.ayah && item.wordIndex === at.word)?.position ?? at.word;
+    // Several ayahs are named from the first of them, whichever was pressed.
+    const range = reference.range, first = range?.start ?? reference, here = first.surah === reference.surah && first.ayah === reference.ayah;
+    return { surah: first.surah, ayah: first.ayah, word: here && reference.word ? place({ surah: reference.surah, ayah: reference.ayah, word: reference.word }) : undefined, wordText: here ? reference.wordText : undefined, range, ...(range ? { places: { from: place(range.start), to: place(range.end) } } : {}), text: drawnText(words) };
   }, [current]);
   const { clear: forget } = word;
   const select = useCallback((reference: Reference | null, at?: Box) => { forget(); onSelect(reference && { surah: reference.surah, ayah: reference.ayah }); setChosen(reference && at ? { pick: pickOf(reference), at, page } : null); }, [onSelect, page, pickOf, forget]);

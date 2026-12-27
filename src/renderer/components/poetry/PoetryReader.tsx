@@ -5,7 +5,7 @@ import { saveContinueReading } from '../islamic/continue-reading';
 import React, { useMemo, useState } from 'react';
 import type { PoetryDetail } from '../../../shared/types/poetry';
 import { poetryDisplayText, poetryDescriptionText, poetryWords } from '../../../shared/poetry';
-import { pressedWord } from '../../utils/poetry-word';
+import { chosenWords, pressedWord } from '../../utils/poetry-word';
 import { ContextMenu } from '../ui/ContextMenu';
 import { usePersonalLists, useListMembership } from '../../libs/personal-lists';
 import { ListItemControls, listMenuItems } from '../lists/PersonalListControls';
@@ -265,13 +265,16 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
           };
           const lineTarget = 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, lineLabel = [poem.poet_name, poem.title].filter(Boolean).join(' — ');
           // KEY-819: the app's one menu; the keys of a line are beside what they do.
-          return <ContextMenu onOpenMenu={() => { const word = pressedWord(pressedAt.current); return oneMenu({
+          return <ContextMenu onOpenMenu={() => { const some = chosenWords(row.index), word = some ? null : pressedWord(pressedAt.current), poet = poem.poet_name || poem.title || lineLabel;
+            // KEY-838: a note is on the words that are chosen in the line, or on all the lines that are.
+            const lines = selected && selectedRows.length > 1 ? 'poetry:ashaar:' + poem.id + ':' + selectedRows[0].sourceFrom + ':' + selectedRows[selectedRows.length - 1].sourceTo : lineTarget;
+            return oneMenu({
             open: [{ id: 'select', label: t('bayanSelectVerse'), icon: <SquareCheck size={15} />, shortcut: shortcutHint('poetry-select'), onClick: () => lineHandlers.select(row) }],
             keep: [
               listsItem(poemListItem, lists, poemMembership[poemRef] ?? [], t),
               highlightItems(row),
-              { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(lineTarget, poem.poet_name || poem.title || lineLabel) },
-              ...(word ? [{ id: 'note-word', label: t('noteOnWord'), icon: <NotebookPen size={15} />, onClick: () => passageNote(`${lineTarget}#w${word.index}`, `${poem.poet_name || poem.title || lineLabel} · ${word.text}`) }] : []),
+              { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => some ? passageNote(`${lineTarget}#w${some.from}${some.to > some.from ? `-${some.to}` : ''}`, `${poet} · ${some.text}`, some.text) : passageNote(lines, poet) },
+              ...(word ? [{ id: 'note-word', label: t('noteOnWord'), icon: <NotebookPen size={15} />, onClick: () => passageNote(`${lineTarget}#w${word.index}`, `${poet} · ${word.text}`, word.text) }] : []),
             ],
             take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, shortcut: shortcutHint('poetry-copy'), onClick: () => lineHandlers.copy(row) }],
             more: [
@@ -312,8 +315,8 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
             {number && <span aria-hidden="true" data-poetry-line-number className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-xs leading-none text-muted/70 tabular-nums">{number}</span>}
             {poetryRowCount(noteCounts, poem.id, row.sourceFrom, row.sourceTo) > 0 && <NoteMarker className="absolute start-1 top-0 z-10" count={poetryRowCount(noteCounts, poem.id, row.sourceFrom, row.sourceTo)} t={t} onOpen={() => passageNote('poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, [poem.poet_name, poem.title].filter(Boolean).join(' — ') + (number ? ' · ' + number : ''), poetryCopyText([row], poem))} />}
             <div data-poetry-line data-poetry-stacked={row.kind === 'hemistichs' && stacked ? '' : undefined} className={poetryRowLineClass(row.kind, centred, stacked)}>
-              <span data-poetry-hemistich="sadr" aria-label={row.kind === 'hemistichs' ? t('bayanSadr') : undefined} className="block min-w-0 whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{halfWords(row, row.sadr, 0)}</span>
-              {row.ajuz !== null && <span data-poetry-hemistich="ajuz" aria-label={t('bayanAjuz')} className="block min-w-0 whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{halfWords(row, row.ajuz, poetryWords(row.sadr).length)}</span>}
+              <span data-poetry-hemistich="sadr" aria-label={row.kind === 'hemistichs' ? t('bayanSadr') : undefined} className="block min-w-0 cursor-text select-text whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{halfWords(row, row.sadr, 0)}</span>
+              {row.ajuz !== null && <span data-poetry-hemistich="ajuz" aria-label={t('bayanAjuz')} className="block min-w-0 cursor-text select-text whitespace-pre-wrap break-words px-1 py-0.5" style={halfStyle}>{halfWords(row, row.ajuz, poetryWords(row.sadr).length)}</span>}
             </div>
             <div role="group" aria-label={t('bayanLineActions')} data-poetry-line-actions data-open={actionsRow === row.index} className="pointer-events-none absolute end-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 rounded-lg border border-subtle bg-surface-raised p-0.5 text-base leading-none opacity-0 shadow-md transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 data-[open=true]:pointer-events-auto data-[open=true]:opacity-100 max-sm:flex-col">
               <button type="button" draggable tabIndex={row.index === activeRow ? 0 : -1} data-source-drag-handle="verse" onDragStart={event => writeSourceDrag(event.dataTransfer, versePayload())} title={t('dragToManuscript')} aria-label={t('dragToManuscript')} className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-canvas hover:text-primary-text focus-visible:outline-2 focus-visible:outline-pale-sky-500 cursor-grab active:cursor-grabbing"><GripVertical size={16} aria-hidden="true" /></button>

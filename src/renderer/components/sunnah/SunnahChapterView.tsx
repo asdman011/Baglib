@@ -10,6 +10,7 @@ import { hadithLines } from '../../libs/memorise-plans';
 import { isnadTokens, splitSunnahPassage } from '../../libs/sunnah/text';
 import { ContextMenu } from '../ui/ContextMenu';
 import { contextActions } from '../actions/context-actions';
+import { chosenHadithWords, pressedHadithWord, type HadithWords } from '../../utils/hadith-words';
 import { addPassageToSrs, openPassageComment, passageNote, linkPassageToNote, sharePassage } from '../actions/passage-actions';
 import type { ReaderTab } from '../islamic/reader-chrome';
 import { MoreHorizontal } from 'lucide-react';
@@ -47,13 +48,13 @@ const Passage = memo(function Passage({ passage, language, t, researchId }: { pa
   const { isnad, matn, segmented } = splitSunnahPassage(passage);
   if (!isnad && !matn) return <p className="text-muted text-sm italic leading-relaxed">{t(language === 'ar' ? 'sunnahMissingArabic' : 'sunnahMissingEnglish')}</p>;
   // A name in the Arabic isnad opens its narrator's card (NarratorHover), not the word's dictionary card.
-  return <p className="sunnah-passage" data-hadith-research={researchId}>
+  return <p className="sunnah-passage" data-hadith-words={language} data-hadith-research={researchId}>
     {isnad && <span className="text-muted" data-isnad="true">{language === 'ar'
       ? isnadTokens(isnad).map((token, index) => <span key={index} data-narrator-name={token.narrator || undefined} className={token.narrator ? 'sunnah-narrator' : undefined}>{token.text}</span>)
       : <span className="sunnah-narrator">{isnad}</span>}</span>}
     {!passage.full && isnad && matn && ' '}
     <span className="font-semibold text-main" data-matn="true">{matn}</span>
-    {!segmented && passage.isnad && <span className="block mt-3 text-sm font-sans text-muted">{t('sunnahUnaligned')}</span>}
+    {!segmented && passage.isnad && <span data-hadith-notice className="block mt-3 text-sm font-sans text-muted">{t('sunnahUnaligned')}</span>}
   </p>;
 });
 
@@ -99,6 +100,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
   const highlights = usePassageHighlights('sunnah:');
   const highlightActions = usePassageHighlightActions();
   const chapterRoot = useRef<HTMLDivElement>(null);
+  const pressedAt = useRef({ x: -1, y: -1 });
   useEffect(() => {
     const root = chapterRoot.current;
     if (!root) return;
@@ -155,13 +157,16 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
         const details = root?.querySelector<HTMLDetailsElement>('details'); if (details) { details.open = true; details.scrollIntoView({ block: 'nearest' }); }
       };
       // KEY-819: the app's one menu.
-      const items = oneMenu({
+      // KEY-838: a note or a comment is on the words that are chosen, in the chain or in the text; without a choice, on the hadith.
+      const about = (words: HadithWords | null) => words ? { address: target + words.address, label: `${cited} · ${words.text.length > 60 ? `${words.text.slice(0, 56).replace(/\s+\S*$/u, '')} …` : words.text}`, text: words.text } : { address: target, label: cited, text: '' };
+      const items = () => { const chosen = chosenHadithWords(hadith.id), word = chosen ? null : pressedHadithWord(pressedAt.current), on = about(chosen); return oneMenu({
         open: [!!(hadith.comment || hadith.researchId) && { id: 'commentary', label: t('ctxSharh'), icon: <BookOpen size={15} />, onClick: openCommentary }],
         keep: [
           listsItem(listItem, lists, membership[target] ?? [], t),
           highlightItem(t, color => highlightActions.save(target, color, words()), mine.length ? () => highlightActions.remove(mine.map(item => item.id)) : null),
-          { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(target, cited) },
-          !!hadith.researchId && { id: 'comment', label: t('quranMenuComment'), icon: <MessageSquare size={15} />, onClick: () => openPassageComment('hadith:' + hadith.researchId, target, cited) },
+          { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(on.address, on.label, on.text) },
+          !!word && { id: 'note-word', label: t('noteOnWord'), icon: <NotebookPen size={15} />, onClick: () => { const one = about(word); passageNote(one.address, one.label, one.text); } },
+          !!hadith.researchId && { id: 'comment', label: t('quranMenuComment'), icon: <MessageSquare size={15} />, onClick: () => openPassageComment(`hadith:${hadith.researchId}${chosen?.address ?? ''}`, on.address, on.label, false, on.text) },
         ],
         take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, onClick: () => { const chosen = selectionIn(hadith.id); return chosen ? navigator.clipboard.writeText(`${chosen}\n— ${cited}`) : written(reference).then(out => navigator.clipboard.writeText(out)); } }],
         more: [
@@ -175,8 +180,8 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
           { id: 'manuscript', label: t('ctxSendToManuscript'), icon: <FileText size={15} />, onClick: () => requestSendToManuscript(hadithPayload()) },
           !!babSource && { id: 'deck-bab', label: t('sunnahAddBabDeck'), icon: <Layers size={15} />, separator: true, onClick: () => openDeck(babSource) },
         ],
-      }, t);
-      return <ContextMenu items={items} key={hadith.id} className="sunnah-entry" data-hadith-id={hadith.id} data-card-kind="hadith" data-card-ref={`hadith:${chapter.collection}:${hadith.id}`} data-card-label={`${collectionKeys[chapter.collection] ? t(collectionKeys[chapter.collection]) : chapter.collection} ${hadith.number}`} data-card-research={hadith.researchId}>
+      }, t); };
+      return <ContextMenu onOpenMenu={items} onContextMenu={event => { pressedAt.current = { x: event.clientX, y: event.clientY }; }} key={hadith.id} className="sunnah-entry" data-hadith-id={hadith.id} data-card-kind="hadith" data-card-ref={`hadith:${chapter.collection}:${hadith.id}`} data-card-label={`${collectionKeys[chapter.collection] ? t(collectionKeys[chapter.collection]) : chapter.collection} ${hadith.number}`} data-card-research={hadith.researchId}>
         {showSection && hasSection && <ParallelRow showEnglish={showEnglish} className="sunnah-section-heading"
           arabic={<h3><NumberedTitle number={section.number} title={section.title} language="ar" fallback="" /></h3>}
           english={<h3><NumberedTitle number={section.number} title={section.title} language="en" fallback="" /></h3>} />}

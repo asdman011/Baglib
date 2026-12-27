@@ -1,3 +1,5 @@
+import { labelWithoutWords } from './note-source';
+import { passageTarget } from './passage-words';
 import { parseBookTarget, parseNoteTarget, parseQuranTarget, studyLinks, type StudyNote } from './study-notes';
 
 export type GraphNodeKind = 'note' | 'book' | 'quran' | 'hadith' | 'poem' | 'lecture' | 'tag';
@@ -17,7 +19,7 @@ export function graphNodeFor(target: string, label: string): GraphNode | null {
   if (book) return { id: `book:${book.id}`, kind: 'book', label: label.replace(/\s*\(\d+\)$/u, ''), target: `book:${book.id}` };
   const quran = parseQuranTarget(target);
   if (quran) return { id: `quran:${quran.surah}:${quran.from}${quran.to !== quran.from ? `-${quran.to}` : ''}`, kind: 'quran', label, target };
-  if (target.startsWith('sunnah:')) return { id: target, kind: 'hadith', label, target };
+  if (target.startsWith('sunnah:')) return { id: passageTarget(target), kind: 'hadith', label: labelWithoutWords(target, label), target: passageTarget(target) };
   if (target.startsWith('poetry:')) {
     const [, , poem] = target.split(':');
     return { id: `poetry:${poem}`, kind: 'poem', label, target };

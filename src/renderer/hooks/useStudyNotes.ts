@@ -4,6 +4,7 @@ import type { StudyNote } from '../../shared/study-notes';
 import { studyNoteHeading } from '../../shared/study-notes';
 import type { KnowledgeItemDTO, KnowledgeType } from '../../shared/types/knowledge';
 import { useBookNotes } from '../components/context/WorkspaceContext';
+import { readHadithPlaces, shownPlace } from '../libs/hadith-places';
 
 export const STUDY_NOTE_KNOWLEDGE_TYPES: readonly KnowledgeType[] = [
   'note',
@@ -68,6 +69,7 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
   const generation = useRef(0);
   const invalidate = useCallback(() => { generation.current++; }, []);
   const [loadedKnowledge, setLoadedKnowledge] = useState(false);
+  const [places, setPlaces] = useState(0);
 
   const upsertNote = useCallback((note: StudyNote) => {
     setSaved((prev) => upsertSavedStudyNote(prev, note));
@@ -103,6 +105,13 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
     setFailedSources(failures);
     setLoading(false);
   }, []);
+
+  // Which hadiths the comments are on is read after the list is shown, and once for each.
+  useEffect(() => {
+    let alive = true;
+    void readHadithPlaces(knowledge.map(item => item.location)).then(more => { if (alive && more) setPlaces(value => value + 1); });
+    return () => { alive = false; };
+  }, [knowledge]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -168,7 +177,8 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
       const note = all.get(item.id);
       if (note) {
         note.kind = item.knowledgeType;
-        note.sourceRef = item.location;
+        note.sourceRef = shownPlace(item.location);
+        if (note.sourceRef !== item.location) note.commentRef = item.location;
       }
     }
     for (const note of saved) {
@@ -179,6 +189,8 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
           ? {
               ...note,
               kind: canonical.kind,
+              sourceRef: canonical.sourceRef,
+              commentRef: canonical.commentRef,
               knowledgeId: canonical.knowledgeId,
               content: canonical.content,
               tags: canonical.tags,
@@ -188,7 +200,8 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
       );
     }
     return [...all.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [bookNotes, saved, knowledge, loadedKnowledge]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `places` says that more places are known
+  }, [bookNotes, saved, knowledge, loadedKnowledge, places]);
 
   return { notes, refresh, upsertNote, removeNote, error: failedSources.length > 0, failedSources, loading };
 }

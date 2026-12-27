@@ -4,6 +4,7 @@ import { openLibrarySeries } from '../libs/library-series';
 import type { BookItem } from '../../shared/types/work';
 import { isLectureFormat } from '../../shared/lectures';
 import { isOnlineLecture } from '../../shared/online-lectures';
+import { passageTarget } from '../../shared/passage-words';
 import { parseBoardTarget, parseBookTarget, parseNoteTarget, parseQuranTarget, validStudyTarget } from '../../shared/study-notes';
 import { areStudyBoardsVisible } from '../../shared/boards';
 import type { WorkspaceView } from '../../shared/workspace-tabs';
@@ -175,7 +176,7 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
     return;
   }
   if (target.startsWith('poetry:')) {
-    const [, , poem, from, to] = target.replace(/#w\d+$/u, '').split(':');
+    const [, , poem, from, to] = passageTarget(target).split(':');
     openPoetryReference({ poemId: +poem, from: +from, to: +to, ...(tabId ? { tabId } : {}) });
     return;
   }
@@ -183,7 +184,7 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
     dispatchCustomEvent('baglib:person-open', { target, ...(tabId ? { tabId } : {}) });
     return;
   }
-  const [, collection, chapter, ...hadith] = target.split(':');
+  const [, collection, chapter, ...hadith] = passageTarget(target).split(':');
   const api = window.electronAPI?.sunnah;
   const source = await api?.chapter(collection as SunnahCollectionId, +chapter);
   const id = hadith.join(':');

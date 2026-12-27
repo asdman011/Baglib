@@ -2,6 +2,7 @@
  * KEY-337: which notes belong to a passage (an ayah, a hadith, a verse range, a lecture moment), so a note can be
  * written beside the text and the text can show that it already has notes.
  */
+import { passageTarget } from './passage-words';
 import { parsePoetryTarget, parseQuranTarget, studyLinks, validStudyTarget } from './study-notes';
 
 interface NoteLike { id: string; content: string; sourceRef?: string; workId?: string }
@@ -12,7 +13,7 @@ const COMMENTARY_KIND = /:(reflection|question|research|cross-reference|insight|
 export function commentaryTarget(sourceRef?: string): string | null {
   if (!sourceRef?.startsWith('commentary:')) return null;
   const reference = sourceRef.slice('commentary:'.length).replace(COMMENTARY_KIND, '');
-  const target = /^quran:\d{1,3}:\d{1,3}$/u.test(reference) ? reference.replace(/^quran:/u, 'quran:hafs:') : reference;
+  const target = /^quran:\d/u.test(reference) ? reference.replace(/^quran:/u, 'quran:hafs:') : reference;
   return validStudyTarget(target) ? target : null;
 }
 
@@ -21,17 +22,17 @@ export function noteTargets(note: NoteLike): string[] {
   const targets = studyLinks(note.content).map(link => link.target);
   const comment = commentaryTarget(note.sourceRef);
   if (comment) targets.push(comment);
-  if (note.sourceRef && /^poetry:ashaar:\d+:\d+:\d+$/u.test(note.sourceRef)) targets.push(note.sourceRef);
+  if (note.sourceRef && /^poetry:ashaar:\d+:\d+:\d+(?:#w\d+(?:-\d+)?)?$/u.test(note.sourceRef)) targets.push(note.sourceRef);
   return [...new Set(targets)];
 }
 
-/** One key per marked spot: each ayah of a Quran range (any reading), a hadith, a lecture, a poem's verse range. */
+/** One key per marked spot: each ayah of a Quran range (any reading), a hadith whatever its words, a lecture, a poem's verse range. */
 export function markerKeys(target: string): string[] {
   const quran = parseQuranTarget(target);
   if (quran) return Array.from({ length: quran.to - quran.from + 1 }, (_, index) => `quran:${quran.surah}:${quran.from + index}`);
   const media = /^media:([0-9a-f-]{36}):/u.exec(target);
   if (media) return [`media:${media[1]}`];
-  return [target];
+  return [target.startsWith('sunnah:') ? passageTarget(target) : target];
 }
 
 /** Does a note's target sit on the passage the reader is looking at? */

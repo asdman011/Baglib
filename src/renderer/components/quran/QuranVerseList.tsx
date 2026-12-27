@@ -16,7 +16,7 @@ import type { VerseReference, VerseTab } from './quran-reading-mode';
 import { QURAN_SCROLL } from './quran-view-prefs';
 import type { HoveredWord } from './QuranWordActions';
 import { useAutoScroll } from './useAutoScroll';
-import type { QuranNoteMark } from './useQuranNotes';
+import { wordNoted, type QuranNoteMark } from './useQuranNotes';
 import type { QuranPlaceMark } from './useQuranPlaces';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -206,7 +206,7 @@ export function QuranVerseList({ at, glow, selection: chosen, books, book, onBoo
           if (item.marker) return <span key={item.position}>{item.text} </span>;
           const own = { surah, ayah: ayah.number, word: item.position }, mark = marks.find(entry => wordInRange(own, entry.range)), next = ayah.words[index + 1];
           const joined = mark && next && !next.marker && wordInRange({ ...own, word: next.position }, mark.range);
-          const noted = written.some(note => note.word === item.position);
+          const noted = written.some(note => wordNoted(note, own));
           return <React.Fragment key={item.position}><span data-quran-word={item.position} data-word-noted={noted || undefined} role="button" tabIndex={0}
             onPointerEnter={event => { if (event.pointerType !== 'touch') word.show({ pick: wordPick(item), element: event.currentTarget }); }}
             onPointerLeave={word.release}

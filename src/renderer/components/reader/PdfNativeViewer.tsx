@@ -10,6 +10,8 @@ import type { PdfViewPreview } from '../../../shared/types/pdf-editor';
 
 
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { sentenceBeside } from '../../utils/sentence-beside';
+import { pdfPassage } from '../../utils/pdf-passage';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { BookFileMissingScreen, BookLoadErrorScreen, extractLocalPathFromAssetUrl, isMissingPdfError } from './BookFileMissingScreen';
@@ -101,6 +103,8 @@ export interface NormalizedRect {
 export interface PdfSelectionInfo {
   pageNumber: number;
   text: string;
+  /** The sentence on both sides of the words. */
+  around?: { before: string; after: string };
   rects: NormalizedRect[];
   boundingRect: {
     top: number;
@@ -1612,9 +1616,12 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     const minLeft = Math.min(...validClientRects.map((r) => r.left));
     const maxRight = Math.max(...validClientRects.map((r) => r.right));
 
+    const layer = pageEl.querySelector('.textLayer') ?? pageEl;
+    const arabic = pdfPassage(range, layer);
     onSelectionChange({
       pageNumber: pageNum,
-      text,
+      text: arabic?.text ?? text,
+      around: arabic ? { before: arabic.before, after: arabic.after } : sentenceBeside(range, layer),
       rects: merged,
       boundingRect: {
         top: minTop,

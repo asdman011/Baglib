@@ -191,6 +191,10 @@ export function registerSunnahIpc(): void {
   };
   ipcMain.handle('sunnah:catalog', () => result(() => getService().catalog(), 'read-failed'));
   ipcMain.handle('sunnah:research', (_event, id: number) => result(() => getService().research(id), 'read-failed'));
+  ipcMain.handle('sunnah:places', (_event, ids: unknown) => result(async () => {
+    if (!Array.isArray(ids) || ids.length > 5000 || !ids.every(id => Number.isSafeInteger(id))) throw new Error('Invalid hadiths');
+    return getService().places(ids as number[]);
+  }, 'read-failed'));
   ipcMain.handle('sunnah:narrator', (_event, id: string) => result(() => getService().narrator(id), 'read-failed'));
   ipcMain.handle('sunnah:source', (_event, id: number, kind?: 'commentary' | 'matn') => result(async () => {
     const research = await getService().research(id);

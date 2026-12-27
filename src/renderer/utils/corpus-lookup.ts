@@ -1,9 +1,10 @@
-import { matchesStudyQuery, parseBookTarget, parseQuranTarget, studyLinkText, type StudyNote } from '../../shared/study-notes';
+import { matchesStudyQuery, parseBookTarget, parseQuranTarget, parseSunnahTarget, studyLinkText, type StudyNote } from '../../shared/study-notes';
+import { passageTarget, wordsOfTarget } from '../../shared/passage-words';
 import { normalizeArabicForSearch } from '../../shared/poetry';
 import type { SunnahCollectionId, SunnahIsnadScope } from '../../shared/types/sunnah';
 import { picturesAsWords } from '../../shared/note-pictures';
 import { findParagraph, parseNoteTarget, stripParagraphAnchors } from '../../shared/note-paragraphs';
-import { splitSunnahPassage } from '../libs/sunnah/text';
+import { splitSunnahPassage, sunnahWords } from '../libs/sunnah/text';
 import type { BookItem } from '../../shared/types/work';
 import type { SourceFacts } from '../../shared/note-source';
 
@@ -172,13 +173,13 @@ export async function previewStudyTarget(target: string, notes: StudyNote[], boo
     const ayahs = await ayahTexts(quran.surah, quran.from, Math.min(quran.to, quran.from + 9));
     return ayahs.length ? { title: quran.from === quran.to ? `${quran.surah}:${quran.from}` : `${quran.surah}:${quran.from}-${quran.to}`, body: ayahs.map(ayah => `${ayah.text} (${ayah.number})`).join(' ') } : null;
   }
-  const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(target);
+  const sunnah = parseSunnahTarget(target);
   if (sunnah) {
-    const chapter = await window.electronAPI?.sunnah?.chapter(sunnah[1] as SunnahCollectionId, +sunnah[2]);
-    const hadith = chapter?.ok ? chapter.data.hadiths.find(item => item.id === sunnah[3]) : undefined;
-    return hadith ? { title: `${collectionLabel(sunnah[1] as SunnahCollectionId)} ${hadith.number}`, body: (hadith.text.ar.matn || hadith.text.ar.full).slice(0, 800), meta: hadith.grade?.ar || undefined } : null;
+    const chapter = await window.electronAPI?.sunnah?.chapter(sunnah.collection as SunnahCollectionId, sunnah.chapter);
+    const hadith = chapter?.ok ? chapter.data.hadiths.find(item => item.id === sunnah.id) : undefined;
+    return hadith ? { title: `${collectionLabel(sunnah.collection as SunnahCollectionId)} ${hadith.number}`, body: (hadith.text.ar.matn || hadith.text.ar.full).slice(0, 800), meta: hadith.grade?.ar || undefined } : null;
   }
-  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w\d+)?$/u.exec(target);
+  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(passageTarget(target));
   if (poetry) {
     const detail = await window.electronAPI?.poetry?.detail(+poetry[1]);
     if (!detail?.ok || !detail.data) return null;
@@ -194,21 +195,29 @@ export async function corpusFacts(target: string): Promise<(SourceFacts & { coll
   const quran = parseQuranTarget(target);
   if (quran) {
     const ayahs = await ayahTexts(quran.surah, quran.from, Math.min(quran.to, quran.from + 29), quran.profile);
-    return ayahs.length ? { passage: ayahs.length === 1 ? ayahs[0].text : ayahs.map(ayah => `${ayah.text} ${String(ayah.number).replace(/\d/gu, digit => '٠١٢٣٤٥٦٧٨٩'[+digit])}`).join(' ') } : null;
+    if (!ayahs.length) return null;
+    const lines = ayahs.length === 1 ? [ayahs[0].text] : ayahs.map(ayah => `${ayah.text} ${String(ayah.number).replace(/\d/gu, digit => '٠١٢٣٤٥٦٧٨٩'[+digit])}`);
+    // The last word is counted from the beginning of its own ayah; the numbers between the ayahs are words here as well.
+    const ahead = quran.to > quran.from ? lines.slice(0, -1).join(' ').split(' ').length : 0;
+    return { passage: lines.join(' '), ...(quran.word ? { words: { from: quran.word, to: ahead + (quran.lastWord ?? quran.word) } } : {}) };
   }
-  const sunnah = /^sunnah:([^:]+):(\d+):(.+)$/u.exec(target);
+  const sunnah = parseSunnahTarget(target);
   if (sunnah) {
-    const chapter = await window.electronAPI?.sunnah?.chapter(sunnah[1] as SunnahCollectionId, +sunnah[2]);
-    const hadith = chapter?.ok ? chapter.data.hadiths.find(item => item.id === sunnah[3]) : undefined;
-    return hadith ? { passage: (hadith.text.ar.matn || hadith.text.ar.full || hadith.text.en.matn || hadith.text.en.full || '').trim(), collectionId: sunnah[1] as SunnahCollectionId, number: String(hadith.number ?? '') } : null;
+    const chapter = await window.electronAPI?.sunnah?.chapter(sunnah.collection as SunnahCollectionId, sunnah.chapter);
+    const hadith = chapter?.ok ? chapter.data.hadiths.find(item => item.id === sunnah.id) : undefined;
+    if (!hadith) return null;
+    const { ar, en } = hadith.text, number = { collectionId: sunnah.collection as SunnahCollectionId, number: String(hadith.number ?? '') };
+    // Words may stand in the chain, so their hadith is shown with it.
+    if (sunnah.words) return { passage: sunnahWords(sunnah.words.translated ? en : ar), words: sunnah.words, ...number };
+    return { passage: (ar.matn || ar.full || en.matn || en.full || '').trim(), ...number };
   }
-  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)(?:#w\d+)?$/u.exec(target);
+  const poetry = /^poetry:ashaar:(\d+):(\d+):(\d+)$/u.exec(passageTarget(target));
   if (poetry) {
     const detail = await window.electronAPI?.poetry?.detail(+poetry[1]);
     if (!detail?.ok || !detail.data) return null;
     let verses: string[] = [];
     try { const parsed: unknown = JSON.parse(detail.data.verses_json); if (Array.isArray(parsed)) verses = parsed.filter((line): line is string => typeof line === 'string'); } catch { /* cited without its lines */ }
-    return { passage: verses.slice(+poetry[2], Math.min(+poetry[3] + 1, +poetry[2] + 20)).join('\n'), author: detail.data.poet_name || undefined, title: detail.data.title || undefined };
+    return { passage: verses.slice(+poetry[2], Math.min(+poetry[3] + 1, +poetry[2] + 20)).join('\n'), ...(wordsOfTarget(target) ? { words: wordsOfTarget(target)! } : {}), author: detail.data.poet_name || undefined, title: detail.data.title || undefined };
   }
   return null;
 }
