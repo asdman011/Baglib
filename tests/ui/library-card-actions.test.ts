@@ -185,3 +185,10 @@ test('Library Card Actions (KEY-744)', async (tSub) => {
     assert.strictEqual(nextStatusResult, 'completed');
   });
 });
+
+test('only a paper book without a file offers to scan its pages (KEY-787)', () => {
+  const ids = (book: Partial<BookItem>) => getCardActions({ ...mockBook, ...book }, { onOpenDetails: () => {}, onScanPages: () => {} }, t).map(action => action.id);
+  assert.ok(ids({ bookType: 'physical', filePath: undefined }).includes('scan-pages'));
+  assert.ok(!ids({}).includes('scan-pages'));
+  assert.ok(!ids({ bookType: 'hybrid' }).includes('scan-pages'));
+});

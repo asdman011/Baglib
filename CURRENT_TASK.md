@@ -1,3 +1,11 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-787: the document scanner
+
+- **Approved:** the user confirmed (2026-12-27) that everything is built, with the pathway mix as drawn (`PathMixOpen`, `PathMixFolded` in https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC) and with the scanner extras. The phone only takes pictures, one after another; everything else is on the computer. `BookAll` is only a list of the fields, not a screen to build.
+- **Built:** "Scan document" in Add material. The phone opens BagLib's own camera page from the code (home network, a certificate made by BagLib, one-time code); a photo is taken when the page lies still, never the same page twice, and waits on the phone until the computer has it. The page is found, straightened and cleaned by plain code, with no model and no new dependency. On the computer: corners, tilt, turn, drag to reorder, photos from the computer in their right order, a blurred page is asked about, and one PDF at the end whose text is then read. Extras: It is fine, Two pages, Remove page with Undo, Continue, Show the code, Open.
+- **Paper books:** a paper book without a file has "Scan its pages" in its menu; the document is kept with that book.
+- **Fixed while finishing:** a sheet that runs off the photo was mistaken for its block of print; compared on 41 photos, no other result changed. The numbered steps on the phone's first page were drawn wrongly.
+- **Checked:** types, both builds, the full test suite, and live in Arabic dark and English light with a pretend phone (a filmed page). **Not checked:** a real phone.
+- **Next:** KEY-861 and KEY-854, then KEY-853, 857, 862.
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-843, KEY-852, KEY-858: the Add material window, online search and one Save button
 
 - **Approved:** the user approved the whole design on 2026-12-27 and asked for all of it to be built. Pathway sources: a mix (a side column with a fold button; folded, a strip at the edge and each stage's sources in the margin, without "For the whole pathway"). Recorded in the plan.

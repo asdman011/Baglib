@@ -1,7 +1,8 @@
 # Feature: one "Add material" window, the document scanner and the paper-book scanner fixes
 
-- **Status:** the whole design was approved by the user on 2026-12-27, and it is being built in parts. Built so far: §3 (the window, folders, articles, playlists), §4 (online search) and §4b (the one Save button). See §7b.
+- **Status:** the whole design was approved by the user on 2026-12-27, and it is being built in parts. Built so far: §3 (the window, folders, articles, playlists), §4 (online search), §4b (the one Save button) and §5 (the document scanner). See §7b.
 - **Pathway sources, the user's choice (2026-12-27):** a mix of the choices. In a full window the sources are a column beside the plan, with a small button that folds it to a narrow strip at the edge. While it is folded, each stage shows its own sources in the margin beside it, without the part "For the whole pathway". In a smaller window the column folds by itself.
+- **The design as approved, with the mix drawn (2026-12-27):** 122 linked screens: https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC (`PathMixOpen` and `PathMixFolded` are the pathway to build). The user confirmed: build all of it, with the mix as drawn and with the scanner extras of §7b. `BookAll` only shows every field in its order; in the app a book opens inside the list, as in `BookOpen`.
 - **Design, second version (2026-12-27, after the user's feedback):** 86 linked screens (43 English in the light theme, 43 Arabic in the dark theme): https://claude.ai/artifact/TX865sCW1tFv518qH1kHEE
 - **Jira:** the tasks are listed in §10. The scanner itself is KEY-787, under the epic KEY-625.
 - **Inputs:** three answers from Gemini (Neon, high, web search on), then checked by Claude: pages opened, services called live on 2026-12-27. "Checked" below means Claude opened or called it itself. "Unverified idea" means no source, kept only as an idea.
@@ -214,6 +215,14 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 - **Undo:** only what was added since BagLib was opened can be taken back, and only copies that BagLib made are deleted.
 - **YouTube's rules** ask for a player at least 200 pixels high, so the playlist card shows a larger player than the picture in the design.
 - **Choose videos:** YouTube gives the names of videos one at a time, so a name appears when its line comes into view.
+
+**The document scanner (KEY-787)**
+
+- **The phone only takes pictures.** BagLib serves its own page on the home network with a certificate it makes itself, and the camera takes a photo when the page lies still. The user turns pages until they are done; everything else is on the computer. Photos wait on the phone until the computer confirms them.
+- **No model and no new library.** The page is found, straightened and cleaned by plain code (`src/shared/page-finder.ts`), the same on the phone and on the computer. Tried on 41 photos: sheets on cloth, wood and coloured tables, and real covers. A sheet that runs off the photo is recognised as cut.
+- **Extras, approved:** *It is fine* (keep a page marked as blurred), *Two pages* (an open book becomes two pages, the right one first in Arabic), *Remove page* with Undo, *Continue* an unfinished document, *Show the code* again, and *Open* on the message after saving.
+- **A paper book** without a file has “Scan its pages” in its menu; the document is kept with that book.
+- **Not checked:** a real phone. The live check uses a pretend phone with a filmed page.
 
 ## 8. Risks
 

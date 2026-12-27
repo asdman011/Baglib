@@ -39,6 +39,7 @@ import {
   BookOpenCheck,
   History,
   FilePenLine,
+  ScanLine,
   FolderTree,
   Download,
   type LucideIcon,
@@ -57,7 +58,7 @@ import { BookItem } from '../../types/library';
 
 /** One icon per card action, so the right-click and ⋯ menus are scannable (KEY-308, KEY-744). */
 const CARD_ACTION_ICONS: Record<CardActionIcon, LucideIcon> = {
-  History, Info, FilePenLine, FolderOpen, Layers, FolderTree, Bookmark, BookOpenCheck, Sparkles, Download, Trash2,
+  History, Info, FilePenLine, FolderOpen, Layers, FolderTree, Bookmark, BookOpenCheck, Sparkles, Download, Trash2, ScanLine,
 };
 import { BookVolumeBadge } from './BookVolumesPanel';
 import { PaginationBar } from './PaginationBar';
@@ -1019,6 +1020,7 @@ export const LibraryGridView: React.FC = () => {
       onOpenDetails: item => { setDetailTab('info'); setDetailEditing(false); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
       onEditMetadata: item => { setDetailTab('info'); setDetailEditing(true); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
       onShowInFolder: async item => { if (item.filePath) await window.electronAPI.showItemInFolder(item.filePath); },
+      onScanPages: item => openAddMaterial({ view: 'scan', forWork: { id: item.id, title: item.title } }),
       onAddToSeries: item => {
         if (storedSeries.length > 0) setSeriesWorkBook(item);
         else setNewSeriesFrom([item]);

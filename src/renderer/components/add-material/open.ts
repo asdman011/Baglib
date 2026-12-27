@@ -7,6 +7,7 @@ export interface AddRequest {
   /** A link or words, already in the box. */ text?: string;
   /** Files that were dropped somewhere else: they are added at once, without the window. */ paths?: string[];
   /** The pathway the material also goes to. */ context?: AddContext;
+  /** The unfinished scan to go on with. */ scan?: string;
   /** The paper book the scanned document belongs to. */ forWork?: { id: string; title: string };
   /** Told of what was added, after it is in the library. */ onAdded?: (added: { workIds: string[]; seriesId?: string | null }) => void;
   /** Shown as a way back, for a window that was opened from another one. */ onBack?: () => void;

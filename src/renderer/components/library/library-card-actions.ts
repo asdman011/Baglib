@@ -15,6 +15,7 @@ export type CardActionIcon =
   | 'BookOpenCheck'
   | 'Sparkles'
   | 'Download'
+  | 'ScanLine'
   | 'Trash2';
 
 export type CardActionGroup = 'open' | 'organize' | 'study' | 'export' | 'danger';
@@ -35,6 +36,7 @@ export interface CardActionHandlers {
   onOpenDetails: (book: BookItem) => void;
   onEditMetadata?: (book: BookItem) => void;
   onShowInFolder?: (book: BookItem) => void | Promise<unknown>;
+  /** A paper book: its pages are photographed and kept with it. */ onScanPages?: (book: BookItem) => void;
   onAddToSeries?: (book: BookItem) => void;
   onOpenClassification?: (book: BookItem) => void;
   onUpdateReadingStatus?: (bookId: string, status: ReadingStatus) => void;
@@ -109,6 +111,10 @@ export function getCardActions(
       disabledReason: !book.filePath ? t('ctxUnavailable') : undefined,
       onSelect: () => (handlers.onShowInFolder ? handlers.onShowInFolder(book) : handlers.onAction!('folder', book)),
     });
+  }
+
+  if (handlers.onScanPages && book.bookType === 'physical' && !book.filePath) {
+    push({ id: 'scan-pages', group: 'open', label: t('ctxScanPages'), icon: 'ScanLine', onSelect: () => handlers.onScanPages!(book) });
   }
 
   // Group 2: Organize (Star & Add to list are placed before these by composeBookMenu)

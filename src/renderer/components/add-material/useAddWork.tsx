@@ -9,7 +9,8 @@ import { offerTranscription } from '../../libs/lecture-transcribing';
 import { openLecture } from '../../utils/lecture-navigation';
 import type { AddPathsResult, FolderBrought, UndoAdded, WebSaved } from '../../../shared/add-material';
 import type { OnlineAdded } from '../../../shared/online-lectures';
-import { MATERIAL_ADDED_EVENT, type AddRequest } from './open';
+import type { ScanSaved } from '../../../shared/document-scan';
+import { MATERIAL_ADDED_EVENT, openAddMaterial, type AddRequest } from './open';
 import { counted, numberWord } from './words';
 
 type Where = Pick<AddRequest, 'context' | 'onAdded'>;
@@ -124,6 +125,18 @@ export function useAddWork() {
     });
   }, [lang, setViewMode, showToast, shown, t, toPathway, undo, undoIcon]);
 
+  /** A scanned document: in the library, or in the paper book it belongs to (KEY-787). */
+  const savedScan = useCallback(async (scan: string, made: ScanSaved, where: Where = {}) => {
+    await toPathway(where, [made.workId]);
+    await shown();
+    where.onAdded?.({ workIds: [made.workId] });
+    showToast({
+      message: t('scanSaved', { pages: counted(t, lang, 'Pages', made.pages) }), type: 'success', duration: 12000,
+      action: { label: t('addUndo'), icon: undoIcon, onClick: async () => { await window.electronAPI.documentScan.undo(scan); await shown(); where.onAdded?.({ workIds: [] }); showToast({ message: t('scanUndone'), type: 'success', duration: 8000, action: { label: t('scanGoOn'), onClick: () => openAddMaterial({ view: 'scan', scan, context: where.context, onAdded: where.onAdded }) } }); } },
+      wide: { mark: 'scan', detail: t('scanSavedHint'), second: { label: t('addOpen'), icon: <BookOpen className="size-4.5" aria-hidden="true" />, onClick: () => open(made.workId) } },
+    });
+  }, [lang, open, showToast, shown, t, toPathway, undoIcon]);
+
   const folderBrought = useCallback(async ({ folder, added }: FolderBrought) => {
     await shown();
     showToast({
@@ -132,6 +145,6 @@ export function useAddWork() {
     });
   }, [lang, showToast, shown, t, undo, undoIcon]);
 
-  return useMemo(() => ({ addPaths, saved, savedPlaylist, folderBrought, undo, open, toPathway, shown }), [addPaths, saved, savedPlaylist, folderBrought, undo, open, toPathway, shown]);
+  return useMemo(() => ({ addPaths, saved, savedPlaylist, savedScan, folderBrought, undo, open, toPathway, shown }), [addPaths, saved, savedPlaylist, savedScan, folderBrought, undo, open, toPathway, shown]);
 }
 export type AddWork = ReturnType<typeof useAddWork>;

@@ -15,8 +15,7 @@ import { webFaultKey } from './words';
 const PlaylistView = React.lazy(() => import('./PlaylistView').then(module => ({ default: module.PlaylistView })));
 const OnlineSearchView = React.lazy(() => import('./OnlineSearchView').then(module => ({ default: module.OnlineSearchView })));
 
-/** The document scanner is the next part (KEY-787); its tile appears with it. */
-const SCANNER_READY: boolean = false;
+const ScanView = React.lazy(() => import('./scan/ScanView').then(module => ({ default: module.ScanView })));
 const BookScannerModal = React.lazy(() => import('../library/scanner/BookScannerModal').then(module => ({ default: module.BookScannerModal })));
 
 export interface AddViewProps { request: AddRequest; work: AddWork; onBack?: () => void; onClose: () => void }
@@ -27,6 +26,7 @@ export function AddMaterialWindow({ request, work, onClose }: { request: AddRequ
   // What was opened at one step has nothing to go back to but where it was opened from.
   const back = request.view && request.view !== 'main' ? request.onBack : () => setView('main');
   if (view === 'online') return <React.Suspense fallback={null}><OnlineSearchView request={request} work={work} words={text} onLink={link => { setText(link); setView('main'); }} onBack={back ?? (() => setView('main'))} onClose={onClose} /></React.Suspense>;
+  if (view === 'scan') return <React.Suspense fallback={null}><ScanView request={request} work={work} onBack={back} onClose={onClose} /></React.Suspense>;
   if (view === 'books') return <React.Suspense fallback={null}><BookScannerModal isOpen onClose={onClose} onLibraryChanged={() => void work.shown()} /></React.Suspense>;
   return <MainView request={request} work={work} text={text} onText={setText} onView={setView} onBack={request.onBack} onClose={onClose} />;
 }
@@ -89,7 +89,7 @@ function MainView({ request, work, text, onText, onView, onBack, onClose }: { re
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Tile Icon={Files} label={t('addFiles')} about={t('addFilesHint')} onClick={() => void choose(false)} mark="files" />
           <Tile Icon={FolderSync} label={t('addFolder')} about={t('addFolderHint')} onClick={() => void choose(true)} mark="folder" />
-          {SCANNER_READY && <Tile Icon={ScanLine} label={t('addScan')} about={t('addScanHint')} onClick={() => onView('scan')} mark="scan" />}
+          <Tile Icon={ScanLine} label={t('addScan')} about={t('addScanHint')} onClick={() => onView('scan')} mark="scan" />
           <Tile Icon={BookCopy} label={t('addPhysical')} about={t('addPhysicalHint')} onClick={() => onView('books')} mark="books" />
         </div>
         <Hint className="text-center">{t('addDropHint')}</Hint>
