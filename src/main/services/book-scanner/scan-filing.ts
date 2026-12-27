@@ -47,9 +47,7 @@ export function scanToBook(item: ScanItem, session: Pick<ScanSession, 'stamp' | 
     bookType: 'physical',
     readingStatus: 'unread',
     room: stamp.room,
-    bookcase: stamp.bookcase,
     shelf: stamp.shelf,
-    shelfSection: stamp.shelfSection,
     onlineSource: item.matchProvider,
   };
 }
@@ -86,9 +84,7 @@ export async function fileScan(repo: FilingRepo, item: ScanItem, session: ScanSe
       ...existing,
       bookType: 'hybrid',
       room: book.room ?? existing.room,
-      bookcase: book.bookcase ?? existing.bookcase,
       shelf: book.shelf ?? existing.shelf,
-      shelfSection: book.shelfSection ?? existing.shelfSection,
       coverImage: existing.coverImage || cover,
     } as BookItemInput);
     return { itemId: item.id, workId: existing.id, added: false };

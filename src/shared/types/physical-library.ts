@@ -5,30 +5,13 @@
  * inventory auditing, borrower lifecycle, and loan state machines.
  */
 
+import type { UsedShelf } from '../shelf-place';
 import type { PhysicalCondition, PhysicalLocation } from './metadata';
 
 export interface LocationHierarchy {
   rooms: string[];
-  bookcases: string[];
-  shelves: string[];
-  shelfSections: string[];
-}
-
-export interface ShelfNode {
-  shelf: string;
-  count: number;
-}
-
-export interface BookcaseNode {
-  bookcase: string;
-  count: number;
-  shelves: ShelfNode[];
-}
-
-export interface LocationTreeNode {
-  room: string;
-  count: number;
-  bookcases: BookcaseNode[];
+  /** Shelves in use, the fullest first. */
+  shelves: UsedShelf[];
 }
 
 export interface PhysicalInventoryStats {
@@ -45,9 +28,8 @@ export interface PhysicalInventoryStats {
 export interface UpdatePhysicalLocationInput {
   workId: string;
   room?: string;
-  bookcase?: string;
   shelf?: string;
-  shelfSection?: string;
+  shelfNumber?: number;
   condition?: PhysicalCondition | string;
   purchaseDate?: string;
   price?: string | number;

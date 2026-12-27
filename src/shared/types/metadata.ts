@@ -236,9 +236,8 @@ export interface ManuscriptSpecificMetadata {
 
 export interface PhysicalLocation {
   room?: string;            // e.g. "المكتبة الرئيسية" / "Main Study"
-  bookcase?: string;        // e.g. "خزانة رقم 3" / "Bookcase 3"
   shelf?: string;           // e.g. "رف أ1 - العلوم الشرعية" / "Shelf A1"
-  shelfSection?: string;    // e.g. "الجزء العلوي" / "Top Section"
+  shelfNumber?: number;     // its number on that shelf
 }
 
 export type PhysicalCondition =

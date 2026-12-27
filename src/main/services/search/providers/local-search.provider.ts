@@ -108,7 +108,7 @@ export class LocalSearchProvider implements ISearchProvider {
           (book.primaryCategory ? `${book.primaryCategory.nameAr} ${book.primaryCategory.nameEn}` : '')
         );
         const bookLocationNorm = normalizeSearchString(
-          `${book.room || ''} ${book.bookcase || ''} ${book.shelf || ''} ${book.shelfSection || ''}`
+          `${book.room || ''} ${book.shelf || ''} ${book.shelfNumber ?? ''}`
         );
         const bookIsbnClean = (book.isbn || '').replace(/[-\s]/g, '').toUpperCase();
 

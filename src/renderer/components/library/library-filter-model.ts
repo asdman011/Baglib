@@ -518,8 +518,8 @@ export function filterAndSortBooks(
       const progB = typeof b.readingProgress === 'number' ? b.readingProgress : -1;
       comparison = progA - progB;
     } else if (field === 'location') {
-      const locA = [a.room, a.shelf].filter(Boolean).join(' ');
-      const locB = [b.room, b.shelf].filter(Boolean).join(' ');
+      const locA = [a.room, a.shelf, a.shelfNumber && String(a.shelfNumber).padStart(5, '0')].filter(Boolean).join(' ');
+      const locB = [b.room, b.shelf, b.shelfNumber && String(b.shelfNumber).padStart(5, '0')].filter(Boolean).join(' ');
       comparison = locA.localeCompare(locB, 'ar');
     } else if (field === 'category') {
       const catA = a.primaryCategory?.nameAr || a.categories?.[0] || '';

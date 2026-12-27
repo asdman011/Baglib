@@ -123,7 +123,7 @@ export interface ScanItem {
   visionError?: string;
 }
 
-export interface ScanStamp { room?: string; bookcase?: string; shelf?: string; shelfSection?: string }
+export interface ScanStamp { room?: string; shelf?: string }
 
 export interface ScanSession {
   id: string;

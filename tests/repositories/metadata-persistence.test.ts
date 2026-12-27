@@ -217,9 +217,8 @@ describe('Metadata Persistence Repository Tests (Task 4.2)', () => {
         author: 'الخطيب البغدادي',
         workType: 'book',
         room: 'المكتبة الخاصة',
-        bookcase: 'خزانة رقم 3 - كتب التراجم',
         shelf: 'رف رقم 2',
-        shelfSection: 'القسم الأوسط',
+        shelfNumber: 12,
         condition: 'ممتازة',
         purchaseDate: '2024-03-20',
         price: '180000',
@@ -229,34 +228,20 @@ describe('Metadata Persistence Repository Tests (Task 4.2)', () => {
       const saved = repo.addBook(input);
       assert.strictEqual(saved.id, 'book-loc-601');
       assert.strictEqual(saved.room, 'المكتبة الخاصة');
-      assert.strictEqual(saved.bookcase, 'خزانة رقم 3 - كتب التراجم');
       assert.strictEqual(saved.shelf, 'رف رقم 2');
-      assert.strictEqual(saved.shelfSection, 'القسم الأوسط');
+      assert.strictEqual(saved.shelfNumber, 12);
       assert.strictEqual(saved.condition, 'ممتازة');
       assert.strictEqual(saved.purchaseDate, '2024-03-20');
       assert.strictEqual(saved.price, '180000');
 
       // Verify nested objects
-      assert.ok(saved.physicalLocation);
-      assert.strictEqual(saved.physicalLocation.room, 'المكتبة الخاصة');
-      assert.strictEqual(saved.physicalLocation.bookcase, 'خزانة رقم 3 - كتب التراجم');
-      assert.strictEqual(saved.physicalLocation.shelf, 'رف رقم 2');
-      assert.strictEqual(saved.physicalLocation.shelfSection, 'القسم الأوسط');
-
       assert.ok(saved.acquisition);
       assert.strictEqual(saved.acquisition.purchaseDate, '2024-03-20');
       assert.strictEqual(saved.acquisition.price, '180000');
 
       const retrieved = repo.getById('book-loc-601');
       assert.ok(retrieved);
-      assert.strictEqual(retrieved.bookcase, 'خزانة رقم 3 - كتب التراجم');
-      assert.strictEqual(retrieved.shelfSection, 'القسم الأوسط');
-      assert.deepStrictEqual(retrieved.physicalLocation, {
-        room: 'المكتبة الخاصة',
-        bookcase: 'خزانة رقم 3 - كتب التراجم',
-        shelf: 'رف رقم 2',
-        shelfSection: 'القسم الأوسط',
-      });
+      assert.deepStrictEqual([retrieved.room, retrieved.shelf, retrieved.shelfNumber], ['المكتبة الخاصة', 'رف رقم 2', 12]);
     });
   });
 
@@ -332,9 +317,8 @@ describe('Metadata Persistence Repository Tests (Task 4.2)', () => {
         title: 'صحيح البخاري',
         author: 'محمد بن إسماعيل البخاري',
         room: 'الغرفة 1',
-        bookcase: 'دولاب 1',
         shelf: 'رف 1',
-        shelfSection: 'أسفل',
+        shelfNumber: 4,
         bookType: 'physical',
       };
 
@@ -345,18 +329,16 @@ describe('Metadata Persistence Repository Tests (Task 4.2)', () => {
         title: 'صحيح البخاري',
         author: 'محمد بن إسماعيل البخاري',
         room: 'المكتبة المركزية',
-        bookcase: 'خزانة الحديث الشريف',
         shelf: 'رف 3',
-        shelfSection: 'أعلى',
+        shelfNumber: 1,
         bookType: 'physical',
       });
 
       const updated = repo.getById('book-reloc-901');
       assert.ok(updated);
       assert.strictEqual(updated.room, 'المكتبة المركزية');
-      assert.strictEqual(updated.bookcase, 'خزانة الحديث الشريف');
       assert.strictEqual(updated.shelf, 'رف 3');
-      assert.strictEqual(updated.shelfSection, 'أعلى');
+      assert.strictEqual(updated.shelfNumber, 1);
     });
   });
 

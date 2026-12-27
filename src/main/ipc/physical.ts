@@ -16,7 +16,7 @@ import type {
 
 export function setupPhysicalIPC() {
   /**
-   * Retrieves unique rooms, bookcases, shelves, and sections for autocomplete.
+   * The rooms and shelves in use, for the place of a book.
    */
   ipcMain.handle('physical:get-locations', () => {
     try {
@@ -27,24 +27,8 @@ export function setupPhysicalIPC() {
       console.error('[baglib/physical-ipc] Failed to fetch physical locations:', err);
       return {
         rooms: [],
-        bookcases: [],
         shelves: [],
-        shelfSections: [],
       };
-    }
-  });
-
-  /**
-   * Retrieves hierarchical location tree with book counts (Room -> Bookcase -> Shelf).
-   */
-  ipcMain.handle('physical:get-location-tree', () => {
-    try {
-      const db = getDatabase();
-      const service = getPhysicalLibraryService(db);
-      return service.getLocationTree();
-    } catch (err: unknown) {
-      console.error('[baglib/physical-ipc] Failed to fetch location tree:', err);
-      return [];
     }
   });
 

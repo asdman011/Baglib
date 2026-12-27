@@ -109,7 +109,7 @@ export class ScanStore {
 
 export function cleanStamp(stamp: ScanStamp | undefined): ScanStamp {
   const out: ScanStamp = {};
-  for (const key of ['room', 'bookcase', 'shelf', 'shelfSection'] as const) {
+  for (const key of ['room', 'shelf'] as const) {
     const value = typeof stamp?.[key] === 'string' ? stamp[key]!.trim().slice(0, 100) : '';
     if (value) out[key] = value;
   }

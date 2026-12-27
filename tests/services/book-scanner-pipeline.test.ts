@@ -135,7 +135,7 @@ function fakeRepo(existing: BookItem[] = []): FilingRepo & { added: BookItemInpu
 test('filing makes a physical book with roles, shelf, volume grouping and the chosen cover', async () => {
   const root = temp();
   const store = new ScanStore(root);
-  const session = store.create('x', { room: 'غرفة', bookcase: 'أ', shelf: '2' });
+  const session = store.create('x', { room: 'غرفة', shelf: '2' });
   const item = addScan(store, session.id, root);
   const online = path.join(root, 'online.jpg');
   fs.writeFileSync(online, 'online');

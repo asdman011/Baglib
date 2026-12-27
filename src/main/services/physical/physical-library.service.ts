@@ -9,7 +9,6 @@ import type { Database } from 'better-sqlite3';
 import crypto from 'crypto';
 import type {
   LocationHierarchy,
-  LocationTreeNode,
   PhysicalInventoryStats,
   UpdatePhysicalLocationInput,
   BorrowBookInput,
@@ -18,6 +17,7 @@ import type {
   LendingAuditResult,
 } from '../../../shared/types/physical-library';
 import type { LendingRecord, LoanStatus } from '../../../shared/types/metadata';
+import { shelfNumber } from '../../../shared/shelf-place';
 
 type PhysicalLoanRow = Omit<LendingRecord, 'isReturned'> & {
  workId: string; workTitle: string; isReturned: number; status: LoanStatus;
@@ -29,101 +29,19 @@ export class PhysicalLibraryService {
   constructor(private db: Database) {}
 
   /**
-   * Retrieves unique location strings for comboboxes and autocomplete suggestions.
+   * The rooms in use, and the shelves with how many books stand on them and the largest number, for the place of a new book.
    */
   public getLocations(): LocationHierarchy {
     const rooms = this.db.prepare(`
-      SELECT DISTINCT room FROM physical_source_detail 
-      WHERE room IS NOT NULL AND TRIM(room) != ''
-      ORDER BY room ASC
-    `) .all().map((r) => (r as { room: string }).room);
-
-    const bookcases = this.db.prepare(`
-      SELECT DISTINCT bookcase FROM physical_source_detail 
-      WHERE bookcase IS NOT NULL AND TRIM(bookcase) != ''
-      ORDER BY bookcase ASC
-    `) .all().map((r) => (r as { bookcase: string }).bookcase);
-
+      SELECT DISTINCT TRIM(p.room) FROM physical_source_detail p JOIN source s ON s.id = p.source_id JOIN edition e ON e.id = s.edition_id JOIN work w ON w.id = e.work_id
+      WHERE w.deleted_at IS NULL AND TRIM(COALESCE(p.room, '')) != '' ORDER BY 1
+    `).pluck().all() as string[];
     const shelves = this.db.prepare(`
-      SELECT DISTINCT shelf FROM physical_source_detail 
-      WHERE shelf IS NOT NULL AND TRIM(shelf) != ''
-      ORDER BY shelf ASC
-    `) .all().map((r) => (r as { shelf: string }).shelf);
-
-    const shelfSections = this.db.prepare(`
-      SELECT DISTINCT shelf_section FROM physical_source_detail 
-      WHERE shelf_section IS NOT NULL AND TRIM(shelf_section) != ''
-      ORDER BY shelf_section ASC
-    `) .all().map((r) => (r as { shelf_section: string }).shelf_section);
-
-    return {
-      rooms,
-      bookcases,
-      shelves,
-      shelfSections,
-    };
-  }
-
-  /**
-   * Builds a structured hierarchical tree of physical locations:
-   * Room -> Bookcase -> Shelf, including book counts per location.
-   */
-  public getLocationTree(): LocationTreeNode[] {
-    const rows = this.db.prepare(`
-      SELECT 
-        COALESCE(NULLIF(TRIM(psd.room), ''), 'موقع غير محدد / Unspecified Room') as room,
-        COALESCE(NULLIF(TRIM(psd.bookcase), ''), 'خزانة عامة / General Bookcase') as bookcase,
-        COALESCE(NULLIF(TRIM(psd.shelf), ''), 'رف عام / General Shelf') as shelf,
-        COUNT(DISTINCT w.id) as count
-      FROM physical_source_detail psd
-      JOIN source s ON s.id = psd.source_id
-      JOIN edition e ON e.id = s.edition_id
-      JOIN work w ON w.id = e.work_id
-      GROUP BY room, bookcase, shelf
-      ORDER BY room ASC, bookcase ASC, shelf ASC
-    `).all() as { room: string; bookcase: string; shelf: string; count: number }[];
-
-    const roomMap = new Map<string, {
-      count: number;
-      bookcaseMap: Map<string, { count: number; shelves: { shelf: string; count: number }[] }>;
-    }>();
-
-    for (const r of rows) {
-      if (!roomMap.has(r.room)) {
-        roomMap.set(r.room, { count: 0, bookcaseMap: new Map() });
-      }
-      const roomEntry = roomMap.get(r.room)!;
-      roomEntry.count += r.count;
-
-      if (!roomEntry.bookcaseMap.has(r.bookcase)) {
-        roomEntry.bookcaseMap.set(r.bookcase, { count: 0, shelves: [] });
-      }
-      const bookcaseEntry = roomEntry.bookcaseMap.get(r.bookcase)!;
-      bookcaseEntry.count += r.count;
-      bookcaseEntry.shelves.push({
-        shelf: r.shelf,
-        count: r.count,
-      });
-    }
-
-    const tree: LocationTreeNode[] = [];
-    for (const [room, rData] of roomMap.entries()) {
-      const bookcases = [];
-      for (const [bookcase, bData] of rData.bookcaseMap.entries()) {
-        bookcases.push({
-          bookcase,
-          count: bData.count,
-          shelves: bData.shelves,
-        });
-      }
-      tree.push({
-        room,
-        count: rData.count,
-        bookcases,
-      });
-    }
-
-    return tree;
+      SELECT TRIM(p.shelf) AS shelf, NULLIF(TRIM(COALESCE(p.room, '')), '') AS room, COUNT(DISTINCT w.id) AS books, MAX(p.shelf_number) AS last
+      FROM physical_source_detail p JOIN source s ON s.id = p.source_id JOIN edition e ON e.id = s.edition_id JOIN work w ON w.id = e.work_id
+      WHERE w.deleted_at IS NULL AND TRIM(COALESCE(p.shelf, '')) != '' GROUP BY 1, 2 ORDER BY books DESC, shelf
+    `).all() as { shelf: string; room: string | null; books: number; last: number | null }[];
+    return { rooms, shelves: shelves.map(({ shelf, room, books, last }) => ({ shelf, books, ...(room ? { room } : {}), ...(last ? { last } : {}) })) };
   }
 
   /**
@@ -193,7 +111,7 @@ export class PhysicalLibraryService {
    * Updates or assigns the physical location and acquisition data of a work.
    */
   public updatePhysicalLocation(input: UpdatePhysicalLocationInput): boolean {
-    const { workId, room, bookcase, shelf, shelfSection, condition, purchaseDate, price } = input;
+    const { workId, room, shelf, shelfNumber: number, condition, purchaseDate, price } = input;
 
     const priceNum = price !== undefined && price !== null && price !== '' 
       ? parseFloat(String(price)) || null 
@@ -236,18 +154,16 @@ export class PhysicalLibraryService {
       this.db.prepare(`
         UPDATE physical_source_detail
         SET room = COALESCE(?, room),
-            bookcase = COALESCE(?, bookcase),
             shelf = COALESCE(?, shelf),
-            shelf_section = COALESCE(?, shelf_section),
+            shelf_number = COALESCE(?, shelf_number),
             condition = COALESCE(?, condition),
             purchase_date = COALESCE(?, purchase_date),
             price = COALESCE(?, price)
         WHERE source_id = ?
       `).run(
         room !== undefined ? room : null,
-        bookcase !== undefined ? bookcase : null,
         shelf !== undefined ? shelf : null,
-        shelfSection !== undefined ? shelfSection : null,
+        shelfNumber(number) ?? null,
         condition !== undefined ? condition : null,
         purchaseDate !== undefined ? purchaseDate : null,
         priceNum,
@@ -256,14 +172,13 @@ export class PhysicalLibraryService {
     } else {
       this.db.prepare(`
         INSERT INTO physical_source_detail (
-          source_id, room, bookcase, shelf, shelf_section, condition, purchase_date, price, lending_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'available')
+          source_id, room, shelf, shelf_number, condition, purchase_date, price, lending_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'available')
       `).run(
         sourceRow.sourceId,
         room || null,
-        bookcase || null,
         shelf || null,
-        shelfSection || null,
+        shelfNumber(number) ?? null,
         condition || null,
         purchaseDate || null,
         priceNum
@@ -277,12 +192,6 @@ export class PhysicalLibraryService {
       if (workMetaRow?.metadata_json) {
         meta = JSON.parse(workMetaRow.metadata_json);
       }
-      meta.physicalLocation = {
-        room: room || meta.physicalLocation?.room,
-        bookcase: bookcase || meta.physicalLocation?.bookcase,
-        shelf: shelf || meta.physicalLocation?.shelf,
-        shelfSection: shelfSection || meta.physicalLocation?.shelfSection,
-      };
       if (condition) meta.condition = condition;
       if (purchaseDate || priceNum !== null) {
         meta.acquisition = {

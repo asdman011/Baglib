@@ -37,7 +37,7 @@ function headings(book: BookItem, field: LibrarySortField, lang: 'ar' | 'en', ca
     case 'language': return one(languageName(book.language));
     case 'publisher': return one(clean(book.publisher));
     case 'year': return one(/\d{3,4}/u.exec(clean(book.publicationYear))?.[0] ?? '');
-    case 'location': return one([book.room, book.bookcase, book.shelf].map(clean).filter(Boolean).join(' › '));
+    case 'location': return one([book.room, book.shelf].map(clean).filter(Boolean).join(' › '));
     default: return [];
   }
 }

@@ -119,8 +119,7 @@ interface NormalizedSource {
   physical: {
     shelf: string | null;
     room: string | null;
-    bookcase: string | null;
-    shelfSection: string | null;
+    shelfNumber: number | null;
     condition: string | null;
     purchaseDate: string | null;
     price: number | null;
@@ -312,8 +311,7 @@ function buildNormalizedBooks(catalog: CatalogExport): {
         ? {
             shelf: asString(p.shelf),
             room: asString(p.room),
-            bookcase: asString(p.bookcase),
-            shelfSection: asString(p.shelf_section),
+            shelfNumber: asNumber(p.shelf_number),
             condition: asString(p.condition),
             purchaseDate: asString(p.purchase_date),
             price: asNumber(p.price),
@@ -497,7 +495,7 @@ export function renderBooksCsv(books: readonly NormalizedBook[]): string {
     const physicalLocations = allSources
       .map(s =>
         s.physical
-          ? [s.physical.room, s.physical.bookcase, s.physical.shelf, s.physical.shelfSection]
+          ? [s.physical.room, s.physical.shelf, s.physical.shelfNumber]
               .filter(Boolean)
               .join(' / ')
           : '',

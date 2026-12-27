@@ -4,6 +4,7 @@ import { errorMessage as getErrorMessage } from '../../../shared/errors';
 
 
 import React, { useState, useEffect } from 'react';
+import { placeText } from './ShelfPlace';
 import {
   X,
   UserCheck,
@@ -34,7 +35,7 @@ const LendBookModalContent: React.FC<LendBookModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { dir, t, refreshBooks } = useWorkspace();
+  const { dir, t, lang, refreshBooks } = useWorkspace();
 
   const [borrowerName, setBorrowerName] = useState('');
   const [borrowerContact, setBorrowerContact] = useState('');
@@ -104,9 +105,7 @@ const LendBookModalContent: React.FC<LendBookModalProps> = ({
     }
   };
 
-  const locationDisplay = [book.room, book.bookcase, book.shelf, book.shelfSection]
-    .filter(Boolean)
-    .join(' › ');
+  const locationDisplay = placeText(t, lang, book);
 
   return (
     <Layer><div

@@ -94,8 +94,8 @@ describe('Search Providers & Duplicate Detector Unit Tests', () => {
         lendingHistory: [],
         bookType: 'physical',
         room: 'المكتبة الرئيسية',
-        bookcase: 'الخزانة أ',
-        shelf: 'الرف 2',
+        shelf: 'خزانة الحديث 2',
+        shelfNumber: 12,
       },
       {
         id: 'loc-2',
@@ -123,7 +123,7 @@ describe('Search Providers & Duplicate Detector Unit Tests', () => {
     });
 
     it('searches by physical location attributes', async () => {
-      const res = await provider.search({ query: 'الخزانة أ' });
+      const res = await provider.search({ query: 'خزانة الحديث' });
       assert.equal(res.length, 1);
       assert.equal(res[0].id, 'local:loc-1');
     });

@@ -156,12 +156,14 @@ Stores location and condition metadata for physical library copies.
 | :--- | :--- | :--- | :--- |
 | `source_id` | TEXT | PRIMARY KEY, FK(`source.id`) | 1-to-1 link with physical `source` |
 | `room` | TEXT | NULL | Physical room (e.g., "المكتب", "Study Room") |
-| `bookcase` | TEXT | NULL | Bookcase or cabinet identifier |
-| `shelf` | TEXT | NULL | Shelf number or designation |
-| `shelf_section` | TEXT | NULL | Section on shelf |
+| `shelf` | TEXT | NULL | Shelf, by any name the reader uses |
+| `shelf_number` | INTEGER | NULL | Number of the book on that shelf, 1 to 99999 (migration 046, KEY-861) |
+| `bookcase`, `shelf_section` | TEXT | NULL | Not used since migration 046: joined to `shelf` ("bookcase - shelf - section") |
 | `condition` | TEXT | NULL | Physical condition (`'new'`, `'good'`, `'fair'`, `'poor'`) |
 | `purchase_date` | TEXT | NULL | ISO-8601 purchase date string |
 | `price` | REAL | NULL | Purchase price in local currency |
+
+`shelf_place_before` (migration 046) keeps the `bookcase`, `shelf` and `shelf_section` a copy had before they were joined, by `source_id`. Nothing reads it but the way back of the migration. The place of a book is no longer written in `work.metadata_json`.
 
 ### 1.6 `author` & `work_author`
 Relational author registry and many-to-many link table.

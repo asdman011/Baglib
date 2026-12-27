@@ -56,7 +56,7 @@ export interface WorkQueryOptions {
   categoryId?: string | 'ALL';    // primary_category_id or category subtree
   tag?: string | 'ALL';
   lendingStatus?: 'AVAILABLE' | 'LENT' | 'OVERDUE' | 'ALL';
-  location?: string | 'ALL';      // matches room, shelf, bookcase, or section
+  location?: string | 'ALL';      // matches a room or a shelf
   storageFilter?: 'HEALTHY' | 'ATTENTION' | 'DUPLICATES' | 'TRASH' | 'ALL';
   showTrash?: boolean;
 }

@@ -12,6 +12,7 @@ import { Badge } from '../ui/Badge';
 import { Button, IconButton } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { formatCoverUrl } from '../../utils/file-path-helper';
+import { placeText } from './ShelfPlace';
 import { BookVolumeBadge } from './BookVolumesPanel';
 
 export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocus }: {
@@ -124,7 +125,7 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
               <Badge className="leading-relaxed">{t(source.type === 'physical' ? 'bookTypePhysical' : source.type === 'wishlist' ? 'detailWishlist' : 'bookTypeDigital')}</Badge>
               {source.type === 'hybrid' && <Badge className="leading-relaxed">{t('bookTypePhysical')}</Badge>}
               {source.format && <Badge className="leading-relaxed">{source.format}</Badge>}
-              <span dir="auto" className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{source.filePath?.split(/[\\/]/).pop() || [source.room, source.shelf].filter(Boolean).join(' · ') || t('detailSource')}</span>
+              <span dir="auto" className="flex-1 min-w-0 break-words [overflow-wrap:anywhere]">{source.filePath?.split(/[\\/]/).pop() || placeText(t, lang, source) || t('detailSource')}</span>
               {source.filePath && <Button variant="secondary" size="sm" disabled={opening} onClick={() => void readSource(source.id)}>{t('readBook')}</Button>}
             </li>)}
           </ul>

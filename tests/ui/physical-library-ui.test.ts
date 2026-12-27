@@ -1,33 +1,25 @@
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { translations } from '../../src/renderer/translations';
+import { placeText } from '../../src/renderer/components/library/ShelfPlace';
 
 describe('Story 8 UI & Physical Library Bilingual Tests', () => {
   describe('Bilingual Translations Completeness for Physical Library & Lending', () => {
     const requiredKeys = [
-      'physicalCopyTitle',
-      'physicalCopyDesc',
-      'locationRoom',
-      'locationBookcase',
-      'locationShelf',
-      'locationShelfSection',
-      'locationRoomPlaceholder',
-      'locationBookcasePlaceholder',
-      'locationShelfPlaceholder',
-      'locationSectionPlaceholder',
-      'physicalCondition',
+      'yourCopy',
+      'yourCopyCondition',
+      'yourCopyBought',
+      'yourCopyPrice',
+      'shelfRoom',
+      'shelfName',
+      'shelfNumber',
+      'shelfWithNumber',
+      'shelfAddRoom',
       'conditionMint',
       'conditionGood',
       'conditionFair',
       'conditionPoor',
       'conditionAntique',
-      'acquisitionPrice',
-      'acquisitionDate',
-      'pricePlaceholder',
-      'savePhysicalLocation',
-      'physicalLocationSaved',
-      'locationBreadcrumb',
-      'noLocationAssigned',
       'lendingStatusTitle',
       'lendingStatusAvailable',
       'lendingStatusLoaned',
@@ -90,23 +82,13 @@ describe('Story 8 UI & Physical Library Bilingual Tests', () => {
     });
   });
 
-  describe('Location Breadcrumbs Formatting Logic', () => {
-    test('joins only non-empty hierarchy levels with arrow separator', () => {
-      const room = 'المكتبة الشرقية';
-      const bookcase = 'خزانة التراث 2';
-      const shelf = 'الرف الرابع';
-      const shelfSection = '';
-
-      const breadcrumb = [room, bookcase, shelf, shelfSection]
-        .filter(Boolean)
-        .join(' › ');
-
-      assert.equal(breadcrumb, 'المكتبة الشرقية › خزانة التراث 2 › الرف الرابع');
-    });
-
-    test('handles single shelf or room gracefully', () => {
-      const parts = ['', '', 'رف رقم 3', ''].filter(Boolean).join(' › ');
-      assert.equal(parts, 'رف رقم 3');
+  describe('KEY-861: where a paper book stands, in words', () => {
+    const say = (lang: 'en' | 'ar') => (key: string, params?: Record<string, string | number>) => Object.entries(params ?? {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), (translations[lang] as Record<string, string>)[key]);
+    test('a shelf with its number, the room first when there is one', () => {
+      assert.equal(placeText(say('en') as never, 'en', { shelf: 'Shelf 2', shelfNumber: 12 }), 'Shelf 2, no. 12');
+      assert.equal(placeText(say('ar') as never, 'ar', { room: 'المكتب', shelf: 'الرف ٢', shelfNumber: 12 }), 'المكتب › الرف ٢، رقم ١٢');
+      assert.equal(placeText(say('en') as never, 'en', { shelf: 'Shelf 2' }), 'Shelf 2');
+      assert.equal(placeText(say('en') as never, 'en', { shelfNumber: 3 }), '');
     });
   });
 

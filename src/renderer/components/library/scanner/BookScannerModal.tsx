@@ -226,9 +226,9 @@ export const BookScannerModal: React.FC<BookScannerModalProps> = ({ isOpen, onCl
               <fieldset className="space-y-2">
                 <legend className="text-sm text-text-secondary">{t('scannerWhere')}</legend>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['room', 'bookcase', 'shelf', 'shelfSection'] as const).map(key => (
+                  {(['room', 'shelf'] as const).map(key => (
                     <label key={key} className="block text-xs text-text-tertiary space-y-1">
-                      <span>{t(key === 'room' ? 'scannerRoom' : key === 'bookcase' ? 'scannerBookcase' : key === 'shelf' ? 'scannerShelf' : 'scannerShelfSection')}</span>
+                      <span>{t(key === 'room' ? 'scannerRoom' : 'scannerShelf')}</span>
                       <input value={newStamp[key] ?? ''} onChange={event => setNewStamp(current => ({ ...current, [key]: event.target.value }))} className="w-full rounded-lg bg-canvas border border-white/10 px-3 py-1.5 text-sm text-text-primary" />
                     </label>
                   ))}

@@ -23,6 +23,7 @@ import type { DigitalFormat, MetadataProvenance } from '../../../shared/types/wo
 import { ONLINE_LECTURE_SOURCE } from '../../../shared/online-lectures';
 import { bookVolumeIssue } from '../../../shared/book-volumes';
 import { languageName } from '../../../shared/language-names';
+import { shelfNumber } from '../../../shared/shelf-place';
 
 type WorkRow = Omit<Partial<BookItem>, 'categories' | 'readingProgress'> & Pick<BookItem, 'id' | 'title'> & {
   deletedAt?: string;
@@ -49,7 +50,7 @@ export class SqliteWorkRepository implements IWorkRepository {
     const editions = this.db.prepare(`SELECT id,label,publisher,publication_year AS publicationYear,language,isbn
       FROM edition WHERE work_id=? ORDER BY rowid`).all(workId) as Omit<Summary['editions'][number], 'sources'>[];
     const sources = this.db.prepare(`SELECT s.id,s.edition_id AS editionId,s.source_type AS type,s.status,
-      f.file_path AS filePath,f.file_format AS format,p.shelf,p.room
+      f.file_path AS filePath,f.file_format AS format,p.shelf,p.room,p.shelf_number AS shelfNumber
       FROM source s JOIN edition e ON e.id=s.edition_id
       LEFT JOIN file_source_detail f ON f.source_id=s.id
       LEFT JOIN physical_source_detail p ON p.source_id=s.id
@@ -85,26 +86,15 @@ export class SqliteWorkRepository implements IWorkRepository {
 
     const workTypeId = r.workTypeId || WORK_TYPES[workTypeKey]?.id || 'wt-book';
 
-    const bookcase = r.bookcase || meta.bookcase || meta.physicalLocation?.bookcase || undefined;
-    const shelfSection = r.shelfSection || meta.shelfSection || meta.physicalLocation?.shelfSection || undefined;
-    const shelf = r.shelf || meta.shelf || meta.physicalLocation?.shelf || undefined;
-    const room = r.room || meta.room || meta.physicalLocation?.room || undefined;
+    const shelf = r.shelf || undefined;
+    const room = r.room || undefined;
+    const numbered = shelfNumber(r.shelfNumber);
 
     const condition = r.condition || meta.condition || undefined;
     const purchaseDate = r.purchaseDate || meta.purchaseDate || meta.acquisition?.purchaseDate || undefined;
     const priceStr = r.price !== undefined && r.price !== null
       ? String(r.price)
       : (meta.price !== undefined ? String(meta.price) : (meta.acquisition?.price !== undefined ? String(meta.acquisition.price) : undefined));
-
-    const physicalLocation = (room || bookcase || shelf || shelfSection || meta.physicalLocation)
-      ? {
-          room,
-          bookcase,
-          shelf,
-          shelfSection,
-          ...meta.physicalLocation,
-        }
-      : undefined;
 
     const acquisition = (purchaseDate || priceStr || meta.acquisition)
       ? {
@@ -134,9 +124,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       coverImage: meta.coverImage || undefined,
       shelf,
       room,
-      bookcase,
-      shelfSection,
-      physicalLocation,
+      shelfNumber: numbered,
       language: r.language || meta.language || 'العربية',
       categories: r.categories ? r.categories.split(',') : (meta.categories || []),
       primaryCategory: r.primaryCategoryId ? {
@@ -371,8 +359,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         (SELECT COUNT(*) FROM source sc JOIN edition ec ON ec.id=sc.edition_id WHERE ec.work_id=w.id) as sourceCount,
         psd.shelf as shelf,
         psd.room as room,
-        psd.bookcase as bookcase,
-        psd.shelf_section as shelfSection,
+        psd.shelf_number as shelfNumber,
         psd.condition as condition,
         psd.purchase_date as purchaseDate,
         psd.price as price,
@@ -496,8 +483,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         (SELECT COUNT(*) FROM source sc JOIN edition ec ON ec.id=sc.edition_id WHERE ec.work_id=w.id) as sourceCount,
         psd.shelf as shelf,
         psd.room as room,
-        psd.bookcase as bookcase,
-        psd.shelf_section as shelfSection,
+        psd.shelf_number as shelfNumber,
         psd.condition as condition,
         psd.purchase_date as purchaseDate,
         psd.price as price,
@@ -613,10 +599,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         scriptType: data.scriptType,
         folioCount: data.folioCount,
         contributors: data.contributors,
-        bookcase: data.bookcase,
-        shelfSection: data.shelfSection,
         acquisition: (data).acquisition,
-        physicalLocation: (data).physicalLocation,
         metadataProvenance: (data).metadataProvenance,
         editionRawMatch: (data).editionRawMatch,
         editionSource: (data).editionSource,
@@ -712,17 +695,16 @@ export class SqliteWorkRepository implements IWorkRepository {
         `).run(sourceId, data.filePath || null, data.fileHash || null, fmt, 0);
       }
 
-      if (bookType === 'physical' || data.shelf || data.room || data.bookcase || data.shelfSection || data.condition || data.purchaseDate || data.price) {
+      if (bookType === 'physical' || data.shelf || data.room || data.condition || data.purchaseDate || data.price) {
         const priceNum = data.price ? parseFloat(data.price) || null : null;
         this.db.prepare(`
-          INSERT INTO physical_source_detail (source_id, shelf, room, bookcase, shelf_section, condition, purchase_date, price)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO physical_source_detail (source_id, shelf, room, shelf_number, condition, purchase_date, price)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
         `).run(
           sourceId,
           data.shelf || null,
           data.room || null,
-          data.bookcase || null,
-          data.shelfSection || null,
+          (data.shelf && shelfNumber(data.shelfNumber)) || null,
           data.condition || null,
           data.purchaseDate || null,
           priceNum
@@ -828,10 +810,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         scriptType: data.scriptType,
         folioCount: data.folioCount,
         contributors: data.contributors,
-        bookcase: data.bookcase,
-        shelfSection: data.shelfSection,
         acquisition: (data).acquisition,
-        physicalLocation: (data).physicalLocation,
         metadataProvenance: (data).metadataProvenance,
         editionRawMatch: (data).editionRawMatch,
         editionSource: (data).editionSource,
@@ -961,19 +940,18 @@ export class SqliteWorkRepository implements IWorkRepository {
             }
           }
 
-          if (bookType === 'physical' || data.shelf || data.room || data.bookcase || data.shelfSection || data.condition || data.purchaseDate || data.price) {
+          if (bookType === 'physical' || data.shelf || data.room || data.condition || data.purchaseDate || data.price) {
             const priceNum = data.price ? parseFloat(data.price) || null : null;
             const psd = this.db.prepare('SELECT source_id FROM physical_source_detail WHERE source_id = ?').get(source.id);
             if (psd) {
               this.db.prepare(`
                 UPDATE physical_source_detail 
-                SET shelf = ?, room = ?, bookcase = ?, shelf_section = ?, condition = ?, purchase_date = ?, price = ?
+                SET shelf = ?, room = ?, shelf_number = ?, condition = ?, purchase_date = ?, price = ?
                 WHERE source_id = ?
               `).run(
                 data.shelf || null,
                 data.room || null,
-                data.bookcase || null,
-                data.shelfSection || null,
+                (data.shelf && shelfNumber(data.shelfNumber)) || null,
                 data.condition || null,
                 data.purchaseDate || null,
                 priceNum,
@@ -981,14 +959,13 @@ export class SqliteWorkRepository implements IWorkRepository {
               );
             } else {
               this.db.prepare(`
-                INSERT INTO physical_source_detail (source_id, shelf, room, bookcase, shelf_section, condition, purchase_date, price)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO physical_source_detail (source_id, shelf, room, shelf_number, condition, purchase_date, price)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
               `).run(
                 source.id,
                 data.shelf || null,
                 data.room || null,
-                data.bookcase || null,
-                data.shelfSection || null,
+                (data.shelf && shelfNumber(data.shelfNumber)) || null,
                 data.condition || null,
                 data.purchaseDate || null,
                 priceNum
@@ -1116,8 +1093,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         (SELECT COUNT(*) FROM source sc JOIN edition ec ON ec.id=sc.edition_id WHERE ec.work_id=w.id) as sourceCount,
         psd.shelf as shelf,
         psd.room as room,
-        psd.bookcase as bookcase,
-        psd.shelf_section as shelfSection,
+        psd.shelf_number as shelfNumber,
         psd.condition as condition,
         psd.purchase_date as purchaseDate,
         psd.price as price,
@@ -1714,10 +1690,10 @@ export class SqliteWorkRepository implements IWorkRepository {
         JOIN source s_loc ON s_loc.edition_id = e_loc.id
         JOIN physical_source_detail psd_loc ON psd_loc.source_id = s_loc.id
         WHERE e_loc.work_id = w.id AND (
-          psd_loc.room = ? OR psd_loc.shelf = ? OR psd_loc.bookcase = ? OR psd_loc.shelf_section = ?
+          psd_loc.room = ? OR psd_loc.shelf = ?
         )
       )`);
-      params.push(options.location, options.location, options.location, options.location);
+      params.push(options.location, options.location);
     }
 
     // 9. Storage Health filter
@@ -1783,7 +1759,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         orderClause = `CASE w.reading_status WHEN 'reading' THEN 1 WHEN 'unread' THEN 2 WHEN 'completed' THEN 3 WHEN 'paused' THEN 4 WHEN 'abandoned' THEN 5 ELSE 99 END ${sortDir}`;
         break;
       case 'location':
-        orderClause = `COALESCE(psd.room, psd.shelf, '') COLLATE NOCASE ${sortDir}`;
+        orderClause = `COALESCE(psd.room, '') COLLATE NOCASE ${sortDir}, COALESCE(psd.shelf, '') COLLATE NOCASE ${sortDir}, psd.shelf_number ${sortDir}`;
         break;
       case 'rating':
       case 'progress':
@@ -1824,8 +1800,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         (SELECT COUNT(*) FROM source sc JOIN edition ec ON ec.id=sc.edition_id WHERE ec.work_id=w.id) as sourceCount,
         psd.shelf as shelf,
         psd.room as room,
-        psd.bookcase as bookcase,
-        psd.shelf_section as shelfSection,
+        psd.shelf_number as shelfNumber,
         psd.condition as condition,
         psd.purchase_date as purchaseDate,
         psd.price as price,
@@ -1942,13 +1917,14 @@ export class SqliteWorkRepository implements IWorkRepository {
     if (!workIds || workIds.length === 0) return { updated: 0, skipped: 0 };
     const value = shelf.trim() || null;
     const sources = this.db.prepare(`SELECT s.id FROM source s JOIN edition e ON e.id = s.edition_id JOIN physical_source_detail psd ON psd.source_id = s.id WHERE e.work_id = ?`);
-    const update = this.db.prepare('UPDATE physical_source_detail SET shelf = ? WHERE source_id = ?');
+    // A number belongs to its shelf: on another shelf the book has none yet.
+    const update = this.db.prepare('UPDATE physical_source_detail SET shelf_number = CASE WHEN shelf IS ? THEN shelf_number END, shelf = ? WHERE source_id = ?');
     const tx = this.db.transaction(() => {
       let updated = 0, skipped = 0;
       for (const id of workIds) {
         const rows = sources.all(id) as { id: string }[];
         if (!rows.length) { skipped++; continue; }
-        for (const row of rows) update.run(value, row.id);
+        for (const row of rows) update.run(value, value, row.id);
         updated++;
       }
       return { updated, skipped };

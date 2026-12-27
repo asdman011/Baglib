@@ -139,7 +139,6 @@ app.on('browser-window-created', (_, win) => {
         workType: 'book',
         bookType: 'physical',
         room: 'المكتبة الرئيسية',
-        bookcase: 'خزانة التاريخ',
         shelf: 'الرف الثالث',
         categories: ['History', 'علم الاجتماع']
       }

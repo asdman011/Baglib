@@ -113,6 +113,7 @@ import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
 import { openAddMaterial } from '../add-material/open';
+import { placeText } from './ShelfPlace';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
 import { ListFilterBar, ListItemControls, listMenuItems } from '../lists/PersonalListControls';
 import { bookListRef } from '../../../shared/personal-lists';
@@ -1668,11 +1669,11 @@ export const LibraryGridView: React.FC = () => {
                                 {book.room || book.shelf ? (
                                   <div
                                     className="flex items-center gap-1 font-mono text-[10px]"
-                                    title={[book.room, book.bookcase, book.shelf, book.shelfSection].filter(Boolean).join(' › ')}
+                                    title={placeText(t, lang, book)}
                                   >
                                     <MapPin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                                     <span className="truncate max-w-[140px]">
-                                      {[book.room, book.shelf].filter(Boolean).join(' › ')}
+                                      {placeText(t, lang, book)}
                                     </span>
                                   </div>
                                 ) : book.filePath ? (

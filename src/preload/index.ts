@@ -545,7 +545,6 @@ export const API = {
   // Physical Library & Shelving (Story 8 / KEY-5)
   physical: {
     getLocations: () => ipcRenderer.invoke('physical:get-locations'),
-    getLocationTree: () => ipcRenderer.invoke('physical:get-location-tree'),
     getInventoryStats: () => ipcRenderer.invoke('physical:get-inventory-stats'),
     updateLocation: (input: import('../shared/types/physical-library').UpdatePhysicalLocationInput) => ipcRenderer.invoke('physical:update-location', input),
   },

@@ -22,9 +22,8 @@ describe('Physical Library & Lending Service (Story 8 / KEY-5)', () => {
     workId: string;
     title: string;
     room?: string;
-    bookcase?: string;
     shelf?: string;
-    shelfSection?: string;
+    shelfNumber?: number;
     condition?: string;
     price?: number;
     lendingStatus?: string;
@@ -48,14 +47,13 @@ describe('Physical Library & Lending Service (Story 8 / KEY-5)', () => {
     `).run(sourceId, editionId, options.lendingStatus || 'available');
 
     db.prepare(`
-      INSERT INTO physical_source_detail (source_id, room, bookcase, shelf, shelf_section, condition, price, lending_status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO physical_source_detail (source_id, room, shelf, shelf_number, condition, price, lending_status)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(
       sourceId,
       options.room || null,
-      options.bookcase || null,
       options.shelf || null,
-      options.shelfSection || null,
+      options.shelfNumber || null,
       options.condition || null,
       options.price || null,
       options.lendingStatus || 'available'
@@ -63,82 +61,16 @@ describe('Physical Library & Lending Service (Story 8 / KEY-5)', () => {
   }
 
   describe('Subtask 8.1: Physical Copy Location Hierarchy & Inventory Service', () => {
-    it('retrieves distinct rooms, bookcases, and shelves for autocomplete', () => {
-      seedPhysicalBook({
-        workId: 'w1',
-        title: 'صحيح البخاري',
-        room: 'المكتبة الرئيسية',
-        bookcase: 'خزانة الحديث',
-        shelf: 'الرف 1',
-        shelfSection: 'أ',
-      });
-
-      seedPhysicalBook({
-        workId: 'w2',
-        title: 'صحيح مسلم',
-        room: 'المكتبة الرئيسية',
-        bookcase: 'خزانة الحديث',
-        shelf: 'الرف 2',
-        shelfSection: 'ب',
-      });
-
-      seedPhysicalBook({
-        workId: 'w3',
-        title: 'مقدمة ابن خلدون',
-        room: 'غرفة القراءة',
-        bookcase: 'خزانة التاريخ',
-        shelf: 'الرف العلوي',
-      });
-
-      const locations = service.getLocations();
-      assert.strictEqual(locations.rooms.length, 2);
-      assert.ok(locations.rooms.includes('المكتبة الرئيسية'));
-      assert.ok(locations.rooms.includes('غرفة القراءة'));
-
-      assert.strictEqual(locations.bookcases.length, 2);
-      assert.ok(locations.bookcases.includes('خزانة الحديث'));
-      assert.ok(locations.bookcases.includes('خزانة التاريخ'));
-
-      assert.strictEqual(locations.shelves.length, 3);
-      assert.ok(locations.shelves.includes('الرف 1'));
-      assert.ok(locations.shelves.includes('الرف 2'));
-      assert.ok(locations.shelves.includes('الرف العلوي'));
-    });
-
-    it('builds a hierarchical tree grouped by Room -> Bookcase -> Shelf with book counts', () => {
-      seedPhysicalBook({
-        workId: 'w1',
-        title: 'الكتاب الأول',
-        room: 'غرفة 1',
-        bookcase: 'خزانة أ',
-        shelf: 'رف 1',
-      });
-      seedPhysicalBook({
-        workId: 'w2',
-        title: 'الكتاب الثاني',
-        room: 'غرفة 1',
-        bookcase: 'خزانة أ',
-        shelf: 'رف 1',
-      });
-      seedPhysicalBook({
-        workId: 'w3',
-        title: 'الكتاب الثالث',
-        room: 'غرفة 1',
-        bookcase: 'خزانة ب',
-        shelf: 'رف 2',
-      });
-
-      const tree = service.getLocationTree();
-      assert.strictEqual(tree.length, 1);
-      assert.strictEqual(tree[0].room, 'غرفة 1');
-      assert.strictEqual(tree[0].count, 3);
-
-      assert.strictEqual(tree[0].bookcases.length, 2);
-      const bA = tree[0].bookcases.find((b) => b.bookcase === 'خزانة أ');
-      assert.ok(bA);
-      assert.strictEqual(bA.count, 2);
-      assert.strictEqual(bA.shelves[0].shelf, 'رف 1');
-      assert.strictEqual(bA.shelves[0].count, 2);
+    it('names the rooms and the shelves in use, with how many books each holds and its last number (KEY-861)', () => {
+      seedPhysicalBook({ workId: 'w1', title: 'صحيح البخاري', shelf: 'الرف 1', shelfNumber: 4 });
+      seedPhysicalBook({ workId: 'w2', title: 'صحيح مسلم', shelf: 'الرف 1', shelfNumber: 11 });
+      seedPhysicalBook({ workId: 'w3', title: 'مقدمة ابن خلدون', room: 'غرفة القراءة', shelf: 'الرف العلوي' });
+      seedPhysicalBook({ workId: 'w4', title: 'بلا رف' });
+      const { rooms, shelves } = service.getLocations();
+      assert.deepEqual(rooms, ['غرفة القراءة']);
+      assert.deepEqual(shelves.find(item => item.shelf === 'الرف 1'), { shelf: 'الرف 1', books: 2, last: 11 });
+      assert.deepEqual(shelves.find(item => item.shelf === 'الرف العلوي'), { shelf: 'الرف العلوي', room: 'غرفة القراءة', books: 1 });
+      assert.equal(shelves.length, 2);
     });
 
     it('calculates physical inventory statistics, condition counts, and total valuation', () => {
@@ -179,8 +111,8 @@ describe('Physical Library & Lending Service (Story 8 / KEY-5)', () => {
       const success = service.updatePhysicalLocation({
         workId: 'w-update-loc',
         room: 'المكتبة الجديدة',
-        bookcase: 'خزانة رقم 4',
         shelf: 'الرف الأوسط',
+        shelfNumber: 7,
         condition: 'good',
         price: 45,
         purchaseDate: '2026-05-10',
@@ -196,7 +128,7 @@ describe('Physical Library & Lending Service (Story 8 / KEY-5)', () => {
       `).get('w-update-loc') as unknown;
 
       assert.strictEqual(row.room, 'المكتبة الجديدة');
-      assert.strictEqual(row.bookcase, 'خزانة رقم 4');
+      assert.strictEqual(row.shelf_number, 7);
       assert.strictEqual(row.shelf, 'الرف الأوسط');
       assert.strictEqual(row.condition, 'good');
       assert.strictEqual(row.price, 45);

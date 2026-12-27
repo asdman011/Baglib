@@ -28,7 +28,7 @@ import {
   FileCheck,
   AlertCircle,
   CheckCircle2,
-  DollarSign,
+  LibraryBig,
   UserCheck,
   Users,
   Compass,
@@ -42,6 +42,7 @@ import {
   AlertTriangle,
   Terminal
 } from 'lucide-react';
+import { DayField, FIELD, ShelfFields, useShelves } from './ShelfPlace';
 import {
   BookItem,
   LendingRecord,
@@ -186,24 +187,11 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const [selectedLoanForReturn, setSelectedLoanForReturn] = useState<LendingRecord | null>(null);
 
   // Physical locations & borrowers suggestions state
-  const [existingLocations, setExistingLocations] = useState<{
-    rooms: string[];
-    bookcases: string[];
-    shelves: string[];
-    shelfSections: string[];
-  }>({ rooms: [], bookcases: [], shelves: [], shelfSections: [] });
+  const shelves = useShelves(isOpen);
   const [pastBorrowers, setPastBorrowers] = useState<import('../../../shared/types/physical-library').BorrowerSummary[]>([]);
 
   React.useEffect(() => {
     if (isOpen && typeof window !== 'undefined') {
-      if (window.electronAPI?.physical?.getLocations) {
-        window.electronAPI.physical
-          .getLocations()
-          .then((res) => {
-            if (res) setExistingLocations(res);
-          })
-          .catch((err) => console.warn('[baglib/physical] Failed to load locations:', err));
-      }
       if (window.electronAPI?.lending?.getBorrowers) {
         window.electronAPI.lending
           .getBorrowers()
@@ -314,7 +302,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
       setIsExtractingPdfCover(false);
     }
     // KEY-309: a shelf location means the user holds a physical copy; a digital-only book becomes "both".
-    const locatesCopy = (field === 'room' || field === 'bookcase' || field === 'shelf' || field === 'shelfSection') && typeof value === 'string' && value.trim() !== '';
+    const locatesCopy = (field === 'room' || field === 'shelf') && typeof value === 'string' && value.trim() !== '';
     setFormData((prev) => ({ ...prev, [field]: value, ...(locatesCopy && prev.bookType === 'digital' ? { bookType: 'hybrid' as const } : {}), ...(field === 'coverImage' ? {
       metadataProvenance: { ...prev.metadataProvenance, fieldSources: { ...prev.metadataProvenance?.fieldSources, coverImage: { source: 'manual_cover_selection', status: 'user_override' as const, value, confidence: 1 } } },
     } : {}) }));
@@ -2127,143 +2115,30 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
           {/* TAB 2: PHYSICAL LOCATION & ACQUISITION */}
           {activeTab === 'physical' && (
             <div className="space-y-4">
-              {/* Location Breadcrumb / Summary */}
-              {[formData.room, formData.bookcase, formData.shelf, formData.shelfSection].some(Boolean) ? (
-                <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400">
-                  <MapPin className="w-4 h-4 shrink-0" />
-                  <span className="font-bold">{t('locationBreadcrumb')}</span>
-                  <span className="font-mono font-bold">
-                    {[formData.room, formData.bookcase, formData.shelf, formData.shelfSection]
-                      .filter(Boolean)
-                      .join(' › ')}
-                  </span>
-                </div>
-              ) : (
-                <div className="p-3 rounded-2xl bg-canvas border border-subtle flex items-center gap-2 text-xs text-muted">
-                  <MapPin className="w-4 h-4 shrink-0" />
-                  <span>{t('noLocationAssigned')}</span>
-                </div>
-              )}
-
-              <div className="p-4 rounded-2xl bg-canvas border border-subtle space-y-3">
-                <h4 className="font-bold text-main flex items-center gap-1.5 text-xs text-pale-sky-600 dark:text-pale-sky-400">
-                  <MapPin className="w-4 h-4" />
-                  <span>{t('physicalCopyTitle')}</span>
+              <div data-your-copy className="space-y-3.5 rounded-2xl border border-subtle bg-canvas p-4">
+                <h4 className="flex items-center gap-2 text-base font-bold leading-normal text-primary-text">
+                  <LibraryBig className="size-[18px]" aria-hidden="true" />
+                  <span>{t('yourCopy')}</span>
                 </h4>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('locationRoom')}</label>
-                    <input
-                      type="text"
-                      list="room-suggestions"
-                      value={formData.room || ''}
-                      onChange={(e) => handleInputChange('room', e.target.value)}
-                      placeholder={t('locationRoomPlaceholder')}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors"
-                    />
-                    <datalist id="room-suggestions">
-                      {existingLocations.rooms.map((r) => (
-                        <option key={r} value={r} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('locationBookcase')}</label>
-                    <input
-                      type="text"
-                      list="bookcase-suggestions"
-                      value={formData.bookcase || ''}
-                      onChange={(e) => handleInputChange('bookcase', e.target.value)}
-                      placeholder={t('locationBookcasePlaceholder')}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors"
-                    />
-                    <datalist id="bookcase-suggestions">
-                      {existingLocations.bookcases.map((b) => (
-                        <option key={b} value={b} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('locationShelf')}</label>
-                    <input
-                      type="text"
-                      list="shelf-suggestions"
-                      value={formData.shelf || ''}
-                      onChange={(e) => handleInputChange('shelf', e.target.value)}
-                      placeholder={t('locationShelfPlaceholder')}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors"
-                    />
-                    <datalist id="shelf-suggestions">
-                      {existingLocations.shelves.map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('locationShelfSection')}</label>
-                    <input
-                      type="text"
-                      list="shelf-section-suggestions"
-                      value={formData.shelfSection || ''}
-                      onChange={(e) => handleInputChange('shelfSection', e.target.value)}
-                      placeholder={t('locationSectionPlaceholder')}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors"
-                    />
-                    <datalist id="shelf-section-suggestions">
-                      {existingLocations.shelfSections.map((sec) => (
-                        <option key={sec} value={sec} />
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-canvas border border-subtle space-y-3">
-                <h4 className="font-bold text-main flex items-center gap-1.5 text-xs text-pale-sky-600 dark:text-pale-sky-400">
-                  <DollarSign className="w-4 h-4" />
-                  <span>{t('acquisitionPrice')}</span>
-                </h4>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('physicalCondition')}</label>
-                    <select
-                      value={formData.condition || 'good'}
-                      onChange={(e) => handleInputChange('condition', e.target.value as BookItem['condition'])}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors cursor-pointer"
-                    >
+                <ShelfFields place={formData} used={shelves} ground="bg-surface" onChange={(change) => {
+                  for (const [field, value] of Object.entries(change)) handleInputChange(field as 'shelf', value as string);
+                }} />
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                  <label className="flex min-w-0 flex-col gap-1 text-sm leading-normal text-text-muted">
+                    {t('yourCopyCondition')}
+                    <select value={formData.condition || 'good'} onChange={(e) => handleInputChange('condition', e.target.value as BookItem['condition'])} className={`${FIELD} cursor-pointer bg-surface`}>
                       <option value="mint">{t('conditionMint')}</option>
                       <option value="good">{t('conditionGood')}</option>
                       <option value="fair">{t('conditionFair')}</option>
                       <option value="poor">{t('conditionPoor')}</option>
                       <option value="antique">{t('conditionAntique')}</option>
                     </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('acquisitionDate')}</label>
-                    <input
-                      type="date"
-                      value={formData.purchaseDate || ''}
-                      onChange={(e) => handleInputChange('purchaseDate', e.target.value)}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="font-bold text-main text-xs">{t('acquisitionPrice')}</label>
-                    <input
-                      type="text"
-                      value={formData.price || ''}
-                      onChange={(e) => handleInputChange('price', e.target.value)}
-                      placeholder={t('pricePlaceholder')}
-                      className="w-full p-2.5 rounded-xl bg-surface border border-subtle text-main text-xs outline-none focus:border-amber-500 transition-colors"
-                    />
-                  </div>
+                  </label>
+                  <DayField label={t('yourCopyBought')} value={formData.purchaseDate} onChange={(value) => handleInputChange('purchaseDate', value)} ground="bg-surface" />
+                  <label className="flex min-w-0 flex-col gap-1 text-sm leading-normal text-text-muted">
+                    {t('yourCopyPrice')}
+                    <input type="text" dir="auto" value={formData.price || ''} onChange={(e) => handleInputChange('price', e.target.value)} className={`${FIELD} bg-surface`} />
+                  </label>
                 </div>
               </div>
             </div>

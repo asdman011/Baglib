@@ -98,7 +98,7 @@ app.on('browser-window-created', (_, win) => {
         author: 'ابن خلدون',
         workType: 'book',
         bookType: 'physical',
-        physicalLocation: { room: 'المكتبة الرئيسية', bookcase: 'خزانة 2', shelf: 'رف 3' },
+        room: 'المكتبة الرئيسية', shelf: 'خزانة 2 - رف 3',
         categories: ['History', 'علم الاجتماع']
       }
     ];

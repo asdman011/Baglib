@@ -10,7 +10,6 @@ import type {
   PeriodicalSpecificMetadata,
   ThesisSpecificMetadata,
   ManuscriptSpecificMetadata,
-  PhysicalLocation,
   PhysicalCondition,
   AcquisitionInfo,
   LendingRecord
@@ -107,6 +106,7 @@ export interface BookDetailSummary {
       format: string | null;
       shelf: string | null;
       room: string | null;
+      shelfNumber: number | null;
     }[];
   }[];
 }
@@ -192,9 +192,7 @@ export interface BookItem {
   // Physical Location
   shelf?: string;
   room?: string;
-  bookcase?: string;
-  shelfSection?: string;
-  physicalLocation?: PhysicalLocation;
+  /** KEY-861: its number on the shelf. */ shelfNumber?: number;
 
   // Categorization
   language?: 'العربية' | 'English' | string;
@@ -293,13 +291,11 @@ export interface BookItemInput {
   contributors?: Contributor[];
 
   acquisition?: BookItem['acquisition'];
-  physicalLocation?: BookItem['physicalLocation'];
 
   // Location & Categorization
   shelf?: string;
   room?: string;
-  bookcase?: string;
-  shelfSection?: string;
+  shelfNumber?: number;
   language?: string;
   categories?: string[];
   primaryCategory?: {
