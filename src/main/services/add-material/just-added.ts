@@ -50,10 +50,10 @@ export class JustAdded {
 }
 
 /** Tags the material with the pathway's name and lists it among the pathway's sources, once. */
-export function listInPathway(db: Database, what: { workIds: readonly string[]; seriesId?: string | null; pathwayId: string; section?: string }): void {
+export function listInPathway(db: Database, what: { workIds: readonly string[]; seriesId?: string | null; pathwayId: string; section?: string }): { tagsCreated: number; linksAdded: number } {
   const pathway = db.prepare("SELECT name FROM collection WHERE id=? AND collection_type IN ('research','curriculum')").get(what.pathwayId) as { name: string } | undefined;
   if (!pathway) throw new Error('invalid-request');
-  db.transaction(() => {
+  return db.transaction(() => {
     const section = (what.section ?? '').slice(0, 200), now = new Date().toISOString();
     const here = db.prepare('SELECT 1 FROM pathway_item WHERE collection_id=? AND reference=?');
     const list = (reference: string, title: string) => {
@@ -62,10 +62,11 @@ export function listInPathway(db: Database, what: { workIds: readonly string[]; 
       db.prepare("INSERT INTO pathway_item (id,collection_id,section,kind,reference,title,url,sort_order,created_at) VALUES (?,?,?,'resource',?,?,NULL,?,?)").run(crypto.randomUUID(), what.pathwayId, section, reference, title.slice(0, 500), next, now);
     };
     const works = what.workIds.flatMap(id => db.prepare('SELECT id, title FROM work WHERE id=? AND deleted_at IS NULL').get(id) as { id: string; title: string } | undefined ?? []);
-    new SqliteTagRepository(db).applyFolderTagsBatch(works.map(work => ({ workId: work.id, tags: [pathway.name] })));
+    const tags = new SqliteTagRepository(db).applyFolderTagsBatch(works.map(work => ({ workId: work.id, tags: [pathway.name] })));
     // A playlist is one source of the pathway, not a source for every video in it.
     const series = what.seriesId ? db.prepare('SELECT id, name FROM lecture_series WHERE id=?').get(what.seriesId) as { id: string; name: string } | undefined : undefined;
     if (series) list(seriesListRef(series.id), series.name);
     else for (const work of works) list(`book:${work.id}`, work.title);
+    return tags;
   })();
 }

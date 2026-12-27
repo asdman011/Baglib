@@ -10,6 +10,7 @@ import { CurriculumExamService } from '../services/curriculum-exam.service';
 import { AIResearchService } from '../services/ai/ai-research.service';
 import { AIProviderService } from '../services/ai/ai-provider.service';
 import { buildCurriculumDraftPrompt } from '../../shared/utils/ai-prompts';
+import { validPartReference, validateParts } from '../../shared/step-parts';
 import { parseOutline, pathwayId, validateItem, validatePathway, validateTemplate, type ReferenceFormat } from '../../shared/pathways';
 
 const service = (event: IpcMainInvokeEvent) => {
@@ -57,6 +58,31 @@ export function registerPathwayIpc(): void {
   ipcMain.handle('pathways:remove-item', (event, id: unknown) => service(event).removeItem(pathwayId(id)));
   ipcMain.handle('pathways:set-pinned', (event, id: unknown, pinned: unknown) => service(event).setPinned(pathwayId(id), pinned === true));
   ipcMain.handle('pathways:set-done', (event, id: unknown, done: unknown) => service(event).setDone(pathwayId(id), done === true));
+  ipcMain.handle('pathways:set-parts', (event, id: unknown, parts: unknown) => service(event).setParts(pathwayId(id), validateParts(parts)));
+  ipcMain.handle('pathways:rename-step', (event, id: unknown, title: unknown) => service(event).renameStep(pathwayId(id), shortText(title, 300)));
+  ipcMain.handle('pathways:holding', (event, reference: unknown) => {
+    if (!validPartReference(reference)) throw new Error('invalid-request');
+    return service(event).holding(reference);
+  });
+  ipcMain.handle('pathways:place', (event, input: unknown) => {
+    const row = (input ?? {}) as Record<string, unknown>;
+    if (!validPartReference(row.reference) || !/^(?:book|deck|course):/u.test(row.reference)) throw new Error('invalid-request');
+    const total = typeof row.total === 'number' && Number.isInteger(row.total) && row.total > 0 && row.total < 100_000 ? row.total : undefined;
+    return service(event).place({ pathwayId: pathwayId(row.pathwayId), reference: row.reference, title: shortText(row.title, 1000), total });
+  });
+  ipcMain.handle('pathways:unplace', (event, input: unknown) => {
+    const row = (input ?? {}) as Record<string, unknown>;
+    return service(event).unplace({ itemId: pathwayId(row.itemId), section: '', tag: row.tag === 'made' || row.tag === 'linked' ? row.tag : 'none' });
+  });
+  ipcMain.handle('pathways:steps-of', (event, reference: unknown) => {
+    if (!validPartReference(reference)) throw new Error('invalid-request');
+    return service(event).stepsOf(reference);
+  });
+  ipcMain.handle('pathways:reach', (event, id: unknown, place: unknown, total: unknown) => {
+    if (typeof place !== 'number' || !Number.isFinite(place) || place < 0 || place > 1_000_000) throw new Error('invalid-request');
+    return service(event).reach(pathwayId(id), place, typeof total === 'number' && Number.isInteger(total) && total > 0 && total < 100_000 ? total : undefined);
+  });
+  ipcMain.handle('pathways:undo-done', (event, id: unknown) => service(event).undoDone(pathwayId(id)));
   ipcMain.handle('pathways:reorder', (event, id: unknown, ids: unknown) => {
     if (!Array.isArray(ids)) throw new Error('invalid-request');
     service(event).reorder(pathwayId(id), ids.map(pathwayId));

@@ -1,4 +1,5 @@
 import { parseOutline, type PathwayInput, type PathwayItem, type PathwayKind, type PathwayTemplate } from './pathways';
+import { openPart, placeReference } from './step-parts';
 import { hasAiGeneratedMarker } from './ai-principles';
 
 /**
@@ -77,6 +78,9 @@ export function placeItem(item: Pick<PathwayItem, 'kind' | 'reference'>): 'middl
 /** A source in the next step's own section wins, then any source in the pathway; links come last. */
 export function nextTarget(items: PathwayItem[], next: PathwayItem | null): PathwayItem | null {
   if (!next) return null;
+  const part = openPart(next);
+  // Cards and courses open in their own screens, not through a link.
+  if (part) { const place = placeReference(part); return place ? { ...next, id: part.id, kind: 'resource', reference: place, title: part.title, url: null } : null; }
   const openable = items.filter(item => item.kind !== 'step' && (item.reference || item.url));
   const rank = (item: PathwayItem) => (item.reference ? 0 : 2) + (item.section === next.section ? 0 : 1);
   return [...openable].sort((a, b) => rank(a) - rank(b))[0] ?? null;

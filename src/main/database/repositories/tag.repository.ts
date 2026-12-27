@@ -399,6 +399,29 @@ export class SqliteTagRepository implements ITagRepository {
     return tx();
   }
 
+  /** Whether the book itself names this tag, also when the link to it was never made. */
+  public namesTag(workId: string, name: string): boolean {
+    const row = this.getDb().prepare('SELECT metadata_json AS json FROM work WHERE id=?').get(workId) as { json: string | null } | undefined;
+    try { const tags = (JSON.parse(row?.json ?? 'null') as { tags?: unknown } | null)?.tags; return Array.isArray(tags) && tags.some(value => typeof value === 'string' && normalizeTagMatchKey(value) === normalizeTagMatchKey(name)); } catch { return false; }
+  }
+
+  /** Takes one tag off a book again; `andTag` removes the tag too when no other book has it. */
+  public dropTagOfWork(workId: string, name: string, andTag: boolean): void {
+    const db = this.getDb(), key = normalizeTagMatchKey(name);
+    const tag = (db.prepare('SELECT id, name FROM tag ORDER BY rowid ASC').all() as { id: string; name: string }[]).find(row => normalizeTagMatchKey(row.name) === key);
+    if (!tag) return;
+    db.prepare('DELETE FROM work_tag WHERE work_id=? AND tag_id=?').run(workId, tag.id);
+    const row = db.prepare('SELECT metadata_json AS json FROM work WHERE id=?').get(workId) as { json: string | null } | undefined;
+    try {
+      const meta = JSON.parse(row?.json ?? 'null') as Record<string, unknown> | null;
+      if (meta && Array.isArray(meta.tags)) {
+        meta.tags = meta.tags.filter(value => typeof value !== 'string' || normalizeTagMatchKey(value) !== key);
+        db.prepare('UPDATE work SET metadata_json=? WHERE id=?').run(JSON.stringify(meta), workId);
+      }
+    } catch { /* unreadable details are left as they are */ }
+    if (andTag && !db.prepare('SELECT 1 FROM work_tag WHERE tag_id=?').get(tag.id)) db.prepare('DELETE FROM tag WHERE id=?').run(tag.id);
+  }
+
   /**
    * Synchronizes work_tag rows for a single Work to match the provided tag names.
    * Reuses existing tags after trimming & Arabic normalization and creates missing ones with origin 'manual'.

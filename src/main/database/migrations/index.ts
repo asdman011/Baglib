@@ -56,6 +56,7 @@ import migration043 from './043_study_note_canvas';
 import migration044 from './044_online_lectures';
 import migration045 from './045_watched_folders';
 import migration046 from './046_shelf_number';
+import migration047 from './047_step_parts';
 
 
 /** All migrations in chronological order. */
@@ -106,6 +107,7 @@ export const migrations: Migration[] = [
   migration044,
   migration045,
   migration046,
+  migration047,
 ];
 
 

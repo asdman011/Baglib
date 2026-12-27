@@ -633,6 +633,14 @@ Migration 030 (KEY-390) built the note-model foundation (`card_note_type`, `card
 
 A pathway is a `collection` row whose `collection_type` is `research` or `curriculum`. `pathway_item` holds its ordered contents, approved by the user on 2026-11-02. Its ten columns are `id`, `collection_id`, `section`, `kind`, `reference`, `title`, `url`, `pinned`, `sort_order` and `created_at`, with one index on `(collection_id, sort_order)`. `kind` is `resource`, `link` or `step`. A step points at `study_task` through `reference` as `task:<id>`, so the planner owns its status. Personal templates are an `app_settings` row, `pathways.templates.v1`.
 
+**Migration 047 (KEY-857, 2026-12-27): `pathway_step_part`.** What a pathway step asks for. A step has none, one or several; a step without a part works as before. Rows go with their step (`ON DELETE CASCADE`).
+- `id`, `step_id` (FK to `pathway_item`), `sort_order`, `title`, `created_at`;
+- `reference`: the material, in the existing link forms (`book:`, `media:`, `quran:`, `sunnah:`, `note:`) or `deck:<id>` and `course:<id>`;
+- `unit`: `pages`, `seconds`, `cards`, `parts` (of a course) or `whole`;
+- `part_start`, `part_end` (nullable): the range, or for cards and course parts the number asked for in `part_end`;
+- `reached` (nullable): the furthest place inside the range. Cards are not stored here; they are counted from `srs_review_log` since `created_at`;
+- `done` (0/1). The step's own status stays with its planner task (ADR-009).
+
 ## Study planner — ADR-007 / migrations 020 and 027
 
 `study_task` stores scheduling separately from library Works and scholarly knowledge. Approved through the user's continuation on 2026-11-01. Its original twelve columns are `id`, `title`, `description`, `status`, `start_date`, `due_date`, `priority`, `sort_order`, `references_json`, `completed_at`, `created_at`, and `updated_at`. Migration 027 adds `list_id` (TEXT NOT NULL DEFAULT 'tasks', FK to task_list), `recurrence` (nullable validated JSON text), `reminder_at` (nullable local YYYY-MM-DDTHH:mm), and `subject` (TEXT NOT NULL DEFAULT ''). Sixteen columns in total. See ADR-007 for constraints, recurrence anchoring and transactional successor behavior.

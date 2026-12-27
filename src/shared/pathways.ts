@@ -1,4 +1,5 @@
 import { validStudyTarget } from './study-notes';
+import type { StepPart, StepPartInput, StepState } from './step-parts';
 
 export const PATHWAY_KINDS = ['research', 'curriculum'] as const;
 export type PathwayKind = typeof PATHWAY_KINDS[number];
@@ -18,6 +19,8 @@ export interface PathwayItem {
   createdAt: string;
   /** Steps only: the planner task is finished. */
   done: boolean;
+  /** Steps only: the pages, minutes, cards or course parts it asks for (KEY-857). */
+  parts?: StepPart[];
   /** Steps only: true when the linked planner task was cancelled. */
   cancelled?: boolean;
 }
@@ -26,6 +29,10 @@ export interface PathwayDetail extends Pathway { items: PathwayItem[] }
 export interface PathwayInput { id?: string; name: string; description: string; kind: PathwayKind; outline?: string }
 export interface PathwayItemInput { pathwayId: string; section: string; kind: 'resource' | 'link'; reference?: string; title: string; url?: string }
 export interface PathwayTemplate { id: string; name: string; kind: PathwayKind; outline: string; aiGenerated?: boolean }
+
+export interface PlaceInput { pathwayId: string; reference: string; title: string; /** How many parts a course has. */ total?: number }
+/** `itemId` is null when it was there already. */
+export interface Placed { itemId: string | null; section: string; /** The tag with the pathway's name was new on the book, or new altogether. */ tag: 'none' | 'linked' | 'made' }
 
 export interface PathwaysAPI {
   list(): Promise<Pathway[]>;
@@ -37,6 +44,21 @@ export interface PathwaysAPI {
   removeItem(id: string): Promise<void>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   setDone(id: string, done: boolean): Promise<void>;
+  /** What a step reads, hears or reviews. New sources are listed in the pathway too. */
+  setParts(stepId: string, parts: StepPartInput[]): Promise<void>;
+  renameStep(id: string, title: string): Promise<void>;
+  /** The pathways that already hold a book, a lecture, a deck or a course. */
+  holding(reference: string): Promise<string[]>;
+  /** Puts it in a pathway: a book or a lecture as a source, a deck or a course as a step of its own. */
+  place(input: PlaceInput): Promise<Placed>;
+  /** Takes back what `place` made, and nothing else. */
+  unplace(placed: Placed): Promise<void>;
+  /** The open steps that this material belongs to, with what comes after each. */
+  stepsOf(reference: string): Promise<StepState[]>;
+  /** The furthest place in a part. Tells whether that finished the step; `total` is for a course, whose size its site says. */
+  reach(partId: string, place: number, total?: number): Promise<{ state: StepState | null; finished: boolean }>;
+  /** Takes back "done" and keeps how far one was. */
+  undoDone(stepId: string): Promise<void>;
   reorder(pathwayId: string, ids: string[]): Promise<void>;
   exportReferences(id: string, format: ReferenceFormat): Promise<boolean>;
   templates(): Promise<PathwayTemplate[]>;

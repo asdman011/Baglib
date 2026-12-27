@@ -3,8 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { StudyPlannerRepository } from '../database/repositories/study-planner.repository';
 import { parseBookTarget } from '../../shared/study-notes';
 import { SqliteSettingsRepository } from '../database/repositories/settings.repository';
-import { parseOutline, type Pathway, type PathwayDetail, type PathwayInput, type PathwayItem, type PathwayItemInput, type PathwayTemplate, type ReferenceFormat } from '../../shared/pathways';
+import { parseOutline, type Placed, type PlaceInput, type Pathway, type PathwayDetail, type PathwayInput, type PathwayItem, type PathwayItemInput, type PathwayTemplate, type ReferenceFormat } from '../../shared/pathways';
 import { hasAiGeneratedMarker } from '../../shared/ai-principles';
+import { deckOfReference, partFinished, partUnderWay, placeInPart, sourceOfReference, type StepPart, type StepPartInput, type StepRef, type StepState } from '../../shared/step-parts';
+import { seriesListRef } from '../../shared/library-series';
+import { listInPathway } from './add-material/just-added';
+import { SqliteTagRepository } from '../database/repositories/tag.repository';
 
 const TEMPLATES_KEY = 'pathways.templates.v1';
 const KINDS = `c.collection_type IN ('research','curriculum')`;
@@ -19,6 +23,8 @@ const LIST = `SELECT c.id, c.name, COALESCE(c.description,'') AS description, c.
 
 interface ItemRow { id: string; collection_id: string; section: string; kind: PathwayItem['kind']; reference: string | null; title: string; url: string | null; pinned: number; sort_order: number; created_at: string; status: string | null }
 const decode = (row: ItemRow): PathwayItem => ({ id: row.id, pathwayId: row.collection_id, section: row.section, kind: row.kind, reference: row.reference, title: row.title, url: row.url, pinned: row.pinned === 1, sortOrder: row.sort_order, createdAt: row.created_at, done: row.status === 'completed', ...(row.status === 'cancelled' ? { cancelled: true } : {}) });
+
+interface PartRow { id: string; step_id: string; reference: string; title: string; unit: StepPart['unit']; part_start: number | null; part_end: number | null; reached: number | null; done: number; created_at: string }
 
 interface Citation { key: string; title: string; author?: string; publisher?: string; year?: number; url?: string; note?: string }
 const braces = (value: string) => value.replace(/[\\{}]/gu, ' ').replace(/\s+/gu, ' ').trim();
@@ -50,7 +56,20 @@ export class PathwayService {
     if (!pathway) throw new Error('invalid-request');
     const rows = this.db.prepare(`SELECT i.*, t.status FROM pathway_item i LEFT JOIN study_task t ON i.kind='step' AND i.reference='task:'||t.id
       WHERE i.collection_id=? ORDER BY i.sort_order, i.created_at, i.id`).all(id) as ItemRow[];
-    return { ...pathway, items: rows.map(decode) };
+    const parts = new Map<string, StepPart[]>();
+    for (const row of this.db.prepare('SELECT p.* FROM pathway_step_part p JOIN pathway_item i ON i.id=p.step_id WHERE i.collection_id=? ORDER BY p.sort_order, p.created_at, p.id').all(id) as PartRow[]) {
+      parts.set(row.step_id, [...(parts.get(row.step_id) ?? []), this.part(row)]);
+    }
+    return { ...pathway, items: rows.map(row => ({ ...decode(row), ...(parts.has(row.id) ? { parts: parts.get(row.id) } : {}) })) };
+  }
+
+  /** The cards of a deck are counted from the reviews themselves, since the step was given that deck. */
+  private part(row: PartRow): StepPart {
+    const deck = row.unit === 'cards' ? deckOfReference(row.reference) : null;
+    const reached = deck === null ? row.reached : (this.db.prepare(`WITH RECURSIVE sub(id) AS (SELECT ? UNION SELECT d.id FROM deck d JOIN sub ON d.parent_id=sub.id)
+      SELECT COUNT(DISTINCT r.knowledge_id) AS n FROM srs_review_log r JOIN deck_card c ON c.knowledge_id=r.knowledge_id
+      WHERE c.deck_id IN (SELECT id FROM sub) AND r.rating >= 1 AND r.reviewed_at >= ?`).get(deck, row.created_at) as { n: number }).n;
+    return { id: row.id, reference: row.reference, title: row.title, unit: row.unit, start: row.part_start, end: row.part_end, reached, done: row.done === 1 };
   }
 
   private nextOrder(id: string): number {
@@ -105,6 +124,13 @@ export class PathwayService {
   /** The planner row is the status. A task removed in the planner is made again for this step. */
   setDone(id: string, done: boolean): void {
     this.db.transaction(() => {
+      this.finish(id, done);
+      // Opened again to be done once more: its parts begin anew.
+      if (!done) this.db.prepare('UPDATE pathway_step_part SET done=0, reached=NULL, created_at=? WHERE step_id=? AND done=1').run(new Date().toISOString(), id);
+    })();
+  }
+  private finish(id: string, done: boolean): void {
+    this.db.transaction(() => {
       const item = this.db.prepare(`SELECT * FROM pathway_item WHERE id=? AND kind='step'`).get(id) as ItemRow | undefined;
       if (!item) throw new Error('invalid-request');
       let task = this.planner.list().find(row => `task:${row.id}` === item.reference);
@@ -122,6 +148,132 @@ export class PathwayService {
       if (current.length !== ids.length || new Set(ids).size !== ids.length || ids.some(item => !current.includes(item))) throw new Error('invalid-request');
       const update = this.db.prepare('UPDATE pathway_item SET sort_order=? WHERE id=?');
       ids.forEach((item, order) => update.run(order, item));
+    })();
+  }
+
+  private step(id: string): ItemRow {
+    const item = this.db.prepare("SELECT i.*, t.status FROM pathway_item i LEFT JOIN study_task t ON i.reference='task:'||t.id WHERE i.id=? AND i.kind='step'").get(id) as ItemRow | undefined;
+    if (!item) throw new Error('invalid-request');
+    return item;
+  }
+
+  setParts(stepId: string, parts: StepPartInput[]): void {
+    this.db.transaction(() => {
+      const step = this.step(stepId), now = new Date().toISOString();
+      const before = new Map((this.db.prepare('SELECT * FROM pathway_step_part WHERE step_id=?').all(stepId) as PartRow[]).map(row => [row.id, row]));
+      this.db.prepare('DELETE FROM pathway_step_part WHERE step_id=?').run(stepId);
+      const add = this.db.prepare('INSERT INTO pathway_step_part (id,step_id,sort_order,reference,title,unit,part_start,part_end,reached,done,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+      parts.forEach((part, order) => {
+        const old = part.id ? before.get(part.id) : undefined;
+        // How far one was stays only while it is still the same source; other pages are counted anew from there.
+        const same = old && old.reference === part.reference && old.unit === part.unit;
+        const reached = same && old.reached !== null && (part.unit === 'parts' || placeInPart(part, old.reached) !== null) ? old.reached : null;
+        const row = { unit: part.unit, start: part.start, end: part.end, reached, done: false };
+        add.run(same ? old.id : randomUUID(), stepId, order, part.reference, part.title, part.unit, part.start, part.end, reached, same && old.done && part.start === old.part_start && part.end === old.part_end || partFinished(row) ? 1 : 0, same ? old.created_at : now);
+      });
+      // A book or a lecture of a step is one of the pathway's sources, unless the playlist it is from is already there.
+      const known = new Set((this.db.prepare("SELECT reference FROM pathway_item WHERE collection_id=? AND kind='resource'").all(step.collection_id) as { reference: string }[]).map(row => sourceOfReference(row.reference)));
+      for (const source of new Set(parts.map(part => sourceOfReference(part.reference)))) {
+        if (known.has(source)) continue;
+        const series = source.startsWith('book:') ? this.db.prepare('SELECT series_id AS id FROM lecture_series_item WHERE work_id=?').all(source.slice(5)) as { id: string }[] : [];
+        if (series.some(row => known.has(seriesListRef(row.id)))) continue;
+        if (source.startsWith('book:')) listInPathway(this.db, { workIds: [source.slice(5)], pathwayId: step.collection_id, section: step.section });
+        else if (!/^(?:deck|course):/u.test(source)) this.insert(step.collection_id, 'resource', step.section, parts.find(part => sourceOfReference(part.reference) === source)!.title, source, null);
+      }
+    })();
+  }
+
+  renameStep(id: string, title: string): void {
+    this.db.transaction(() => {
+      const item = this.step(id);
+      this.db.prepare('UPDATE pathway_item SET title=? WHERE id=?').run(title, id);
+      const task = this.planner.list().find(row => `task:${row.id}` === item.reference);
+      if (task) this.planner.save({ id: task.id, expectedUpdatedAt: task.updatedAt, title, description: task.description, status: task.status, startDate: task.startDate, dueDate: task.dueDate, priority: task.priority, sortOrder: task.sortOrder, references: task.references });
+    })();
+  }
+
+  holding(reference: string): string[] {
+    const source = sourceOfReference(reference), here = new Set<string>();
+    const lists = source.startsWith('book:') ? (this.db.prepare('SELECT series_id AS id FROM lecture_series_item WHERE work_id=?').all(source.slice(5)) as { id: string }[]).map(row => seriesListRef(row.id)) : [];
+    const rows = this.db.prepare(`SELECT i.collection_id AS id, i.reference FROM pathway_item i JOIN collection c ON c.id=i.collection_id WHERE ${KINDS} AND i.kind='resource' AND i.reference IS NOT NULL
+      UNION SELECT i.collection_id, p.reference FROM pathway_step_part p JOIN pathway_item i ON i.id=p.step_id JOIN collection c ON c.id=i.collection_id WHERE ${KINDS}`).all() as { id: string; reference: string }[];
+    for (const row of rows) if (sourceOfReference(row.reference) === source || lists.includes(row.reference)) here.add(row.id);
+    return [...here];
+  }
+
+  place({ pathwayId, reference, title, total }: PlaceInput): Placed {
+    this.assertPathway(pathwayId);
+    return this.db.transaction((): Placed => {
+      // It goes to the stage one is in now.
+      const section = this.get(pathwayId).items.find(item => item.kind === 'step' && !item.done && !item.cancelled)?.section ?? '';
+      if (this.holding(reference).includes(pathwayId)) return { itemId: null, section, tag: 'none' };
+      const source = sourceOfReference(reference), deck = deckOfReference(reference);
+      if (source.startsWith('book:')) {
+        const named = new SqliteTagRepository(this.db).namesTag(source.slice(5), this.get(pathwayId).name);
+        const { tagsCreated, linksAdded } = listInPathway(this.db, { workIds: [source.slice(5)], pathwayId, section });
+        const item = this.db.prepare('SELECT id FROM pathway_item WHERE collection_id=? AND reference=?').get(pathwayId, source) as { id: string } | undefined;
+        if (!item) throw new Error('invalid-request');
+        return { itemId: item.id, section, tag: named ? 'none' : tagsCreated ? 'made' : linksAdded ? 'linked' : 'none' };
+      }
+      const step = this.addStep(pathwayId, section, title.slice(0, 300));
+      const cards = deck === null ? 0 : (this.db.prepare('WITH RECURSIVE sub(id) AS (SELECT ? UNION SELECT d.id FROM deck d JOIN sub ON d.parent_id=sub.id) SELECT COUNT(DISTINCT knowledge_id) AS n FROM deck_card WHERE deck_id IN (SELECT id FROM sub)').get(deck) as { n: number }).n;
+      this.setParts(step.id, [{ reference, title, unit: deck === null ? 'parts' : 'cards', start: null, end: deck === null ? total ?? null : Math.min(cards || 20, 20) }]);
+      return { itemId: step.id, section, tag: 'none' };
+    })();
+  }
+
+  unplace({ itemId, tag }: Placed): void {
+    if (!itemId) return;
+    this.db.transaction(() => {
+      const item = this.db.prepare(`SELECT i.*, c.name FROM pathway_item i JOIN collection c ON c.id=i.collection_id WHERE i.id=? AND ${KINDS}`).get(itemId) as { kind: string; reference: string | null; name: string } | undefined;
+      if (!item) return;
+      this.removeItem(itemId);
+      if (item.kind === 'step' && item.reference?.startsWith('task:')) this.db.prepare('DELETE FROM study_task WHERE id=?').run(item.reference.slice(5));
+      const work = item.reference?.startsWith('book:') && tag !== 'none' ? item.reference.slice(5) : null;
+      if (work) new SqliteTagRepository(this.db).dropTagOfWork(work, item.name, tag === 'made');
+    })();
+  }
+
+  private stateOf(partId: string, open = true): StepState | null {
+    const row = this.db.prepare('SELECT p.step_id AS step, i.collection_id AS pathway FROM pathway_step_part p JOIN pathway_item i ON i.id=p.step_id WHERE p.id=?').get(partId) as { step: string; pathway: string } | undefined;
+    if (!row) return null;
+    const pathway = this.get(row.pathway), steps = pathway.items.filter(item => item.kind === 'step' && !item.cancelled), index = steps.findIndex(item => item.id === row.step);
+    if (index < 0 || open && steps[index].done) return null;
+    const ref = (item: PathwayItem): StepRef => ({ id: item.id, pathwayId: item.pathwayId, title: item.title, done: item.done, parts: item.parts ?? [] });
+    const next = steps.slice(index + 1).find(item => !item.done) ?? steps.slice(0, index).find(item => !item.done) ?? null;
+    const others = (this.db.prepare("SELECT DISTINCT i.collection_id AS id FROM pathway_step_part p JOIN pathway_item i ON i.id=p.step_id JOIN study_task t ON i.reference='task:'||t.id WHERE t.status='open' AND i.collection_id<>?").all(row.pathway) as { id: string }[])
+      .flatMap(({ id }) => this.get(id).items);
+    const underWay = [...steps, ...others].filter(item => item.kind === 'step' && !item.done && !item.cancelled && item.id !== row.step && item.id !== next?.id && item.parts?.some(part => partUnderWay(part) || partFinished(part)));
+    return { pathwayId: pathway.id, pathwayName: pathway.name, step: ref(steps[index]), partId, next: next && ref(next), underWay: underWay.slice(0, 4).map(ref) };
+  }
+
+  stepsOf(reference: string): StepState[] {
+    const source = sourceOfReference(reference);
+    const rows = this.db.prepare(`SELECT p.id, p.reference FROM pathway_step_part p JOIN pathway_item i ON i.id=p.step_id JOIN collection c ON c.id=i.collection_id
+      JOIN study_task t ON i.reference='task:'||t.id WHERE t.status='open' AND ${KINDS} ORDER BY c.name, i.sort_order, p.sort_order`).all() as { id: string; reference: string }[];
+    return rows.filter(row => sourceOfReference(row.reference) === source).flatMap(row => this.stateOf(row.id) ?? []);
+  }
+
+  reach(partId: string, place: number, total?: number): { state: StepState | null; finished: boolean } {
+    return this.db.transaction(() => {
+      const row = this.db.prepare('SELECT * FROM pathway_step_part WHERE id=?').get(partId) as PartRow | undefined;
+      if (!row || this.step(row.step_id).status === 'completed') return { state: null, finished: false };
+      if (row.unit === 'parts' && total !== undefined && total !== row.part_end) { this.db.prepare('UPDATE pathway_step_part SET part_end=?, part_start=NULL WHERE id=?').run(total, partId); row.part_end = total; row.part_start = null; }
+      const now = placeInPart({ unit: row.unit, start: row.part_start, end: row.part_end }, place);
+      if (now !== null && row.unit !== 'cards' && now > (row.reached ?? -1)) { this.db.prepare('UPDATE pathway_step_part SET reached=? WHERE id=?').run(now, partId); row.reached = now; }
+      if (!row.done && partFinished(this.part(row))) this.db.prepare('UPDATE pathway_step_part SET done=1 WHERE id=?').run(partId);
+      const left = this.db.prepare('SELECT COUNT(*) AS n FROM pathway_step_part WHERE step_id=? AND done=0').get(row.step_id) as { n: number };
+      const finished = left.n === 0;
+      if (finished) this.finish(row.step_id, true);
+      return { state: this.stateOf(partId, false), finished };
+    })();
+  }
+
+  undoDone(stepId: string): void {
+    this.db.transaction(() => {
+      this.finish(stepId, false);
+      this.db.prepare(`UPDATE pathway_step_part SET done=0, reached=CASE WHEN unit='pages' THEN MAX(COALESCE(part_start,1), part_end-1) WHEN unit='seconds' THEN MAX(COALESCE(part_start,0), part_end-60) ELSE reached END
+        WHERE step_id=? AND done=1`).run(stepId);
     })();
   }
 
