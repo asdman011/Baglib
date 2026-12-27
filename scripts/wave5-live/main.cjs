@@ -38,7 +38,7 @@ app.on('browser-window-created',(_,owner)=>{
   };
   // KEY-754: templates, the own outline and the AI draft live in the New pathway dialog.
   const templates = async () => {
-    await evaluate("window.dispatchEvent(new CustomEvent('baglib:new-pathway'))");await until("!!document.querySelector('[data-pathway-more-plan]')");await pause(400);await click('[data-pathway-more-plan]');
+    await evaluate("window.dispatchEvent(new CustomEvent('baglib:new-pathway'))");await until("!!document.querySelector('[data-pathway-create-mode=template]')");await pause(400);await click('[data-pathway-create-mode=template]');
     await until('!!document.querySelector("[data-pathway-create] [data-template-card=research]")');
   };
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -70,13 +70,13 @@ app.on('browser-window-created',(_,owner)=>{
       const list=await evaluate('window.electronAPI.pathways.list()');
       const research=list.find(item=>item.name===`بحث ${language}`);assert.equal(research.kind,'research');assert.equal(research.steps,8);
       await evaluate(`window.electronAPI.pathways.addItem({pathwayId:'${research.id}',section:'',kind:'link',url:'https://example.com/مقال',title:'مقال عن الموضوع'})`);await evaluate("window.dispatchEvent(new Event('baglib:steps-changed'))");
-      await until(`document.querySelector('[data-source-list]')?.textContent.includes('مقال عن الموضوع')`);
+      await until(`document.querySelector('[data-pathway-sources-column]')?.textContent.includes('مقال عن الموضوع')`);
       await menu('[data-pathway-item-kind=link]', 'pin');await until(`window.electronAPI.pathways.get('${research.id}').then(row=>row.items.some(item=>item.pinned))`);
       await evaluate(`window.electronAPI.pathways.addItem({pathwayId:'${research.id}',section:'',kind:'resource',reference:'book:wave5-book',title:'فتح الباري'})`);
-      await click('[data-pathway-tab=steps]');await until('!!document.querySelector(\'[data-pathway-add-step=""]\')');
+      await until('!!document.querySelector(\'[data-pathway-add-step=""]\')');
       await evaluate(`[...document.querySelectorAll('[data-pathway-add-step=""]')].pop().click()`);await until('!!document.querySelector("[data-pathway-step-input]")');
       await setField('[data-pathway-step-input]','خطوة مضافة');await evaluate("document.querySelector('[data-pathway-step-input]').form.requestSubmit()");await until(`document.body.textContent.includes('خطوة مضافة')`);
-      await evaluate("document.querySelector('[data-pathway-steps-panel] input[type=checkbox], [role=tabpanel] input[type=checkbox]').click()");
+      await evaluate("document.querySelector('[data-pathway-item-kind=step] input[type=checkbox], [data-pathway-item-kind=step] [role=checkbox]').click()");
       await until(`window.electronAPI.pathways.get('${research.id}').then(row=>row.done===1)`);
       const before=(await evaluate(`window.electronAPI.pathways.get('${research.id}')`)).items.map(item=>item.id);
       await menu('[data-pathway-item-kind=step]', 'down');
@@ -85,7 +85,7 @@ app.on('browser-window-created',(_,owner)=>{
       assert.equal(detail.items.filter(item=>item.pinned).length,1);assert.equal(detail.done,1);assert.notDeepEqual(detail.items.map(item=>item.id),before);
       await more('export-bib');await fileAppears(path.join(directory,`بحث ${language}.bib`));await pause(300);
       const bib=fs.readFileSync(path.join(directory,`بحث ${language}.bib`),'utf8');assert.match(bib,/فتح الباري/u);assert.match(bib,/url = \{https:\/\/example.com/u);
-      await click('[data-pathway-export-md]');await fileAppears(path.join(directory,`بحث ${language}.md`));await pause(300);assert.match(fs.readFileSync(path.join(directory,`بحث ${language}.md`),'utf8'),/مقال عن الموضوع/u);
+      await more('export-md');await fileAppears(path.join(directory,`بحث ${language}.md`));await pause(300);assert.match(fs.readFileSync(path.join(directory,`بحث ${language}.md`),'utf8'),/مقال عن الموضوع/u);
       await noOverflow();await shot(`pathways-${language}-1280`);
       owner.setContentSize(480,1000);await pause(500);await noOverflow();await shot(`pathways-${language}-480`);owner.setContentSize(1280,900);
       const tasks=await evaluate('window.electronAPI.planner.list()');

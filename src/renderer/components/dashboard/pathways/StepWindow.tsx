@@ -1,11 +1,13 @@
 'use client';
 // KEY-857: what a step asks for: which pages of a book, which minutes of a lecture, how many cards.
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookMarked, GraduationCap, Library, Pencil, Plus, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BookMarked, ChevronDown, Clock, GraduationCap, Library, Pencil, Plus, Sparkles, X } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { AddButton, AddIconButton, AddWindow, Hint } from '../../add-material/add-ui';
 import { openAddMaterial } from '../../add-material/open';
+import { AnchoredPopup } from '../../ui/Layer';
+import { Modal } from '../../ui/Modal';
 import { useStudyNotes } from '../../../hooks/useStudyNotes';
 import { useCourseSnapshot } from '../../courses/CoursesLeft';
 import { useAddonEnabled } from '../../features/useAddons';
@@ -14,12 +16,13 @@ import type { Lecture } from '../../../../shared/lectures';
 import type { BookItem } from '../../../../shared/types/work';
 import type { CardDeck } from '../../../../shared/types/knowledge-cards';
 import type { PathwayItem } from '../../../../shared/pathways';
-import { clock, courseOfReference, courseReference, deckOfReference, deckReference, readClock, sourceOfReference, type StepPartInput } from '../../../../shared/step-parts';
+import { clock, courseOfReference, courseReference, deckOfReference, deckReference, isWholeLecture, mendLectures, readClock, sourceOfReference, type StepPartInput } from '../../../../shared/step-parts';
 import { ChoiceMenu, type Choice } from './ChoiceMenu';
 import { LibraryPicker, type Picked } from './LibraryPicker';
 import { SourceCover, SourceName } from './SourceCover';
 import { authorOf, kindOfBook, type SourceKind } from './pathway-sources';
 import { lectureMaterial, useBookMaterial, type Chapter } from './step-material';
+import { usePartWords } from './part-words';
 
 type Draft = StepPartInput & { key: string };
 let made = 0;
@@ -62,9 +65,35 @@ function TimeField({ label, value, placeholder, mark, onChange }: { label: strin
 }
 
 const THUMB = 'pointer-events-none absolute inset-0 h-6 w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:cursor-grab [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:bg-white focus-visible:outline-none focus-visible:[&::-webkit-slider-thumb]:outline-2 focus-visible:[&::-webkit-slider-thumb]:outline-focus dark:[&::-webkit-slider-thumb]:border-primary-text';
-function LectureRange({ part, lecture, onChange }: { part: Draft; lecture: Lecture | undefined; onChange: (change: Partial<Draft>) => void }) {
+/** A lecture is heard whole. Only who asks for less of it sees a time to set, in a small menu under its button. */
+function LectureTime({ part, lecture, onChange }: { part: Draft; lecture: Lecture | undefined; onChange: (change: Partial<Draft>) => void }) {
+  const { t, dir } = useWorkspace();
+  const words = usePartWords();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
+  const size = lectureMaterial(lecture).size, whole = isWholeLecture(part);
+  const length = whole ? part.end ?? size : null;
+  return <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[15px]">
+    <span data-step-whole={whole || undefined}>{whole ? [t('stepWholeLecture'), length ? words.count('Minutes', Math.max(1, Math.round(length / 60))) : ''].filter(Boolean).join(' · ') : <span dir="ltr" className="font-bold">{clock(part.start ?? 0)} – {part.end === null ? '' : clock(part.end)}</span>}</span>
+    <button ref={button} type="button" data-step-frame aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(value => !value)}
+      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-focus"><Clock className="size-4" aria-hidden="true" />{t(whole ? 'stepSetTime' : 'stepChangeTime')}<ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true" /></button>
+    {open && <AnchoredPopup anchor={button} align="start" onClose={() => setOpen(false)} dir={dir} data-baglib-menu className="w-[min(400px,calc(100vw-16px))] rounded-2xl border border-border-hover bg-surface-raised font-sans text-text shadow-xl">
+      <Modal asChild open onClose={() => setOpen(false)} label={t('stepSetTime')} focusRef={panel}><div ref={panel} data-step-frame-panel className="flex flex-col gap-3.5 p-4 outline-none">
+        <LectureRange part={part} lecture={lecture} onChange={onChange} />
+        <div className="flex items-center justify-between gap-2">
+          <AddButton kind="ghost" data-step-frame-whole disabled={whole} onClick={() => { onChange({ start: null, end: size }); setOpen(false); }}>{t('stepWholeLecture')}</AddButton>
+          <AddButton data-step-frame-done onClick={() => setOpen(false)}>{t('stepDoneButton')}</AddButton>
+        </div>
+      </div></Modal>
+    </AnchoredPopup>}
+  </div>;
+}
+
+function LectureRange({ part, lecture, onChange: change }: { part: Draft; lecture: Lecture | undefined; onChange: (change: Partial<Draft>) => void }) {
   const { t } = useWorkspace();
   const { chapters, size } = lectureMaterial(lecture), start = part.start ?? 0, end = part.end ?? size;
+  // From the first to the last second is the whole lecture again.
+  const onChange = (next: Partial<Draft>) => { const row = { start: part.start ?? 0, end: part.end, ...next }, from = row.start ?? 0; change(from === 0 && (row.end === null || size !== null && row.end >= size) ? { start: null, end: size } : { start: from, end: row.end }); };
   return <>
     <Chapters chapters={chapters} start={part.start} end={part.end} onPick={row => onChange({ start: row.start, end: row.end })} />
     {size !== null && end !== null && <div dir="ltr" className="relative h-6" data-step-slider>
@@ -74,8 +103,8 @@ function LectureRange({ part, lecture, onChange }: { part: Draft; lecture: Lectu
       <input type="range" min={0} max={size} step={5} value={Math.min(size, end)} aria-label={t('stepFieldTo')} aria-valuetext={clock(end)} onChange={event => { const value = Number(event.target.value); onChange({ end: Math.max(value >= size - 5 ? size : value, start + 5) }); }} className={THUMB} />
     </div>}
     <div className="flex flex-wrap items-center gap-3 text-[15px]">
-      <TimeField label={t('stepFieldFrom')} mark="from" value={part.start} placeholder="0:00" onChange={value => onChange({ start: value === null ? null : size === null ? value : Math.min(value, size) })} />
-      <TimeField label={t('stepFieldTo')} mark="to" value={part.end} placeholder={size === null ? '' : clock(size)} onChange={value => onChange({ end: value === null ? null : size === null ? value : Math.min(value, size) })} />
+      <TimeField label={t('stepFieldFrom')} mark="from" value={part.start} placeholder="0:00" onChange={value => onChange({ start: value === null ? 0 : size === null ? value : Math.min(value, size) })} />
+      <TimeField label={t('stepFieldTo')} mark="to" value={isWholeLecture(part) ? null : part.end} placeholder={size === null ? '' : clock(size)} onChange={value => onChange({ end: value === null ? null : size === null ? value : Math.min(value, size) })} />
     </div>
   </>;
 }
@@ -89,7 +118,7 @@ function PartCard({ part, view, book, lecture, onChange, onRemove }: { part: Dra
     <div className="flex min-w-0 flex-1 flex-col gap-3">
       <SourceName large>{view.title}</SourceName>
       {part.unit === 'pages' && <BookRange part={part} book={book} onChange={onChange} />}
-      {part.unit === 'seconds' && <LectureRange part={part} lecture={lecture} onChange={onChange} />}
+      {part.unit === 'seconds' && <LectureTime part={part} lecture={lecture} onChange={onChange} />}
       {part.unit === 'cards' && <label className="flex items-center gap-3 text-[15px]">{t('stepFieldCards')}<input data-step-cards dir="ltr" inputMode="numeric" value={part.end ?? ''} onChange={event => { const value = digits(event.target.value); onChange({ end: value ? Math.max(1, Math.min(9999, Number(value))) : null }); }} className={`${FIELD} w-[92px]`} /></label>}
       {part.unit === 'parts' && <Hint>{t('stepCourseHint')}</Hint>}
       {wrong && <p role="alert" className="text-sm font-bold text-danger">{t('stepRangeWrong')}</p>}
@@ -113,10 +142,15 @@ export function StepWindow({ step, pathwayName, first, onClose, onSaved, fail }:
   useEffect(() => { void window.electronAPI.knowledgeCards?.decks?.().then(setDecks, () => {}); }, []);
   const byId = useMemo(() => new Map(books.map(book => [book.id, book])), [books]);
   const lectureOf = (id: string) => lectures.find(row => row.id === id);
+  // What was just added is not in the list of books yet, and older steps gave videos pages: a video has none.
+  useEffect(() => setParts(current => {
+    const mended = mendLectures(current.map(part => ({ ...part, id: part.id ?? '', reached: null, done: false })), id => { const book = byId.get(id); return book && kindOfBook(book) === 'lecture' ? lectures.find(row => row.id === id)?.duration ?? null : undefined; });
+    return mended ? current.map((part, index) => ({ ...part, unit: mended[index].unit, start: mended[index].start, end: mended[index].end })) : current;
+  }), [byId, lectures]);
   const add = (rows: StepPartInput[]) => { setList(null); setParts(current => [...current, ...rows.map(draft)]); };
   const work = (id: string): StepPartInput[] => {
     const book = byId.get(id);
-    if (book && kindOfBook(book) === 'lecture') return [{ reference: `book:${id}`, title: book.title, unit: 'seconds', start: 0, end: lectureOf(id)?.duration ? Math.floor(lectureOf(id)!.duration!) : null }];
+    if (book && kindOfBook(book) === 'lecture') return [{ reference: `book:${id}`, title: book.title, unit: 'seconds', start: null, end: lectureOf(id)?.duration ? Math.floor(lectureOf(id)!.duration!) : null }];
     return [{ reference: `book:${id}`, title: book?.title ?? lectureOf(id)?.title ?? id, unit: 'pages', start: null, end: null }];
   };
   const pick = ({ workIds }: Picked) => { setPicking(false); add(workIds.flatMap(work)); };

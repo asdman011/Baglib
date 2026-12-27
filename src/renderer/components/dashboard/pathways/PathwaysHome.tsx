@@ -10,6 +10,7 @@ import { useToast } from '../../ui/Toast';
 import { useWorkspace, useThemeLanguage } from '../../context/WorkspaceContext';
 import { useAddons } from '../../features/useAddons';
 import { normalizeArabicForSearch } from '../../../../shared/poetry';
+import { nextTarget } from '../../../../shared/pathway-model';
 import { reviewDays, type PathwayFocus, type PathwayFocusEntry } from '../../../../shared/pathway-focus';
 import { civilDate } from '../../../../shared/study-planner';
 import { useCourseSnapshot } from '../../courses/CoursesLeft';
@@ -102,9 +103,7 @@ function FocusCard({ entry, reason, data, actions, onOpen }: { entry: PathwayFoc
   const review = reason === 'final-review';
   const stageIndex = entry.stage ? entry.stage.index + 1 : 0;
   const target = useMemo(() => {
-    if (!detail || !entry.next) return null;
-    const sources = detail.items.filter(item => item.kind !== 'step' && (item.reference || item.url));
-    return sources.find(item => item.section === entry.next!.section && item.reference) ?? sources.find(item => item.reference) ?? sources[0] ?? null;
+    return detail ? nextTarget(detail.items, entry.next) : null;
   }, [detail, entry.next]);
   const days = review && entry.deadline ? reviewDays(civilDate(new Date()), entry.deadline.date, config, 5) : [];
   return <section aria-labelledby="pw-focus" data-pathway-focus={entry.id} data-pathway-focus-reason={reason}

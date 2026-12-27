@@ -5,7 +5,9 @@ import { migrations } from '../../src/main/database/migrations';
 import { runMigrations } from '../../src/main/database/migrator';
 import { SqliteWorkRepository } from '../../src/main/database/repositories/work.repository';
 import { PathwayService } from '../../src/main/services/pathways';
-import { clock, partFraction, partLeft, partPercent, placeInPart, readClock, sourceOfReference, validateParts, type StepPartInput } from '../../src/shared/step-parts';
+import { DURATIONS_KEY } from '../../src/main/services/lectures/lecture-library';
+import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
+import { clock, isWholeLecture, mendLectures, partFraction, partLeft, partPercent, placeInPart, readClock, sourceOfReference, validateParts, type StepPartInput } from '../../src/shared/step-parts';
 
 const pages = (over = {}) => ({ unit: 'pages' as const, start: 24, end: 31, reached: null as number | null, done: false, ...over });
 
@@ -100,6 +102,31 @@ test('changed pages keep how far one was, another book does not', () => {
     service.setParts(first.id, [{ id, ...part(`book:${b}`, 1, 20) }]); assert.equal(steps()[0].parts![0].reached, null);
     service.setParts(first.id, []); assert.equal(steps()[0].parts, undefined);
   } finally { db.close(); }
+});
+
+test('a lecture is heard whole unless a time was set, and is done at its end', () => {
+  const { db, book, service, steps } = fixture();
+  try {
+    const talk = book('Talk'), [first, second] = steps();
+    service.setParts(first.id, [part(`book:${talk}`, null, null, 'seconds')]);
+    assert.equal(isWholeLecture(steps()[0].parts![0]), true); assert.equal(steps()[0].parts![0].end, null);
+    // Its length is known once it was opened.
+    new SqliteSettingsRepository(db).set(DURATIONS_KEY, { [talk]: 2280 });
+    const { id } = steps()[0].parts![0]; assert.equal(steps()[0].parts![0].end, 2280);
+    assert.equal(service.reach(id, 1140).finished, false); assert.equal(partPercent(steps()[0].parts![0]), 50);
+    assert.equal(service.reach(id, 2279).finished, true);
+    service.setParts(second.id, [part(`book:${talk}`, 600, 900, 'seconds')]);
+    assert.equal(isWholeLecture(steps()[1].parts![0]), false); assert.equal(steps()[1].parts![0].end, 900);
+  } finally { db.close(); }
+});
+
+test('videos that were given pages become whole, books keep theirs', () => {
+  const lengths: Record<string, number | null> = { talk: 2280, unknown: null }, lengthOf = (id: string) => lengths[id];
+  const kept = (reference: string, start: number | null, end: number | null, unit: StepPartInput['unit'] = 'pages') => ({ id: reference, title: reference, reference, unit, start, end, reached: null, done: false }) as never;
+  const mended = mendLectures([kept('book:talk', 1, 1), kept('book:unknown', 1, 1), kept('book:paper', 3, 9)], lengthOf)!;
+  assert.deepEqual(mended.map(row => [row.unit, row.start, row.end]), [['seconds', null, 2280], ['seconds', null, null], ['pages', 3, 9]]);
+  assert.deepEqual(mendLectures([kept('book:talk', 0, 2280, 'seconds')], lengthOf)!.map(row => row.start), [null]);
+  assert.equal(mendLectures([kept('book:talk', 0, 600, 'seconds'), kept('book:paper', 3, 9)], lengthOf), null, 'a time that was set stays');
 });
 
 test('cards are counted from the reviews of the deck and the decks in it, since the step was given it', () => {

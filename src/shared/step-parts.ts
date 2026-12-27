@@ -78,6 +78,25 @@ export function partSize(part: Range): number | null {
 
 export const partUnderWay = (part: Range): boolean => !partFinished(part) && partFraction(part) > 0;
 
+/** A lecture without a start of its own is heard whole, however long it is. */
+export const isWholeLecture = (part: Pick<StepPart, 'unit' | 'start'>): boolean => part.unit === 'seconds' && part.start === null;
+
+/**
+ * Lectures that were given pages, or minutes from their first to their last, are heard whole. Null when nothing needs mending.
+ * `lengthOf` answers with the length of a lecture, null when it is not known, and undefined for what is no lecture.
+ */
+export function mendLectures(parts: readonly StepPart[], lengthOf: (workId: string) => number | null | undefined): StepPartInput[] | null {
+  let mended = false;
+  const rows = parts.map(({ id, reference, title, unit, start, end }): StepPartInput => {
+    const row = { id, reference, title, unit, start, end }, source = sourceOfReference(reference);
+    const length = source.startsWith('book:') && (unit === 'pages' || unit === 'seconds' && start === 0) ? lengthOf(source.slice(5)) : undefined;
+    if (length === undefined || unit === 'seconds' && (length === null || end === null || end < length - 1)) return row;
+    mended = true;
+    return { ...row, unit: 'seconds', start: null, end: length === null ? null : Math.floor(length) };
+  });
+  return mended ? rows : null;
+}
+
 type StepLike = { done: boolean; parts?: readonly StepPart[] };
 /** The part of a step to go on with: the first that is not finished. */
 export const openPart = (step: StepLike): StepPart | null => step.parts?.find(part => !partFinished(part)) ?? step.parts?.[0] ?? null;

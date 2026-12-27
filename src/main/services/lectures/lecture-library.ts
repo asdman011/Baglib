@@ -16,7 +16,7 @@ import { readSections } from './media-sections';
 
 const LIBRARY_KEY = 'media.lectures.v1';
 /** Seconds by lecture, as the player read them. */
-const DURATIONS_KEY = 'media.lecture-durations.v1';
+export const DURATIONS_KEY = 'media.lecture-durations.v1';
 
 /** Lecture Works use the approved Work → Edition → Source model. Existing settings retain user sections. */
 export class LectureLibrary {

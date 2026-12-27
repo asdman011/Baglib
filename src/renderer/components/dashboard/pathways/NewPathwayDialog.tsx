@@ -1,11 +1,11 @@
 'use client';
-// KEY-754: creating a pathway. Pick how to begin (template, own outline or an AI draft), name it, and optionally give
-// it an exam date or deadline, with study days, a final-review stage and a check that the plan fits before saving.
+// KEY-754: creating a pathway. A name and the material, then two questions of one line each (KEY-866): how
+// the plan is made, and whether there is an exam or a deadline. Only what the chosen answer needs is shown under it.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, FileText, Layers, Library, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Library, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useThemeLanguage, useWorkspace } from '../../context/WorkspaceContext';
-import { AddButton, AddIconButton } from '../../add-material/add-ui';
+import { AddButton, AddIconButton, Hint, Segments } from '../../add-material/add-ui';
 import { openAddMaterial } from '../../add-material/open';
 import { useLibrarySeries } from '../../../libs/library-series';
 import { seriesListRef } from '../../../../shared/library-series';
@@ -23,7 +23,7 @@ import { parseOutline, type Pathway, type PathwayKind, type PathwayTemplate } fr
 import { DeadlineFields, emptyDeadline, saveDeadline, type DeadlineValue } from './DeadlineFields';
 import { field } from './pathway-ui';
 
-/** 'none': only a name and the material; stages come later. */
+/** 'none': only a name and the material; steps come later. */
 type Mode = 'none' | 'template' | 'outline' | 'ai';
 type Choice = { id: string; name: string; kind: PathwayKind; outline: string; builtIn: boolean; aiGenerated?: boolean };
 
@@ -113,18 +113,10 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
   };
 
   if (!open) return null;
-  const modeButton = (id: Mode, label: string, hint: string, icon: React.ReactNode, disabled = false) =>
-    <button key={id} type="button" role="radio" aria-checked={mode === id} disabled={disabled} data-pathway-create-mode={id} onClick={() => setMode(id)}
-      title={disabled ? t('aiLearningModeOffNotice') : undefined}
-      className={`flex min-h-20 flex-1 basis-44 flex-col items-start gap-1 rounded-xl p-3.5 text-start disabled:opacity-50 ${mode === id ? 'border-2 border-primary bg-primary/8' : 'border border-border bg-surface-raised hover:border-border-hover'}`}>
-      <span className="flex items-center gap-2 text-sm font-bold">{icon}{label}</span>
-      <span className="text-xs leading-relaxed text-text-muted">{hint}</span>
-    </button>;
-
   return <><Modal asChild open onClose={onClose} label={t('pwNewPathway')} initialFocus={nameBox}>
     <div dir={dir} data-pathway-create className="fixed inset-0 z-[200] flex items-start justify-center overflow-auto bg-black/40 p-4 sm:pt-[6vh] outline-none"
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <form className={`w-full rounded-[20px] border border-border bg-surface shadow-xl ${mode === 'none' ? 'max-w-[680px]' : 'max-w-3xl'}`} onSubmit={event => { event.preventDefault(); void create(); }}>
+      <form className="w-full max-w-[680px] rounded-[20px] border border-border bg-surface shadow-xl" onSubmit={event => { event.preventDefault(); void create(); }}>
         <header className="flex items-center justify-between gap-4 border-b border-border py-3.5 pe-5 ps-7">
           <h2 className="font-display text-2xl font-bold leading-normal [word-spacing:.1em]">{t('pwNewPathway')}</h2>
           <AddIconButton label={t('close')} onClick={onClose}><X className="size-[22px]" aria-hidden="true" /></AddIconButton>
@@ -146,40 +138,29 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
                 .map(([id, label, hint, icon, pick]) => <button key={id} type="button" data-choice={id} onClick={pick} className="flex min-h-[68px] cursor-pointer items-center gap-3.5 rounded-xl bg-canvas px-3.5 py-2.5 text-start hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-focus [&>svg]:size-[22px] [&>svg]:shrink-0 [&>svg]:text-primary-text">{icon}<ChoiceWords label={label} hint={hint} /></button>)}
             </div>
           </section>
-          <button type="button" aria-expanded={mode !== 'none'} data-pathway-more-plan onClick={() => setMode(mode === 'none' ? 'template' : 'none')} className="-my-2 inline-flex min-h-11 cursor-pointer items-center gap-2 self-start rounded-lg pe-3 text-[15px] text-focus hover:underline focus-visible:outline-2 focus-visible:outline-focus">
-            <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${mode === 'none' ? '' : 'rotate-180'}`} aria-hidden="true" />{t('pathwayMorePlan')}</button>
+          <section aria-labelledby="pw-plan" className="flex flex-col gap-3" data-pathway-plan={mode}>
+            <h3 id="pw-plan" className="text-[15px] font-bold">{t('pwPlan')}</h3>
+            <Segments<Mode> labelledBy="pw-plan" mark="pathway-create-mode" value={mode} onChange={setMode} options={[{ id: 'none', label: t('pwModeNone') }, { id: 'template', label: t('pwModeTemplate') }, { id: 'outline', label: t('pwModeOutline') },
+              { id: 'ai', label: t('pwModeAi'), disabled: aiOff, title: aiOff ? t('aiLearningModeOffNotice') : undefined }]} />
+            {mode === 'none' && <Hint>{t('pwModeNoneHint')}</Hint>}
 
-          {mode !== 'none' && <><div className="flex flex-col gap-2">
-            <span id="pw-begin" className="text-sm font-bold">{t('pwHowToBegin')}</span>
-            <div role="radiogroup" aria-labelledby="pw-begin" className="flex flex-wrap gap-2.5">
-              {modeButton('template', t('pwModeTemplate'), t('pwModeTemplateHint'), <Layers className="size-4" aria-hidden="true" />)}
-              {modeButton('outline', t('pwModeOutline'), t('pwModeOutlineHint'), <FileText className="size-4" aria-hidden="true" />)}
-              {modeButton('ai', t('pwModeAi'), t('pwModeAiHint'), <Sparkles className="size-4" aria-hidden="true" />, aiOff)}
-            </div>
-          </div>
-
-          {mode === 'template' && <div className="flex flex-col gap-3">
-            <ul role="radiogroup" aria-label={t('pwModeTemplate')} className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]">
+          {mode === 'template' && <ul role="radiogroup" aria-label={t('pwModeTemplate')} className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-2xl border border-border">
               {choices.map(row => {
-                const meta = summarizeOutline(row.outline);
-                const on = row.id === chosen;
-                const card = <button type="button" role="radio" aria-checked={on} data-template-use={row.id} onClick={() => setChosen(row.id)}
-                  className={`flex h-full w-full flex-col items-start gap-1.5 rounded-xl p-3.5 text-start ${on ? 'border-2 border-primary bg-primary/8' : 'border border-border bg-surface-raised hover:border-border-hover'}`}>
-                  <span className="flex w-full items-center justify-between gap-2"><span dir="auto" className="font-bold leading-snug">{row.name}</span>{on && <Check className="size-4 shrink-0 text-primary-text" aria-label={t('pwChosen')} />}</span>
-                  <span className="text-xs text-text-muted">{t(row.kind === 'research' ? 'pathwayKindResearch' : 'pathwayKindCurriculum')} · {t('pwTemplateMeta', { stages: meta.sections.length, steps: meta.steps })}</span>
-                  {row.aiGenerated && <span className="text-xs text-text-muted">{t('aiGeneratedMarker')}</span>}
+                const meta = summarizeOutline(row.outline), on = row.id === chosen;
+                const line = <button type="button" role="radio" aria-checked={on} data-template-use={row.id} onClick={() => setChosen(row.id)}
+                  className={`flex w-full cursor-pointer items-start gap-3.5 px-4 py-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${on ? 'bg-primary-subtle' : 'bg-surface-raised hover:bg-text/4'}`}>
+                  <span aria-hidden="true" className={`mt-1 grid size-5 shrink-0 place-items-center rounded-full border-2 ${on ? 'border-primary-text' : 'border-border-hover'}`}>{on && <span className="size-2.5 rounded-full bg-primary-text" />}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-4"><b dir="auto" className="text-base leading-snug">{row.name}</b><span className="text-[13px] text-text-muted">{[t(row.kind === 'research' ? 'pathwayKindResearch' : 'pathwayKindCurriculum')].filter(kind => kind !== row.name).map(kind => `${kind} · `)}{t('pwTemplateMeta', { stages: meta.sections.length, steps: meta.steps })}</span></span>
+                    {on && <span dir="auto" className="text-sm leading-normal text-text-muted" data-template-stages>{meta.sections.join(lang === 'ar' ? ' ← ' : ' → ')}</span>}
+                    {row.aiGenerated && <span className="text-[13px] text-text-muted">{t('aiGeneratedMarker')}</span>}
+                  </span>
                 </button>;
                 return row.builtIn
-                  ? <li key={row.id} data-template-card={row.id}>{card}</li>
-                  : <ContextMenu key={row.id} as="li" data-template-card={row.id} items={[{ id: 'remove', label: t('pathwayRemoveTemplate'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => removeTemplate(row.id) }]}>{card}</ContextMenu>;
+                  ? <li key={row.id} data-template-card={row.id}>{line}</li>
+                  : <ContextMenu key={row.id} as="li" data-template-card={row.id} items={[{ id: 'remove', label: t('pathwayRemoveTemplate'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => removeTemplate(row.id) }]}>{line}</ContextMenu>;
               })}
-            </ul>
-            {template && summary.sections.length > 0 && <div className="rounded-xl bg-surface-raised p-4 text-sm">
-              <p className="mb-2 font-bold">{t('pwWhatYouGet')}</p>
-              <ol className="flex flex-wrap gap-2">{summary.sections.map((section, index) => <li key={section} dir="auto" className="rounded-full border border-border px-3 py-1">{index + 1}. {section}</li>)}</ol>
-              <p className="mt-2 text-xs text-text-muted">{t('pwAddBooksAfter')}</p>
-            </div>}
-          </div>}
+            </ul>}
 
           {mode === 'ai' && <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
@@ -199,20 +180,13 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
             {summary.steps > 0 && <span className="text-xs text-text-muted">{t('pwTemplateMeta', { stages: summary.sections.length, steps: summary.steps })}</span>}
           </label>}
 
-            {mode !== 'template' && <label className="flex flex-col gap-1.5 text-sm">{t('pathwayKind')}
-              <select className={field} value={kind} onChange={event => setKind(event.target.value as PathwayKind)} data-pathway-kind-select>
-                <option value="curriculum">{t('pathwayKindCurriculum')}</option><option value="research">{t('pathwayKindResearch')}</option>
-              </select>
+            {(mode === 'outline' || mode === 'ai' && drafted) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><span id="pw-kind" className="text-[15px]">{t('pathwayKind')}</span>
+              <Segments<PathwayKind> labelledBy="pw-kind" mark="pathway-kind" value={kind} onChange={setKind} options={[{ id: 'curriculum', label: t('pathwayKindCurriculum') }, { id: 'research', label: t('pathwayKindResearch') }]} /></div>}
+            {pathKind === 'curriculum' && stageCount >= 2 && <label className="flex cursor-pointer items-center gap-2.5 text-[15px]">
+              <input type="checkbox" checked={inOrder} onChange={event => setInOrder(event.target.checked)} className="size-5 accent-[var(--color-primary)]" data-pathway-in-order />{t('pwStagesInOrder')}
             </label>}
-
-          <div className="rounded-2xl border border-border p-5">
-            <DeadlineFields kind={pathKind} value={deadline} onChange={setDeadline} outline={steps} stageCount={stageCount} />
-          </div>
-
-          {pathKind === 'curriculum' && stageCount >= 2 && <label className="flex items-center gap-2.5 text-sm">
-            <input type="checkbox" checked={inOrder} onChange={event => setInOrder(event.target.checked)} className="size-5 accent-[var(--color-primary)]" data-pathway-in-order />{t('pwStagesInOrder')}
-          </label>}
-          </>}
+          </section>
+          <DeadlineFields kind={pathKind} value={deadline} onChange={setDeadline} outline={steps} stageCount={stageCount} />
           {failed && <p role="alert" className="text-sm">{t('pathwayError')}</p>}
         </div>
 

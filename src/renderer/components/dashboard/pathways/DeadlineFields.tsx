@@ -12,6 +12,7 @@ import { DEFAULT_WEEKDAY_MINUTES, DEFAULT_STUDY_DAY_MINUTES, MAX_MILESTONES, typ
 import { addCivilDays, civilDate, parseCivilDate } from '../../../../shared/study-planner';
 import type { PathwayKind } from '../../../../shared/pathways';
 import type { TranslationKey } from '../../../translations';
+import { Segments } from '../../add-material/add-ui';
 import { field, useDates } from './pathway-ui';
 
 export interface DeadlineValue {
@@ -58,23 +59,18 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
   };
   const legend = t(kind === 'research' ? 'pwDeadline' : 'pwDeadlineLegend');
   const stages = useMemo(() => [...new Set(outline.map(row => row.section))].filter(Boolean), [outline]);
-  return <fieldset className="flex flex-col gap-3" data-pathway-deadline>
-    <legend className="mb-1 text-sm font-bold">{legend} <span className="font-normal text-text-muted">{t('pwOptional')}</span></legend>
-    <div className="flex flex-wrap gap-2">
-      {DEADLINE_PRESETS.map(row => <button key={row.id} type="button" aria-pressed={preset === row.id && !picking} data-deadline-preset={row.id}
-        onClick={() => { setPicking(false); onChange({ ...value, date: presetDate(today, row.id) }); }}
-        className={`h-9 rounded-full px-3.5 text-sm ${preset === row.id && !picking ? 'border-2 border-primary bg-primary/10 font-bold text-primary-text' : 'border border-border bg-surface-raised'}`}>{t(PRESET_LABEL[row.id])}</button>)}
-      <button type="button" aria-pressed={picking || (preset === null && value.date !== null)} data-deadline-preset="pick" onClick={() => setPicking(true)}
-        className={`h-9 rounded-full px-3.5 text-sm ${picking || (preset === null && value.date !== null) ? 'border-2 border-primary bg-primary/10 font-bold text-primary-text' : 'border border-border bg-surface-raised'}`}>{t('pwPresetPick')}</button>
-    </div>
-    {(picking || value.date) && <label className="flex flex-col gap-1.5 text-sm">{t('pwDate')}
+  return <fieldset className="flex flex-col gap-4" data-pathway-deadline>
+    <legend id="pw-deadline" className="mb-3 text-[15px] font-bold">{legend} <span className="font-normal text-text-muted">{t('pwOptional')}</span></legend>
+    <Segments labelledBy="pw-deadline" mark="deadline-preset" value={picking || preset === null ? 'pick' : preset} options={[...DEADLINE_PRESETS.map(row => ({ id: row.id as DeadlinePresetId | 'pick', label: t(PRESET_LABEL[row.id]) })), { id: 'pick' as const, label: t('pwPresetPick') }]}
+      onChange={id => { setPicking(id === 'pick'); if (id !== 'pick') onChange({ ...value, date: presetDate(today, id) }); }} />
+    {(picking || value.date) && <label className="flex flex-col gap-1.5 text-[15px]">{t('pwDate')}
       <input type="date" className={field} min={civilDate(addCivilDays(parseCivilDate(today), 1))} value={value.date ?? ''} data-deadline-date
         onChange={event => onChange({ ...value, date: event.target.value || null })} />
       {value.date && <span className="text-xs text-text-muted">{dates.long(value.date)}</span>}
     </label>}
     {value.date && <>
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm" id="pw-study-days">{t('pwStudyDays')}</span>
+        <span className="text-[15px]" id="pw-study-days">{t('pwStudyDays')}</span>
         <div role="group" aria-labelledby="pw-study-days" className="flex flex-wrap gap-1.5">
           {WEEK.map(day => {
             const on = (value.minutes[day] ?? 0) > 0;
@@ -109,10 +105,10 @@ function Milestones({ kind, value, onChange, stages }: { kind: PathwayKind; valu
   const remove = (id: string) => onChange({ ...value, milestones: value.milestones.filter(row => row.id !== id) });
   const showStages = kind === 'curriculum' && stages.length >= 2;
   return <div className="flex flex-col gap-2" data-deadline-milestones>
-    <div>
-      <span className="text-sm font-bold">{t(kind === 'research' ? 'pwEarlierDeadlines' : 'pwEarlierExams')}</span>
-      <p className="text-xs text-text-muted">{t('pwEarlierHint')}</p>
-    </div>
+    {value.milestones.length > 0 && <div>
+      <span className="text-[15px]">{t(kind === 'research' ? 'pwEarlierDeadlines' : 'pwEarlierExams')}</span>
+      <p className="text-[13px] text-text-muted">{t('pwEarlierHint')}</p>
+    </div>}
     {value.milestones.map(row => <div key={row.id} data-deadline-milestone={row.id} className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-canvas/50 p-2.5">
       <label className="flex min-w-36 flex-1 flex-col gap-1 text-xs">{t('pwMilestoneName')}
         <input className={field} value={row.label} maxLength={80} dir="auto" placeholder={t('pwMilestonePlaceholder')} data-milestone-name
@@ -162,7 +158,7 @@ export function DeadlineDialog({ open, onClose, kind, pathwayId, config, outline
   return <Modal asChild open onClose={onClose} label={t(kind === 'research' ? 'pwDeadline' : 'pwDeadlineLegend')}>
     <div dir={dir} data-pathway-deadline-dialog className="fixed inset-0 z-[200] flex items-start justify-center overflow-auto bg-black/40 p-4 pt-[10vh] outline-none"
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="w-full max-w-lg space-y-5 rounded-2xl bg-surface p-6 shadow-xl">
+      <div className="w-full max-w-xl space-y-5 rounded-2xl bg-surface p-6 shadow-xl">
         <DeadlineFields kind={kind} value={value} onChange={setValue} outline={outline} stageCount={stageCount} />
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           <Button variant="ghost" onClick={onClose}>{t('cancel')}</Button>

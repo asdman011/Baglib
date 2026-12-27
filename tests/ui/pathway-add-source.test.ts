@@ -8,7 +8,7 @@ import { pathwayProgress } from '../../src/shared/pathway-model';
 // KEY-327: a next step without a source offers to attach one, so "Continue" can follow.
 // KEY-754: the redesigned curriculum page keeps this in its next-step card.
 test('the next-step card offers to attach a source when the step has none', () => {
-  const page = fs.readFileSync(path.resolve('src/renderer/components/dashboard/pathways/CurriculumPage.tsx'), 'utf8');
+  const page = fs.readFileSync(path.resolve('src/renderer/components/dashboard/pathways/PathwayPage.tsx'), 'utf8');
   // KEY-853/857: it opens the step's own window, where pages, minutes, cards or a link are chosen.
   assert.match(page, /!present && <button[^\n]*?sources\.setStep\(entry\.next!\)\} data-pathway-next-source/u);
   assert.ok(translations.ar.pathwayAddSourceForStep && translations.en.pathwayAddSourceForStep);

@@ -1,5 +1,6 @@
 'use client';
-// KEY-754: one curriculum on its own page, in one column: progress by stage, the next step, then the stages.
+// KEY-754, KEY-866: one pathway on its own page, a curriculum or a research project: progress by stage, the next step, then the stages.
+// A research project has its question on top; everything else is the same.
 // Finished stages fold away, the current one is open, and a locked one says what it waits for. In its final review
 // the earlier stages fold away so the learner tests themself on the last one (testing and spacing research, see the plan).
 
@@ -19,11 +20,30 @@ import type { PathwayDetail, PathwayItem, PathwayTemplate } from '../../../../sh
 import { StageMargin, VerbIcon, type OpenSource, type PathwaySourcesModel } from './PathwaySources';
 import type { Choice } from './ChoiceMenu';
 import { usePartWords } from './part-words';
-import { AddStep, Bar, KindTag, StepRow, field, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
+import { AddStep, KindTag, StepRow, field, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
 import { PathwayPageTop, topButton } from './PathwayPageTop';
 import { DeadlineDialog } from './DeadlineFields';
 
-export function CurriculumPage({ pathway, entry, config, prereqs, actions, sources, onBack, onRemoved, onTemplateSaved }: {
+/** What a research project sets out to answer. */
+function Question({ pathway, question, actions }: { pathway: PathwayDetail; question: string; actions: PathwayActions }) {
+  const { t } = useThemeLanguage();
+  const [editing, setEditing] = useState(false), [draft, setDraft] = useState(question);
+  const save = () => { void window.electronAPI.pathways.save({ id: pathway.id, name: pathway.name, description: draft.trim(), kind: 'research' }).then(() => { setEditing(false); actions.refresh(); }).catch(actions.fail); };
+  if (editing) return <form className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-raised p-4" onSubmit={event => { event.preventDefault(); save(); }}>
+    <label className="text-xs font-bold text-text-muted" htmlFor="pw-question">{t('pwResearchQuestion')}</label>
+    <textarea id="pw-question" autoFocus rows={3} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} placeholder={t('pwQuestionPlaceholder')} dir="auto"
+      className="w-full resize-y rounded-xl border border-border bg-surface p-3 font-serif text-xl leading-loose" />
+    <div className="flex gap-2"><Button type="submit" size="sm" icon={<Check className="size-4" />}>{t('save')}</Button><Button type="button" size="sm" variant="ghost" onClick={() => { setDraft(question); setEditing(false); }}>{t('cancel')}</Button></div>
+  </form>;
+  if (!question) return <button type="button" onClick={() => setEditing(true)} data-pathway-question-add className="min-h-11 self-start rounded-xl border border-dashed border-border-hover px-4 text-sm hover:bg-surface-hover">{t('pwAddQuestion')}</button>;
+  return <blockquote className="m-0 border-s-[3px] border-primary ps-4" data-pathway-question>
+    <span className="block text-xs font-bold text-text-muted">{t('pwResearchQuestion')}</span>
+    <p dir="auto" className="font-serif text-[22px] leading-loose">{question}</p>
+    <button type="button" onClick={() => setEditing(true)} className="min-h-9 text-sm text-focus hover:underline">{t('pwEditQuestion')}</button>
+  </blockquote>;
+}
+
+export function PathwayPage({ pathway, entry, config, prereqs, actions, sources, onBack, onRemoved, onTemplateSaved }: {
   /** The sources beside the plan: what they are, how wide the margin is, and the ways to add one. */ sources: { model: PathwaySourcesModel; margin: number; open: OpenSource; choices: Choice[]; setStep: (step: PathwayItem) => void };
   pathway: PathwayDetail; entry: PathwayFocusEntry; config: CurriculumExamConfig | null; prereqs: PrerequisitesMap;
   actions: PathwayActions; onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void;
@@ -41,7 +61,7 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, sourc
   const sections = entry.stages.map(stage => stage.name);
   const outline = ordered.filter(item => item.kind === 'step' && !item.done).map(item => ({ section: item.section }));
   const description = pathway.description && pathway.description !== t('aiGeneratedMarker') ? pathway.description : '';
-  const info = entry.deadline;
+  const info = entry.deadline, { kind } = pathway, research = kind === 'research';
   const move = (item: PathwayItem, delta: number) => {
     const peers = ordered.filter(row => row.section === item.section);
     const swap = peers[peers.indexOf(item) + delta];
@@ -61,22 +81,22 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, sourc
   const review = entry.finalReview && !showAllStages;
   const totalSteps = Math.max(1, entry.total);
 
-  return <div className="flex w-full min-w-0 flex-col gap-7" data-pathway-page="curriculum" data-pathway-title-id={pathway.id}>
+  return <div className="flex w-full min-w-0 flex-col gap-7" data-pathway-page={kind} data-pathway-title-id={pathway.id}>
     <PathwayPageTop pathway={pathway} onBack={onBack} onRemoved={onRemoved} onTemplateSaved={onTemplateSaved}
-      extraMenu={[{ id: 'replan', label: t('pathwayExamReplanButton'), icon: <RefreshCw className="size-4" />, disabled: !config?.examDate, onClick: () => setReplanOpen(true) }]}>
-      <button type="button" className={topButton} data-pathway-exam-btn onClick={() => setDeadlineOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t('pwExamSchedule')}</button>
+      extraMenu={research ? [] : [{ id: 'replan', label: t('pathwayExamReplanButton'), icon: <RefreshCw className="size-4" />, disabled: !config?.examDate, onClick: () => setReplanOpen(true) }]}>
+      <button type="button" className={topButton} data-pathway-exam-btn onClick={() => setDeadlineOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t(research ? 'pwDeadline' : 'pwExamSchedule')}</button>
     </PathwayPageTop>
 
     <header className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2"><KindTag kind="curriculum" /><CoursePictureButton kind="pathway" id={pathway.id} title={pathway.name} /></div>
+      <div className="flex flex-wrap items-center gap-2"><KindTag kind={kind} /><CoursePictureButton kind="pathway" id={pathway.id} title={pathway.name} /></div>
       <h1 dir="auto" data-pathway-title className="font-serif text-4xl font-bold leading-snug">{pathway.name}</h1>
-      {description && <p dir="auto" className="text-base leading-relaxed text-text-muted">{description}</p>}
+      {research ? <Question pathway={pathway} question={description} actions={actions} /> : description && <p dir="auto" className="text-base leading-relaxed text-text-muted">{description}</p>}
     </header>
 
     {entry.total > 0 && <section aria-label={t('pwStepsDone', { done: entry.done, total: entry.total })} data-pathway-progress className="flex flex-col gap-3.5 rounded-2xl border border-border bg-surface-raised px-6 py-5">
       <div className="flex flex-wrap justify-between gap-2 text-[15px]">
         <span>{t('pwStepsDone', { done: dates.number(entry.done), total: dates.number(entry.total) })}</span>
-        {info && <span data-pathway-exam-badge className="font-bold text-accent">{(info.label ? t('pwNamedOn', { name: info.label, date: dates.short(info.date) }) : t('pwExamOn', { date: dates.short(info.date) }))} · {deadlineText('curriculum', info, false)}</span>}
+        {info && <span data-pathway-exam-badge className="font-bold text-accent">{(info.label ? t('pwNamedOn', { name: info.label, date: dates.short(info.date) }) : t(research ? 'pwDeadlineOn' : 'pwExamOn', { date: dates.short(info.date) }))} · {deadlineText(kind, info, false)}</span>}
       </div>
       <div className="flex gap-1.5" aria-hidden="true">
         {entry.stages.map(stage => <div key={stage.name} className="h-2.5 overflow-hidden rounded-full bg-border/60" style={{ flex: `${stage.total / totalSteps} 1 0` }}>
@@ -120,8 +140,8 @@ export function CurriculumPage({ pathway, entry, config, prereqs, actions, sourc
       <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} onAdded={sources.setStep} />
     </div>
 
-    <DeadlineDialog open={deadlineOpen} onClose={() => setDeadlineOpen(false)} kind="curriculum" pathwayId={pathway.id} config={config} outline={outline} stageCount={entry.stages.length} onSaved={actions.refresh} />
-    <CurriculumExamModal pathwayId={pathway.id} pathwayName={pathway.name} isOpen={replanOpen} onClose={() => setReplanOpen(false)} onPlanApplied={actions.refresh} />
+    <DeadlineDialog open={deadlineOpen} onClose={() => setDeadlineOpen(false)} kind={kind} pathwayId={pathway.id} config={config} outline={outline} stageCount={entry.stages.length} onSaved={actions.refresh} />
+    {!research && <CurriculumExamModal pathwayId={pathway.id} pathwayName={pathway.name} isOpen={replanOpen} onClose={() => setReplanOpen(false)} onPlanApplied={actions.refresh} />}
   </div>;
 }
 

@@ -31,7 +31,7 @@ export function PathwayPutHost() {
         wide: { mark: 'pathway', ...(placed.itemId && !fresh ? { quiet: { label: t('addUndo'), onClick: async () => { await api.unplace(placed); changed(); } } } : {}) },
         ...(by ? { action: { label: t(by === 'pages' ? 'choosePages' : 'chooseMinutes'), onClick: () => setSetting({ name: pathway.name, step: {
           id: '', pathwayId: pathway.id, section: placed.section, kind: 'step', reference: null, title: material.title, url: null, pinned: false, sortOrder: 0, createdAt: '', done: false,
-          parts: [{ id: '', reference: material.reference, title: material.title, unit: by, start: by === 'seconds' ? 0 : null, end: by === 'seconds' && material.size ? Math.floor(material.size) : null, reached: null, done: false }],
+          parts: [{ id: '', reference: material.reference, title: material.title, unit: by, start: null, end: by === 'seconds' && material.size ? Math.floor(material.size) : null, reached: null, done: false }],
         } }) } } : {}),
       });
     } catch { fail(); }

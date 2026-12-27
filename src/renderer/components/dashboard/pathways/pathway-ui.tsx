@@ -2,14 +2,14 @@
 // KEY-754: small pieces shared by the redesigned Pathways screens.
 
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, FileText, GraduationCap, Hash, Headphones, Link2, Plus, ScrollText, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, GraduationCap, Headphones, Plus, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button } from '../../ui';
 import type { MenuItemProps } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { percentOf } from '../../../../shared/pathway-model';
-import { sourceType, type PathwayDeadlineInfo, type SourceType } from '../../../../shared/pathway-focus';
+import { type PathwayDeadlineInfo, type SourceType } from '../../../../shared/pathway-focus';
 import { parseCivilDate } from '../../../../shared/study-planner';
 import { formatHijriCivilDate } from '../../../../shared/curriculum-exam';
 import type { PathwayItem, PathwayKind } from '../../../../shared/pathways';
@@ -66,13 +66,6 @@ export function useDeadlineText() {
 }
 
 export const SOURCE_TYPE_LABEL: Record<SourceType, TranslationKey> = { book: 'pwTypeBook', note: 'pwTypeNote', ayah: 'pwTypeAyah', hadith: 'pwTypeHadith', link: 'pwTypeLink', other: 'pwTypeOther' };
-export const SOURCE_ONE_LABEL: Record<SourceType, TranslationKey> = { book: 'pwOneBook', note: 'pwOneNote', ayah: 'pwOneAyah', hadith: 'pwOneHadith', link: 'pwOneLink', other: 'pwOneOther' };
-
-export function SourceIcon({ item, className = 'size-5' }: { item: Pick<PathwayItem, 'kind' | 'reference' | 'url'>; className?: string }) {
-  const type = sourceType(item);
-  const Icon = type === 'book' ? BookOpen : type === 'note' ? FileText : type === 'ayah' ? ScrollText : type === 'hadith' ? Hash : Link2;
-  return <Icon className={`${className} shrink-0 text-text-muted ${type === 'link' ? 'rtl:-scale-x-100' : ''}`} aria-hidden="true" />;
-}
 
 export type PathwayActions = {
   refresh: () => void;

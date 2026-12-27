@@ -464,7 +464,6 @@ const chapters = {
       await opt('[data-pathway-exam-btn]', 'Exam and schedule', 'Spreads the work over the days before your exam.', { click: true, after: 2400 }); await debug('exam'); await closeAny();
       await click('[data-pathway-back]', { after: 1400 });
       await opt('[data-pathway-new]', 'New pathway', 'Starts another plan.', { click: true, after: 1500 });
-      await opt('[data-pathway-more-plan]', 'Stages, dates and templates', 'Opens the parts you may not need.', { click: true, after: 1200 });
       await opt('[data-pathway-create-mode=template]', 'From a template', 'A ready-made plan to fill in.');
       await opt('[data-pathway-create-mode=outline]', 'My own outline', 'Type the stages and steps yourself.');
       await opt('[data-pathway-create-mode=ai]', 'Draft with AI', 'Suggests topics, which you check and change.');

@@ -8,6 +8,7 @@ import { hasAiGeneratedMarker } from '../../shared/ai-principles';
 import { deckOfReference, partFinished, partUnderWay, placeInPart, sourceOfReference, type StepPart, type StepPartInput, type StepRef, type StepState } from '../../shared/step-parts';
 import { seriesListRef } from '../../shared/library-series';
 import { listInPathway } from './add-material/just-added';
+import { DURATIONS_KEY } from './lectures/lecture-library';
 import { SqliteTagRepository } from '../database/repositories/tag.repository';
 
 const TEMPLATES_KEY = 'pathways.templates.v1';
@@ -69,7 +70,14 @@ export class PathwayService {
     const reached = deck === null ? row.reached : (this.db.prepare(`WITH RECURSIVE sub(id) AS (SELECT ? UNION SELECT d.id FROM deck d JOIN sub ON d.parent_id=sub.id)
       SELECT COUNT(DISTINCT r.knowledge_id) AS n FROM srs_review_log r JOIN deck_card c ON c.knowledge_id=r.knowledge_id
       WHERE c.deck_id IN (SELECT id FROM sub) AND r.rating >= 1 AND r.reviewed_at >= ?`).get(deck, row.created_at) as { n: number }).n;
-    return { id: row.id, reference: row.reference, title: row.title, unit: row.unit, start: row.part_start, end: row.part_end, reached, done: row.done === 1 };
+    return { id: row.id, reference: row.reference, title: row.title, unit: row.unit, start: row.part_start, end: this.endOf(row), reached, done: row.done === 1 };
+  }
+
+  /** A lecture heard whole ends where it ends, which is often known only once it has been opened. */
+  private endOf(row: PartRow): number | null {
+    if (row.part_end !== null || row.unit !== 'seconds' || row.part_start !== null) return row.part_end;
+    const length = this.settings.get<Record<string, number>>(DURATIONS_KEY)?.[sourceOfReference(row.reference).replace(/^book:/u, '')];
+    return length ? Math.floor(length) : null;
   }
 
   private nextOrder(id: string): number {
@@ -259,7 +267,7 @@ export class PathwayService {
       const row = this.db.prepare('SELECT * FROM pathway_step_part WHERE id=?').get(partId) as PartRow | undefined;
       if (!row || this.step(row.step_id).status === 'completed') return { state: null, finished: false };
       if (row.unit === 'parts' && total !== undefined && total !== row.part_end) { this.db.prepare('UPDATE pathway_step_part SET part_end=?, part_start=NULL WHERE id=?').run(total, partId); row.part_end = total; row.part_start = null; }
-      const now = placeInPart({ unit: row.unit, start: row.part_start, end: row.part_end }, place);
+      const now = placeInPart({ unit: row.unit, start: row.part_start, end: this.endOf(row) }, place);
       if (now !== null && row.unit !== 'cards' && now > (row.reached ?? -1)) { this.db.prepare('UPDATE pathway_step_part SET reached=? WHERE id=?').run(now, partId); row.reached = now; }
       if (!row.done && partFinished(this.part(row))) this.db.prepare('UPDATE pathway_step_part SET done=1 WHERE id=?').run(partId);
       const left = this.db.prepare('SELECT COUNT(*) AS n FROM pathway_step_part WHERE step_id=? AND done=0').get(row.step_id) as { n: number };

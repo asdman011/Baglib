@@ -299,7 +299,7 @@ app.on('browser-window-created', (_, win) => {
         await ui.nav('pathways', '[data-pathways-space]');
         // KEY-754: templates live in the New pathway dialog.
         await ui.click('choose "New pathway"', '[data-pathway-new]');
-        await ui.click('open "Stages, dates and templates"', '[data-pathway-more-plan]');
+        await ui.click('choose "Template"', '[data-pathway-create-mode=template]');
         await ui.click('use the staged curriculum template', '[data-template-use=staged]');
         await ui.click('create it', '[data-pathway-create-submit]');
         await until('!!document.querySelector("[data-pathway-next]")', 200);
@@ -492,7 +492,7 @@ app.on('browser-window-created', (_, win) => {
         const enTitle = books.find(book => book.filePath === enEpubPath)?.title || books[0]?.title || '';
         await ui.nav('pathways', '[data-pathways-space]');
         await ui.click('choose "New pathway"', '[data-pathway-new]');
-        await ui.click('open "Stages, dates and templates"', '[data-pathway-more-plan]');
+        await ui.click('choose "Template"', '[data-pathway-create-mode=template]');
         await ui.click('use the research template', '[data-template-use=research]');
         await ui.click('create it', '[data-pathway-create-submit]');
         await until('!!document.querySelector("[data-pathway-page=research]")', 200);
@@ -505,7 +505,6 @@ app.on('browser-window-created', (_, win) => {
         // A plain web link made before KEY-853; a new address is saved as an article through "Add new".
         await evaluate('(async()=>{const [row]=(await window.electronAPI.pathways.list()).filter(item=>item.kind==="research");await window.electronAPI.pathways.addItem({pathwayId:row.id,section:"",kind:"link",url:"https://shamela.ws/",title:' + JSON.stringify(config.lang === 'ar' ? 'مكتبة الشاملة' : 'Shamela library') + '});window.dispatchEvent(new Event("baglib:steps-changed"))})()');
         await until('!!document.querySelector("[data-pathway-item-kind=link]")');
-        await ui.click('open the Steps tab', '[data-pathway-tab=steps]');
         await until('document.querySelectorAll("[data-pathway-item-kind=step]").length > 1');
         // Order: move the second step up through its row menu.
         const order = () => evaluate('[...document.querySelectorAll("[data-pathway-item-kind=step]")].map(e=>e.dataset.pathwayItem)');
@@ -540,7 +539,6 @@ app.on('browser-window-created', (_, win) => {
           await evaluate('window.electronAPI.ai.saveSettings(' + JSON.stringify({ ...(saved || {}), enabled: true, provider: 'ollama', ollamaModel: 'stub', ollamaEndpoint: 'http://127.0.0.1:' + stub.address().port }) + ')');
           await ui.nav('pathways', '[data-pathways-space]');
           await ui.click('choose "New pathway"', '[data-pathway-new]');
-          await ui.click('open "Stages, dates and templates"', '[data-pathway-more-plan]');
           await ui.click('choose "Draft with AI"', '[data-pathway-create-mode=ai]');
           await ui.type('type a subject', '[data-pathway-create] input[aria-label=' + JSON.stringify(tr('pathwayAiSubject')) + ']', config.lang === 'ar' ? 'أصول الفقه' : 'Principles of jurisprudence');
           await ui.clickText('draft it', '[data-pathway-create] button', tr('pathwayAiDraft'));

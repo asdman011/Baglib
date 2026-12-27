@@ -1,7 +1,7 @@
 // KEY-857: a step's part in words: "Pages 24 to 31", "12:40 – 25:00", "12 cards", "5 parts".
 import { useCallback } from 'react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
-import { clock, partLeft, partSize, type StepPart } from '../../../../shared/step-parts';
+import { clock, isWholeLecture, partLeft, partSize, type StepPart } from '../../../../shared/step-parts';
 import type { SourceKind } from './pathway-sources';
 import type { TranslationKey } from '../../../translations';
 
@@ -24,13 +24,14 @@ export function usePartWords() {
         const from = part.start ?? 1;
         return part.end === null ? t('stepFromPage', { page: number(from) }) : part.end === from ? t('stepOnePage', { page: number(from) }) : t('stepPageRange', { from: number(from), to: number(part.end) });
       }
+      if (isWholeLecture(part)) return amount(part, part.end);
       if (part.unit === 'seconds') return part.start === null && part.end === null ? '' : span(part.start ?? 0, part.end);
       return part.end === null ? '' : amount(part, part.end);
     },
     /** What its button says: it names what it opens. */
     open(part: StepPart | null, kind: SourceKind): string {
       if (part?.unit === 'pages' && part.end !== null) return part.end === (part.start ?? 1) ? t('stepReadPage', { page: number(part.end) }) : t('stepReadRange', { from: number(part.start ?? 1), to: number(part.end) });
-      if (part?.unit === 'seconds' && part.end !== null) return t('stepListenRange', { from: `\u2066${clock(part.start ?? 0)}\u2069`, to: `\u2066${clock(part.end)}\u2069` });
+      if (part?.unit === 'seconds' && part.start !== null && part.end !== null) return t('stepListenRange', { from: `\u2066${clock(part.start ?? 0)}\u2069`, to: `\u2066${clock(part.end)}\u2069` });
       if (part?.unit === 'cards' && part.end !== null) return t('stepReviewSome', { cards: amount(part, part.end) });
       return kind === 'course' ? t('stepGoOnCourse') : t('pwOpenSource');
     },

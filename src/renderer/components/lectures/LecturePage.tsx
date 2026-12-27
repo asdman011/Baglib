@@ -8,6 +8,7 @@ import { ArrowLeft, BookOpen, Check, ExternalLink, EyeOff, FileText, Link2, List
 import { useWorkspace } from '../context/WorkspaceContext';
 import { StepCircleOf } from '../steps/StepCircle';
 import { useStepProgress } from '../../hooks/useStepProgress';
+import { isWholeLecture } from '../../../shared/step-parts';
 import { useAddToPathway } from '../steps/AddToPathway';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { Menu, type MenuItemProps } from '../ui/Menu';
@@ -222,7 +223,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
 
   const mark = 'size-4';
   const progress = useStepProgress({ reference: `book:${lecture.id}`, place: Math.floor(now) });
-  const stepSpan = progress?.part.unit === 'seconds' ? progress.part : undefined;
+  const stepSpan = progress?.part.unit === 'seconds' && !isWholeLecture(progress.part) ? progress.part : undefined;
   const pathwayItem = useAddToPathway({ reference: `book:${lecture.id}`, title: lecture.title, by: 'seconds', size: lecture.duration });
   const more = (): MenuItemProps[] => [
     { id: 'load-transcript', label: t('lectureLoadSubtitles'), icon: <FileText className={mark} />, marks: { 'data-load-subtitles': true }, onClick: () => { void loadSubtitles(); } },

@@ -172,36 +172,12 @@ app.on('browser-window-created', (_, win) => {
     await shot('05-curriculum-early');
     await click('[data-pathway-back]');
 
-    // 4. Research sources: chips, Sort menu and Filter menu.
+    // 4. A research project has its sources beside the plan, like every other pathway (KEY-866).
     await click(`[data-pathway-upcoming="${seeded.paper}"]`);
-    await until('!!document.querySelector("[data-source-list]")');
-    const titles = () => evaluate(`[...document.querySelectorAll('[data-source-list] > li')].map(n => n.querySelector('button span').textContent)`);
-    const before = await titles();
-    assert.equal(before.length, pdfs.length + 2, 'books, ayah and link are sources');
-    await click('[data-source-sort]');
-    await until('!!document.querySelector("[data-menu-action=sort-title]")');
-    await shot('06-research-sort-menu');
-    await click('[data-menu-action="sort-title"]');
-    const sorted = await titles();
-    const collator = new Intl.Collator(ar ? 'ar' : 'en', { sensitivity: 'base', numeric: true });
-    assert.deepEqual(sorted, [...before].sort(collator.compare), 'Sort by title orders the list');
-    await click('[data-source-filter]');
-    await until('!!document.querySelector("[data-menu-action=type-book]")');
-    await click('[data-menu-action="type-book"]');
-    const types = await evaluate(`[...document.querySelectorAll('[data-source-list] > li')].map(n => n.getAttribute('data-source-type'))`);
-    assert.deepEqual(types, pdfs.map(() => 'book'), 'Filter by type keeps books only');
-    await shot('07-research-filtered');
-    await evaluate(`document.querySelector('[data-source-active-filters] button:last-child').click()`);
-    await pause(300);
-    await click('[data-source-chip="pinned"]');
-    assert.equal(await evaluate(`document.querySelectorAll('[data-source-list] > li').length`), 1, 'Pinned shows the pinned book');
-    await click('[data-source-chip="unread"]');
-    const unread = await evaluate(`document.querySelectorAll('[data-source-list] > li').length`);
-    await evaluate(`document.querySelector('[data-source-read]').click()`);
-    await pause(500);
-    assert.equal(await evaluate(`document.querySelectorAll('[data-source-list] > li').length`), unread - 1, 'Marking read leaves Unread');
-    assert.deepEqual(await evaluate(`window.electronAPI.settings.get('pathways.sourcesRead.v1', [])`).then(v => v.length), 1, 'the read mark is saved');
-    await click('[data-source-chip="all"]');
+    await until('!!document.querySelector("[data-pathway-page=research]") && !!document.querySelector("[data-pathway-sources-column], [data-pathway-sources-strip]")');
+    // At this width the sources wait folded at the edge; the strip opens them.
+    if (await evaluate('!!document.querySelector("[data-pathway-sources-strip]")')) await click('[data-pathway-sources-open]');
+    await until('!!document.querySelector("[data-pathway-sources-column]")');
     await shot('08-research-sources');
     win.setContentSize(520, 880);
     await pause(700);
@@ -214,7 +190,7 @@ app.on('browser-window-created', (_, win) => {
     // 5. New pathway with a deadline: template, one month, fit check, final review kept.
     await click('[data-pathway-new]');
     await until('!!document.querySelector("[data-pathway-create]")');
-    await click('[data-pathway-more-plan]'); await click('[data-template-use="staged"]');
+    await click('[data-pathway-create-mode=template]'); await click('[data-template-use="staged"]');
     await click('[data-deadline-preset="month"]');
     await until('!!document.querySelector("[data-deadline-fit]")');
     const fit = await evaluate(`({ fit: document.querySelector('[data-deadline-fit]').getAttribute('data-deadline-fit'), review: !!document.querySelector('[data-deadline-final-review]'), date: document.querySelector('[data-deadline-date]').value })`);

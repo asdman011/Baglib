@@ -3,20 +3,31 @@
 // Folded: a narrow strip at the edge, and each stage keeps its own sources in the margin beside it where the page has room.
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, ExternalLink, Headphones, Library, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookMarked, BookOpen, Check, CheckCircle2, ExternalLink, Headphones, Library, PanelRightClose, PanelRightOpen, Pin, PinOff, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { MATERIAL_ADDED_EVENT, openAddMaterial } from '../../add-material/open';
-import { AddButton, AddIconButton } from '../../add-material/add-ui';
+import { AddButton, AddIconButton, AddWindow } from '../../add-material/add-ui';
+import { FilterMenu } from '../../ui/FilterMenu';
+import { useStudyNotes } from '../../../hooks/useStudyNotes';
+import { PlannerLinkSearch } from '../PlannerLinkSearch';
 import { useLibrarySeries } from '../../../libs/library-series';
 import type { PathwayDetail, PathwayItem } from '../../../../shared/pathways';
 import type { StepPart } from '../../../../shared/step-parts';
+import { DEFAULT_SOURCE_QUERY, querySources, SOURCE_SORTS, SOURCE_TYPES, sourceCounts, sourceType, type SourceFilter, type SourceQuery, type SourceSort, type SourceType } from '../../../../shared/pathway-focus';
+import type { TranslationKey } from '../../../translations';
 import { ChoiceMenu, type Choice } from './ChoiceMenu';
 import { LibraryPicker } from './LibraryPicker';
 import { SourceCover, SourceName } from './SourceCover';
 import { sourceOfStep, sourceViews, stageSources, STRIP, type SourceKind, type SourceView, type StageSource, type StepSource } from './pathway-sources';
 import { usePartWords } from './part-words';
-import type { PathwayActions } from './pathway-ui';
+import { SOURCE_TYPE_LABEL, type PathwayActions } from './pathway-ui';
+
+/** Which sources are read: marked by hand, or a book finished in the library. */
+export interface SourceReading { isRead: (item: PathwayItem) => boolean; finished: (item: PathwayItem) => boolean; toggle: (id: string, read: boolean) => void }
+const SORT_LABEL: Record<SourceSort, TranslationKey> = { manual: 'pwSortManual', added: 'pwSortAdded', title: 'pwSortTitle', author: 'pwSortAuthor', type: 'pwSortType' };
+/** From this many sources on they can be sorted and narrowed. */
+const MANY = 4;
 
 const FOLDED_KEY = 'baglib:pathway-sources-folded';
 /** Folded or open is one choice for all pathways, kept between visits. */
@@ -50,26 +61,35 @@ function useDetail() {
 }
 
 /** Right-click on a source: open, keep on top, take out of the pathway. The library keeps it. */
-function useSourceMenu(actions: PathwayActions, open: OpenSource) {
+function useSourceMenu(actions: PathwayActions, open: OpenSource, reading: SourceReading, ordered: PathwayItem[]) {
   const { t } = useWorkspace();
   const api = window.electronAPI.pathways, act = (work: Promise<unknown>) => { void work.then(actions.refresh).catch(actions.fail); };
+  const peers = ordered.filter(item => item.kind !== 'step');
+  const move = (item: PathwayItem, delta: number) => {
+    const swap = peers[peers.indexOf(item) + delta];
+    if (swap) act(api.reorder(item.pathwayId, ordered.map(row => row.id === item.id ? swap.id : row.id === swap.id ? item.id : row.id)));
+  };
   return (view: SourceView, part: StepPart | null) => [
     { id: 'open', label: t('pathwayMenuOpen'), icon: <ExternalLink className="size-4 rtl:-scale-x-100" />, onClick: () => open(view, part) },
     ...(view.item ? [
       { id: 'pin', label: t(view.item.pinned ? 'pathwayUnpin' : 'pathwayPin'), icon: view.item.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />, onClick: () => act(api.setPinned(view.item!.id, !view.item!.pinned)) },
+      ...(reading.finished(view.item) ? [] : [{ id: 'read', label: t(reading.isRead(view.item) ? 'pwMarkUnread' : 'pwMarkRead'), icon: <CheckCircle2 className="size-4" />, onClick: () => reading.toggle(view.item!.id, !reading.isRead(view.item!)) }]),
+      { id: 'up', label: t('pathwayMoveUp'), icon: <ArrowUp className="size-4" />, disabled: peers.indexOf(view.item) <= 0, onClick: () => move(view.item!, -1) },
+      { id: 'down', label: t('pathwayMoveDown'), icon: <ArrowDown className="size-4" />, disabled: peers.indexOf(view.item) >= peers.length - 1, onClick: () => move(view.item!, 1) },
       { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, separator: true, onClick: () => act(api.removeItem(view.item!.id)) },
     ] : []),
   ];
 }
 
-/** The two ways to add, wherever a pathway asks for a source. */
-export function useAddSource({ pathway, section, here, refresh, fail, extra = [] }: { pathway: Pick<PathwayDetail, 'id' | 'name'>; section: string; here: ReadonlySet<string>; refresh: () => void; fail: () => void; extra?: Choice[] }): { choices: Choice[]; window: React.ReactNode } {
+/** The ways to add, wherever a pathway asks for a source. */
+export function useAddSource({ pathway, section, here, refresh, fail }: { pathway: Pick<PathwayDetail, 'id' | 'name'>; section: string; here: ReadonlySet<string>; refresh: () => void; fail: () => void }): { choices: Choice[]; window: React.ReactNode } {
   const { t } = useWorkspace();
-  const [picking, setPicking] = useState(false);
+  const { notes } = useStudyNotes();
+  const [picking, setPicking] = useState(false), [linking, setLinking] = useState(false);
   const choices: Choice[] = [
     { id: 'library', label: t('pathwayFromLibrary'), hint: t('pathwayFromLibraryHint'), icon: <Library aria-hidden="true" />, onPick: () => setPicking(true) },
     { id: 'new', label: t('pathwayAddNew'), hint: t('pathwayAddNewHint'), icon: <Plus aria-hidden="true" />, onPick: () => openAddMaterial({ context: { pathwayId: pathway.id, pathwayName: pathway.name, section }, onAdded: refresh }) },
-    ...extra,
+    { id: 'link', label: t('stepAddLink'), hint: t('stepAddLinkHint'), icon: <BookMarked aria-hidden="true" />, onPick: () => setLinking(true) },
   ];
   const add = async (picked: { workIds: string[]; seriesIds: string[] }) => {
     setPicking(false);
@@ -79,14 +99,23 @@ export function useAddSource({ pathway, section, here, refresh, fail, extra = []
       window.dispatchEvent(new Event(MATERIAL_ADDED_EVENT));
     } catch { fail(); }
   };
-  return { choices, window: picking && <LibraryPicker here={here} onPick={picked => void add(picked)} onBack={() => setPicking(false)} onClose={() => setPicking(false)} /> };
+  const link = (reference: string, title: string) => { setLinking(false); void window.electronAPI.pathways.addItem({ pathwayId: pathway.id, section, kind: 'resource', reference, title: title.slice(0, 500) }).then(refresh).catch(fail); };
+  return { choices, window: <>
+    {picking && <LibraryPicker here={here} onPick={picked => void add(picked)} onBack={() => setPicking(false)} onClose={() => setPicking(false)} />}
+    {linking && <AddWindow title={t('stepAddLink')} width={680} onClose={() => setLinking(false)} data-pathway-link><PlannerLinkSearch deep autoFocus notes={notes} onSelect={({ target, label }) => link(target, label)} /></AddWindow>}
+  </> };
 }
 
-export function SourcesColumn({ model, choices, actions, open, onFold, floating }: { model: PathwaySourcesModel; choices: Choice[]; actions: PathwayActions; open: OpenSource; onFold: () => void; /** Over the plan, in a window without room beside it. */ floating?: boolean }) {
+export function SourcesColumn({ model, reading, choices, actions, open, onFold, floating }: { model: PathwaySourcesModel; reading: SourceReading; choices: Choice[]; actions: PathwayActions; open: OpenSource; onFold: () => void; /** Over the plan, in a window without room beside it. */ floating?: boolean }) {
   const { t, lang } = useWorkspace();
-  const words = usePartWords(), detail = useDetail(), menu = useSourceMenu(actions, open);
+  const words = usePartWords(), detail = useDetail(), menu = useSourceMenu(actions, open, reading, model.ordered);
   const { views, present, next } = model;
-  const rest = views.filter(view => view.key !== present?.view.key).sort((a, b) => Number(b.item?.pinned ?? false) - Number(a.item?.pinned ?? false));
+  const [query, setQuery] = useState<SourceQuery>({ ...DEFAULT_SOURCE_QUERY, sort: 'manual' });
+  const items = views.flatMap(view => view.item ?? []), counts = sourceCounts(items, reading.isRead), number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar' : 'en-GB');
+  const place = new Map(querySources(items, query, { isRead: reading.isRead, author: item => views.find(view => view.item === item)?.by ?? '' }, lang === 'ar' ? 'ar' : 'en').map((item, index) => [item.id, index]));
+  const all = views.filter(view => view.key !== present?.view.key), narrowed = query.filter !== 'all' || query.types.length > 0;
+  const rest = all.filter(view => !view.item || place.has(view.item.id)).sort((a, b) => Number(b.item?.pinned ?? false) - Number(a.item?.pinned ?? false) || (place.get(a.item?.id ?? '') ?? 0) - (place.get(b.item?.id ?? '') ?? 0));
+  const types = SOURCE_TYPES.filter(type => items.some(item => sourceType(item) === type));
   const presentDetail = present && (present.part ? words.where(present.part) : '');
   useEffect(() => {
     if (!floating) return;
@@ -96,8 +125,13 @@ export function SourcesColumn({ model, choices, actions, open, onFold, floating 
   return <aside aria-label={t('pathwaySources')} data-pathway-sources-column={floating ? 'floating' : 'beside'}
     className={`flex w-[440px] max-w-full flex-col gap-[18px] overflow-y-auto overscroll-contain rounded-[20px] border border-border bg-surface p-5 ${floating ? 'max-h-full shadow-xl' : 'max-h-[calc(100dvh-8rem)]'}`}>
     <div className="flex items-center gap-2.5">
-      <h2 className="flex-1 text-lg font-bold leading-snug">{t('pathwaySources')} <span className="font-normal text-text-muted">· {views.length.toLocaleString(lang === 'ar' ? 'ar' : 'en-GB')}</span></h2>
+      <h2 className="flex-1 text-lg font-bold leading-snug">{t('pathwaySources')} <span className="font-normal text-text-muted">· {number(views.length)}</span></h2>
       <ChoiceMenu label={t('pathwaySourceAddLabel')} choices={choices} trigger={props => <AddButton {...props} kind="plain" data-pathway-add-source icon={<Plus className="size-5" aria-hidden="true" />}>{t('pathwaySourceAdd')}</AddButton>} />
+      {(views.length >= MANY || narrowed) && <FilterMenu mark="pathway-sources" onClear={() => setQuery(current => ({ ...current, filter: 'all', types: [] }))} choices={[
+        { id: 'show', label: t('pathwaySourcesShow'), value: query.filter, none: 'all', onChange: value => setQuery(current => ({ ...current, filter: value as SourceFilter })), options: [{ value: 'all', label: t('pwSourcesAll') }, { value: 'unread', label: t('pwSourcesUnread', { count: number(counts.unread) }) }, { value: 'pinned', label: t('pwSourcesPinned', { count: number(counts.pinned) }) }] },
+        ...(types.length > 1 ? [{ id: 'type', label: t('pwSortType'), value: query.types[0] ?? 'all', none: 'all', onChange: (value: string) => setQuery(current => ({ ...current, types: value === 'all' ? [] : [value as SourceType] })), options: [{ value: 'all', label: t('pwSourcesAll') }, ...types.map(type => ({ value: type, label: t(SOURCE_TYPE_LABEL[type]) }))] }] : []),
+        { id: 'sort', label: t('pathwaySourcesOrder'), value: query.sort, onChange: value => setQuery(current => ({ ...current, sort: value as SourceSort })), options: SOURCE_SORTS.map(sort => ({ value: sort, label: t(SORT_LABEL[sort]) })) },
+      ]} />}
       <AddIconButton label={t('pathwaySourcesFold')} data-pathway-sources-fold onClick={onFold} className="text-primary-text"><PanelRightClose className="size-[22px] rtl:-scale-x-100" aria-hidden="true" /></AddIconButton>
     </div>
     {!views.length && !present && <p className="rounded-2xl border border-dashed border-border-hover p-5 text-[15px] leading-relaxed text-text-muted">{t('pathwaySourcesNone')}</p>}
@@ -115,13 +149,15 @@ export function SourcesColumn({ model, choices, actions, open, onFold, floating 
         </div>
       </ContextMenu>
     </>}
+    {narrowed && !rest.length && <p className="text-[15px] leading-relaxed text-text-muted">{t('pwNoSourcesMatch')}</p>}
     {rest.length > 0 && <>
       <h3 className="text-sm font-bold leading-snug text-text-muted">{t(present ? 'pathwayRest' : 'pathwayAllSources')}</h3>
       <ul className="grid grid-cols-3 justify-items-center gap-x-2 gap-y-[22px]" data-pathway-rest>
         {rest.map(view => <ContextMenu key={view.key} as="li" items={menu(view, null)} data-pathway-item={view.item?.id} data-pathway-item-kind={view.item?.kind} className="w-full outline-none">
           <button type="button" title={view.title} onClick={() => open(view, null)} className="group flex w-full cursor-pointer flex-col items-center gap-2 text-center outline-none">
             <span className="relative flex rounded-md outline-offset-4 outline-border-hover group-hover:outline-3 group-focus-visible:outline-3 group-focus-visible:outline-focus"><SourceCover view={view} width={92} quiet />
-              {view.item?.pinned && <span className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-full border border-border bg-surface-raised text-accent"><Pin className="size-3.5" role="img" aria-label={t('pathwayPinned')} /></span>}</span>
+              {view.item?.pinned && <span className="absolute -end-1.5 -top-1.5 grid size-6 place-items-center rounded-full border border-border bg-surface-raised text-accent"><Pin className="size-3.5" role="img" aria-label={t('pathwayPinned')} /></span>}
+              {view.item && reading.isRead(view.item) && <span data-source-read className="absolute -bottom-1.5 -end-1.5 grid size-6 place-items-center rounded-full bg-primary text-primary-contrast"><Check className="size-3.5" strokeWidth={3} role="img" aria-label={t('pwRead')} /></span>}</span>
             <span className="flex w-full flex-col gap-px"><SourceName>{view.title}</SourceName>{detail(view) && <span dir="auto" className="line-clamp-1 text-[13px] leading-snug text-text-muted">{detail(view)}</span>}</span>
           </button>
         </ContextMenu>)}

@@ -41,7 +41,7 @@ export function useOpenPart(): (part: Pick<StepPart, 'reference' | 'unit' | 'sta
     const place = part.reached !== null && !partFinished(part) ? part.reached : part.start;
     const id = part.reference.startsWith('book:') ? parseBookTarget(part.reference)?.id : undefined, book = id ? books.find(row => row.id === id) : undefined;
     if (book && (part.unit === 'seconds' || isOnlineLecture(book) || book.workType === 'lecture' && book.filePath && isLectureFormat(book.digitalFormat))) {
-      openLecture({ id: book.id, seconds: part.unit === 'seconds' ? place ?? 0 : null });
+      openLecture({ id: book.id, seconds: part.unit === 'seconds' ? place : null });
       setViewMode('lectures');
       return;
     }
