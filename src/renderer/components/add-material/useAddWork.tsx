@@ -10,6 +10,7 @@ import { openLecture } from '../../utils/lecture-navigation';
 import type { AddPathsResult, FolderBrought, UndoAdded, WebSaved } from '../../../shared/add-material';
 import type { OnlineAdded } from '../../../shared/online-lectures';
 import type { ScanSaved } from '../../../shared/document-scan';
+import type { BooksAdded } from '../../../shared/paper-books';
 import { MATERIAL_ADDED_EVENT, openAddMaterial, type AddRequest } from './open';
 import { counted, numberWord } from './words';
 
@@ -137,6 +138,28 @@ export function useAddWork() {
     });
   }, [lang, open, showToast, shown, t, toPathway, undoIcon]);
 
+  /** Paper books from the list (KEY-854). Those that were digital only are joined with their paper copy. */
+  const savedBooks = useCallback(async (list: string, added: BooksAdded, where: Where = {}) => {
+    const all = [...added.workIds, ...added.joined];
+    await toPathway(where, all);
+    await shown();
+    if (all.length) where.onAdded?.({ workIds: all });
+    const notes = [
+      added.failed.length === 1 ? t('booksFailedOne', { name: added.failed[0] }) : added.failed.length ? t('booksFailedMany', { number: numberWord(lang, added.failed.length), name: added.failed[0] }) : '',
+      added.joined.length ? t('booksJoined') : '', added.digital ? t('booksCopiesComing') : '',
+    ].filter(Boolean).join(' ');
+    showToast({
+      message: all.length ? t('addedMany', { what: counted(t, lang, 'Books', all.length) }) : t('addedNone'), type: all.length ? 'success' : 'warning', duration: 12000,
+      action: all.length ? { label: t('addUndo'), icon: undoIcon, onClick: async () => { await window.electronAPI.bookScanner.undo(list, all); await shown(); where.onAdded?.({ workIds: [] }); showToast({ message: t('booksUndone'), type: 'success', duration: 8000, action: { label: t('scanGoOn'), onClick: () => openAddMaterial({ view: 'books', context: where.context, onAdded: where.onAdded }) } }); } } : undefined,
+      wide: { mark: 'books', detail: notes || undefined },
+    });
+  }, [lang, showToast, shown, t, toPathway, undoIcon]);
+
+  const copiesBrought = useCallback(async (books: { workId: string; title: string }[]) => {
+    await shown();
+    showToast({ message: books.length === 1 ? t('booksCopyCame') : t('booksCopiesCame', { what: counted(t, lang, 'Books', books.length) }), type: 'success', duration: 8000, wide: { mark: 'copies', detail: <bdi>{books.slice(0, 3).map(book => book.title).join(lang === 'ar' ? '، ' : ', ')}</bdi> } });
+  }, [lang, showToast, shown, t]);
+
   const folderBrought = useCallback(async ({ folder, added }: FolderBrought) => {
     await shown();
     showToast({
@@ -145,6 +168,6 @@ export function useAddWork() {
     });
   }, [lang, showToast, shown, t, undo, undoIcon]);
 
-  return useMemo(() => ({ addPaths, saved, savedPlaylist, savedScan, folderBrought, undo, open, toPathway, shown }), [addPaths, saved, savedPlaylist, savedScan, folderBrought, undo, open, toPathway, shown]);
+  return useMemo(() => ({ addPaths, saved, savedPlaylist, savedScan, savedBooks, copiesBrought, folderBrought, undo, open, toPathway, shown }), [addPaths, saved, savedPlaylist, savedScan, savedBooks, copiesBrought, folderBrought, undo, open, toPathway, shown]);
 }
 export type AddWork = ReturnType<typeof useAddWork>;

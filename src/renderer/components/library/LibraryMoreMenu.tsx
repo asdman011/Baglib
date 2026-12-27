@@ -67,7 +67,7 @@ export const LibraryMoreMenu: React.FC<LibraryMoreMenuProps> = ({
       onAddNewBook && { id: 'add-material', label: t('addBook'), icon: icon(Plus), marks: { 'data-library-add-material': true }, onClick: onAddNewBook },
       onNewSeries && { id: 'new-series', label: t('seriesNew'), icon: icon(Layers), marks: { 'data-library-new-series': true }, onClick: onNewSeries },
       { id: 'import-options', label: t('addWithOptions'), icon: icon(FolderPlus), marks: { 'data-library-import-options': true }, onClick: onImport },
-      showScanner && { id: 'scanner', label: t('scannerMenu'), icon: icon(Camera), onClick: onOpenScanner },
+      showScanner && { id: 'scanner', label: t('addPhysical'), icon: icon(Camera), onClick: onOpenScanner },
       showWebClipper && { id: 'web-clipper', label: t('webClipperTitle'), icon: icon(Scissors), onClick: onOpenWebClipper },
     ]) },
     showPdfTools && { id: 'pdf-tools', label: t('pdfToolsHubTitle'), icon: icon(Cpu), onClick: onOpenPdfTools },

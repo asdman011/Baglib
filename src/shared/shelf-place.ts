@@ -20,9 +20,3 @@ export function joinedShelf(...parts: (string | null | undefined)[]): string | u
 }
 
 export interface UsedShelf { shelf: string; room?: string; books: number; /** The largest number on it. */ last?: number }
-
-/** Numbers for a row of books: they follow from `first`, except where the reader set one, and what follows goes on from there. */
-export function numberInRow(own: readonly (number | null | undefined)[], first: number | undefined): (number | undefined)[] {
-  let next = first;
-  return own.map(set => { const number = set ?? next; if (number !== undefined) next = number + 1; return number ?? undefined; });
-}

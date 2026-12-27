@@ -67,6 +67,20 @@ export async function findDigitalCopies(fields: ScanFields, deps: DigitalDeps): 
     .slice(0, 8);
 }
 
+/** Whether both names are written in the same script, so that they can be compared at all. */
+const sameScript = (one: string, other: string) => /[؀-ۿ]/u.test(one) === /[؀-ۿ]/u.test(other);
+
+/**
+ * KEY-854: the one copy that may come with the book by itself: clearly the same title, and not by someone else. A single
+ * volume takes only the whole work of Shamela, because a file found elsewhere may be any of its volumes.
+ */
+export function surestCopy(candidates: readonly DigitalCandidate[], fields: ScanFields): DigitalCandidate | undefined {
+  const author = fields.authors?.[0];
+  return candidates.find(candidate => titleSimilarity(queryTitle(fields.title ?? ''), queryTitle(candidate.title)) >= 0.85
+    && !(author && candidate.author && sameScript(author, candidate.author) && titleSimilarity(author, candidate.author) < 0.34)
+    && !(fields.volumeNumber && candidate.provider !== 'shamela'));
+}
+
 interface ArchiveMetadata { files?: { name?: string; format?: string; source?: string }[] }
 
 /** The file of an Internet Archive item to download: an EPUB first, then the text PDF, then any PDF. */

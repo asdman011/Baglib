@@ -84,7 +84,8 @@ const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1',
   'notes.export.canvas.v1', // Last "Also export the canvas" choice, remembered in the notes export dialogs (KEY-736).
   'boards.migration.v1', // One-time idempotent study-board migration state and prompt dismissal (KEY-454).
   'baglib.statistics.prefs.v1', // The Statistics page's own layout choices, kept in the page's local storage and changed on the page itself.
-  'baglib.bookScanner.vision', // The scanner's last "Read covers with Gemini" choice, made on the scanner screen itself (KEY-629).
+  'bookScanner.choices', // The choices on the first screen of Physical books, made there and kept for next time (KEY-854).
+  'bookScanner.photoSearchKey', // The encrypted key for looking up a cover by its photo, kept in the metadata sources window (KEY-854).
   'baglib.feed.subjectFilter.v1', // Last selected Feed subject chip, remembered on the Feed screen itself (KEY-662).
   'baglib.lectures.folded.v1', // Series folded under their title, folded and opened on the lectures page itself (KEY-831).
   'baglib.reader.marker.v1', // The highlighter's opacity, thickness and fitting, changed with the colour button of the dock (KEY-822, KEY-830).

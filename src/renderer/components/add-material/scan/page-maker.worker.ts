@@ -3,11 +3,11 @@ import { BLURRED, FIND_EDGE, WHOLE, cleanPage, findPage, pageSize, quarterTurn, 
 import type { MadePage, PageChange } from '../../../../shared/document-scan';
 
 /** KEY-787: makes a page from a photo, away from the screen: outline, straight, clean, turned, and a small picture of it. */
-export interface MakeRequest { job: number; photo: ArrayBuffer; change: PageChange }
+export interface MakeRequest { job: number; photo: ArrayBuffer; change: PageChange; /** A cover keeps its colours, and is not as large as a page to read. */ cover?: boolean }
 export type MakeAnswer = { job: number; made: MadePage } | { job: number; fault: string };
 
 /** 300 dots an inch on A4, and what a phone's photo is brought down to before it is worked on. */
-const LONG = 3508, PHOTO_LONG = 4800;
+const LONG = 3508, COVER_LONG = 2000, PHOTO_LONG = 4800;
 const area = self as unknown as DedicatedWorkerGlobalScope;
 
 function points(bitmap: ImageBitmap, longest: number): ImageData {
@@ -33,7 +33,7 @@ async function jpeg(data: Uint8ClampedArray, width: number, height: number, long
   return (await canvas.convertToBlob({ type: 'image/jpeg', quality })).arrayBuffer();
 }
 
-async function make(photo: ArrayBuffer, change: PageChange): Promise<MadePage> {
+async function make(photo: ArrayBuffer, change: PageChange, cover = false): Promise<MadePage> {
   const bitmap = await createImageBitmap(new Blob([photo], { type: 'image/jpeg' }), { imageOrientation: 'from-image' });
   const middle = points(bitmap, 1200);
   let quad = change.trim === 'hand' ? change.quad : null;
@@ -43,9 +43,9 @@ async function make(photo: ArrayBuffer, change: PageChange): Promise<MadePage> {
   }
   const image = points(bitmap, PHOTO_LONG);
   bitmap.close();
-  const outline = tiltQuad(quad ?? WHOLE, change.tilt, image.width, image.height), size = pageSize(outline, image.width, image.height, LONG);
+  const outline = tiltQuad(quad ?? WHOLE, change.tilt, image.width, image.height), size = pageSize(outline, image.width, image.height, cover ? COVER_LONG : LONG);
   const page = straighten(image.data, image.width, image.height, outline, size.width, size.height);
-  if (change.trim !== 'whole') cleanPage(page, size.width, size.height);
+  if (change.trim !== 'whole' && !cover) cleanPage(page, size.width, size.height);
   const turned = quarterTurn(page, size.width, size.height, change.turn);
   return {
     quad, blurred: sharpness(middle.data, middle.width, middle.height) < BLURRED, width: turned.width, height: turned.height,
@@ -54,6 +54,6 @@ async function make(photo: ArrayBuffer, change: PageChange): Promise<MadePage> {
 }
 
 area.onmessage = (event: MessageEvent<MakeRequest>) => {
-  const { job, photo, change } = event.data;
-  make(photo, change).then(made => area.postMessage({ job, made } satisfies MakeAnswer, [made.page, made.thumb]), (error: unknown) => area.postMessage({ job, fault: String(error) } satisfies MakeAnswer));
+  const { job, photo, change, cover } = event.data;
+  make(photo, change, cover).then(made => area.postMessage({ job, made } satisfies MakeAnswer, [made.page, made.thumb]), (error: unknown) => area.postMessage({ job, fault: String(error) } satisfies MakeAnswer));
 };

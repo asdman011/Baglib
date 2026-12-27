@@ -4,9 +4,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { countScans, scanId, type CoverChoice, type ScanItem, type ScanSession, type ScanSessionSummary, type ScanStamp } from '../../../shared/book-scanner';
+import { scanId, type CoverChoice, type ScanItem, type ScanSession, type ScanStamp } from '../../../shared/book-scanner';
+import { inList } from '../../../shared/paper-books';
 
 const SESSION_FILE = 'session.json';
+/** How long the photos of books that were all added stay, for Undo and for a second look. */
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const ID = /^[a-z0-9-]{8,64}$/iu;
 
 export class ScanStore {
@@ -23,17 +26,27 @@ export class ScanStore {
     return path.join(this.folder(sessionId), 'photos');
   }
 
-  list(): ScanSessionSummary[] {
+  /** Newest first. */
+  list(): ScanSession[] {
     if (!fs.existsSync(this.root)) return [];
-    const sessions: ScanSessionSummary[] = [];
+    const sessions: ScanSession[] = [];
     for (const entry of fs.readdirSync(this.root, { withFileTypes: true })) {
       if (!entry.isDirectory() || !ID.test(entry.name)) continue;
       const session = this.read(entry.name);
-      if (!session) continue;
-      const counts = countScans(session.items);
-      sessions.push({ id: session.id, name: session.name, createdAt: session.createdAt, total: counts.total, filed: counts.filed, review: counts.review, ready: counts.ready, working: counts.working });
+      if (session) sessions.push(session);
     }
     return sessions.sort((first, second) => second.createdAt.localeCompare(first.createdAt));
+  }
+
+  /** KEY-854: the list to go on with, if there is one: the newest with a book that waits, else one that nothing came to yet. */
+  current(): ScanSession | null {
+    const sessions = this.list();
+    return sessions.find(session => session.items.some(inList)) ?? sessions.find(session => !session.items.length) ?? null;
+  }
+
+  /** Lets go of lists whose books were all added a month ago. Those made by the older scanner are left as they are. */
+  tidy(now = Date.now()): void {
+    for (const session of this.list()) if (session.row !== undefined && session.items.length && !session.items.some(inList) && now - Date.parse(session.items.at(-1)!.addedAt) > KEEP_MS) this.remove(session.id);
   }
 
   create(name: string, stamp: ScanStamp = {}, defaultCover: CoverChoice = 'online'): ScanSession {
@@ -80,6 +93,12 @@ export class ScanStore {
   update(sessionId: string, change: (session: ScanSession) => void): ScanSession {
     const session = this.get(sessionId);
     change(session);
+    this.write(session);
+    return session;
+  }
+
+  /** Puts a changed copy in the place of the session. */
+  replace(session: ScanSession): ScanSession {
     this.write(session);
     return session;
   }

@@ -16,6 +16,9 @@ const NATIVE: Record<string, { name: string; aliases: readonly string[] }> = {
   it: { name: 'Italiano', aliases: ['ita', 'italian', 'italiano', 'الإيطالية', 'الايطالية', 'إيطالي', 'ايطالي'] },
 };
 
+/** The languages offered by name in a list. */
+export const LANGUAGE_CODES: readonly string[] = Object.keys(NATIVE);
+
 /** ISO 639 codes for no language, several, or undetermined. */
 const NOT_A_LANGUAGE = new Set(['und', 'mul', 'zxx', 'mis', 'root', 'xx', 'qaa']);
 

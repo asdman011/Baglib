@@ -23,6 +23,7 @@ export function AddMaterialHost() {
     return () => window.removeEventListener(ADD_MATERIAL_EVENT, open);
   }, [work]);
   useEffect(() => window.electronAPI?.addMaterial?.onFolderBrought?.(brought => void work.folderBrought(brought)), [work]);
+  useEffect(() => window.electronAPI?.bookScanner?.onDigital?.(books => void work.copiesBrought(books)), [work]);
   const [site, setSite] = useState<SiteRequest | null>(null);
   useEffect(() => { const open = (event: Event) => setSite((event as CustomEvent<SiteRequest>).detail); window.addEventListener(OPEN_SITE_EVENT, open); return () => window.removeEventListener(OPEN_SITE_EVENT, open); }, []);
   const closeSite = useCallback(() => setSite(null), []);

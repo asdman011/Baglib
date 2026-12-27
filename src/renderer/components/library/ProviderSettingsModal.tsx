@@ -16,6 +16,7 @@ import {
   Info,
 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { PhotoKeyPanel } from './PhotoKeyPanel';
 import { SourceUrlsPanel } from './SourceUrlsPanel';
 import { formatLibraryNumber } from '../../utils/book-count';
 
@@ -342,6 +343,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
             })
           )}
 
+          <PhotoKeyPanel />
           <SourceUrlsPanel onStatus={sourceChanged} />
           {loadFailed && <p role="alert" className="text-xs leading-relaxed text-red-500">{t('settingsLoadFailed')}</p>}
           {sourceStatus.dirty && <p role="status" className="text-xs leading-relaxed text-muted">{t('settingsSourceDraftHint')}</p>}

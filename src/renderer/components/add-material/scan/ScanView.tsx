@@ -9,6 +9,7 @@ import { AddButton, AddIconButton, AddWindow, Hint } from '../add-ui';
 import { openAddMaterial, type AddRequest } from '../open';
 import type { AddWork } from '../useAddWork';
 import { counted, numberWord } from '../words';
+import { asJpeg } from './as-jpeg';
 import { makePage } from './page-maker';
 import { PhoneCode, Status } from './PhoneCode';
 import { ScanEdit } from './ScanEdit';
@@ -207,15 +208,4 @@ function PageCard({ scan, page, label, number, flagged, waiting, over, held, onO
     </button>
     <span className={`text-[15px] font-bold tabular-nums ${flagged ? 'text-warning' : ''}`}>{number}{!page.ready && <span role="status" className="sr-only">{t('scanMaking', { n: number })}</span>}</span>
   </li>;
-}
-
-/** The photo as it is when it is a JPEG, so that what it says about when it was taken stays with it. */
-async function asJpeg(file: File): Promise<ArrayBuffer> {
-  if (file.type === 'image/jpeg' && file.size < 38e6) return file.arrayBuffer();
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 4800 / Math.max(bitmap.width, bitmap.height)), canvas = new OffscreenCanvas(Math.round(bitmap.width * k), Math.round(bitmap.height * k)), context = canvas.getContext('2d')!;
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })).arrayBuffer();
 }

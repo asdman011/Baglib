@@ -70,7 +70,7 @@ export class ScanPipeline {
   /** Puts every scan that was waiting when BagLib closed back in the queue. */
   resume(sessionId: string): void {
     const session = this.store.read(sessionId);
-    for (const item of session?.items ?? []) if (item.status === 'queued') this.enqueue(sessionId, item.id, !item.readLines);
+    for (const item of session?.items ?? []) if (item.status === 'queued' && !item.fresh) this.enqueue(sessionId, item.id, !item.readLines);
   }
 
   /** Resolves when nothing is waiting or running (tests and the live harness). */
@@ -93,6 +93,9 @@ export class ScanPipeline {
 
   private set(sessionId: string, itemId: string, change: (item: ScanItem) => void): ScanItem | null {
     try {
+      // Added or removed while it was being read: what is found now has nowhere to go.
+      const now = this.store.get(sessionId).items.find(entry => entry.id === itemId);
+      if (!now || now.status === 'filed' || now.status === 'skipped') return null;
       const item = this.store.updateItem(sessionId, itemId, change);
       this.onChange(sessionId, item);
       return item;
@@ -176,10 +179,12 @@ export class ScanPipeline {
       let catalogue: ScanFields = {};
       let coverUrl: string | undefined;
 
-      const found = fields.title || fields.isbn
-        ? await withTimeout(this.deps.lookup({ title: fields.title ? queryTitle(fields.title) : undefined, author: readAuthor, isbn: fields.isbn }), LOOKUP_TIMEOUT_MS).catch(() => null)
-        : null;
-      if (found && (found.byIsbn || sameTitle(readTitle, found.title))) {
+      const ask = (author?: string) => withTimeout(this.deps.lookup({ title: fields.title ? queryTitle(fields.title) : undefined, author, isbn: fields.isbn }), LOOKUP_TIMEOUT_MS).catch(() => null);
+      const fits = (match: CatalogueMatch | null) => !!match && (match.byIsbn || sameTitle(readTitle, match.title));
+      let found = fields.title || fields.isbn ? await ask(readAuthor) : null;
+      // The reader said what the book is called; the author read from the cover may be what the search fails on.
+      if (!full && readAuthor && !fits(found) && now.edited?.includes('title') && !now.edited.includes('authors')) { const again = await ask(); if (fits(again)) found = again; }
+      if (found && fits(found)) {
         matchedBy = found.byIsbn ? 'isbn' : 'catalogue';
         matchTitle = found.title;
         matchAuthor = uniqueNames(found.authors)?.[0];

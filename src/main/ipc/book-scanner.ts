@@ -1,11 +1,12 @@
 /**
- * KEY-626..KEY-628, KEY-633: IPC for the physical-library scanner add-on (`bookScanner`).
+ * KEY-626..KEY-633, KEY-854: the paper books of the "Add material" window (add-on `bookScanner`).
  *
- * Photos arrive from the renderer already turned upright and reduced; they are kept in the scan inbox and read in the
- * background. Books reach the library only when the reader files them.
+ * The phone sends the covers one after another. The window cuts each cover out of its photo; here it is read, looked up and
+ * joined with a free digital copy in the background. Books reach the library only when the reader adds them.
  */
-import { app, BrowserWindow, ipcMain, nativeImage, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeImage, safeStorage, type IpcMainInvokeEvent } from 'electron';
 import fs from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { getDatabase } from '../database/connection';
 import { SqliteWorkRepository } from '../database/repositories/work.repository';
@@ -19,27 +20,33 @@ import { BAGLIB_USER_AGENT } from '../services/metadata/http-client';
 import { parseEditionFromText } from '../services/import/editionExtractor';
 import { DuplicateDetectorService } from '../services/digital/duplicate-detector.service';
 import { ShamelaBooksService } from '../services/shamela/shamela-books.service';
-import { ScanStore, cleanStamp } from '../services/book-scanner/scan-store';
+import { ScanStore } from '../services/book-scanner/scan-store';
 import { ScanPipeline, type CatalogueMatch, type ScanDeps } from '../services/book-scanner/scan-pipeline';
-import { fileScan, switchFiledCover } from '../services/book-scanner/scan-filing';
-import { archiveFileUrl, findDigitalCopies } from '../services/book-scanner/scan-digital';
+import { fileScan } from '../services/book-scanner/scan-filing';
+import { archiveFileUrl, findDigitalCopies, surestCopy } from '../services/book-scanner/scan-digital';
+import { picturesLike } from '../services/book-scanner/photo-search';
+import { startPhoneCamera, stopPhoneCamera } from '../services/phone-camera/phone-camera';
 import { isbn10ToIsbn13 } from '../../shared/validators/metadata-validator';
 import { AIResearchService } from '../services/ai/ai-research.service';
 import { AIProviderService } from '../services/ai/ai-provider.service';
 import { AiOperationError, aiOperationErrorCode } from '../../shared/ai-errors';
 import {
-  dropEmpty, judgeScan, scanId, VISION_PROMPT, VISION_SCHEMA, visionConsented, visionFields, visionKey, visionModel, volumeKey, type CoverChoice, type ScanField, type ScanFields, type ScanItem, type ScanSession,
-  type ScanStamp, type ShamelaEntry, type PhoneLinkStart,
+  dropEmpty, judgeScan, matchKey, scanId, usableOnlineCover, VISION_PROMPT, VISION_SCHEMA, visionConsented, visionFields, visionKey, visionModel, volumeKey,
+  type CoverChoice, type DigitalCandidate, type OtherPerson, type ScanField, type ScanFields, type ScanItem, type ScanSession, type ShamelaEntry,
 } from '../../shared/book-scanner';
+import { FIRST_CHOICES, beingRead, canAdd, changeBook, changeRow, freeCopy, inList, unnamed, type BookChange, type BookChoices, type BooksAdded, type PaperBooks, type RowPlace } from '../../shared/paper-books';
+import { orderPhotos, photoTaken } from '../../shared/document-scan';
+import { shelfNumber } from '../../shared/shelf-place';
 import type { BookItemInput } from '../../shared/types/work';
-import { PhoneLink, lanAddresses, type PhoneScanOptions } from '../services/book-scanner/phone-link';
-import { phonePage } from '../services/book-scanner/phone-page';
-import { encodeQr, qrSvgPath } from '../../shared/qr-code';
 import { ocrPixels } from '../../shared/scan-photo-pixels';
+import { confirmedQuitCleanup } from '../services/quit-cleanup';
+import { justAdded, ownFilesFolder } from './add-material';
 
 const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
 const MAX_DIGITAL_BYTES = 300 * 1024 * 1024;
-const FIELD_KEYS: readonly ScanField[] = ['title', 'subtitle', 'authors', 'muhaqqiq', 'translators', 'publisher', 'edition', 'editionNumber', 'publicationYear', 'yearLabel', 'language', 'isbn', 'seriesTitle', 'volumeNumber', 'totalVolumes', 'description', 'pagesCount', 'workTypeId', 'categoryId'];
+const FIELD_KEYS: readonly ScanField[] = ['title', 'subtitle', 'authors', 'muhaqqiq', 'translators', 'publisher', 'edition', 'editionNumber', 'publicationYear', 'yearLabel', 'language', 'isbn', 'seriesTitle', 'volumeNumber', 'totalVolumes', 'description', 'pagesCount', 'workTypeId', 'categoryId', 'others', 'tags', 'authorBio', 'condition', 'purchaseDate', 'price'];
+const ROLES: readonly OtherPerson['role'][] = ['translator', 'editor', 'commentator', 'advisor', 'scribe', 'co_author'];
+const CHOICES = 'bookScanner.choices', PHOTO_KEY = 'bookScanner.photoSearchKey';
 
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;
@@ -49,7 +56,8 @@ const authorize = (event: IpcMainInvokeEvent) => {
 };
 
 const text = (value: unknown, max = 500) => typeof value === 'string' ? value.replace(/\s+/gu, ' ').trim().slice(0, max) || undefined : undefined;
-const names = (value: unknown) => Array.isArray(value) ? value.map(entry => text(entry, 200)).filter((entry): entry is string => Boolean(entry)).slice(0, 10) : undefined;
+const names = (value: unknown, most = 10) => Array.isArray(value) ? value.map(entry => text(entry, 200)).filter((entry): entry is string => Boolean(entry)).slice(0, most) : undefined;
+const people = (value: unknown) => Array.isArray(value) ? (value as Partial<OtherPerson>[]).flatMap(person => { const name = text(person?.name, 200), role = ROLES.find(entry => entry === person?.role); return name && role ? [{ name, role }] : []; }).slice(0, 12) : undefined;
 const whole = (value: unknown, min: number, max: number) => {
   const number = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
   return Number.isInteger(number) && number >= min && number <= max ? number : undefined;
@@ -65,6 +73,8 @@ export function cleanFields(input: unknown): ScanFields {
     yearLabel: text(raw.yearLabel, 60), language: text(raw.language, 60), isbn: text(raw.isbn, 20)?.replace(/[-\s]/gu, ''),
     seriesTitle: text(raw.seriesTitle, 300), volumeNumber: text(raw.volumeNumber, 40), totalVolumes: whole(raw.totalVolumes, 1, 10000),
     description: text(raw.description, 4000), pagesCount: whole(raw.pagesCount, 1, 100000), workTypeId: text(raw.workTypeId, 60), categoryId: text(raw.categoryId, 100),
+    others: people(raw.others), tags: names(raw.tags, 30), authorBio: text(raw.authorBio, 4000), condition: ['mint', 'good', 'fair', 'poor', 'antique'].find(entry => entry === raw.condition),
+    purchaseDate: typeof raw.purchaseDate === 'string' && /^\d{4}-\d\d-\d\d$/u.test(raw.purchaseDate) ? raw.purchaseDate : undefined, price: text(raw.price, 30),
   });
 }
 
@@ -99,22 +109,29 @@ async function getJson<T>(url: string): Promise<T | null> {
 async function downloadDigital(url: string, target: string): Promise<void> {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:') throw new Error('unsafe-url');
-  const response = await fetch(url, { headers: { 'User-Agent': BAGLIB_USER_AGENT }, redirect: 'follow' });
-  if (!response.ok || !response.body) throw new Error(`download-failed-${response.status}`);
-  const declared = Number(response.headers.get('content-length') || 0);
-  if (declared > MAX_DIGITAL_BYTES) throw new Error('too-large');
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-    total += chunk.length;
-    if (total > MAX_DIGITAL_BYTES) throw new Error('too-large');
-    chunks.push(Buffer.from(chunk));
-  }
-  const data = Buffer.concat(chunks);
-  const head = data.subarray(0, 4).toString('latin1');
-  if (head !== '%PDF' && !head.startsWith('PK')) throw new Error('not-a-book-file');
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, data);
+  // Free libraries may be slow, but one that sends nothing for a minute has given up; the next book must not wait for it.
+  const quiet = new AbortController(), wait = () => setTimeout(() => quiet.abort(new Error('download-stalled')), 60_000);
+  let timer = wait();
+  try {
+    const response = await fetch(url, { headers: { 'User-Agent': BAGLIB_USER_AGENT }, redirect: 'follow', signal: quiet.signal });
+    if (!response.ok || !response.body) throw new Error(`download-failed-${response.status}`);
+    const declared = Number(response.headers.get('content-length') || 0);
+    if (declared > MAX_DIGITAL_BYTES) throw new Error('too-large');
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+      total += chunk.length;
+      if (total > MAX_DIGITAL_BYTES) throw new Error('too-large');
+      chunks.push(Buffer.from(chunk));
+      clearTimeout(timer);
+      timer = wait();
+    }
+    const data = Buffer.concat(chunks);
+    const head = data.subarray(0, 4).toString('latin1');
+    if (head !== '%PDF' && !head.startsWith('PK')) throw new Error('not-a-book-file');
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, data);
+  } finally { clearTimeout(timer); }
 }
 
 let store: ScanStore | null = null;
@@ -141,65 +158,53 @@ function shamela(): readonly ShamelaEntry[] {
 const repo = () => new SqliteWorkRepository(getDatabase());
 const coversFolder = () => path.join(app.getPath('userData'), 'covers');
 
-const changeListeners = new Set<(sessionId: string, item: ScanItem | null) => void>();
-
-function broadcast(sessionId: string, item: ScanItem | null): void {
-  for (const window of BrowserWindow.getAllWindows()) {
-    if (!window.isDestroyed()) window.webContents.send('book-scanner:changed', { sessionId, item });
-  }
-  for (const listener of changeListeners) {
-    try { listener(sessionId, item); } catch (error) { console.warn('[book-scanner] change listener failed:', error); }
-  }
+const listeners = new Set<() => void>();
+const tellAll = (channel: string, value: unknown) => { for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send(channel, value); };
+/** The window shows the list as it is now, and the phone its number. */
+function tell(sessionId: string): ScanSession {
+  const session = services().store.get(sessionId);
+  tellAll('book-scanner:changed', session);
+  for (const listener of listeners) listener();
+  return session;
 }
 
-function savePhoto(sessionId: string, bytes: unknown, suffix: string, id: string) {
+function savePicture(sessionId: string, bytes: unknown, name: string) {
   const { store: inbox } = services();
-  if (!(bytes instanceof Uint8Array) || bytes.byteLength < 100 || bytes.byteLength > MAX_PHOTO_BYTES) throw new Error('invalid-photo');
-  const buffer = Buffer.from(bytes);
-  if (buffer[0] !== 0xff || buffer[1] !== 0xd8) throw new Error('invalid-photo'); // JPEG only, as the renderer and the phone page make it
-  const file = path.join(inbox.photosFolder(sessionId), `${id}-${suffix}.jpg`);
+  const buffer = bytes instanceof ArrayBuffer || bytes instanceof Uint8Array ? Buffer.from(bytes as ArrayBuffer) : null;
+  if (!buffer || buffer.length < 100 || buffer.length > MAX_PHOTO_BYTES || buffer[0] !== 0xff || buffer[1] !== 0xd8) throw new Error('invalid-photo'); // JPEG only, as the window and the phone make it
+  const file = path.join(inbox.photosFolder(sessionId), `${name}.jpg`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, buffer);
   return { path: file, size: imageSize(file) };
 }
+const letGo = (file: string | undefined) => { if (file && services().store.owns(file)) fs.rmSync(file, { force: true }); };
 
-/** Adds one cover photo to a batch and queues it for reading. `preset` holds fields the reader chose before the shot. */
-function addScanPhoto(sessionId: string, photo: unknown, name: unknown, ocrCopy: unknown, preset: ScanFields = {}): ScanItem {
-  const { store: inbox, pipeline: queue } = services();
-  inbox.get(sessionId);
+/** A cover has come. It is read as soon as the window has cut it out of its photo. */
+function addCover(sessionId: string, photo: Uint8Array | ArrayBuffer, name: string): ScanItem {
   const id = scanId();
-  const fields = dropEmpty(preset);
-  const edited = FIELD_KEYS.filter(key => fields[key] !== undefined);
-  const item: ScanItem = {
-    id, name: text(name, 200) || id, addedAt: new Date().toISOString(), status: 'queued', reasons: [], fields, confidence: 0,
-    photo: savePhoto(sessionId, photo, 'cover', id), ocrPath: ocrCopy ? savePhoto(sessionId, ocrCopy, 'ocr', id).path : undefined,
-    ...(edited.length ? { edited } : {}),
-  };
-  inbox.update(sessionId, session => { session.items.push(item); });
-  queue.enqueue(sessionId, id);
-  broadcast(sessionId, item);
+  const item: ScanItem = { id, name: name || id, addedAt: new Date().toISOString(), status: 'queued', fresh: true, reasons: [], fields: {}, confidence: 0, photo: savePicture(sessionId, photo, `${id}-photo`) };
+  services().store.update(sessionId, session => { session.items.push(item); });
   return item;
 }
 
-/** The title or rights page of a scan already in the batch; the scan is read again with it. */
-function addScanImprint(sessionId: string, itemId: string, photo: unknown): ScanItem {
+/** The title page of a book in the list; the book is read again with it. */
+function addTitlePage(sessionId: string, itemId: string, photo: Uint8Array): ScanItem {
   const { store: inbox, pipeline: queue } = services();
-  const imprint = savePhoto(sessionId, photo, `imprint-${Date.now().toString(36)}`, itemId);
+  const page = savePicture(sessionId, photo, `${itemId}-title-${Date.now().toString(36)}`);
   const item = inbox.updateItem(sessionId, itemId, current => {
-    if (current.status === 'filed') throw new Error('already-filed');
-    if (current.imprint && current.imprint.path !== imprint.path && inbox.owns(current.imprint.path)) fs.rmSync(current.imprint.path, { force: true });
-    current.imprint = imprint;
+    if (!inList(current)) throw new Error('already-filed');
+    letGo(current.imprint?.path);
+    current.imprint = page;
     current.status = 'queued';
   });
-  queue.enqueue(sessionId, itemId, true);
-  broadcast(sessionId, item);
+  if (!item.fresh) queue.enqueue(sessionId, itemId, true);
   return item;
 }
 
-/** KEY-640: the high-contrast OCR copy of a phone photo, made here because the phone page sends only the photo. */
-function ocrCopyOf(bytes: Buffer): Buffer | undefined {
+/** KEY-640: a copy with high contrast for reading, because light print on a dark cover reads badly otherwise. */
+function ocrCopyOf(file: string): Buffer | undefined {
   try {
-    const image = nativeImage.createFromBuffer(bytes);
+    const image = nativeImage.createFromPath(file);
     if (image.isEmpty()) return undefined;
     const { width, height } = image.getSize();
     const bitmap = Buffer.from(image.toBitmap());
@@ -207,64 +212,9 @@ function ocrCopyOf(bytes: Buffer): Buffer | undefined {
     ocrPixels(new Uint8ClampedArray(bitmap.buffer, bitmap.byteOffset, bitmap.length));
     return nativeImage.createFromBitmap(bitmap, { width, height }).toJPEG(90);
   } catch (error) {
-    console.warn('[book-scanner] OCR copy of a phone photo failed:', error);
+    console.warn('[book-scanner] OCR copy failed:', error);
     return undefined;
   }
-}
-
-/** KEY-640: the phone link of the open batch (one at a time). */
-let phoneLink: PhoneLink | null = null;
-let phoneSessionId: string | null = null;
-
-/** Only the live harness may keep the phone link on this computer (no firewall prompt, no network exposure). */
-const phoneHostOverride = () => process.env.BAGLIB_PHONE_LINK_HOST === '127.0.0.1' ? '127.0.0.1' : undefined;
-
-async function startPhoneLink(sessionId: string, requested?: string): Promise<PhoneLinkStart> {
-  const { store: inbox } = services();
-  inbox.get(sessionId);
-  const addresses = lanAddresses();
-  const override = phoneHostOverride();
-  const host = override ?? (requested && addresses.some(entry => entry.address === requested) ? requested : addresses[0]?.address);
-  if (!host) return { ok: false, reason: 'no-network', addresses };
-  await stopPhoneLink();
-  const link = new PhoneLink({
-    page: (nonce, acceptLanguage) => phonePage({ nonce, acceptLanguage, sessionName: inbox.get(sessionId).name }),
-    sessionName: () => inbox.get(sessionId).name,
-    addPhoto: (bytes, options: PhoneScanOptions) => {
-      const preset: ScanFields = cleanFields({ seriesTitle: options.seriesTitle, volumeNumber: options.volumeNumber, totalVolumes: options.totalVolumes });
-      return addScanPhoto(sessionId, bytes, `phone-${new Date().toISOString().slice(11, 19).replace(/:/gu, '')}.jpg`, ocrCopyOf(bytes), preset);
-    },
-    addImprint: (itemId, bytes) => addScanImprint(sessionId, itemId, bytes),
-    getItem: itemId => inbox.get(sessionId).items.find(entry => entry.id === itemId),
-    onChange: listener => {
-      const relay = (changed: string, item: ScanItem | null) => { if (changed === sessionId && item) listener(item); };
-      changeListeners.add(relay);
-      return () => { changeListeners.delete(relay); };
-    },
-    onStopped: () => {
-      if (phoneLink !== link) return;
-      phoneLink = null;
-      phoneSessionId = null;
-      for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('book-scanner:phone-stopped', { sessionId, idle: true });
-    },
-  });
-  try {
-    const url = await link.start(host);
-    phoneLink = link;
-    phoneSessionId = sessionId;
-    const code = encodeQr(url);
-    return { ok: true, url, address: host, addresses, qr: { path: qrSvgPath(code), size: code.size + 8 } };
-  } catch (error) {
-    console.warn('[book-scanner] phone link failed to start:', error);
-    return { ok: false, reason: 'start-failed', addresses };
-  }
-}
-
-async function stopPhoneLink(): Promise<void> {
-  const link = phoneLink;
-  phoneLink = null;
-  phoneSessionId = null;
-  await link?.stop();
 }
 
 /** Whether the AI add-on is on; set when the IPC is registered. */
@@ -352,13 +302,13 @@ export function scannerDeps(): ScanDeps {
 
 function services(): { store: ScanStore; pipeline: ScanPipeline } {
   store ??= new ScanStore(path.join(app.getPath('userData'), 'book-scanner'));
-  pipeline ??= new ScanPipeline(store, scannerDeps(), broadcast);
+  pipeline ??= new ScanPipeline(store, scannerDeps(), (sessionId, item) => { tell(sessionId); void lookForCopy(sessionId, item.id); });
   return { store, pipeline };
 }
 
 /** Re-judges a scan after the reader changed it, without searching again. */
 function rejudge(item: ScanItem): void {
-  if (item.status === 'filed' || item.status === 'skipped' || item.status === 'queued' || item.status === 'reading' || item.status === 'searching') return;
+  if (!inList(item) || beingRead(item)) return;
   const judgement = judgeScan({
     readTitle: item.fields.title, readAuthor: item.fields.authors?.[0], lineCount: item.readLines?.length ?? 0,
     // The reader's own corrections count as the second piece of evidence.
@@ -369,227 +319,271 @@ function rejudge(item: ScanItem): void {
   item.reasons = judgement.reasons;
 }
 
+// ---- Free digital copies ----------------------------------------------------
+
+let searching: Promise<unknown> = Promise.resolve(), bringing: Promise<unknown> = Promise.resolve(), closing = false;
+const copyKey = (fields: ScanFields) => [fields.title, fields.authors?.[0], fields.volumeNumber].map(part => matchKey(part)).join('|');
+
+/** Looks for a free digital copy of a book in the list, one book after another. */
+function lookForCopy(sessionId: string, itemId: string): Promise<unknown> {
+  const { store: inbox } = services();
+  const wanted = () => {
+    const session = inbox.read(sessionId), item = session?.items.find(entry => entry.id === itemId);
+    // Added before its copy was looked for: the copy follows it.
+    const added = item?.status === 'filed' && item.filedWorkId && !item.joined && !item.skipDigital && !item.digital;
+    if (!session?.digital || !item || !inList(item) && !added || beingRead(item) || unnamed(item) || item.digital?.for === copyKey(item.fields)) return null;
+    // The volumes of one set share one text: the first of them brings it.
+    const set = item.fields.volumeNumber && matchKey(item.fields.seriesTitle ?? item.fields.title);
+    return set && session.items.some(other => other !== item && other.fields.volumeNumber && matchKey(other.fields.seriesTitle ?? other.fields.title) === set && other.digital?.candidates.length) ? null : item.fields;
+  };
+  if (!wanted()) return searching;
+  return searching = searching.then(async () => {
+    const fields = wanted();
+    if (closing || !fields) return;
+    const found = surestCopy(await findDigitalCopies(fields, { shamela, getJson }), fields);
+    if (!inbox.read(sessionId)?.items.some(entry => entry.id === itemId)) return;
+    inbox.updateItem(sessionId, itemId, entry => { entry.digital = { candidates: found ? [found] : [], searchedAt: new Date().toISOString(), for: copyKey(fields), wanted: !!found && entry.status === 'filed' && !entry.joined && !entry.skipDigital }; });
+    tell(sessionId);
+    if (inbox.read(sessionId)?.items.some(entry => entry.id === itemId && entry.digital?.wanted)) void bringCopies(sessionId);
+  }).catch(error => console.warn('[book-scanner] digital copy not looked for:', error));
+}
+
+async function downloadCopy(copy: DigitalCandidate, title: string, id: string): Promise<{ filePath: string; format: 'PDF' | 'EPUB' }> {
+  const folder = ownFilesFolder();
+  if (copy.provider === 'shamela' && copy.shamelaId) {
+    shamelaService ??= new ShamelaBooksService(shamelaFile());
+    const result = await shamelaService.download(copy.shamelaId, folder);
+    if (!result.success || !result.filePath) throw new Error(`shamela-${result.error ?? 'failed'}`);
+    return { filePath: result.filePath, format: 'EPUB' };
+  }
+  const source = copy.provider === 'internetarchive' ? await archiveFileUrl(copy.id.replace(/^internetarchive:/u, ''), getJson)
+    : copy.downloadUrl ? { url: copy.downloadUrl, format: (copy.format === 'PDF' ? 'PDF' : 'EPUB') as 'PDF' | 'EPUB' } : null;
+  if (!source) throw new Error('no-file');
+  const filePath = path.join(folder, `${title.replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().slice(0, 50) || 'book'}_${id.slice(0, 8)}.${source.format.toLowerCase()}`);
+  await downloadDigital(source.url, filePath);
+  return { filePath, format: source.format };
+}
+
+/** The free copies of books that were just added arrive after them; the paper book and its text are one book. */
+function bringCopies(sessionId: string): Promise<unknown> {
+  return bringing = bringing.then(async () => {
+    const { store: inbox } = services(), brought: { workId: string; title: string }[] = [];
+    for (const { id } of inbox.read(sessionId)?.items.filter(item => item.digital?.wanted) ?? []) {
+      const now = () => inbox.read(sessionId)?.items.find(item => item.id === id && item.digital?.wanted && item.filedWorkId);
+      const item = now(), copy = item?.digital?.candidates[0];
+      if (closing) return;
+      if (!item || !copy) continue;
+      try {
+        const library = repo(), { filePath, format } = await downloadCopy(copy, item.fields.title ?? 'book', item.filedWorkId!);
+        const book = now() ? await library.getById(item.filedWorkId!) : null;
+        // Taken back, or given a file of its own, while the copy was on its way.
+        if (!book || book.filePath) { if (!getDatabase().prepare('SELECT 1 FROM file_source_detail WHERE file_path=?').get(filePath)) fs.rmSync(filePath, { force: true }); }
+        else { await library.updateBook({ ...book, filePath, digitalFormat: format, bookType: 'hybrid' } as BookItemInput); brought.push({ workId: book.id, title: book.title }); }
+        if (now()) inbox.updateItem(sessionId, id, entry => { entry.digital = { ...entry.digital!, wanted: false, attached: copy.id }; });
+      } catch (error) {
+        console.warn('[book-scanner] digital copy not brought:', error);
+        if (now()) inbox.updateItem(sessionId, id, entry => { entry.digital = { ...entry.digital!, wanted: false, error: error instanceof Error ? error.message : String(error) }; });
+      }
+    }
+    if (brought.length) tellAll('book-scanner:digital', brought);
+  }).catch(error => console.warn('[book-scanner]', error));
+}
+
+// ---- The window ---------------------------------------------------------------
+
+const choices = (): BookChoices => ({ ...FIRST_CHOICES, ...settingsRepository.get<Partial<BookChoices>>(CHOICES) });
+const secure = () => safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend?.() !== 'basic_text';
+function photoKey(): string | null {
+  const kept = settingsRepository.get<string>(PHOTO_KEY);
+  try { return kept && secure() ? safeStorage.decryptString(Buffer.from(kept, 'base64')) || null : null; } catch { return null; }
+}
+function geminiState(): PaperBooks['gemini'] {
+  if (!aiAddonEnabled()) return 'none';
+  const saved = AIResearchService.getInstance().getSettings();
+  return saved.enabled !== true || !visionKey(saved) ? 'none' : visionConsented(saved) ? 'ready' : 'ask';
+}
+
 export function registerBookScannerIpc(isAiEnabled: () => boolean = () => false): void {
   aiAddonEnabled = isAiEnabled;
-  app.on('before-quit', () => { void stopPhoneLink(); });
-  ipcMain.handle('book-scanner:list-sessions', event => { authorize(event); return services().store.list(); });
+  const inbox = () => services().store;
+  const key = (value: unknown): string => { if (typeof value !== 'string' || !/^[a-z0-9-]{8,64}$/iu.test(value)) throw new Error('invalid-request'); return value; };
+  const handle = (name: string, work: (...input: unknown[]) => unknown) => ipcMain.handle(`book-scanner:${name}`, (event, ...input: unknown[]) => { authorize(event); return work(...input); });
+  const alter = (sessionId: string, itemId: string, change: (item: ScanItem) => void) => { inbox().updateItem(sessionId, itemId, change); return tell(sessionId); };
 
-  ipcMain.handle('book-scanner:create-session', (event, name: unknown, stamp: unknown, defaultCover: unknown, vision: unknown) => {
-    authorize(event);
-    const label = text(name, 120) || new Date().toLocaleDateString();
-    const { store: inbox } = services();
-    const created = inbox.create(label, cleanStamp(stamp as ScanStamp), defaultCover === 'photo' ? 'photo' : 'online');
-    return vision === true ? inbox.update(created.id, session => { session.vision = true; }) : created;
+  handle('open', (): PaperBooks => {
+    inbox().tidy();
+    let session = inbox().current();
+    const kept = choices(), gemini = geminiState();
+    if (!session) session = inbox().create(new Date().toISOString().slice(0, 10), {}, kept.defaultCover);
+    if (session.row === undefined || !session.items.length) session = inbox().replace({ ...session, row: session.row ?? 0, defaultCover: kept.defaultCover, digital: kept.digital, vision: kept.vision && gemini === 'ready' });
+    services().pipeline.resume(session.id);
+    for (const item of session.items) void lookForCopy(session.id, item.id);
+    return { session, gemini, photoSearch: !!photoKey() };
   });
-
-  ipcMain.handle('book-scanner:get-session', (event, sessionId: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    const { store: inbox, pipeline: queue } = services();
-    const session = inbox.get(sessionId);
-    queue.resume(sessionId);
+  handle('set-choices', (rawId, raw) => {
+    const id = key(rawId), wish = (raw ?? {}) as Partial<BookChoices>;
+    const next: BookChoices = { defaultCover: wish.defaultCover === 'photo' ? 'photo' : 'online', digital: wish.digital !== false, vision: wish.vision === true };
+    settingsRepository.set(CHOICES, next);
+    inbox().update(id, session => { session.defaultCover = next.defaultCover; session.digital = next.digital; session.vision = next.vision && geminiState() === 'ready'; });
+    const session = tell(id);
+    if (next.digital) for (const item of session.items) void lookForCopy(id, item.id);
+    return session;
+  });
+  handle('set-row', (rawId, raw) => {
+    const row = (raw ?? {}) as RowPlace;
+    const id = key(rawId);
+    inbox().replace(changeRow(inbox().get(id), { room: text(row.room, 100), shelf: text(row.shelf, 100), first: shelfNumber(row.first) }));
+    return tell(id);
+  });
+  handle('add-photos', (rawId, photos) => {
+    const id = key(rawId);
+    if (!Array.isArray(photos) || !photos.length || photos.length > 500) throw new Error('invalid-request');
+    const given = (photos as { name?: unknown; modified?: unknown; bytes?: unknown }[]).map(photo => { if (!(photo?.bytes instanceof ArrayBuffer)) throw new Error('invalid-request'); return { bytes: photo.bytes, name: text(photo.name, 200) ?? '', modified: typeof photo.modified === 'number' ? photo.modified : 0, exif: photoTaken(new Uint8Array(photo.bytes)) }; });
+    // The books stand on the shelf in the order they were photographed.
+    for (const { index } of orderPhotos(given)) addCover(id, given[index].bytes, given[index].name);
+    return tell(id);
+  });
+  handle('picture', async (rawId, itemId, which) => {
+    const item = inbox().get(key(rawId)).items.find(entry => entry.id === itemId);
+    const cover = which === 'online' ? item?.onlineCover : which === 'own' ? item?.own : item?.photo;
+    if (!cover) throw new Error('scan-not-found');
+    const bytes = await readFile(cover.path);
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  });
+  handle('trimmed', (rawId, rawItem, cover) => {
+    const id = key(rawId), itemId = key(rawItem);
+    if (!inbox().get(id).items.find(entry => entry.id === itemId)?.fresh) return inbox().get(id);
+    const cut = cover ? savePicture(id, cover, `${itemId}-cover`) : null;
+    inbox().updateItem(id, itemId, item => {
+      if (cut) { letGo(item.photo.path); item.photo = cut; }
+      const copy = ocrCopyOf(item.photo.path);
+      if (copy) item.ocrPath = savePicture(id, copy, `${itemId}-ocr`).path;
+      item.fresh = undefined;
+    });
+    services().pipeline.enqueue(id, itemId, true);
+    return tell(id);
+  });
+  handle('change', (rawId, rawItem, raw) => {
+    const id = key(rawId), itemId = key(rawItem), wish = (raw && typeof raw === 'object' ? raw : {}) as BookChange & Record<string, unknown>;
+    const change: BookChange = {};
+    if (wish.fields && typeof wish.fields === 'object') {
+      const given = wish.fields as Record<string, unknown>, clean = cleanFields(given) as Record<string, unknown>;
+      // A field that was emptied stays in the change without a value.
+      change.fields = Object.fromEntries(FIELD_KEYS.filter(name => name in given).map(name => [name, clean[name]])) as ScanFields;
+    }
+    if (wish.place && typeof wish.place === 'object') {
+      const place = wish.place;
+      change.place = { ...('room' in place ? { room: text(place.room, 100) ?? '' } : {}), ...('shelf' in place ? { shelf: text(place.shelf, 100) ?? '' } : {}), ...('shelfNumber' in place ? { shelfNumber: shelfNumber(place.shelfNumber) ?? null } : {}) };
+    }
+    if (wish.coverChoice === 'online' || wish.coverChoice === 'photo' || wish.coverChoice === 'own') change.coverChoice = wish.coverChoice;
+    if (typeof wish.keepDuplicate === 'boolean') change.keepDuplicate = wish.keepDuplicate;
+    if (typeof wish.skipDigital === 'boolean') change.skipDigital = wish.skipDigital;
+    let again = false;
+    const session = alter(id, itemId, item => {
+      if (!inList(item)) return;
+      Object.assign(item, changeBook(item, change));
+      again = wish.lookUp === true && !item.fresh && (!beingRead(item));
+      if (again) item.status = 'queued'; else rejudge(item);
+    });
+    if (again) services().pipeline.enqueue(id, itemId, false);
+    return session;
+  });
+  handle('choose-cover', (rawId, rawItem, picture) => {
+    const id = key(rawId), itemId = key(rawItem), own = savePicture(id, picture, `${itemId}-own-${Date.now().toString(36)}`);
+    return alter(id, itemId, item => { letGo(item.own?.path); item.own = own; item.coverChoice = 'own'; });
+  });
+  handle('search-by-photo', async (rawId, rawItem) => {
+    const id = key(rawId), itemId = key(rawItem), apiKey = photoKey();
+    const item = inbox().get(id).items.find(entry => entry.id === itemId);
+    if (!apiKey || !item) throw new Error('invalid-request');
+    const photo = visionImage(item.photo.path);
+    let best: { path: string; size: { width: number; height: number } } | null = null;
+    for (const coverUrl of (await picturesLike(photo.data, apiKey)).slice(0, 6)) {
+      const found = await coverFetchService.fetchAndCacheCover({ coverUrl }), size = found.localPath ? imageSize(found.localPath) : undefined;
+      if (found.success && found.localPath && size && usableOnlineCover(size) && (!best || size.width * size.height > best.size.width * best.size.height)) best = { path: found.localPath, size };
+    }
+    const cover = best;
+    return { session: cover ? alter(id, itemId, entry => { entry.onlineCover = { ...cover, source: 'Google' }; entry.coverChoice = 'online'; }) : inbox().get(id), found: !!cover };
+  });
+  handle('remove', (rawId, rawItem) => alter(key(rawId), key(rawItem), item => { if (inList(item)) item.status = 'skipped'; }));
+  handle('put-back', (rawId, rawItem) => {
+    const id = key(rawId), itemId = key(rawItem);
+    const session = alter(id, itemId, item => { if (item.status === 'skipped') { item.status = item.fresh || !item.readLines ? 'queued' : 'review'; rejudge(item); } });
+    services().pipeline.resume(id);
     return session;
   });
 
-  ipcMain.handle('book-scanner:update-session', (event, sessionId: unknown, change: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    const raw = (change && typeof change === 'object' ? change : {}) as { name?: unknown; stamp?: unknown; defaultCover?: unknown; vision?: unknown };
-    return services().store.update(sessionId, session => {
-      if (raw.name !== undefined) session.name = text(raw.name, 120) || session.name;
-      if (raw.stamp !== undefined) session.stamp = cleanStamp(raw.stamp as ScanStamp);
-      if (raw.defaultCover === 'online' || raw.defaultCover === 'photo') session.defaultCover = raw.defaultCover as CoverChoice;
-      if (typeof raw.vision === 'boolean') session.vision = raw.vision;
-    });
-  });
-
-  ipcMain.handle('book-scanner:remove-session', (event, sessionId: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    if (phoneSessionId === sessionId) void stopPhoneLink();
-    services().store.remove(sessionId);
-    return true;
-  });
-
-  /** One photo (bytes of a JPEG the renderer prepared) and its high-contrast copy for OCR. */
-  ipcMain.handle('book-scanner:add-photo', (event, sessionId: unknown, photo: unknown, name: unknown, ocrCopy: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    return addScanPhoto(sessionId, photo, name, ocrCopy);
-  });
-
-  /** The title or rights page of a scan already in the inbox; the scan is read again with it. */
-  ipcMain.handle('book-scanner:add-imprint', (event, sessionId: unknown, itemId: unknown, photo: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string') throw new Error('invalid-request');
-    return addScanImprint(sessionId, itemId, photo);
-  });
-
-  /** KEY-640: starts (or moves to another network) the phone link of a batch; returns its address and QR code. */
-  ipcMain.handle('book-scanner:phone-start', async (event, sessionId: unknown, address: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    return startPhoneLink(sessionId, typeof address === 'string' ? address : undefined);
-  });
-
-  ipcMain.handle('book-scanner:phone-stop', async event => {
-    authorize(event);
-    await stopPhoneLink();
-    return true;
-  });
-
-  ipcMain.handle('book-scanner:update-item', (event, sessionId: unknown, itemId: unknown, change: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string') throw new Error('invalid-request');
-    const raw = (change && typeof change === 'object' ? change : {}) as { fields?: unknown; coverChoice?: unknown; keepDuplicate?: unknown; skipped?: unknown };
-    const item = services().store.updateItem(sessionId, itemId, current => {
-      if (raw.fields !== undefined) {
-        const next = cleanFields(raw.fields);
-        const touched = FIELD_KEYS.filter(key => JSON.stringify(next[key]) !== JSON.stringify(current.fields[key]));
-        current.fields = next;
-        current.edited = [...new Set([...(current.edited ?? []), ...touched])];
-      }
-      if (raw.coverChoice === 'online' || raw.coverChoice === 'photo') current.coverChoice = raw.coverChoice;
-      if (typeof raw.keepDuplicate === 'boolean') current.keepDuplicate = raw.keepDuplicate;
-      if (raw.skipped === true && current.status !== 'filed') current.status = 'skipped';
-      else if (raw.skipped === false && current.status === 'skipped') current.status = 'review';
-      rejudge(current);
-    });
-    broadcast(sessionId, item);
-    return item;
-  });
-
-  /** Applies set details (series title, total volumes, author) to several scans at once. */
-  ipcMain.handle('book-scanner:apply-set', (event, sessionId: unknown, itemIds: unknown, set: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || !Array.isArray(itemIds)) throw new Error('invalid-request');
-    const values = cleanFields(set);
-    const keys = (['seriesTitle', 'totalVolumes', 'authors', 'muhaqqiq', 'publisher', 'edition', 'yearLabel', 'publicationYear'] as const).filter(key => values[key] !== undefined);
-    const session = services().store.update(sessionId, current => {
-      for (const item of current.items) {
-        if (!itemIds.includes(item.id) || item.status === 'filed') continue;
-        for (const key of keys) (item.fields as Record<string, unknown>)[key] = values[key];
-        item.edited = [...new Set([...(item.edited ?? []), ...keys])];
-        rejudge(item);
-      }
-    });
-    broadcast(sessionId, null);
-    return session;
-  });
-
-  ipcMain.handle('book-scanner:search-again', (event, sessionId: unknown, itemId: unknown, readAgain: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string') throw new Error('invalid-request');
-    const { store: inbox, pipeline: queue } = services();
-    const item = inbox.updateItem(sessionId, itemId, current => { if (current.status !== 'filed') current.status = 'queued'; });
-    if (item.status === 'queued') queue.enqueue(sessionId, itemId, readAgain === true);
-    broadcast(sessionId, item);
-    return item;
-  });
-
-  ipcMain.handle('book-scanner:remove-item', (event, sessionId: unknown, itemId: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string') throw new Error('invalid-request');
-    const { store: inbox } = services();
-    inbox.update(sessionId, session => {
-      const item = session.items.find(entry => entry.id === itemId);
-      if (!item || item.status === 'filed') return;
-      session.items = session.items.filter(entry => entry !== item);
-      for (const file of [item.photo.path, item.imprint?.path, item.ocrPath]) if (file && inbox.owns(file)) fs.rmSync(file, { force: true });
-    });
-    broadcast(sessionId, null);
-    return true;
-  });
-
-  /** Files the given scans (or every ready one) into the library. */
-  ipcMain.handle('book-scanner:file', async (event, sessionId: unknown, itemIds: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string') throw new Error('invalid-session');
-    const { store: inbox } = services();
-    const session = inbox.get(sessionId);
-    const wanted = Array.isArray(itemIds) ? new Set(itemIds.filter((id): id is string => typeof id === 'string')) : null;
-    const library = repo();
-    const outcomes = [];
-    for (const item of session.items) {
-      const chosen = wanted ? wanted.has(item.id) : item.status === 'ready';
-      if (!chosen || item.status === 'filed' || item.status === 'skipped' || item.status === 'queued' || item.status === 'reading' || item.status === 'searching') continue;
+  handle('add', async (rawId): Promise<BooksAdded> => {
+    const id = key(rawId), library = repo(), answer: BooksAdded = { workIds: [], joined: [], failed: [], digital: 0 };
+    // The places are taken from the list as it is before the first book leaves it.
+    const session = structuredClone(inbox().get(id));
+    for (const item of session.items.filter(canAdd)) {
       try {
-        const outcome = await fileScan(library, item, session, coversFolder());
-        outcomes.push(outcome);
-        if (outcome.workId) inbox.updateItem(sessionId, item.id, current => { current.status = 'filed'; current.filedWorkId = outcome.workId; });
+        const done = await fileScan(library, item, session, coversFolder());
+        if (!done.workId) throw new Error(done.error ?? 'failed');
+        if (done.added) { justAdded.note({ workIds: [done.workId] }); answer.workIds.push(done.workId); } else answer.joined.push(done.workId);
+        const copy = done.added && session.digital && !item.skipDigital && !!freeCopy(item);
+        if (copy) answer.digital++;
+        inbox().updateItem(id, item.id, entry => {
+          entry.status = 'filed'; entry.filedWorkId = done.workId; entry.filedIn = session.row ?? 0; entry.error = undefined;
+          entry.joined = done.added ? undefined : { cover: done.hadCover };
+          if (entry.digital) entry.digital.wanted = copy;
+        });
+        if (done.added) void lookForCopy(id, item.id);
       } catch (error) {
-        outcomes.push({ itemId: item.id, added: false, error: error instanceof Error ? error.message : String(error) });
+        console.warn('[book-scanner] not added:', error);
+        answer.failed.push(item.fields.title ?? item.name);
       }
     }
-    broadcast(sessionId, null);
-    return outcomes;
+    tell(id);
+    if (answer.digital) void bringCopies(id);
+    return answer;
+  });
+  /** The books leave the library again and wait in the list. */
+  handle('undo', (rawId, works) => {
+    const id = key(rawId), db = getDatabase();
+    if (!Array.isArray(works)) throw new Error('invalid-request');
+    const items = inbox().get(id).items.filter(item => item.status === 'filed' && item.filedWorkId && works.includes(item.filedWorkId));
+    db.transaction(() => {
+      for (const { joined, filedWorkId } of items) {
+        if (!joined) continue;
+        const source = db.prepare('SELECT s.id FROM source s JOIN edition e ON e.id=s.edition_id JOIN physical_source_detail p ON p.source_id=s.id WHERE e.work_id=?').get(filedWorkId) as { id: string } | undefined;
+        if (source) { db.prepare('DELETE FROM physical_source_detail WHERE source_id=?').run(source.id); db.prepare("UPDATE source SET source_type='digital' WHERE id=?").run(source.id); }
+      }
+    })();
+    justAdded.undo(db, { workIds: items.filter(item => !item.joined).map(item => item.filedWorkId!) });
+    inbox().update(id, session => { for (const item of session.items) if (items.includes(item)) { item.status = 'review'; item.filedWorkId = item.filedIn = item.joined = undefined; if (item.digital) item.digital.wanted = false; rejudge(item); } });
+    tell(id);
   });
 
-  ipcMain.handle('book-scanner:switch-cover', async (event, sessionId: unknown, itemId: unknown, choice: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string' || (choice !== 'online' && choice !== 'photo')) throw new Error('invalid-request');
-    const { store: inbox } = services();
-    const item = inbox.updateItem(sessionId, itemId, current => { current.coverChoice = choice; });
-    if (item.status === 'filed') await switchFiledCover(repo(), item, inbox.get(sessionId), coversFolder());
-    broadcast(sessionId, item);
-    return item;
+  handle('has-photo-key', () => !!photoKey());
+  handle('set-photo-key', value => {
+    if (value === null) { settingsRepository.set(PHOTO_KEY, null); return true; }
+    const given = typeof value === 'string' ? value.trim() : '';
+    if (!/^[\w-]{20,200}$/u.test(given) || !secure()) return false;
+    settingsRepository.set(PHOTO_KEY, safeStorage.encryptString(given).toString('base64'));
+    return true;
   });
 
-  ipcMain.handle('book-scanner:find-digital', async (event, sessionId: unknown, itemId: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string') throw new Error('invalid-request');
-    const { store: inbox } = services();
-    const current = inbox.get(sessionId).items.find(item => item.id === itemId);
-    if (!current) throw new Error('scan-not-found');
-    let candidates: Awaited<ReturnType<typeof findDigitalCopies>> = [];
-    let error: string | undefined;
-    try { candidates = await findDigitalCopies(current.fields, { shamela, getJson }); } catch (failure) { error = failure instanceof Error ? failure.message : String(failure); }
-    const item = inbox.updateItem(sessionId, itemId, entry => { entry.digital = { candidates, searchedAt: new Date().toISOString(), attached: entry.digital?.attached, error }; });
-    broadcast(sessionId, item);
-    return item;
+  handle('phone-start', (rawId, address) => {
+    const id = key(rawId);
+    inbox().get(id);
+    return startPhoneCamera(id, 'covers', path.join(app.getPath('userData'), 'phone-camera'), {
+      state: () => { const session = inbox().get(id); return { count: session.items.filter(item => inList(item) || item.status === 'filed' && item.filedIn === (session.row ?? 0)).length, again: null }; },
+      addPhoto: (bytes, about) => { const item = about.title && about.again ? addTitlePage(id, about.again, bytes) : addCover(id, bytes, about.name ?? ''); tell(id); return item; },
+      onChange: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+      onConnected: connected => tellAll('book-scanner:phone', { id, connected }),
+      onStopped: () => tellAll('book-scanner:phone', { id, connected: false, stopped: true }),
+    }, typeof address === 'string' ? address : undefined);
   });
+  handle('phone-stop', () => stopPhoneCamera());
 
-  /** Downloads the chosen digital copy and attaches it to the filed book (physical → physical and digital). */
-  ipcMain.handle('book-scanner:attach-digital', async (event, sessionId: unknown, itemId: unknown, candidateId: unknown) => {
-    authorize(event);
-    if (typeof sessionId !== 'string' || typeof itemId !== 'string' || typeof candidateId !== 'string') throw new Error('invalid-request');
-    const { store: inbox } = services();
-    const item = inbox.get(sessionId).items.find(entry => entry.id === itemId);
-    const candidate = item?.digital?.candidates.find(entry => entry.id === candidateId);
-    if (!item?.filedWorkId || !candidate) throw new Error('not-filed');
-    const library = repo();
-    const existing = await library.getById(item.filedWorkId);
-    if (!existing) throw new Error('book-not-found');
-    const folder = path.join(app.getPath('userData'), 'managed_books');
-    const base = `${(existing.title || 'book').replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().slice(0, 50) || 'book'}_${existing.id.slice(0, 8)}`;
-    let filePath: string;
-    let format: 'PDF' | 'EPUB';
-    if (candidate.provider === 'shamela' && candidate.shamelaId) {
-      shamelaService ??= new ShamelaBooksService(shamelaFile());
-      const result = await shamelaService.download(candidate.shamelaId, folder);
-      if (!result.success || !result.filePath) throw new Error(`shamela-${result.error ?? 'failed'}`);
-      filePath = result.filePath;
-      format = 'EPUB';
-    } else {
-      const source = candidate.provider === 'internetarchive'
-        ? await archiveFileUrl(candidate.id.replace(/^internetarchive:/u, ''), getJson)
-        : candidate.downloadUrl ? { url: candidate.downloadUrl, format: (candidate.format === 'PDF' ? 'PDF' : 'EPUB') as 'PDF' | 'EPUB' } : null;
-      if (!source) throw new Error('no-file');
-      format = source.format;
-      filePath = path.join(folder, `${base}.${format.toLowerCase()}`);
-      await downloadDigital(source.url, filePath);
-    }
-    await library.updateBook({ ...existing, filePath, digitalFormat: format, bookType: 'hybrid' } as BookItemInput);
-    const updated = inbox.updateItem(sessionId, itemId, entry => { if (entry.digital) entry.digital.attached = candidateId; });
-    broadcast(sessionId, updated);
-    return updated;
-  });
-
+  confirmedQuitCleanup.registerDrain(async () => { closing = true; await stopPhoneCamera(); });
+  // Copies that were still on their way when BagLib was closed.
+  void app.whenReady().then(() => setTimeout(() => { try { for (const session of inbox().list()) if (session.items.some(item => item.digital?.wanted)) void bringCopies(session.id); } catch (error) { console.warn('[book-scanner]', error); } }, 30_000).unref());
 }
 
 /** For the live harness and tests: resolves once every queued scan is read. */
 export function bookScannerIdle(): Promise<void> {
   return pipeline?.idle() ?? Promise.resolve();
 }
-
-export type { ScanSession };

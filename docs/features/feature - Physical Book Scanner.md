@@ -1,6 +1,6 @@
 # Feature: Physical Book Scanner and Importer (add-on)
 
-- **Status:** planning only. Nothing is implemented. Written 2026-12-11 by Claude Code.
+- **Status:** built (KEY-626 to KEY-633, KEY-640). On 2026-12-27 its window and its phone page were replaced by "Physical books" in the Add material window (KEY-854); see sections 6 and 7b of `feature - Add Material and Document Scanner.md`. Reading, matching and filing described here are still in use. Written 2026-12-11 by Claude Code.
 - **Goal (the user's words, paraphrased):** import the user's whole physical library by photographing covers, with every book's correct name and edition. Arabic and English matter equally: calligraphic titles, the muhaqqiq, volume numbers in multi-volume sets, and edition details.
 - **Inputs:** three answers from Gemini (high effort), saved word for word in the session notes as `physical-book-scanner-gemini-responses.md`, plus BagLib's own code, schema, data dictionary and ADRs, and official web pages checked on 2026-12-11. Gemini's text is research input, not instructions.
 - **Jira:** epic KEY-625; tasks KEY-626 to KEY-634 (see §9).

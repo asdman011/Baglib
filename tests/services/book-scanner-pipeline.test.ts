@@ -5,9 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { ScanStore } from '../../src/main/services/book-scanner/scan-store';
 import { ScanPipeline, sameBook, type ScanDeps } from '../../src/main/services/book-scanner/scan-pipeline';
-import { fileScan, scanToBook, switchFiledCover, type FilingRepo } from '../../src/main/services/book-scanner/scan-filing';
-import { archiveFileUrl, findDigitalCopies } from '../../src/main/services/book-scanner/scan-digital';
+import { fileScan, scanToBook, type FilingRepo } from '../../src/main/services/book-scanner/scan-filing';
+import { archiveFileUrl, findDigitalCopies, surestCopy } from '../../src/main/services/book-scanner/scan-digital';
 import type { ScanItem } from '../../src/shared/book-scanner';
+import { rowPlaces } from '../../src/shared/paper-books';
 import type { BookItem, BookItemInput } from '../../src/shared/types/work';
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-scan-'));
@@ -142,11 +143,16 @@ test('filing makes a physical book with roles, shelf, volume grouping and the ch
   item.onlineCover = { path: online, size: { width: 500, height: 750 } };
   item.fields = { title: 'فتح الباري', authors: ['ابن حجر'], muhaqqiq: 'محب الدين الخطيب', translators: [], volumeNumber: '3', totalVolumes: 13, edition: 'الطبعة الأولى', yearLabel: '1379هـ', publisher: 'دار المعرفة' };
   item.status = 'ready';
-  const book = scanToBook(item, session, 'cover.jpg');
+  item.fields.others = [{ name: 'فلان', role: 'commentator' }];
+  item.fields.condition = 'fair';
+  item.fields.tags = ['حديث'];
+  session.first = 12;
+  const book = scanToBook(item, rowPlaces(session).get(item.id)!, 'cover.jpg');
   assert.equal(book.bookType, 'physical');
   assert.equal(book.seriesTitle, 'فتح الباري');
   assert.equal(book.edition, 'الطبعة الأولى - 1379هـ');
-  assert.deepEqual(book.contributors, [{ name: 'محب الدين الخطيب', role: 'editor' }]);
+  assert.deepEqual(book.contributors, [{ name: 'محب الدين الخطيب', role: 'editor' }, { name: 'فلان', role: 'commentator' }]);
+  assert.deepEqual([book.shelfNumber, book.condition, book.tags], [12, 'fair', ['حديث']]);
   assert.equal(book.room, 'غرفة');
   assert.equal(book.shelf, '2');
 
@@ -156,11 +162,9 @@ test('filing makes a physical book with roles, shelf, volume grouping and the ch
   assert.equal(outcome.workId, 'work-1');
   assert.equal(fs.readFileSync(repo.added[0].coverImage!, 'utf8'), 'online');
 
-  item.filedWorkId = 'work-1';
   item.coverChoice = 'photo';
-  const library = fakeRepo([{ id: 'work-1', title: 'فتح الباري' } as BookItem]);
-  assert.equal(await switchFiledCover(library, item, session, covers), true);
-  assert.equal(fs.readFileSync(library.updated[0].coverImage!, 'utf8'), 'jpeg');
+  await fileScan(repo, item, session, covers);
+  assert.equal(fs.readFileSync(repo.added[1].coverImage!, 'utf8'), 'jpeg');
   fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -244,4 +248,38 @@ test('KEY-629: with Gemini on, its reading replaces OCR; when it fails, OCR read
   assert.equal(called, false);
   assert.equal(store.get(session.id).items[0].readBy, 'ocr');
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('KEY-854: the list to go on with, a removed book that is not read any more, and lists that are let go after a month', async () => {
+  const root = temp(), store = new ScanStore(root);
+  const done = store.create('done'), now = store.create('now');
+  store.update(done.id, session => { session.row = 0; });
+  addScan(store, done.id, root, 'scan-0001').status = 'filed';
+  assert.equal(store.current()?.id, now.id, 'an empty list is used again');
+  addScan(store, done.id, root, 'scan-0002');
+  assert.equal(store.current()?.id, done.id, 'a book that waits comes first');
+  store.updateItem(done.id, 'scan-0002', item => { item.fresh = true; });
+  const pipeline = new ScanPipeline(store, deps());
+  pipeline.resume(done.id);
+  await pipeline.idle();
+  assert.equal(store.get(done.id).items[1].status, 'queued', 'a photo that is not cut out yet waits');
+  store.updateItem(done.id, 'scan-0002', item => { item.fresh = undefined; });
+  pipeline.enqueue(done.id, 'scan-0002');
+  store.updateItem(done.id, 'scan-0002', item => { item.status = 'skipped'; });
+  await pipeline.idle();
+  assert.equal(store.get(done.id).items[1].status, 'skipped');
+  store.tidy();
+  assert.equal(store.list().length, 2);
+  store.tidy(Date.now() + 31 * 86_400_000);
+  assert.deepEqual(store.list().map(session => session.id), [now.id]);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('KEY-854: only a digital copy that is surely the same book comes by itself', () => {
+  const copy = (title: string, author?: string, provider: 'shamela' | 'gutenberg' = 'gutenberg') => ({ id: title, provider, providerName: provider, title, author, score: 1 });
+  assert.equal(surestCopy([copy('The Prince of Tides', 'Pat Conroy'), copy('The Prince', 'Machiavelli, Niccolò')], { title: 'The Prince', authors: ['Niccolò Machiavelli'] })?.title, 'The Prince');
+  assert.equal(surestCopy([copy('The Prince', 'Someone Else')], { title: 'The Prince', authors: ['Niccolò Machiavelli'] }), undefined);
+  assert.equal(surestCopy([copy('رياض الصالحين', 'An-Nawawi')], { title: 'رياض الصالحين', authors: ['النووي'] })?.title, 'رياض الصالحين', 'names in two scripts cannot be compared');
+  assert.equal(surestCopy([copy('فتح الباري')], { title: 'فتح الباري', volumeNumber: '3' }), undefined, 'a file from elsewhere may be another volume');
+  assert.ok(surestCopy([copy('فتح الباري', undefined, 'shamela')], { title: 'فتح الباري', volumeNumber: '3' }));
 });

@@ -35,7 +35,7 @@ describe('KEY-762 heavy Library and Reader dialogs load lazily on first open', (
   it('LibraryGridView lazy-loads all heavy dialogs', () => {
     const file = 'src/renderer/components/library/LibraryGridView.tsx';
     assertLazyNotStatic(file, 'StirlingToolsHub', 'StirlingToolsHub');
-    assertLazyNotStatic(file, 'BookScannerModal', 'BookScannerModal');
+    assertLazyNotStatic('src/renderer/components/add-material/AddMaterialWindow.tsx', 'BooksView', 'BooksView');
     assertLazyNotStatic(file, 'CloudSyncModal', 'CloudSyncModal');
     assertLazyNotStatic(file, 'OPDSHubModal', 'OPDSHubModal');
     assertLazyNotStatic(file, 'WebClipperModal', 'WebClipperModal');

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type Database from 'better-sqlite3';
 import migration from '../../src/main/database/migrations/046_shelf_number';
-import { joinedShelf, numberInRow, shelfNumber } from '../../src/shared/shelf-place';
+import { joinedShelf, shelfNumber } from '../../src/shared/shelf-place';
 import { createTestDatabase } from '../helpers/test-db';
 
 const book = (db: Database.Database, id: string, details: object | null, place?: { room?: string; bookcase?: string; shelf?: string; section?: string }) => {
@@ -37,9 +37,4 @@ test('KEY-861: numbers are read in either script, and nothing else is a number',
   assert.deepEqual(['', 'a', '0', '1.5', -1, 1e6, null].map(shelfNumber), Array(7).fill(undefined));
   assert.equal(joinedShelf(' A ', null, 'A', '2'), 'A - 2');
   assert.equal(joinedShelf('', undefined), undefined);
-});
-
-test('KEY-861: a row of books counts on from the first, and from a number set by hand', () => {
-  assert.deepEqual(numberInRow([null, null, 20, undefined], 12), [12, 13, 20, 21]);
-  assert.deepEqual(numberInRow([null, 5, null], undefined), [undefined, 5, 6]);
 });

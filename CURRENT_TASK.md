@@ -1,3 +1,12 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-854: physical books in the Add material window
+
+- **Built.** "Physical books" shows the code with two remembered choices (cover picture Online or My photo; find digital copies too), and a list that fills by itself while the phone takes one cover after another. Covers are cut out of their photos. One shelf and first number for all; a book opens inside the list (202 px, scrolls) with every field. One "Add" button; Undo; an unfinished list waits. Free digital copies follow and join the paper book.
+- **It only asks about names it is not sure of:** a title that no catalogue confirms is shown in amber with the reading filled in. Found with the real cover photos: ornate covers were read as nonsense and would have been added.
+- **Search by this photo** with the user's own Google Cloud Vision key (encrypted; entered in the metadata sources window). Rights and free quota are in the plan.
+- **Removed:** `BookScannerModal`, `PhonePanel`, `phone-link.ts`, `phone-page.ts`, 148 unused texts per language, two old live scripts. No database change, no new dependency.
+- **Files:** `src/shared/{paper-books,book-scanner,shelf-place,language-names}.ts`, `src/main/ipc/book-scanner.ts`, `src/main/services/book-scanner/*`, `src/main/services/phone-camera/*`, `src/preload/index.ts`, `components/add-material/{books/*,scan/*,AddMaterialHost,AddMaterialWindow,useAddWork}`, `components/library/{PhotoKeyPanel,ProviderSettingsModal,LibraryGridView,LibraryMoreMenu}`, locales, tests, both feature documents.
+- **Checked:** types, both builds, the full test suite in three parts; live in Arabic dark and English light with a pretend phone and the real cover photos; two free copies really downloaded. **Not checked:** a real phone, a real Vision key, Gemini in the new window.
+- **Next:** KEY-853 (sources beside the pathway, the approved mix), then KEY-857 and KEY-862.
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-861: a paper book stands on a shelf, at a number
 
 - **What changed.** Room, bookcase, shelf and section became **Shelf** (any name) and **Number on the shelf**, with "Add a room" for those who need one; the room shows by itself once one is used. The details window has one card, "Your copy" (shelf, number, room, condition, bought on, price), in place of three. Used shelves are offered with their number of books, and the next free number is suggested.

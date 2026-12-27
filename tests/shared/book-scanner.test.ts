@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  chosenCover, judgeScan, matchShamela, mergeFields, missingFields, onlineCoverWorse, readCover, titleSimilarity,
+  judgeScan, matchShamela, mergeFields, readCover, titleSimilarity,
   usableOnlineCover, volumeKey, wordNumber, yearFrom, type CoverLine,
 } from '../../src/shared/book-scanner';
+import { coverNow } from '../../src/shared/paper-books';
 
 const lines = (...rows: [string, number][]): CoverLine[] => {
   let y = 0;
@@ -97,20 +98,19 @@ test('catalogue data fills gaps, keeps the cover edition and never overwrites wh
   assert.equal(merged.edition, 'الطبعة الثانية');
   assert.equal(merged.publisher, 'مكتبتي');
   assert.deepEqual(merged.authors, ['النووي']);
-  assert.deepEqual(missingFields(merged), ['publicationYear', 'language', 'isbn']);
 });
 
 test('covers: online by default, photo when chosen or when no online cover exists', () => {
   const photo = { path: 'p.jpg', size: { width: 1200, height: 1800 } };
   const online = { path: 'o.jpg', size: { width: 400, height: 600 } };
-  assert.equal(chosenCover({ photo, onlineCover: online }, 'online'), online);
-  assert.equal(chosenCover({ photo, onlineCover: online, coverChoice: 'photo' }, 'online'), photo);
-  assert.equal(chosenCover({ photo }, 'online'), photo);
+  const own = { path: 'own.jpg' };
+  assert.deepEqual(coverNow({ photo, onlineCover: online }, 'online'), { which: 'online', cover: online });
+  assert.equal(coverNow({ photo, onlineCover: online, coverChoice: 'photo' }, 'online').cover, photo);
+  assert.equal(coverNow({ photo }, 'online').cover, photo);
+  assert.equal(coverNow({ photo, onlineCover: online, own, coverChoice: 'own' }, 'photo').cover, own);
   assert.ok(usableOnlineCover(online.size));
   assert.ok(!usableOnlineCover({ width: 1, height: 1 }));
   assert.ok(!usableOnlineCover({ width: 600, height: 300 }));
-  assert.ok(onlineCoverWorse(online.size, photo.size));
-  assert.ok(!onlineCoverWorse({ width: 1000, height: 1500 }, photo.size));
 });
 
 test('Shamela matching needs the title; the author breaks ties', () => {

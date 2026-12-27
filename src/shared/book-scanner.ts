@@ -8,7 +8,9 @@
 import { normalizeArabicText } from './utils/text-normalizer';
 
 export type ScanStatus = 'queued' | 'reading' | 'searching' | 'ready' | 'review' | 'failed' | 'filed' | 'skipped';
-export type CoverChoice = 'online' | 'photo';
+/** The picture found online, the reader's photo of the book, or a picture they chose themselves. */
+export type CoverChoice = 'online' | 'photo' | 'own';
+export interface OtherPerson { name: string; role: 'translator' | 'editor' | 'commentator' | 'advisor' | 'scribe' | 'co_author' }
 
 /** Why a scan needs a look. Each maps to a translated sentence. */
 export type ScanReason =
@@ -45,12 +47,16 @@ export interface ScanFields {
   pagesCount?: number;
   workTypeId?: string;
   categoryId?: string;
+  /** KEY-854: anyone beside the author, the first editor and the translators. */
+  others?: OtherPerson[];
+  tags?: string[];
+  authorBio?: string;
+  condition?: string;
+  purchaseDate?: string;
+  price?: string;
 }
 
 export type ScanField = keyof ScanFields;
-
-/** The fields a reader expects on every physical book; an empty one is shown as missing. */
-export const EXPECTED_FIELDS: readonly ScanField[] = ['title', 'authors', 'publisher', 'edition', 'publicationYear', 'language', 'isbn'];
 
 export interface ImageSize { width: number; height: number }
 
@@ -106,6 +112,18 @@ export interface ScanItem {
   /** Fields the reader typed; a re-search never overwrites them. */
   edited?: ScanField[];
   onlineCover?: ScanCover;
+  /** A picture the reader chose. */
+  own?: ScanCover;
+  /** The photo has just come and its cover is not cut out yet. */
+  fresh?: boolean;
+  /** KEY-854: where it stands, when the reader set it for this book alone. An empty text or null means nowhere. */
+  place?: { room?: string; shelf?: string; shelfNumber?: number | null };
+  /** The free digital copy is not wanted for this book. */
+  skipDigital?: boolean;
+  /** The row of books it was added with. */
+  filedIn?: number;
+  /** It joined a book that was digital only, which had this picture. */
+  joined?: { cover?: string };
   /** Unset means the session default. */
   coverChoice?: CoverChoice;
   matchedBy?: 'isbn' | 'catalogue' | 'shamela' | 'none';
@@ -115,7 +133,7 @@ export interface ScanItem {
   /** When the reader chose to add a copy anyway. */
   keepDuplicate?: boolean;
   filedWorkId?: string;
-  digital?: { candidates: DigitalCandidate[]; searchedAt: string; attached?: string; error?: string };
+  digital?: { candidates: DigitalCandidate[]; searchedAt: string; /** What was searched for. */ for?: string; /** Being downloaded for the added book. */ wanted?: boolean; attached?: string; error?: string };
   error?: string;
   /** Who read the cover: the local OCR engine or Gemini (KEY-629). */
   readBy?: 'ocr' | 'gemini';
@@ -134,24 +152,12 @@ export interface ScanSession {
   defaultCover: CoverChoice;
   /** KEY-629: covers are read by Gemini with the reader's own key; local OCR stays the fallback. */
   vision?: boolean;
+  /** KEY-854: free digital copies are looked for too. */
+  digital?: boolean;
+  /** The number of the first book on the shelf, and which row of books this is. */
+  first?: number;
+  row?: number;
   items: ScanItem[];
-}
-
-export interface ScanSessionSummary { id: string; name: string; createdAt: string; total: number; filed: number; review: number; ready: number; working: number }
-
-export interface ScanCounts { total: number; ready: number; review: number; working: number; filed: number; failed: number; skipped: number }
-
-export function countScans(items: readonly ScanItem[]): ScanCounts {
-  const counts: ScanCounts = { total: items.length, ready: 0, review: 0, working: 0, filed: 0, failed: 0, skipped: 0 };
-  for (const item of items) {
-    if (item.status === 'ready') counts.ready++;
-    else if (item.status === 'review') counts.review++;
-    else if (item.status === 'filed') counts.filed++;
-    else if (item.status === 'failed') counts.failed++;
-    else if (item.status === 'skipped') counts.skipped++;
-    else counts.working++;
-  }
-  return counts;
 }
 
 // ---------------------------------------------------------------------------
@@ -493,15 +499,6 @@ export function judgeScan(input: {
   return { status: unique.length ? 'review' : 'ready', reasons: unique, confidence: Math.round(confidence * 100) / 100 };
 }
 
-/** Expected fields that are still empty, shown on the scan. */
-export function missingFields(fields: ScanFields): ScanField[] {
-  return EXPECTED_FIELDS.filter(key => {
-    const value = fields[key];
-    if (key === 'publicationYear') return value === undefined && !fields.yearLabel;
-    return value === undefined || (Array.isArray(value) && !value.length);
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Covers
 // ---------------------------------------------------------------------------
@@ -511,19 +508,6 @@ export function usableOnlineCover(size: ImageSize | undefined): boolean {
   if (!size || size.width < 300 || size.height <= 0) return false;
   const ratio = size.width / size.height;
   return ratio >= 0.55 && ratio <= 0.85;
-}
-
-/** The online cover is clearly worse than the reader's photo: fewer than half its pixels. */
-export function onlineCoverWorse(online: ImageSize | undefined, photo: ImageSize | undefined): boolean {
-  if (!online) return true;
-  if (!photo) return false;
-  return online.width * online.height < photo.width * photo.height * 0.5;
-}
-
-/** The cover a scan files with: the reader's choice, else the session default, else the photo when there is no online one. */
-export function chosenCover(item: Pick<ScanItem, 'coverChoice' | 'onlineCover' | 'photo'>, defaultCover: CoverChoice): ScanCover {
-  const choice = item.coverChoice ?? defaultCover;
-  return choice === 'online' && item.onlineCover ? item.onlineCover : item.photo;
 }
 
 // ---------------------------------------------------------------------------
@@ -680,8 +664,3 @@ export function visionLines(fields: ScanFields): string[] {
 
 /** KEY-640: one home-network address the phone link can listen on. */
 export interface LanAddress { address: string; name: string; preferred: boolean }
-
-/** KEY-640: the answer to starting the phone link. `qr.path` is an SVG path in a `0 0 size size` box. */
-export type PhoneLinkStart =
-  | { ok: true; url: string; address: string; addresses: LanAddress[]; qr: { path: string; size: number } }
-  | { ok: false; reason: 'no-network' | 'start-failed'; addresses: LanAddress[] };

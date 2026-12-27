@@ -16,7 +16,7 @@ const PlaylistView = React.lazy(() => import('./PlaylistView').then(module => ({
 const OnlineSearchView = React.lazy(() => import('./OnlineSearchView').then(module => ({ default: module.OnlineSearchView })));
 
 const ScanView = React.lazy(() => import('./scan/ScanView').then(module => ({ default: module.ScanView })));
-const BookScannerModal = React.lazy(() => import('../library/scanner/BookScannerModal').then(module => ({ default: module.BookScannerModal })));
+const BooksView = React.lazy(() => import('./books/BooksView').then(module => ({ default: module.BooksView })));
 
 export interface AddViewProps { request: AddRequest; work: AddWork; onBack?: () => void; onClose: () => void }
 
@@ -27,7 +27,7 @@ export function AddMaterialWindow({ request, work, onClose }: { request: AddRequ
   const back = request.view && request.view !== 'main' ? request.onBack : () => setView('main');
   if (view === 'online') return <React.Suspense fallback={null}><OnlineSearchView request={request} work={work} words={text} onLink={link => { setText(link); setView('main'); }} onBack={back ?? (() => setView('main'))} onClose={onClose} /></React.Suspense>;
   if (view === 'scan') return <React.Suspense fallback={null}><ScanView request={request} work={work} onBack={back} onClose={onClose} /></React.Suspense>;
-  if (view === 'books') return <React.Suspense fallback={null}><BookScannerModal isOpen onClose={onClose} onLibraryChanged={() => void work.shown()} /></React.Suspense>;
+  if (view === 'books') return <React.Suspense fallback={null}><BooksView request={request} work={work} onBack={back} onClose={onClose} /></React.Suspense>;
   return <MainView request={request} work={work} text={text} onText={setText} onView={setView} onBack={request.onBack} onClose={onClose} />;
 }
 

@@ -73,7 +73,6 @@ const TrashBinModal = React.lazy(() => import('./TrashBinModal').then(m => ({ de
 const CloudSyncModal = React.lazy(() => import('../sync/CloudSyncModal').then(m => ({ default: m.CloudSyncModal })));
 const OPDSHubModal = React.lazy(() => import('../opds/OPDSHubModal').then(m => ({ default: m.OPDSHubModal })));
 const WebClipperModal = React.lazy(() => import('../clipper/WebClipperModal').then(m => ({ default: m.WebClipperModal })));
-const BookScannerModal = React.lazy(() => import('./scanner/BookScannerModal').then(m => ({ default: m.BookScannerModal })));
 const ReadingStatisticsModal = React.lazy(() => import('../statistics/ReadingStatisticsModal').then(m => ({ default: m.ReadingStatisticsModal })));
 const AppLockModal = React.lazy(() => import('../security/AppLockModal').then(m => ({ default: m.AppLockModal })));
 const LendBookModal = React.lazy(() => import('./LendBookModal').then(m => ({ default: m.LendBookModal })));
@@ -389,7 +388,6 @@ export const LibraryGridView: React.FC = () => {
   const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState(false);
   const [isOpdsHubOpen, setIsOpdsHubOpen] = useState(false);
   const [isWebClipperOpen, setIsWebClipperOpen] = useState(false);
-  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
@@ -1167,7 +1165,7 @@ export const LibraryGridView: React.FC = () => {
             onAddNewBook={handleAddNewBook}
             onNewSeries={() => setNewSeriesFrom([])}
             onImport={() => setIsImportWizardOpen(true)}
-            onOpenScanner={() => setIsScannerOpen(true)}
+            onOpenScanner={() => openAddMaterial({ view: 'books' })}
             onOpenWebClipper={() => setIsWebClipperOpen(true)}
             onOpenPdfTools={() => setIsStirlingHubOpen(true)}
             onOpenStorageManager={() => setIsStorageModalOpen(true)}
@@ -1937,13 +1935,6 @@ export const LibraryGridView: React.FC = () => {
             onClose={() => setIsWebClipperOpen(false)}
             onBookClipped={() => refreshBooks()}
           />
-        </React.Suspense>
-      )}
-
-      {/* Physical library scanner (KEY-626..KEY-633) */}
-      {isScannerOpen && (
-        <React.Suspense fallback={null}>
-          <BookScannerModal isOpen={isScannerOpen} onClose={() => setIsScannerOpen(false)} onLibraryChanged={() => refreshBooks()} />
         </React.Suspense>
       )}
 

@@ -224,6 +224,16 @@ Phases 1 and 2 give the most relief and depend on nothing new.
 - **A paper book** without a file has “Scan its pages” in its menu; the document is kept with that book.
 - **Not checked:** a real phone. The live check uses a pretend phone with a filmed page.
 
+**Physical books (KEY-854)**
+
+- **One window** in place of the old cover scanner: the code with the two choices, then the list. The phone's page is the document scanner's, in its covers mode. The cover is cut out of its photo on the computer; the photo is kept.
+- **What BagLib asks.** A title is taken without asking only when a catalogue knows it, or when Gemini read it. Tried on real covers, the local reading gives nonsense for ornate lettering ("اااا" for شرح ابن عقيل), so such a title is asked about, with the reading filled in: one click when it is right. A name the user types also starts a new search, without the author that was misread.
+- **Numbers** follow the order of the photos, and a book that waits for its name keeps its place. Choosing the next shelf starts a new row; books still waiting from the shelf before stay with it.
+- **Free copies** come after the books are added, from Shamela, Wikisource, Project Gutenberg and the Internet Archive, and only when title and author surely agree. A book added before its search ended still gets its copy.
+- **Search by this photo** shows only with the user's own Google Cloud Vision key (kept encrypted, entered in the metadata sources window). Not tried with a real key.
+- **An unfinished list** waits and is offered again; finished lists are deleted after 30 days.
+- **Not checked:** a real phone, and Gemini's reading in the new window.
+
 ## 8. Risks
 
 | Risk | Answer |

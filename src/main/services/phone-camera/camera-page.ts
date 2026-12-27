@@ -5,7 +5,7 @@
  */
 import { translations, type TranslationKey } from '../../../renderer/translations';
 import { FIND_EDGE, findPage } from '../../../shared/page-finder';
-import { phoneLanguage, type PhoneLanguage } from '../book-scanner/phone-page';
+import { phoneLanguage, type PhoneLanguage } from './phone-language';
 import type { CameraPage } from './camera-link';
 
 export const CAMERA_PAGE_KEYS = [

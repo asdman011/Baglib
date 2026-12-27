@@ -1,6 +1,6 @@
 import type { PhoneCameraStart } from '../../../shared/document-scan';
 import { encodeQr, qrSvgPath } from '../../../shared/qr-code';
-import { lanAddresses } from '../book-scanner/phone-link';
+import { lanAddresses } from './home-network';
 import { CameraLink, type CameraLinkDeps } from './camera-link';
 import { cameraPage } from './camera-page';
 import { homeCertificate } from './certificate';
