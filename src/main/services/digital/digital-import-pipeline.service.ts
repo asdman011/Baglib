@@ -394,8 +394,10 @@ export class DigitalImportPipelineService {
         fileHash,
         fileSize: this.formatBytes(validation.fileSizeBytes),
         coverImage: extracted.coverPath || extracted.coverDataUrl,
-        workType: mediaImport ? 'lecture' : 'book',
-        workTypeId: mediaImport ? 'wt-lecture' : 'wt-book',
+        workType: mediaImport ? 'lecture' : options.workType ?? 'book',
+        workTypeId: mediaImport ? 'wt-lecture' : options.workType ? `wt-${options.workType}` : 'wt-book',
+        ...(options.sourceUrl ? { sourceUrl: options.sourceUrl } : {}),
+        ...(options.onlineSource ? { onlineSource: options.onlineSource } : {}),
         speaker: mediaImport ? primaryAuthor : undefined,
         recordingDate: extracted.recordingDate,
       };

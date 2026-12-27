@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, session, shell, WebContentsView } from 'electron';
+import { BrowserWindow, Menu, session, shell, WebContentsView, type WebContents } from 'electron';
 import { translations } from '../../../renderer/translations';
 import {
   FEED_CLEAN_PARTITION,
@@ -15,6 +15,7 @@ import { COOKIE_AUTOCONSENT_SCRIPT } from './cookie-autoconsent';
 const CONSOLE_PICK_PREFIX = '__BAGLIB_SELECTOR_PICK__:';
 const CONSOLE_ACTION_PREFIX = '__BAGLIB_BROWSER_ACTION__:';
 export const FEED_BROWSER_MAX_CACHED_VIEWS = 3;
+const SITE_VIEW = 'add-material:site';
 
 /** Words the in-page tools show, in BagLib's language (the page itself cannot reach BagLib's translations). */
 interface BrowserWords {
@@ -894,13 +895,25 @@ export class FeedBrowserService {
     return this.getState();
   }
 
+  /** The place of the open site; null while something of BagLib is over it. */
+  public setSiteBounds(bounds: FeedBrowserBounds | null): FeedBrowserState {
+    if (!this.beforeSite) return this.getState();
+    if (bounds) this.bounds = this.sanitizeBounds(bounds);
+    this.isHidden = !bounds;
+    this.applyBounds();
+    return this.getState();
+  }
+
   public setBounds(rawBounds: FeedBrowserBounds): FeedBrowserState {
+    // The Feed under an open site only remembers its own place.
+    if (this.beforeSite) { this.beforeSite.bounds = this.sanitizeBounds(rawBounds); return this.getState(); }
     this.bounds = this.sanitizeBounds(rawBounds);
     this.applyBounds();
     return this.getState();
   }
 
   public setHidden(hidden: boolean): FeedBrowserState {
+    if (this.beforeSite) { this.beforeSite.hidden = hidden; return this.getState(); }
     this.isHidden = hidden;
     this.applyBounds();
     return this.getState();
@@ -964,7 +977,7 @@ export class FeedBrowserService {
   }
 
   /** KEY-661: snapshots the active browser page (URL, title, live DOM HTML) for Save page as article. */
-  public async captureCurrentPage(): Promise<{ url: string; title: string; html: string } | null> {
+  public async captureCurrentPage(): Promise<{ url: string; title: string; html: string; contentType: string; contents: WebContents } | null> {
     const entry = this.getActiveEntry();
     if (!entry) return null;
     const wc = entry.view.webContents;
@@ -977,7 +990,34 @@ export class FeedBrowserService {
     } catch {
       // Caller falls back to fetching the URL over HTTP
     }
-    return { url, title, html };
+    const contentType = await wc.executeJavaScript('document.contentType').catch(() => '') as string;
+    return { url, title, html, contentType, contents: wc };
+  }
+
+  /** The window whose browser shows this page; null for anything else that uses the same session. */
+  public hostOf(contents: WebContents): BrowserWindow | null {
+    for (const entry of this.pool.values()) if (entry.view.webContents === contents && !entry.hostWindow.isDestroyed()) return entry.hostWindow;
+    return null;
+  }
+
+  /** What the Feed showed before a site was opened over it. */
+  private beforeSite: { key: string | null; bounds: FeedBrowserBounds; hidden: boolean } | null = null;
+  /** KEY-858: a site opened from "Add material". It has a place of its own, so the Feed's page is there again afterwards. */
+  public openSite(url: string, bounds: FeedBrowserBounds): Promise<FeedBrowserState> {
+    this.beforeSite ??= { key: this.activeKey, bounds: this.bounds, hidden: this.isHidden };
+    this.destroyEntry(SITE_VIEW);
+    return this.open(url, bounds, SITE_VIEW);
+  }
+  public leaveSite(): void {
+    const before = this.beforeSite;
+    if (!before) return;
+    this.beforeSite = null;
+    this.destroyEntry(SITE_VIEW);
+    this.activeKey = before.key && this.pool.has(before.key) ? before.key : null;
+    this.bounds = before.bounds;
+    this.isHidden = before.hidden;
+    this.applyBounds();
+    this.emitToRenderer('feed:browser-state', this.getState());
   }
 
   public async getMediaTimestamp(): Promise<number | null> {

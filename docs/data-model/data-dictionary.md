@@ -858,3 +858,11 @@ A lecture that plays from YouTube is still a Work of type `wt-lecture` with an E
   - `checked_at`.
 - **What stays the same:** existing rows and tables are not touched. Lectures from files are read as before.
 - **Not kept:** the video, its sound, its captions and its statistics.
+
+## Followed folders — migration 045, 2026-12-27 (KEY-843)
+
+A folder that was added whole keeps the library up to date. The files stay where they are, and nothing in the folder is ever changed.
+
+- **`watched_folder`:** `id` (primary key); `path` as the user chose it; `path_key` (the full path, in small letters on Windows; unique, so one folder is not followed twice); `pathway_id` (references `collection(id)`, set to null on delete: new files also go to this pathway); `created_at`.
+- **`watched_folder_file`:** `folder_id` (references `watched_folder(id)` on delete cascade) and `path_key`, together the primary key. It holds every file that was already looked at, whether it became a book, was here before or could not be read. That is why a book the user removes does not come back by itself.
+- **What stays the same:** no existing table changes. Turning a folder off deletes only these rows; its books stay.

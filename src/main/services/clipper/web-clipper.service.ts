@@ -2,6 +2,7 @@ import { errorMessage } from '../../../shared/errors';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { app } from 'electron';
 import { parseHTML } from '../../lazy-libs';
 import type {
   ClipFormat,
@@ -97,12 +98,13 @@ export class WebClipperService {
       onProgress?.({ stage: 'packaging', message: 'Packaging into clean book format...' });
 
       const format = options.targetFormat || 'epub';
-      const clipsDir = path.join(os.tmpdir(), 'baglib-clips');
+      // What goes into the library is kept with BagLib's own files: the system empties its temporary folder.
+      const clipsDir = options.importToLibrary !== false ? path.join(app?.getPath?.('userData') ?? os.tmpdir(), 'managed_books') : path.join(os.tmpdir(), 'baglib-clips');
       if (!fs.existsSync(clipsDir)) {
         fs.mkdirSync(clipsDir, { recursive: true });
       }
 
-      const fileName = `${sanitizeFilename(article.title)}.${CLIP_EXTENSIONS[format]}`;
+      const fileName = `${sanitizeFilename(article.title)}${options.importToLibrary !== false ? `-${Date.now().toString(36)}` : ''}.${CLIP_EXTENSIONS[format]}`;
       const filePath = path.join(clipsDir, fileName);
 
       let fileBuffer: Buffer;

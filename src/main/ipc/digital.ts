@@ -13,6 +13,14 @@ import { BackgroundMetadataService } from '../services/digital/background-metada
 import { discoverImportFiles } from '../services/digital/import-files';
 import { ImportQueue } from '../services/digital/import-queue';
 
+/** The one line every import stands in, also for what the "Add material" window and the watched folders bring (KEY-843). */
+export interface DigitalImports { pipeline: DigitalImportPipelineService; enqueue: <Value>(action: () => Promise<Value>) => Promise<Value> }
+let imports: DigitalImports | null = null;
+export function digitalImports(): DigitalImports {
+  if (!imports) throw new Error('busy');
+  return imports;
+}
+
 export function setupDigitalIPC(): void {
   const validator = DigitalFileValidatorService.getInstance();
   const extractor = new BackgroundMetadataService();
@@ -31,6 +39,7 @@ export function setupDigitalIPC(): void {
     return Boolean(controller);
   });
   const enqueue = <Value>(action: () => Promise<Value>): Promise<Value> => queue.enqueue(action);
+  imports = { pipeline, enqueue };
   ipcMain.handle('digital:discover-files', async (event, paths: string[]) => {
     if (!Array.isArray(paths) || paths.some(value => typeof value !== 'string')) throw new Error('Invalid import paths');
     const discovery = await discoverImportFiles(paths);

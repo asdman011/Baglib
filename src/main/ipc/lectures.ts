@@ -8,6 +8,7 @@ import { LectureLibrary } from '../services/lectures/lecture-library';
 import { LECTURE_EXTENSIONS, validProgress, validSections, type Lecture } from '../../shared/lectures';
 import { LectureSeriesRepository } from '../database/repositories/lecture-series.repository';
 import { LectureSubtitles } from '../services/lectures/subtitles';
+import { justAdded } from './add-material';
 import { OnlineLectures } from '../services/lectures/online-lectures';
 import type { OnlineAddress, OnlineProgress } from '../../shared/online-lectures';
 
@@ -89,9 +90,14 @@ export function registerLectureIpc(): void {
   ipcMain.handle('lectures:list', event => { const lectures = library(event).list(); if (lectures.some(lecture => lecture.online)) renewOnline(); return lectures; });
   const tell = (event: IpcMainInvokeEvent) => (progress: OnlineProgress) => { if (!event.sender.isDestroyed()) event.sender.send('lectures:online-progress', progress); };
   ipcMain.handle('lectures:online-find', (event, address: OnlineAddress) => { library(event); return online().find(address); });
-  ipcMain.handle('lectures:online-add', (event, request: { playlistId?: unknown; videoIds?: unknown; videoId?: unknown }) => {
+  ipcMain.handle('lectures:online-add', async (event, request: { playlistId?: unknown; videoIds?: unknown; videoId?: unknown }) => {
     library(event);
-    return request?.playlistId === undefined ? online().addVideo(request?.videoId) : online().addPlaylist(request.playlistId, request.videoIds, tell(event));
+    const before = new Set((getDatabase().prepare("SELECT id FROM work WHERE work_type_id='wt-lecture'").all() as { id: string }[]).map(row => row.id));
+    const series = new Set((getDatabase().prepare('SELECT id FROM lecture_series').all() as { id: string }[]).map(row => row.id));
+    const added = await (request?.playlistId === undefined ? online().addVideo(request?.videoId) : online().addPlaylist(request.playlistId, request.videoIds, tell(event)));
+    // Only what was not here before can be taken back.
+    justAdded.note({ workIds: added.lectureIds.filter(id => !before.has(id)), seriesId: added.seriesId && !series.has(added.seriesId) ? added.seriesId : null });
+    return added;
   });
   ipcMain.handle('lectures:online-refresh', (event, seriesId: unknown, videoIds: unknown) => { library(event); return online().refresh(lectureId(seriesId), videoIds, tell(event)); });
   ipcMain.handle('lectures:online-check', (event, id: unknown) => { library(event); return online().check(lectureId(id)); });

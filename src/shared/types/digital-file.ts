@@ -280,6 +280,11 @@ export interface DigitalImportOptions {
   tags?: string[];
   duplicateAction?: DuplicateResolutionAction;
   existingWorkId?: string;
+  /** An article of the web is not a book, whatever its file is (KEY-843). */
+  workType?: 'article';
+  /** The page it came from, and the site's name. */
+  sourceUrl?: string;
+  onlineSource?: string;
 }
 
 export interface DigitalImportResult {
