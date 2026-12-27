@@ -1,3 +1,21 @@
+### 2026-12-27 — Claude Code (Opus 5.6) — KEY-838, KEY-839, KEY-856: comments in Notes, transcribing by choice, the PDF engine notice
+- **Request (user, 2026-12-27):** test every kind of comment (books, Quran, Sunnah chain and text, poetry, by voice) and make it easy to see in Notes what is the source and what is one's own; a comment on a page says only the page and the book; transcribing off by default with a button, and a question when lectures are added.
+- **KEY-838:**
+  - Notes draws the passage apart (`NotePassage`, `PassageText`): bar, light background, source; the reader's words under "My comment". Words that were commented on are marked inside their ayah, hadith or verse; words of a book are shown in their sentence (`sentence-beside.ts`).
+  - Address of words: `#w3`, `#w3-5`, `#t3-5` for a hadith's translation (`src/shared/passage-words.ts`). New: a comment or note on one word or chosen words of a hadith, in the chain or the text (`hadith-words.ts`), on words of a verse, and over several ayahs. New IPC `sunnah:places` (hadith number to its study target). No database change.
+  - A source that is not known is called "Page 5", "A book", "A hadith"…; the raw address is never shown (`unnamed()` in `note-source.ts`).
+  - Words chosen in an Arabic PDF are put in reading order (`pdf-passage.ts`, `pdf-page-text.ts`).
+  - The name of a note that is only drawn (from an old board) is shown over its canvas. In Arabic a recording's card stands from right to left.
+- **KEY-839:** `transcription.settings.v1` has `recordings` (false) and `lectures` (`ask`). Question and queue in `src/renderer/libs/lecture-transcribing.ts`; see the section KEY-839 in the feature document. The settings section "Notes & editor" is now "Notes".
+- **KEY-856:** `useReadiness.ts` said "PDF engine not available" when it had not asked the engine (add-on off, or add-ons not read yet).
+- **Research and result, with sources:** `docs/features/feature - Notes Screen and App Identity.md`, sections KEY-838 and KEY-839.
+- **Checked:** the whole suite, 3,865 tests: all pass (three that need this folder's data and fonts were run here, the rest in the copy). Both type checks, the three builds, `check:vendor`. Live, off-screen, English and Arabic, with real books, lectures and speech: `scripts/notes-everywhere-live/` `comments.cjs` and `transcribing.cjs` (both new), `places`, `features`, `forms`, `rich`, `tables`, `loss`, `drag`, `assistant`.
+- **Not checked:** the installed app; live checks that need the server on port 3000 (the user's own was running there).
+- **Known, not changed:** in an Arabic PDF that is drawn from left to right, a choice over several lines takes the wrong ends of the lines; a very long lecture is decoded whole in memory before it is transcribed.
+- **Done in a separate copy** (`git worktree` in `D:\bl-editor`), joined with KEY-841/842/855 and brought in at once.
+- **Jira:** KEY-838, KEY-839 (KEY-223, `Notes-Taking`) and KEY-856 (new, KEY-190, `Reader`): Done after the push.
+- **Commits:** 32159ba7, 136025cd, 76e9fd3c (joined with 5bccb09b), pushed to `origin/feature/library-domain`.
+
 ### 2026-12-27 — Claude Code (Opus 5.6) — KEY-841, KEY-842 (part), KEY-855; plan and design for Add material (KEY-843)
 
 - **Request (user, 2026-12-27):** take the narrators' data out and say "coming soon" on a name; an ayah link must not name the script; research with Gemini, then a design of adding material, and **wait for the user's approval before building it**; record the wird epic.
