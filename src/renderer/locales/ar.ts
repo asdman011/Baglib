@@ -8770,6 +8770,7 @@ export const arTranslations = {
     revisionBulkDeleteConfirm: "تأكيد حذف البطاقات ({count})؟",
     revisionBrowserCount: "البطاقات: {count}",
     revisionBrowserEmpty: "لا توجد بطاقات مطابقة للتصفية الحالية",
+    revisionBrowserLoadFailed: "تعذّر تحميل البطاقات.",
     revisionColFront: "الوجه",
     revisionColDue: "الاستحقاق",
     revisionColRetrievability: "التذكر",

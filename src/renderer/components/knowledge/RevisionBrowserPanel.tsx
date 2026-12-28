@@ -32,6 +32,8 @@ import {
   type SavedRevisionSearch,
 } from '../../../shared/revision-browser';
 import type { DeckTreeNode } from '../../../shared/srs';
+import type { CardSourceKind } from '../../../shared/types/knowledge-cards';
+import { cardTextForList, cardTextForSingleLine, hasArabicText } from '../../../shared/revision/card-text';
 import { Button } from '../ui/Button';
 
 const SOURCE_LABELS: Record<RevisionSourceFilter, TranslationKey> = {
@@ -64,6 +66,20 @@ const STATE_OPTIONS: { value: RevisionStateFilter; label: TranslationKey }[] = [
   { value: 'relearning', label: 'revisionStateRelearning' },
   { value: 'suspended', label: 'revisionStateSuspended' },
 ];
+
+const SOURCE_KIND_LABELS: Record<CardSourceKind, TranslationKey> = {
+  hadith: SOURCE_LABELS.sunnah,
+  poetry: SOURCE_LABELS.poetry,
+  book: SOURCE_LABELS.book,
+  note: SOURCE_LABELS.note,
+  term: SOURCE_LABELS.lexicon,
+  person: SOURCE_LABELS.person,
+  quran: SOURCE_LABELS.quran,
+};
+
+const STATE_LABELS: Record<string, TranslationKey> = Object.fromEntries(
+  STATE_OPTIONS.filter(opt => opt.value !== 'all').map(opt => [opt.value, opt.label]),
+);
 
 function flattenDecks(nodes: DeckTreeNode[]): { id: string; name: string }[] {
   const out: { id: string; name: string }[] = [];
@@ -129,9 +145,9 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
       setDecks(flat);
       if (!moveDeckId && flat.length > 0) setMoveDeckId(flat[0].id);
       setError(null);
-    } catch (err) {
+    } catch {
       if (seq !== reqSeqRef.current) return;
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
+      setError(t('revisionBrowserLoadFailed'));
     } finally {
       if (seq === reqSeqRef.current) {
         setLoading(false);
@@ -200,8 +216,8 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
         filterReschedule: true,
       });
       window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
+    } catch {
+      setError(t('knowledgeCardFailed'));
     }
   };
 
@@ -227,8 +243,8 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
       setConfirmDelete(false);
       window.dispatchEvent(new CustomEvent(KNOWLEDGE_CARD_SAVED));
       await load();
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
+    } catch {
+      setError(t('knowledgeCardFailed'));
     }
   };
 
@@ -239,7 +255,15 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
   };
 
   const ids = [...selectedIds];
-  const numberFmt = new Intl.NumberFormat(lang);
+  const locale = lang === 'ar' ? 'ar-EG' : 'en-GB';
+  const numberFmt = new Intl.NumberFormat(locale);
+  const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+  const formatDueDate = (iso: string | null): string => {
+    if (!iso) return '—';
+    const parsed = new Date(iso);
+    return Number.isNaN(parsed.getTime()) ? '—' : dateFmt.format(parsed);
+  };
+  const imageFallback = t('noteHasPicture');
 
   return (
     <div dir={dir} data-revision-browser className="space-y-4">
@@ -458,7 +482,18 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
         </div>
       )}
 
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      {error && (
+        <div
+          role="alert"
+          data-revision-error
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-xs text-danger"
+        >
+          <span>{error}</span>
+          <Button size="sm" variant="secondary" data-revision-retry onClick={() => void load()}>
+            {t('statisticsRetry')}
+          </Button>
+        </div>
+      )}
 
       {/* Results count & table */}
       <div className="flex items-center justify-between text-xs text-muted px-1">
@@ -466,11 +501,11 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
         {loading && <span>{t('loading')}</span>}
       </div>
 
-      {result.items.length === 0 && !loading ? (
+      {result.items.length === 0 && !loading && !error ? (
         <p className="rounded-xl border border-subtle bg-surface p-6 text-center text-sm text-muted">
           {t('revisionBrowserEmpty')}
         </p>
-      ) : (
+      ) : result.items.length === 0 && error ? null : (
         <div className="overflow-x-auto rounded-xl border border-subtle bg-surface">
           <table className="w-full border-collapse text-start text-xs">
             <thead>
@@ -493,26 +528,40 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
               </tr>
             </thead>
             <tbody>
-              {result.items.map(row => (
-                <tr key={row.id} data-revision-row={row.id} className="border-b border-subtle/60 hover:bg-canvas/60">
-                  <td className="p-2">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(row.id)}
-                      onChange={() => toggleSelectOne(row.id)}
-                    />
-                  </td>
-                  <td className="p-2 max-w-xs truncate font-medium text-main" dir="auto">{row.front}</td>
-                  <td className="p-2 text-muted">{row.sourceLabel || row.sourceKind}</td>
-                  <td className="p-2 text-muted">{row.deckNames.join(', ') || '—'}</td>
-                  <td className="p-2 tabular-nums text-muted">{row.dueAt ? row.dueAt.slice(0, 10) : '—'}</td>
-                  <td className="p-2 tabular-nums text-muted">
-                    {row.retrievability !== null ? `${Math.round(row.retrievability * 100)}%` : '—'}
-                  </td>
-                  <td className="p-2 tabular-nums text-muted">{numberFmt.format(row.lapses)}</td>
-                  <td className="p-2 text-muted">{row.state ?? 'new'}</td>
-                </tr>
-              ))}
+              {result.items.map(row => {
+                const fullFront = cardTextForList(row.front, 'front', imageFallback);
+                const oneLineFront = cardTextForSingleLine(row.front, 'front', imageFallback);
+                const arabicFront = hasArabicText(oneLineFront);
+                const stateKey = STATE_LABELS[row.state ?? 'new'];
+                return (
+                  <tr key={row.id} data-revision-row={row.id} className="border-b border-subtle/60 hover:bg-canvas/60">
+                    <td className="p-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(row.id)}
+                        onChange={() => toggleSelectOne(row.id)}
+                      />
+                    </td>
+                    <td className={`p-2 max-w-xs font-medium text-main ${arabicFront ? 'font-reading text-sm leading-[2]' : ''}`}>
+                      <span dir="auto" title={fullFront} className="block truncate py-0.5">
+                        {oneLineFront}
+                      </span>
+                    </td>
+                    <td className="p-2 text-muted" dir="auto">
+                      {row.sourceLabel || t(SOURCE_KIND_LABELS[row.sourceKind] ?? 'revisionSourceNote')}
+                    </td>
+                    <td className="p-2 text-muted" dir="auto">{row.deckNames.join(', ') || '—'}</td>
+                    <td className="p-2 tabular-nums text-muted whitespace-nowrap">{formatDueDate(row.dueAt)}</td>
+                    <td className="p-2 tabular-nums text-muted">
+                      {row.retrievability !== null ? `${numberFmt.format(Math.round(row.retrievability * 100))}%` : '—'}
+                    </td>
+                    <td className="p-2 tabular-nums text-muted">{numberFmt.format(row.lapses)}</td>
+                    <td className="p-2 text-muted">
+                      {stateKey ? t(stateKey) : (row.state ?? t('revisionStateNew'))}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MISTAKE_CATEGORIES,mistakeKey,type MistakeCategory } from '../../../shared/practice';
 import { PracticeAnswer } from './PracticeAnswer';
-import { SafeCardRenderer, isTemplateHtml } from './SafeCardRenderer';
+import { SafeCardRenderer, cardTextForList, isTemplateHtml } from './SafeCardRenderer';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { useThemeLanguage } from '../context/WorkspaceContext';
@@ -70,7 +70,7 @@ export function SrsReviewPanel({ deckId }: { deckId?: string | null } = {}) {
     try {
       const value = await window.electronAPI.knowledgeCards.reviewQueue(deckId ?? undefined);
       if (request !== generation.current) return;
-      setQueue(value); setRevealed(false);setConfidence(0);setMistake(undefined);setPracticeDone(false); setFailed(false); started.current = Date.now();
+      setQueue(value); setRevealed(false);setTypedAnswers({});setConfidence(0);setMistake(undefined);setPracticeDone(false); setFailed(false); started.current = Date.now();
     } catch { if (request === generation.current) setFailed(true); }
   }, [deckId]);
   useEffect(() => {
@@ -161,7 +161,7 @@ export function SrsReviewPanel({ deckId }: { deckId?: string | null } = {}) {
         setPracticeDone(true); window.dispatchEvent(new CustomEvent('baglib:practice-recorded'));
       }
       const value = await window.electronAPI.knowledgeCards.gradeReview({ id: card.id, revision: card.revision, rating, durationMs: Math.min(86_400_000, Math.max(0, Date.now() - started.current)), ...(deckId ? { deckId } : {}) });
-      setQueue(value); setRevealed(false);setConfidence(0);setMistake(undefined);setPracticeDone(false); setFailed(false); started.current = Date.now();
+      setQueue(value); setRevealed(false);setTypedAnswers({});setConfidence(0);setMistake(undefined);setPracticeDone(false); setFailed(false); started.current = Date.now();
       window.dispatchEvent(new CustomEvent('baglib:srs-reviewed'));
     } catch { setFailed(true); }
     finally { locked.current = false; setBusy(false); }
@@ -184,7 +184,7 @@ export function SrsReviewPanel({ deckId }: { deckId?: string | null } = {}) {
         onPlayTts={playCardTts}
         ioStrings={ioStrings}
       />
-      <p dir="auto" className="font-reading text-lg leading-loose whitespace-pre-wrap break-words sr-only">{card.front}</p>
+      <p dir="auto" className="font-reading text-lg leading-loose whitespace-pre-wrap break-words sr-only">{cardTextForList(renderedContent.front || card.front, 'front', t('noteHasPicture'))}</p>
       {card.sourceRef && (
         <ContextMenu as="span" tabIndex={-1} className="inline-block" items={linkMenuItems(card.sourceRef, { onError: () => setFailed(true) })}>
           <button

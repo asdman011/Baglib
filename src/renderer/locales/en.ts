@@ -8770,6 +8770,7 @@ export const enTranslations = {
     revisionBulkDeleteConfirm: "Confirm deleting cards ({count})?",
     revisionBrowserCount: "Cards: {count}",
     revisionBrowserEmpty: "No cards match the current filters",
+    revisionBrowserLoadFailed: "Could not load the cards.",
     revisionColFront: "Front",
     revisionColDue: "Due",
     revisionColRetrievability: "Retrievability",

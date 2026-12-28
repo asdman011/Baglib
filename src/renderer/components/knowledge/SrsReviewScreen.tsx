@@ -195,6 +195,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   const resetCardSessionState = useCallback(() => {
     setRevealed(false);
     setPracticeDone(false);
+    setTypedAnswers({});
     setPreConfidence(null);
     setMistakeTag(null);
     setAutoAdvanceNotice(null);
@@ -455,6 +456,8 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     [
       card,
       submitting,
+      practiceDone,
+      typedAnswer,
       preConfidence,
       mistakeTag,
       presetExtra.maxTaken,
@@ -883,11 +886,11 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                     ioStrings={ioStrings}
                   />
                   <span className="sr-only">
-                    {card.front || cardTextForList(renderedContent.front, 'front')}
+                    {cardTextForList(renderedContent.front || card.front, 'front', t('noteHasPicture'))}
                   </span>
                   {revealed && (
                     <span className="sr-only">
-                      {card.back || cardTextForList(renderedContent.back, 'back')}
+                      {cardTextForList(renderedContent.back || card.back, 'back', t('noteHasPicture'))}
                     </span>
                   )}
                 </div>

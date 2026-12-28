@@ -186,9 +186,51 @@ export function processClozes(
   return { rendered, clozeTexts: matchedTexts };
 }
 
+const COMBINING_MARK_RE = /^\p{M}$/u;
+const STRONG_RTL_RE = /[\u0590-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]/u;
+const STRONG_LTR_RE = /[A-Za-z\u00C0-\u024F\u0370-\u052F]/u;
+
+function escapeDiffHtml(text: string): string {
+  return text.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
+}
+
+function detectTextDir(text: string): 'rtl' | 'ltr' | 'auto' {
+  for (const ch of text) {
+    if (STRONG_RTL_RE.test(ch)) return 'rtl';
+    if (STRONG_LTR_RE.test(ch)) return 'ltr';
+  }
+  return 'auto';
+}
+
+interface DiffUnit {
+  raw: string;
+  key: string;
+}
+
+function splitDiffUnits(text: string, ignoreCombining: boolean): DiffUnit[] {
+  const chars = [...text];
+  if (!ignoreCombining) {
+    return chars.map(ch => ({ raw: ch, key: ch }));
+  }
+  const units: DiffUnit[] = [];
+  for (const ch of chars) {
+    if (COMBINING_MARK_RE.test(ch)) {
+      if (units.length > 0) {
+        units[units.length - 1].raw += ch;
+      }
+      continue;
+    }
+    units.push({ raw: ch, key: removeCombiningMarks(ch) });
+  }
+  return units;
+}
+
 /**
  * Character-level diff comparison between typed answer and expected answer.
- * If ignoreCombining (type:nc) is true, combines marks are stripped for comparison.
+ * If ignoreCombining (type:nc) is true, combining marks (e.g. Arabic tashkeel, accents)
+ * are ignored for comparison while preserving the expected text's full diacritics.
+ * Neighbouring characters of the same diff kind are grouped into one span so Arabic
+ * cursive joining is preserved.
  */
 export function computeTypeDiff(
   typed: string,
@@ -198,25 +240,33 @@ export function computeTypeDiff(
   html: string;
   isCorrect: boolean;
 } {
-  const normTyped = ignoreCombining ? removeCombiningMarks(typed) : typed;
-  const normExpected = ignoreCombining ? removeCombiningMarks(expected) : expected;
+  const trimmedTyped = typed.trim();
+  const trimmedExpected = stripHtml(expected).trim();
+  const dir = detectTextDir(trimmedExpected || trimmedTyped);
 
-  const isCorrect = normTyped.trim() === normExpected.trim();
+  if (trimmedTyped.length === 0) {
+    const isCorrect = trimmedExpected.length === 0;
+    return {
+      html: `<div class="type-diff type-diff-empty" dir="${dir}">${escapeDiffHtml(trimmedExpected)}</div>`,
+      isCorrect,
+    };
+  }
 
-  // Simple longest common subsequence / character diff
-  const tChars = [...typed];
-  const eChars = [...expected];
-  const ntChars = [...normTyped];
-  const neChars = [...normExpected];
+  const tUnits = splitDiffUnits(trimmedTyped, ignoreCombining);
+  const eUnits = splitDiffUnits(trimmedExpected, ignoreCombining);
 
-  // LCS table on normalized chars
-  const m = ntChars.length;
-  const n = neChars.length;
+  const isCorrect =
+    tUnits.length === eUnits.length &&
+    tUnits.every((unit, idx) => unit.key === eUnits[idx].key);
+
+  // Longest common subsequence on normalized comparison keys
+  const m = tUnits.length;
+  const n = eUnits.length;
   const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
 
   for (let i = 0; i < m; i++) {
     for (let j = 0; j < n; j++) {
-      if (ntChars[i] === neChars[j]) {
+      if (tUnits[i].key === eUnits[j].key) {
         dp[i + 1][j + 1] = dp[i][j] + 1;
       } else {
         dp[i + 1][j + 1] = Math.max(dp[i + 1][j], dp[i][j + 1]);
@@ -229,36 +279,42 @@ export function computeTypeDiff(
   let j = n;
   interface DiffItem {
     type: 'good' | 'bad' | 'missing';
-    char: string;
+    text: string;
   }
   const diffItems: DiffItem[] = [];
 
   while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && ntChars[i - 1] === neChars[j - 1]) {
-      diffItems.push({ type: 'good', char: eChars[j - 1] });
+    if (i > 0 && j > 0 && tUnits[i - 1].key === eUnits[j - 1].key) {
+      diffItems.push({ type: 'good', text: eUnits[j - 1].raw });
       i--;
       j--;
     } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-      diffItems.push({ type: 'missing', char: eChars[j - 1] });
+      diffItems.push({ type: 'missing', text: eUnits[j - 1].raw });
       j--;
     } else if (i > 0) {
-      diffItems.push({ type: 'bad', char: tChars[i - 1] });
+      diffItems.push({ type: 'bad', text: tUnits[i - 1].raw });
       i--;
     }
   }
 
   diffItems.reverse();
 
-  let html = '<div class="type-diff">';
+  // Group adjacent characters of the same kind into one span to preserve Arabic letter joining
+  const runs: DiffItem[] = [];
   for (const item of diffItems) {
-    const escaped = item.char === ' ' ? '&nbsp;' : item.char.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
-    if (item.type === 'good') {
-      html += `<span class="type-good">${escaped}</span>`;
-    } else if (item.type === 'bad') {
-      html += `<span class="type-bad">${escaped}</span>`;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.type === item.type) {
+      prev.text += item.text;
     } else {
-      html += `<span class="type-missed">${escaped}</span>`;
+      runs.push({ type: item.type, text: item.text });
     }
+  }
+
+  let html = `<div class="type-diff" dir="${dir}">`;
+  for (const run of runs) {
+    const escaped = escapeDiffHtml(run.text);
+    const cls = run.type === 'good' ? 'type-good' : run.type === 'bad' ? 'type-bad' : 'type-missed';
+    html += `<span class="${cls}">${escaped}</span>`;
   }
   html += '</div>';
 
@@ -339,12 +395,19 @@ export function renderTemplate(
       const expected = context.fields[fieldName] ?? '';
 
       if (side === 'front') {
-        return `<span class="type-input-marker" data-field="${fieldName}" data-nc="${isNc ? '1' : '0'}"><input type="text" class="type-answer-input" autocomplete="off" spellcheck="false" /></span>`;
+        return `<span class="type-input-marker" data-field="${fieldName}" data-nc="${isNc ? '1' : '0'}"><input type="text" class="type-answer-input" dir="auto" autocomplete="off" spellcheck="false" /></span>`;
       } else {
-        // On back: show diff
+        // On back: empty input shows only the right answer cleanly; otherwise show diff
         const typed = context.typedAnswer ?? '';
+        const dir = detectTextDir(stripHtml(expected) || typed);
+        if (!typed.trim()) {
+          return `<div class="type-answer-comparison type-answer-empty" dir="${dir}" data-field="${fieldName}" data-expected="${encodeURIComponent(expected)}" data-typed="">${expected}</div>`;
+        }
         const diff = computeTypeDiff(typed, expected, isNc);
-        return `<div class="type-answer-comparison" data-field="${fieldName}" data-expected="${encodeURIComponent(expected)}" data-typed="${encodeURIComponent(typed)}"><div class="type-expected-label">${expected}</div>${diff.html}</div>`;
+        if (diff.isCorrect) {
+          return `<div class="type-answer-comparison" dir="${dir}" data-correct="1" data-field="${fieldName}" data-expected="${encodeURIComponent(expected)}" data-typed="${encodeURIComponent(typed)}">${diff.html}</div>`;
+        }
+        return `<div class="type-answer-comparison" dir="${dir}" data-correct="0" data-field="${fieldName}" data-expected="${encodeURIComponent(expected)}" data-typed="${encodeURIComponent(typed)}">${diff.html}<div class="type-expected-label" dir="${dir}">${expected}</div></div>`;
       }
     }
 

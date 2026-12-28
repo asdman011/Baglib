@@ -7,45 +7,13 @@ import {
   imageOcclusionFrameScript,
   type ImageOcclusionFrameStrings,
 } from '../../../shared/revision/image-occlusion-frame';
+export { isTemplateHtml, cardTextForList } from '../../../shared/revision/card-text';
 
 export type CardFrameTheme = 'light' | 'dark';
 
 /** `<img src="<sha1>.png">` references to card media (KEY-391). */
 const CARD_MEDIA_SRC = /(<img\b[^>]*?\bsrc\s*=\s*)(["'])([a-f0-9]{40}\.(?:png|jpg|gif|webp|bmp))\2/giu;
 const mediaCache = new Map<string, string>();
-
-/** True when a card's stored back is HTML rendered from a note template (shown in the frame, not as text). */
-export function isTemplateHtml(value: string | null | undefined): boolean {
-  return !!value && /<(?:div|span|img|canvas|br|hr|script|style|p|details)\b/iu.test(value);
-}
-
-/**
- * Readable text for a card's stored front or back, for lists and copying. Template HTML is reduced
- * to text; on the back, the repeated front (everything before `<hr id=answer>`) is dropped.
- * Plain-text cards are returned unchanged.
- */
-export function cardTextForList(value: string | null | undefined, side: 'front' | 'back'): string {
-  if (!value) return '';
-  if (!isTemplateHtml(value)) return value;
-  let html = value;
-  if (side === 'back') {
-    const answer = html.search(/<hr\s+id=["']?answer["']?\s*\/?>/iu);
-    if (answer >= 0) html = html.slice(answer).replace(/^<hr[^>]*>/iu, '');
-  }
-  return html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/giu, '')
-    .replace(/<div[^>]*display:\s*none[^>]*>[\s\S]*?<\/div>\s*<\/div>|<div[^>]*display:\s*none[^>]*>[\s\S]*?<\/div>/giu, '')
-    .replace(/<br\s*\/?>/giu, '\n')
-    .replace(/<\/(p|div|li|h\d)>/giu, '\n')
-    .replace(/<[^>]*>/gu, '')
-    .replace(/&nbsp;/gu, ' ')
-    .replace(/&lt;/gu, '<')
-    .replace(/&gt;/gu, '>')
-    .replace(/&quot;/gu, '"')
-    .replace(/&amp;/gu, '&')
-    .replace(/\n{3,}/gu, '\n\n')
-    .trim();
-}
 
 export function cardMediaNames(html: string): string[] {
   return [...new Set([...html.matchAll(CARD_MEDIA_SRC)].map(m => m[3].toLowerCase()))];
@@ -202,6 +170,13 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       --muted: #64748b;
       --border: #e2e8f0;
       --cloze: #2563eb;
+      --type-diff-bg: rgba(15, 23, 42, 0.04);
+      --type-good-fg: #166534;
+      --type-good-bg: rgba(22, 163, 74, 0.16);
+      --type-bad-fg: #991b1b;
+      --type-bad-bg: rgba(220, 38, 38, 0.16);
+      --type-missed-fg: #6b21a8;
+      --type-missed-bg: rgba(147, 51, 234, 0.14);
     }
     :root.theme-dark {
       color-scheme: dark;
@@ -210,6 +185,13 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       --muted: #94a3b8;
       --border: #334155;
       --cloze: #60a5fa;
+      --type-diff-bg: rgba(248, 250, 252, 0.06);
+      --type-good-fg: #86efac;
+      --type-good-bg: rgba(34, 197, 94, 0.22);
+      --type-bad-fg: #fca5a5;
+      --type-bad-bg: rgba(248, 113, 113, 0.22);
+      --type-missed-fg: #d8b4fe;
+      --type-missed-bg: rgba(192, 132, 252, 0.22);
     }
     html, body {
       margin: 0;
@@ -263,7 +245,9 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       margin-top: 8px;
     }
     .type-answer-input {
+      font-family: inherit;
       font-size: 1.1em;
+      line-height: 1.8;
       padding: 8px 12px;
       width: 85%;
       max-width: 400px;
@@ -275,42 +259,50 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       color: var(--fg);
       outline: none;
       box-sizing: border-box;
-      direction: ${rtl ? 'rtl' : 'ltr'};
     }
     .type-answer-input:focus {
       border-color: var(--cloze);
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
     }
+    .type-answer-comparison {
+      margin-top: 8px;
+    }
     .type-diff {
       display: inline-block;
-      font-family: monospace;
+      max-width: 100%;
+      font-family: inherit;
       font-size: 1.1em;
-      padding: 6px 10px;
+      line-height: 2.2;
+      white-space: pre-wrap;
+      unicode-bidi: isolate;
+      padding: 6px 14px;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      margin-top: 8px;
-      background: rgba(0, 0, 0, 0.03);
+      border-radius: 8px;
+      margin-top: 4px;
+      background: var(--type-diff-bg);
     }
     .type-good {
-      color: #16a34a;
-      background-color: rgba(22, 163, 74, 0.15);
+      color: var(--type-good-fg);
+      background-color: var(--type-good-bg);
       border-radius: 2px;
     }
     .type-bad {
-      color: #dc2626;
-      background-color: rgba(220, 38, 38, 0.15);
+      color: var(--type-bad-fg);
+      background-color: var(--type-bad-bg);
       text-decoration: line-through;
       border-radius: 2px;
     }
     .type-missed {
-      color: #9333ea;
-      background-color: rgba(147, 51, 234, 0.15);
+      color: var(--type-missed-fg);
+      background-color: var(--type-missed-bg);
+      text-decoration: underline dotted;
       border-radius: 2px;
     }
     .type-expected-label {
-      font-size: 0.85em;
-      color: var(--muted);
-      margin-bottom: 4px;
+      font-size: 0.95em;
+      color: var(--fg);
+      margin-top: 10px;
+      line-height: 2.2;
     }
     .tts-play-btn {
       background: transparent;
@@ -372,6 +364,13 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
 
   const frameKey = useMemo(() => cardFrameKey(srcDoc), [srcDoc]);
 
+  const onTypedAnswerChangeRef = useRef(onTypedAnswerChange);
+  const onPlayTtsRef = useRef(onPlayTts);
+  useEffect(() => {
+    onTypedAnswerChangeRef.current = onTypedAnswerChange;
+    onPlayTtsRef.current = onPlayTts;
+  }, [onTypedAnswerChange, onPlayTts]);
+
   // Listen to messages from sandboxed frame
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
@@ -379,9 +378,9 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       if (!filtered) return;
 
       if (filtered.type === 'baglib-card-type-answer') {
-        onTypedAnswerChange?.(filtered.value ?? '');
+        onTypedAnswerChangeRef.current?.(filtered.value ?? '');
       } else if (filtered.type === 'baglib-card-tts-play') {
-        onPlayTts?.(filtered.text ?? '', filtered.lang ?? 'en_US');
+        onPlayTtsRef.current?.(filtered.text ?? '', filtered.lang ?? 'en_US');
       } else if (filtered.type === 'baglib-card-resize' && frameRef.current) {
         frameRef.current.style.height = `${filtered.height}px`;
       }
@@ -389,7 +388,7 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [frameId, onTypedAnswerChange, onPlayTts]);
+  }, [frameId]);
 
   return (
     <div className={`w-full overflow-hidden ${className}`}>

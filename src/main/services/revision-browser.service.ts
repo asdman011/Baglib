@@ -7,6 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Database } from 'better-sqlite3';
 import { normalizeArabicText } from '../../shared/utils/text-normalizer';
+import { cardTextForList } from '../../shared/revision/card-text';
 import {
   computeRetrievability,
   type RevisionBrowseQuery,
@@ -179,11 +180,13 @@ export class RevisionBrowserService {
 
     let rows = this.db.prepare(sql).all(...params) as RawCardRow[];
 
-    // Arabic-normalised search across front, back, sourceLabel, sourceRef
+    // Arabic-normalised search across plain text of front, back, sourceLabel, sourceRef
     const searchNorm = query.search ? normalizeArabicText(query.search.trim()).toLowerCase() : '';
     if (searchNorm) {
       rows = rows.filter(r => {
-        const hay = normalizeArabicText(`${r.front} ${r.back} ${r.sourceLabel ?? ''} ${r.sourceRef ?? ''}`).toLowerCase();
+        const plainFront = cardTextForList(r.front, 'front');
+        const plainBack = cardTextForList(r.back, 'front');
+        const hay = normalizeArabicText(`${plainFront} ${plainBack} ${r.sourceLabel ?? ''} ${r.sourceRef ?? ''}`).toLowerCase();
         return hay.includes(searchNorm);
       });
     }
