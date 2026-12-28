@@ -5,8 +5,8 @@
 Every area, how the user moves between them, and all suggestions that wait for an answer.
 
 - **State:** kept up to date · Jira KEY-867
-- **Design:** https://claude.ai/artifact/S79Nwv34rDwT9YD8Be6DJP (private to the user) · saved 2026-12-28, version 1798456392-22b5
-- **Pictures:** 7. A name in `this form` is a picture: `docs/design/previews/map/<name>.webp`. Its page is `docs/design/canvases/map/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/S79Nwv34rDwT9YD8Be6DJP (private to the user) · saved 2026-12-28, version 1798472085-a921
+- **Pictures:** 9. A name in `this form` is a picture: `docs/design/previews/map/<name>.webp`. Its page is `docs/design/canvases/map/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 
 ## Pages
 
@@ -17,13 +17,15 @@ Every area, how the user moves between them, and all suggestions that wait for a
 
 ### Decisions for you
 
-- Decisions for you · `map-decisions`
+- Decisions for you, part 1 of 2 · `map-decisions`
+- Decisions for you, part 2 of 2 · `map-decisions-2`
 
 ### All scenarios
 
-- All scenarios, part 1 of 3 · `map-scenarios`
-- All scenarios, part 2 of 3 · `map-scenarios-2`
-- All scenarios, part 3 of 3 · `map-scenarios-3`
+- All scenarios, part 1 of 4 · `map-scenarios`
+- All scenarios, part 2 of 4 · `map-scenarios-2`
+- All scenarios, part 3 of 4 · `map-scenarios-3`
+- All scenarios, part 4 of 4 · `map-scenarios-4`
 
 ### Older designs
 

@@ -1,3 +1,11 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-912: design atlas, area 11 Notes
+
+- **Request:** the user's design atlas: every screen as it is, with suggestions beside it. No app code is changed.
+- **Done:** "BagLib 11 · Notes" (private) with 75 scenarios, English and Arabic, 272 boards, 7,026 controls answered, 20 suggestions (`NOT-01` to `NOT-20`), all waiting for the user. Saved in `docs/design/` (outline, table, suggestions; pictures only on this computer). The map names Notes as drawn and Review as next; six PDF faults (KEY-891 to KEY-895) are marked as repaired there and in "BagLib 07 · PDF tools".
+- **Broken, recorded as bugs:** KEY-913 (first note on a book after a start opens under a wrong title and without tags, and saves that) and KEY-914 ("Create Linked Doc" erases the chosen words). KEY-913 is with its own session, KEY-914 with Antigravity (gemini-4-neon-high, in the background; reviewed and committed by Claude Code).
+- **Checked:** `node docs/design/tools/design.mjs check` passes; all 26 suggested pictures looked at in both languages, and the numbers on the 87 marked screens.
+- **Not checked:** a real microphone, file windows and the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, touch, keyboard alone.
+- **Next:** 12 Review.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-915: Alt+click in an Arabic PDF looks up the word as it stands
 
 - **Request:** the user said "Fix it" to the point the entry on KEY-905 to 908 had left open.
