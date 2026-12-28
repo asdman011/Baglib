@@ -212,7 +212,7 @@ test('Stirling-PDF loopback REST v1 adapter executes bilingual text edits, split
 
     // 2. Bilingual Find & Replace text edit (/api/v1/general/edit-text)
     assert.equal(canStirlingHandle('edit-content', { textReplacements: [{ find: 'مسودة', replace: 'نسخة محققة' }] }), true);
-    assert.equal(canStirlingHandle('edit-content', { edits: [{ page: 1, kind: 'text', rect: [10, 10, 100, 40], text: 'hi' }] }), false);
+    assert.equal(canStirlingHandle('edit-content', { edits: [{ page: 1, kind: 'text', rect: [10, 10, 100, 40], text: 'hi' }] }), true);
     const editOutDir = path.join(directory, 'out-edit');
     const editRes = await runStirlingPdf(
       tools,

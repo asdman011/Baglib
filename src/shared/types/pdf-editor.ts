@@ -87,11 +87,13 @@ export const PDF_ENGINE_OPERATIONS = [
   'accessibility',
 ] as const;
 /** Where words stand, for a person to check before a redaction (KEY-501). Boxes are on the page as it is shown. */
-export interface PdfFoundText { marks: { page: number; rect: number[]; text: string; match?: number }[]; pages: number; noText: number[]; noTextCount: number; limited: boolean }
+export interface PdfFoundText { marks: { page: number; rect: number[]; text: string; match?: number }[]; pages: number; noText: number[]; noTextCount: number;
+  /** Pages where words can stand that the search cannot read: scans, and letters without a meaning. */
+  unsure: number[]; unsureCount: number; limited: boolean }
 export type PdfOperation = typeof PDF_ENGINE_OPERATIONS[number];
 export type PdfOutputFormat = 'pdf' | 'docx' | 'odt' | 'xlsx' | 'pptx' | 'ppt' | 'odp' | 'html' | 'json' | 'txt' | 'md' | 'csv' | 'zip' | 'xml' | 'rtf' | 'png' | 'jpg';
 export interface PdfOutput { filename: string; format: PdfOutputFormat; bytes: number; sha256: string }
-export type PdfError = import('../ai-errors').AiOperationErrorCode | 'invalid-request' | 'invalid-source' | 'source-required' | 'source-changed' | 'encrypted' | 'permission-denied' | 'unsupported' | 'busy' | 'cancelled' | 'storage' | 'engine-missing' | 'engine-failed' | 'signed-document-locked' | 'text-does-not-fit' | 'owner-password-required' | 'no-tables' | 'no-text' | 'no-bookmarks' | 'redaction-unverified' | 'no-redactions' | 'certificate-invalid' | 'invalid-output' | 'document-too-large' | 'no-output' | 'no-pictures' | 'no-title' | 'words-not-found' | 'certificate-password' | 'password-characters';
+export type PdfError = import('../ai-errors').AiOperationErrorCode | 'letters-missing' | 'invalid-request' | 'invalid-source' | 'source-required' | 'source-changed' | 'encrypted' | 'permission-denied' | 'unsupported' | 'busy' | 'cancelled' | 'storage' | 'engine-missing' | 'engine-failed' | 'signed-document-locked' | 'text-does-not-fit' | 'owner-password-required' | 'no-tables' | 'no-text' | 'no-bookmarks' | 'redaction-unverified' | 'no-redactions' | 'certificate-invalid' | 'invalid-output' | 'document-too-large' | 'no-output' | 'no-pictures' | 'no-title' | 'words-not-found' | 'certificate-password' | 'password-characters';
 export type PdfResult<T> = { ok: true; data: T } | { ok: false; error: PdfError };
 export interface PdfCapability { feature: PdfFeature; available: boolean; reason?: 'engine-missing' | 'text-only' | 'credentials-required' }
 export type StirlingEngineStatus = 'stopped' | 'starting' | 'ready' | 'processing' | 'error';
@@ -123,11 +125,13 @@ export interface PdfJob {
   previewUrl?: string;
 }
 export interface PdfJobRequest { sessionId: string; operation: PdfOperation; password?: string; language: 'ar' | 'en'; payload?: Record<string, unknown> }
+/** `words-unsure`: some pages could not be read surely; `words-left`: some places of the old words could not be changed. */
+export type PdfNotice = 'limits-remain' | 'already-small' | 'words-unsure' | 'words-left';
 export interface PdfEngineResult {
   /** Something the person should know about a result that is not what they may expect. */
-  notice?: 'limits-remain' | 'already-small'; inspection?: PdfInspection; outputs?: PdfOutput[]; page?: number; width?: number; height?: number; image?: string; [key: string]: unknown }
+  notice?: PdfNotice; noticePages?: number[]; replaced?: number; inspection?: PdfInspection; outputs?: PdfOutput[]; page?: number; width?: number; height?: number; image?: string; [key: string]: unknown }
 /** `name` is the name to show and save under; `sourceBytes` and `unchanged` are given when one PDF became one PDF. */
-export interface PdfToolResult { outputPath: string; format: string; bytes: number; sha256: string; name: string; sourceBytes?: number; unchanged?: boolean; notice?: 'limits-remain' }
+export interface PdfToolResult { outputPath: string; format: string; bytes: number; sha256: string; name: string; sourceBytes?: number; unchanged?: boolean; notice?: PdfNotice; noticePages?: number[] }
 export interface PdfAsset { id: string; filename: string; kind: 'image' | 'certificate' | 'trust-root' }
 export interface PdfSaveRequest { jobId: string; outputIndex?: number; mode: 'copy' | 'overwrite' | 'edition' | 'new-work'; title?: string } 
 export interface PdfVersionItem {

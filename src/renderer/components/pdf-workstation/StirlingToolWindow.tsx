@@ -10,7 +10,7 @@ import { STIRLING_INTERACTIVE_ENDPOINTS } from '../../../shared/stirling-contrac
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { StirlingToolOptionsForm } from './StirlingToolOptionsForm';
 import { ToolReport, isToolReport } from './StirlingToolReport';
-import { PDF_REASONS } from './pdf-reasons';
+import { PDF_REASONS, pdfNotice } from './pdf-reasons';
 import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, buildHubPipelineConfig, defaultToolValues, invalidToolOption, missingToolOption, type ToolOptionValues } from './stirling-tool-options';
 
 export interface ToolWindowTool {
@@ -150,6 +150,7 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
   const blocked = running || needsFile && !chosen || !interactive && (Boolean(missing) || Boolean(invalid));
   const why = needsFile && !chosen ? t('pdfToolChooseFirst') : interactive ? '' : missing ? t('stirlingOptRequired', { name: t(missing.label) }) : invalid ? t(invalid) : '';
   const shrunk = result?.sourceBytes && tool.id === 'compress-pdf' ? Math.round((1 - result.bytes / result.sourceBytes) * 100) : 0;
+  const unsure = result?.notice === 'words-unsure' || result?.notice === 'words-left';
 
   return (
     <Layer><div data-stirling-tool-modal className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
@@ -231,9 +232,9 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
             {result && !running && (
               <div data-tool-result className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
                 <div className="flex items-start gap-2.5">
-                  <CheckCircle2 size={20} className="shrink-0 text-primary-text" />
+                  {unsure ? <AlertTriangle size={20} className="shrink-0 text-danger" /> : <CheckCircle2 size={20} className="shrink-0 text-primary-text" />}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold">{t(result.report !== undefined ? 'pdfToolFound' : result.unchanged && tool.id === 'compress-pdf' ? 'pdfToolAlreadySmall' : 'pdfToolDone')}</p>
+                    <p className="text-sm font-bold">{t(unsure ? 'pdfToolCheckPages' : result.report !== undefined ? 'pdfToolFound' : result.unchanged && tool.id === 'compress-pdf' ? 'pdfToolAlreadySmall' : 'pdfToolDone')}</p>
                     {result.report === undefined && <p className="text-xs truncate mt-0.5" title={result.name}><bdi>{result.name}</bdi></p>}
                     {result.report === undefined && <p className="text-[11px] text-text-muted mt-0.5">
                       {shrunk > 0 ? t('pdfToolSmallerBy', { before: formatBytes(result.sourceBytes!, lang), after: formatBytes(result.bytes, lang), percent: shrunk }) : formatBytes(result.bytes, lang)}
@@ -241,7 +242,7 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
                     </p>}
                   </div>
                 </div>
-                {result.notice === 'limits-remain' && <p className="text-xs leading-relaxed">{t('pdfNoticeLimits')}</p>}
+                {result.notice && <p role={unsure ? 'alert' : 'status'} data-tool-notice={result.notice} className="text-xs leading-relaxed">{pdfNotice(t, lang, result.notice, result.noticePages)}</p>}
                 {result.report !== undefined && <ToolReport report={result.report} />}
                 <div className="flex flex-wrap gap-2">
                   <Button variant={result.report === undefined ? 'primary' : 'secondary'} size="sm" icon={<Save size={14} />} data-tool-save onClick={() => void act('save')}>{t('pdfResultSaveAs')}</Button>

@@ -676,7 +676,9 @@ export class StirlingProcessorService {
     );
     if (!sanitizedSteps.length) throw new Error('invalid-request');
     if (pipelineConfig.singleTool && sanitizedSteps.length !== 1) throw new Error('invalid-request');
-    let origin = await liveEngine(tools, signal);
+    // The engine takes long to start, and many tools are done by BagLib's own helpers: it starts with the first step that needs it.
+    let origin = '';
+    const engine = async () => origin ||= await liveEngine(tools, signal);
 
     let files: PipelineFile[] = [];
     for (const filePath of filePaths) {
@@ -698,21 +700,23 @@ export class StirlingProcessorService {
 
     const hasFilter = sanitizedSteps.some(step => step.operation.startsWith('/api/v1/filter/'));
     let response: PipelineResponse | undefined;
+    let unsure: number[] = [];
     for (const segment of pipelineSegments(sanitizedSteps, Boolean(pipelineConfig.singleTool))) {
       if (signal.aborted) throw new Error('cancelled');
       const [first] = segment.steps;
       if (STIRLING_LOCAL_ENDPOINTS.has(first.operation)) response = await removeAnnotationsLocally(tools, first, files, signal);
       else if (segment.direct) {
-        const step = (step: PipelineStep, input: PipelineFile[]) => postDirectStep(origin, step, input, signal);
+        const step = (step: PipelineStep, input: PipelineFile[]) => engine().then(at => postDirectStep(at, step, input, signal));
         // The redactor would only stop the engine a second time.
         response = first.operation === '/api/v1/security/auto-redact'
           ? await runEngineStep(context, first, files, (item, input) => autoRedact(context, item, input[0], { alone: sanitizedSteps.length === 1, pictures: String(item.parameters.convertPDFToImage) === 'true' ? 'file' : 'none' }, step))
           : await attempt(() => runEngineStep(context, first, files, step));
-      } else response = await attempt(() => postHandleData(origin, pipelineConfig.name, segment.steps, files, signal));
+      } else response = await attempt(async () => postHandleData(await engine(), pipelineConfig.name, segment.steps, files, signal));
+      unsure = [...new Set([...unsure, ...(response.unsure ?? [])])];
       if (segment.direct && first.operation === '/api/v1/security/auto-redact' && response.data.length) response = await scrubAutoRedaction(tools, first, response, signal);
       if (!response.data.length || isEmptyZipBytes(response.data)) {
         // handleData hides a failed step behind an empty body, so name the unavailable step instead of blaming the output.
-        if (!segment.direct && !hasFilter) await assertStepsAvailable(origin, segment.steps, files, signal);
+        if (!segment.direct && !hasFilter) await assertStepsAvailable(await engine(), segment.steps, files, signal);
         if (segment.direct && /\/convert\/pdf\/(?:csv|xlsx)$/u.test(first.operation)) throw new Error('no-tables');
         if (segment.direct && first.operation === '/api/v1/misc/extract-images') throw new Error('no-pictures');
         if (segment.direct && first.operation === '/api/v1/convert/pdf/text') throw new Error('no-text');
@@ -732,7 +736,7 @@ export class StirlingProcessorService {
     if (sanitizedSteps.length === 1 && renamed && !renamed.title && (!guessed || guessed === readable(path.parse(files[0].name).name))) throw new Error('no-title');
     const name = resultFilename(book, label, ext, response!.disposition, renamed);
     const kept = ext === 'pdf' && sourceBytes !== undefined ? { sourceBytes, unchanged: files.length === 1 && responseBytes.length === sourceBytes && responseBytes.equals(await readFile(filePaths[0])) } : {};
-    return { ...await this.stagePipelineOutput(responseBytes, ext, filePaths.length, name, onProgress), ...kept };
+    return { ...await this.stagePipelineOutput(responseBytes, ext, filePaths.length, name, onProgress), ...kept, ...(unsure.length ? { notice: 'words-unsure' as const, noticePages: unsure } : {}) };
   }
 
   private async stagePipelineOutput(
