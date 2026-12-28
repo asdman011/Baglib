@@ -1,3 +1,13 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-915: Alt+click in an Arabic PDF looks up the word as it stands
+
+- **Request:** the user said "Fix it" to the point the entry on KEY-905 to 908 had left open.
+- **Cause, measured:** `wordFromPieces` (`src/shared/word-at-point.ts`) tried the plain letters of a word backwards first, which was right only while the joined signs were read wrongly (before KEY-885). In the real Arabic book the first guess was wrong for 4,355 of 15,741 pieces clicked («يف» for «في»), and «الله» came out as «االله».
+- **Now** (`0af83f57`): the word as it stands comes first, with `plainLetters`. A backwards spelling is offered only second and only for a word of plain letters, for the few PDFs stored that way. `layerLooksVisual` is gone. `lineOf` follows the letters of a sloping font down the line, so «في الصفحة» is two words and «الحمد» one.
+- **Measured after:** 15,741 of 15,741 in the real book; every word in ten PDFs saved from Chromium (five fonts, plain and vowelled).
+- **Live**, hidden windows, throwaway profiles, English and Arabic: new part `lookup` in `scripts/reader-place-live` clicks through a page of the real Arabic and English PDF and of two saved PDFs: every word shown is the word clicked. The profiles have no dictionaries, so the meaning itself was not looked at.
+- **Tests:** full suite 4,008: 4,003 pass, 2 skipped, the other 3 need files only this folder has and pass here. After joining KEY-891 to 895: 464 tests of the PDF tools and the reader, types and `build:renderer` clean.
+- **Seen, not changed:** the text of the real English PDF that is kept for the search and shown in the easy reading view cuts words at joined letters («diff erent», «fl exibility»), so a search for "different" can miss them.
+- **Jira:** KEY-915 gets a comment and moves to Done after the push.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-895, 892, 891, 893, 894: five faults in the PDF tools
 
 - **Request:** a task from the design atlas session, for version one: small and safe repairs, no redesign, no new dependency, no database change.
