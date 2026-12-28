@@ -1,3 +1,8 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-922, KEY-923: two bugs recorded, nothing built
+
+- The user asked to record what KEY-895 had left open. Both are bugs under KEY-190, label `Reader`, To Do.
+- **KEY-922** (High): the search for words in a PDF misses 3 of 6,230 made-up Arabic cases (Sakkal Majalla justified, Simplified Arabic zoomed). Whether the second reader catches them is not known; the issue asks for that first.
+- **KEY-923** (Medium): removing a word from a long PDF takes about 30 to 60 s. No check may be dropped to make it faster.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-914: a note offers nothing that makes a second document
 
 - **What was wrong (design atlas NOT-02):** a note holds one page only. Everything in its editor that made or linked another document moved the user's words into a document that is never kept.
