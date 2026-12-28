@@ -17,6 +17,8 @@ affine-table table, affine-table tbody { border-collapse: collapse; border-spaci
 
 /* KEY-477: quick-note mode — single page without doc title or extra chrome, and no blue focus outline. */
 html[data-quick-note='true'] doc-title { display: none !important; }
+/* KEY-914: the details of a table row offer "Click to create a linked doc", which puts a link to a document a note cannot keep in the place of the row's name. */
+html[data-quick-note='true'] database-datasource-note-renderer { display: none !important; }
 /* KEY-836: what a note cites stands under it, in its own column, and how it is cited can be chosen there. */
 html[data-quick-note='true'] #app > baglib-scholarly-toolbar { font-size: 12.5px; order: 3; position: static; background: transparent; border: 0; }
 html[data-quick-note='true'] #app > baglib-footnote-list { font-size: 13.5px; order: 2; padding: 0; max-height: 26vh; }

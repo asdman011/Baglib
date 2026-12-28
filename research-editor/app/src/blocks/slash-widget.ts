@@ -6,6 +6,7 @@ import { html, css, LitElement } from 'lit';
 import { unsafeStatic } from 'lit/static-html.js';
 import { normalizeArabicText } from '../../../../src/shared/utils/text-normalizer';
 import { parseSlashCommand } from '../../../../src/shared/slash-command';
+import { isSlashItemAllowedInNote } from '../../../../src/shared/note-editor-commands';
 import { sourceLabels } from './dictionary';
 
 let pendingSlashQuery = '';
@@ -143,7 +144,8 @@ class BaglibSlashMenu extends LitElement {
       people: ['people'],
       wikipedia: ['wikipedia'],
     };
-    const allFlat = flat(items);
+    const inQuickNote = document.documentElement.dataset.quickNote === 'true';
+    const allFlat = inQuickNote ? flat(items).filter(isSlashItemAllowedInNote) : flat(items);
     const query = normalized(this.query);
     if (parsed?.scope) {
       const targetAliases = scopeTerms[parsed.scope] ?? [parsed.scope];

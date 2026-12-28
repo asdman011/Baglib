@@ -4,7 +4,7 @@ import { getInlineEditorByModel } from '@blocksuite/affine/rich-text';
 import { addSiblingAttachmentBlocks } from '@blocksuite/affine/blocks/attachment';
 import { addSiblingImageBlocks } from '@blocksuite/affine/blocks/image';
 import { toggleLink } from '@blocksuite/affine/inlines/link';
-import { TextSelection } from '@blocksuite/affine/std';
+import { BlockFlavourIdentifier, BlockSelection, TextSelection } from '@blocksuite/affine/std';
 import { GfxControllerIdentifier } from '@blocksuite/affine/std/gfx';
 import { sourceSchemas, sourceStoreExtensions, sourceViewExtensions } from './blocks';
 import { sourceLabels } from './blocks/dictionary';
@@ -34,11 +34,19 @@ import './host-style.css';
 import type { ManuscriptDocument } from '../../../src/shared/manuscripts';
 import type { QuickNoteFormatCommand, QuickNoteFormatState } from '../../../src/shared/research-editor';
 import { SOURCE_DRAG_TYPE, readSourceDrag } from '../../../src/shared/manuscript-transfer';
+import {
+  QUICK_NOTE_BLOCKED_TOOLBAR_ACTIONS,
+  isBlockedQuickNoteShortcut,
+  isViewExtensionAllowedInNote,
+} from '../../../src/shared/note-editor-commands';
 
 import type { DocMode } from '@blocksuite/affine/model';
+import { ViewExtensionManager } from '@blocksuite/affine/ext-loader';
+import { getInternalViewExtensions } from '@blocksuite/affine/extensions/view';
 import { AffineSchemas } from '@blocksuite/affine/schemas';
 import { ParagraphBlockConfigExtension } from '@blocksuite/affine/blocks/paragraph';
 import {
+  ActionPlacement,
   DocModeProvider,
   EditorSettingExtension,
   type EditorSetting,
@@ -48,6 +56,8 @@ import {
   LinkPreviewServiceIdentifier,
   type LinkPreviewProvider,
   ParseDocUrlExtension,
+  type ToolbarActions,
+  ToolbarModuleExtension,
 } from '@blocksuite/affine/shared/services';
 import {
   type ExtensionType,
@@ -214,6 +224,32 @@ function docModeProvider(editor: TestAffineEditorContainer): DocModeProvider {
   return provider;
 }
 
+function quickNoteToolbarExtensions(): ExtensionType[] {
+  const byFlavour = new Map<string, ToolbarActions>();
+  for (const rule of QUICK_NOTE_BLOCKED_TOOLBAR_ACTIONS) {
+    const actions = byFlavour.get(rule.flavour) ?? [];
+    if (rule.groupId) {
+      let group = actions.find(a => a.id === rule.groupId && 'actions' in a) as
+        | { id: string; placement?: ActionPlacement; actions: ToolbarActions }
+        | undefined;
+      if (!group) {
+        group = { id: rule.groupId, ...(rule.more ? { placement: ActionPlacement.More } : {}), actions: [] };
+        actions.push(group);
+      }
+      group.actions.push({ id: rule.actionId, when: false });
+    } else {
+      actions.push({ id: rule.actionId, ...(rule.more ? { placement: ActionPlacement.More } : {}), when: false });
+    }
+    byFlavour.set(rule.flavour, actions);
+  }
+  return [...byFlavour.entries()].map(([flavour, actions]) =>
+    ToolbarModuleExtension({
+      id: BlockFlavourIdentifier(`custom:${flavour}`),
+      config: { actions },
+    })
+  );
+}
+
 async function mount() {
   if (!bridge) applyLanguageFromQuery();
   const quickNoteMode = new URLSearchParams(location.search).get('mode') === 'quicknote';
@@ -260,8 +296,17 @@ async function mount() {
     },
   ];
 
-  editor.pageSpecs = [...viewManager.get('page'), ...common];
-  editor.edgelessSpecs = [...viewManager.get('edgeless'), ...common];
+  // KEY-914: notes have no second AFFiNE documents; omit the linked-doc widget ([[ / @ / [[selected]])
+  // and hide linked-doc toolbar commands in quickNoteMode while keeping the full research editor untouched.
+  const activeViewManager = quickNoteMode
+    ? new ViewExtensionManager(
+        getInternalViewExtensions().filter(Provider => isViewExtensionAllowedInNote(new Provider().name))
+      )
+    : viewManager;
+  const modeExtensions = quickNoteMode ? quickNoteToolbarExtensions() : [];
+
+  editor.pageSpecs = [...activeViewManager.get('page'), ...common, ...modeExtensions];
+  editor.edgelessSpecs = [...activeViewManager.get('edgeless'), ...common, ...modeExtensions];
 
   if (quickNoteMode) {
     app.append(editor, document.createElement('baglib-footnote-list'), document.createElement('baglib-scholarly-toolbar'));
@@ -339,7 +384,12 @@ async function mount() {
   // selection) away, and the toolbar then calls focusEditor(). So remember where the caret last was in the note, run
   // toolbar commands there, and put the caret back there afterwards instead of at the end of the first line.
   type Caret = { blockId: string; index: number; length: number };
-  type Host = { std?: Parameters<typeof getInlineEditorByModel>[0]; selection?: { find: (t: typeof TextSelection) => TextSelection | undefined } };
+  type Host = {
+    std?: Parameters<typeof getInlineEditorByModel>[0];
+    selection?: {
+      find: <T extends typeof TextSelection | typeof BlockSelection>(t: T) => InstanceType<T> | undefined;
+    };
+  };
   let lastCaret: Caret | null = null;
   const editorHost = () => editor.querySelector('editor-host') as Host | null;
   const inlineFor = (blockId: string) => {
@@ -488,6 +538,16 @@ async function mount() {
   if (quickNoteMode) {
     // Read after the inline editor has handled the same selectionchange.
     document.addEventListener('selectionchange', () => requestAnimationFrame(() => { const caret = caretFromSelection(); if (caret) lastCaret = caret; emitFormatState(); }));
+    // KEY-914: stop Mod-Shift-l from invoking convertSelectedBlocksToLinkedDoc on block selections while keeping LTR text-direction toggle.
+    window.addEventListener('keydown', event => {
+      const selection = editorHost()?.selection;
+      const hasTextSelection = Boolean(selection?.find(TextSelection));
+      const hasBlockSelection = Boolean(selection?.find(BlockSelection));
+      if (isBlockedQuickNoteShortcut(event, { hasTextSelection, hasBlockSelection })) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
   }
 
   const session = {
