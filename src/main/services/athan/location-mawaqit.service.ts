@@ -12,6 +12,8 @@ import type {
   MawaqitMosqueData,
   PrayerName,
 } from '../../../shared/types/athan';
+import { isValidIanaTimezone } from '../../../shared/notifications';
+import { findNearestPrayerPlace, prayerPlaceCountryName } from '../../../shared/prayer-places';
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<{
   ok: boolean;
@@ -56,17 +58,25 @@ export async function detectAutomaticLocation(
       const lon = typeof raw.longitude === 'number' ? raw.longitude : typeof raw.lon === 'number' ? raw.lon : NaN;
 
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
-        const timezone =
-          typeof raw.timezone === 'string' && raw.timezone.trim()
-            ? raw.timezone.trim()
-            : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-        const cityName = typeof raw.city === 'string' ? raw.city : undefined;
-        const countryName =
-          typeof raw.country_name === 'string'
-            ? raw.country_name
-            : typeof raw.country === 'string'
-            ? raw.country
+        const rawTz = typeof raw.timezone === 'string' ? raw.timezone.trim() : '';
+        const nearest = findNearestPrayerPlace(lat, lon, 30);
+        const timezone = isValidIanaTimezone(rawTz)
+          ? rawTz
+          : nearest?.place.tz ?? (Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+        let cityName = typeof raw.city === 'string' && raw.city.trim() ? raw.city.trim() : undefined;
+        let countryName =
+          typeof raw.country_name === 'string' && raw.country_name.trim()
+            ? raw.country_name.trim()
+            : typeof raw.country === 'string' && raw.country.trim()
+            ? raw.country.trim()
             : undefined;
+        if (countryName && /^[A-Za-z]{2}$/.test(countryName)) {
+          countryName = prayerPlaceCountryName(countryName, 'en');
+        }
+        if (nearest) {
+          cityName = nearest.place.en;
+          countryName = prayerPlaceCountryName(nearest.place.country, 'en');
+        }
 
         return {
           ok: true,

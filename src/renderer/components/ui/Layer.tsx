@@ -2,6 +2,7 @@
 
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { openPopupAnchors } from '../../hooks/useDialogFocus';
 
 /** Whether something around an element would confine a fixed layer inside it, or draw other parts of the page over it. */
 export function confines(element: HTMLElement): boolean {
@@ -73,13 +74,15 @@ export function AnchoredPopup({ anchor, align = 'end', stay = false, onClose, cl
       setPlace({ left, top: under ? button.bottom + 4 : Math.max(8, button.top - 4 - Math.min(box.height, maxHeight)), maxHeight });
     };
     measure();
+    const opener = anchor.current;
+    if (opener) openPopupAnchors.add(opener);
     const outside = (event: MouseEvent) => { if (!stay && !(event.target as Element).closest?.('[data-baglib-menu]') && !panel.current?.contains(event.target as Node) && !anchor.current?.contains(event.target as Node)) close.current(); };
     const key = (event: KeyboardEvent) => { if (event.key !== 'Escape') return; event.preventDefault(); event.stopImmediatePropagation(); close.current(); };
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     document.addEventListener('mousedown', outside);
     document.addEventListener('keydown', key, true);
-    return () => { window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', key, true); };
+    return () => { if (opener) openPopupAnchors.delete(opener); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure, true); document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', key, true); };
   }, [anchor, align, stay]);
   return createPortal(<div {...rest} ref={panel} className={`fixed overflow-y-auto ${className}`} style={{ ...rest.style, zIndex: 8900, left: place?.left ?? 0, top: place?.top ?? 0, maxHeight: place?.maxHeight, visibility: place ? undefined : 'hidden' }} onClick={event => { event.stopPropagation(); rest.onClick?.(event); }}>{children}</div>, document.fullscreenElement ?? document.body);
 }

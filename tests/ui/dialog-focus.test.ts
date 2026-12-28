@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
-import { useDialogFocus } from '../../src/renderer/hooks/useDialogFocus';
+import { openPopupAnchors, useDialogFocus } from '../../src/renderer/hooks/useDialogFocus';
 
 test('dialog focus guards, empty dialogs, nested cleanup and current close callbacks', async () => {
   const { window } = parseHTML('<html><body><button id="opener">Open</button><div id="root"></div></body></html>');
@@ -40,8 +40,16 @@ test('dialog focus guards, empty dialogs, nested cleanup and current close callb
     key('Escape');
     assert.equal(closed, 0);
     await act(async () => root.render(createElement(Dialog, { busy: false })));
+    // KEY-939: a small list opened from the dialog takes Escape first; one opened from the page behind it does not.
+    const inside = window.document.querySelector('[role="dialog"]') as unknown as HTMLElement;
+    openPopupAnchors.add(inside);
+    key('Escape');
+    assert.equal(closed, 0);
+    openPopupAnchors.clear();
+    openPopupAnchors.add(opener as unknown as HTMLElement);
     key('Escape');
     assert.equal(closed, 1);
+    openPopupAnchors.clear();
     await act(async () => root.render(null));
     assert.equal(focusState.current, opener);
     await act(async () => root.render(createElement(Dialog, { nested: true })));

@@ -6,7 +6,7 @@ What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-28, version 1798452379-f81a
-- **The app has changed since; not shown here yet:** HOM-01, HOM-02 and HOM-03 are repaired (28 December 2026); the pictures still show the app before it
+- **The app has changed since; not shown here yet:** HOM-01, HOM-02 and HOM-03 are repaired (28 December 2026); the pictures still show the app before it; the prayer card shows the times of the chosen town (KEY-939)
 - **Pictures:** 73. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).

@@ -6,6 +6,7 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798496462-2f7b
+- **The app has changed since; not shown here yet:** the town is chosen from a list and its times are shown at once; the right times for every town; plain messages (KEY-939)
 - **Pictures:** 99. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone
@@ -14,7 +15,7 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 
 ### PRA-01 · It says Cairo and shows the times of Makkah
 
-Broken · Medium work · **Recorded as a bug: KEY-939** · `pra-city-03-now` `ar-pra-city-03-now`
+Broken · Medium work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-03-now` `ar-pra-city-03-now`
 
 - Now: The card names “Cairo, Saudi Arabia”, and Fajr stands at 5:36. In Cairo it is 5:18, and Maghrib comes three quarters of an hour earlier. The athan and the reminders follow the wrong times too.
 - Change: A town you type brings its own place, time zone and method. A town BagLib does not know is never kept with the times of another.
@@ -22,7 +23,7 @@ Broken · Medium work · **Recorded as a bug: KEY-939** · `pra-city-03-now` `ar
 
 ### PRA-05 · Maghrib is three minutes late, sunrise three minutes early
 
-Broken · Small work · **Recorded as a bug: KEY-939** · `pra-city-05-now` `ar-pra-city-05-now`
+Broken · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-05-now` `ar-pra-city-05-now`
 
 - Now: BagLib adds the height of Makkah above the sea, 277 metres, also to Cairo, and shows it nowhere. In Makkah itself Maghrib stands at 5:51, where the calendar gives 5:48.
 - Change: The times are calculated without the height, as the printed calendars do it.
@@ -30,7 +31,7 @@ Broken · Small work · **Recorded as a bug: KEY-939** · `pra-city-05-now` `ar-
 
 ### PRA-02 · To get right times you must know numbers
 
-Confusing · Medium work · **Waiting for the user** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
+Confusing · Medium work · **Partly built on 29 December 2026 (KEY-939): the town is chosen from a list, the times are shown at once; numbers only for a town that is not in the list** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
 
 - Now: It asks for your time zone in English, for latitude and longitude, and for the method of calculation. Hardly anybody knows these.
 - Change: You type your town and choose it from a list, which works without internet. “Find my place” is there as well. The rest follows by itself and can still be changed.
@@ -78,7 +79,7 @@ Confusing · Small work · **Waiting for the user** · `pra-al-lib-now` `pra-al-
 
 ### PRA-04 · Question marks where a sign was lost
 
-Untidy · Small work · **Recorded as a bug: KEY-939** · `pra-set-02-3-now` `pra-set-02-3-better` `ar-pra-set-02-3-now` `ar-pra-set-02-3-better`
+Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-now` `pra-set-02-3-better` `ar-pra-set-02-3-now` `ar-pra-set-02-3-better`
 
 - Now: “Minutes from prayer (?)”, “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
 - Change: The right signs come back.

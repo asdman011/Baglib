@@ -2,6 +2,8 @@
 
 import { useInsertionEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
+/** The buttons and fields whose small popup is open (KEY-939): Escape closes that popup first, then the dialog. */
+export const openPopupAnchors = new Set<HTMLElement>();
 const dialogs: HTMLElement[] = [];
 const openers = new WeakMap<HTMLElement, HTMLElement | null>();
 const selector = 'button, a[href], input, select, textarea, [tabindex], [contenteditable]:not([contenteditable="false"])';
@@ -50,6 +52,7 @@ export function useDialogFocus(open: boolean, onEscape: () => void, initialFocus
     const keydown = (event: KeyboardEvent) => {
       if (dialogs.at(-1) !== dialog || event.isComposing) return;
       if (event.key === 'Escape') {
+        if ([...openPopupAnchors].some((anchor) => dialog.contains(anchor))) return;
         event.preventDefault();
         event.stopImmediatePropagation();
         escape.current();

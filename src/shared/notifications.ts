@@ -84,6 +84,16 @@ export function focusBreakthrough(settings: Pick<AthanSettings, 'notifications'>
   const mode = settings?.notifications?.focusBreakthrough;
   return mode && FOCUS_BREAKTHROUGH_MODES.includes(mode) ? mode : 'off';
 }
+export function isValidIanaTimezone(timezone: string): boolean {
+  const trimmed = (timezone || '').trim();
+  if (!trimmed || /^[+-]\d/.test(trimmed)) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
+}
 export function validateReminderSettings(settings: AthanSettings): void {
   const breakthrough = settings.notifications.focusBreakthrough;
   if (breakthrough !== undefined && !FOCUS_BREAKTHROUGH_MODES.includes(breakthrough)) throw new Error('invalid-breakthrough');
@@ -103,5 +113,5 @@ export function validateReminderSettings(settings: AthanSettings): void {
   if (!Number.isFinite(settings.audio.volume) || settings.audio.volume < 0 || settings.audio.volume > 1) throw new Error('invalid-volume');
   const location = settings.manualLocation;
   if (!Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 || !Number.isFinite(location.longitude) || Math.abs(location.longitude) > 180) throw new Error('invalid-location');
-  new Intl.DateTimeFormat('en', { timeZone: location.timezone });
+  if (!isValidIanaTimezone(location.timezone)) throw new Error('invalid-timezone');
 }

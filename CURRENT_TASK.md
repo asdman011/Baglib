@@ -1,3 +1,12 @@
+### 2026-12-29 — Antigravity (gemini-4-neon-high), reviewed and completed by Claude Code (Opus 5.6) — KEY-939: right prayer times for every town
+
+- Before: typing another town kept the coordinates of Makkah under the new name, and the default height of 277 m made Maghrib three minutes late everywhere.
+- Antigravity: offline list of 613 towns in 196 countries (`src/shared/prayer-places.ts`); choosing one sets coordinates, time zone and method; preview of the five times; "Find my place" only fills the form; coordinates and time zone under "My town is not in the list"; plain messages; saved wrong places repaired once when read; lost signs ("?") and Arabic digits in messages.
+- Claude, on review: "Romania" was taken for Oman; a far town's name, the old country or the default "Makkah" could stand on coordinates typed by hand; Arabic country beside a village written in Arabic; Escape closes an open small list first and then its window (`Layer.tsx`, `useDialogFocus.ts`, for every window).
+- Checked: whole suite (4,116 tests; only the speed test KEY-355 failed under load, it passes alone), then after the last corrections 1,134 tests of prayer, windows and language; both type checks; both builds; live in both languages and themes on made-up data (repair of an old place, choosing by keyboard, two towns of one name, unknown town, own village, wrong time zone, small window, Home). All 613 towns checked for time zone, method and coordinates.
+- Not checked: "Find my place" through the internet, the sound of the athan.
+- Designs: prayer and home marked as late; new pictures follow with KEY-921. No database change, no dependency.
+
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-940: Settings in the design folder
 
 - New design "BagLib 20 · Settings" (92 scenarios, 310 boards, 184 pictures, 14 suggestions SET-01 to SET-14), pictures of commit 8c2e4439 in both languages. Outline `docs/design/outlines/settings.md`, entry in `docs/design/designs.json`; the map (00) lists it.

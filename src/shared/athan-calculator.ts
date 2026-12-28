@@ -129,15 +129,25 @@ export function resolveDefaultCalculationMethodForLocation(
 ): CalculationMethodId {
   if (!coords) return 'MWL';
 
-  const tz = (coords.timezone || '').toLowerCase();
-  const country = (coords.countryName || '').toLowerCase();
-  const city = (coords.cityName || '').toLowerCase();
+  const tz = (coords.timezone || '').trim().toLowerCase();
+  const country = (coords.countryName || '').trim().toLowerCase();
+  const city = (coords.cityName || '').trim().toLowerCase();
 
-  // 1. Egypt (Egyptian General Authority of Survey / الهيئة المصرية العامة للمساحة)
+  // 1. Egypt, Sudan, Libya (Egyptian General Authority of Survey — 19.5° / 17.5°)
   if (
     country.includes('egypt') ||
     country.includes('مصر') ||
+    country === 'eg' ||
+    country.includes('sudan') ||
+    country.includes('السودان') ||
+    country.includes('سودان') ||
+    country === 'sd' ||
+    country.includes('libya') ||
+    country.includes('ليبيا') ||
+    country === 'ly' ||
     tz.includes('cairo') ||
+    tz.includes('khartoum') ||
+    tz.includes('tripoli') ||
     city.includes('cairo') ||
     city.includes('alexandria') ||
     city.includes('giza') ||
@@ -147,12 +157,68 @@ export function resolveDefaultCalculationMethodForLocation(
     return 'Egypt';
   }
 
-  // 2. Saudi Arabia (Umm Al-Qura / جامعة أم القرى)
+  // 2. United Arab Emirates (Dubai / دبي — 18.2° / 18.2°)
+  if (
+    country.includes('united arab emirates') ||
+    country.includes('emirates') ||
+    country.includes('uae') ||
+    country === 'ae' ||
+    country.includes('إمارات') ||
+    country.includes('امارات') ||
+    tz.includes('dubai') ||
+    city.includes('dubai') ||
+    city.includes('abu dhabi') ||
+    city.includes('sharjah') ||
+    city.includes('دبي') ||
+    city.includes('أبوظبي')
+  ) {
+    return 'Dubai';
+  }
+
+  // 3. Qatar (Calendar House / دار التقويم القطري — 18° / 90m)
+  if (
+    country.includes('qatar') ||
+    country.includes('قطر') ||
+    country === 'qa' ||
+    tz.includes('qatar') ||
+    city.includes('doha') ||
+    city.includes('الدوحة')
+  ) {
+    return 'Qatar';
+  }
+
+  // 4. Kuwait (Ministry of Awqaf / وزارة الأوقاف - الكويت — 18° / 17.5°)
+  if (
+    country.includes('kuwait') ||
+    country.includes('كويت') ||
+    country === 'kw' ||
+    tz.includes('kuwait') ||
+    city.includes('الكويت')
+  ) {
+    return 'Kuwait';
+  }
+
+  // 5. Saudi Arabia, Bahrain, Oman, Yemen (Umm Al-Qura — 18.5° / 90m)
   if (
     country.includes('saudi') ||
     country.includes('سعودي') ||
     country === 'sa' ||
+    country.includes('bahrain') ||
+    country.includes('البحرين') ||
+    country.includes('بحرين') ||
+    country === 'bh' ||
+    /\boman\b/.test(country) ||
+    country.includes('عُمان') ||
+    country.includes('عمان') ||
+    country === 'om' ||
+    country.includes('yemen') ||
+    country.includes('اليمن') ||
+    country.includes('يمن') ||
+    country === 'ye' ||
     tz.includes('riyadh') ||
+    tz.includes('bahrain') ||
+    tz.includes('muscat') ||
+    tz.includes('aden') ||
     city.includes('makkah') ||
     city.includes('mecca') ||
     city.includes('medina') ||
@@ -166,48 +232,74 @@ export function resolveDefaultCalculationMethodForLocation(
     return 'Makkah';
   }
 
-  // 3. United Arab Emirates (Dubai / دبي)
+  // 6. Levant, Iraq, Maghreb & Arab Africa using MWL (18° / 17°) — matched before coordinate bounding boxes
   if (
-    country.includes('united arab emirates') ||
-    country.includes('emirates') ||
-    country.includes('uae') ||
-    country.includes('إمارات') ||
-    tz.includes('dubai') ||
-    city.includes('dubai') ||
-    city.includes('abu dhabi') ||
-    city.includes('sharjah') ||
-    city.includes('دبي') ||
-    city.includes('أبوظبي')
+    country.includes('jordan') ||
+    country.includes('الأردن') ||
+    country.includes('اردن') ||
+    country === 'jo' ||
+    country.includes('palestin') ||
+    country.includes('فلسطين') ||
+    country === 'ps' ||
+    country.includes('lebanon') ||
+    country.includes('لبنان') ||
+    country === 'lb' ||
+    country.includes('syria') ||
+    country.includes('سوريا') ||
+    country === 'sy' ||
+    country.includes('iraq') ||
+    country.includes('العراق') ||
+    country.includes('عراق') ||
+    country === 'iq' ||
+    country.includes('morocco') ||
+    country.includes('المغرب') ||
+    country.includes('مغرب') ||
+    country === 'ma' ||
+    country.includes('algeria') ||
+    country.includes('الجزائر') ||
+    country.includes('جزائر') ||
+    country === 'dz' ||
+    country.includes('tunisia') ||
+    country.includes('تونس') ||
+    country === 'tn' ||
+    country.includes('mauritania') ||
+    country.includes('موريتانيا') ||
+    country === 'mr' ||
+    country.includes('somalia') ||
+    country.includes('الصومال') ||
+    country.includes('صومال') ||
+    country === 'so' ||
+    country.includes('djibouti') ||
+    country.includes('جيبوتي') ||
+    country === 'dj' ||
+    country.includes('comoros') ||
+    country.includes('جزر القمر') ||
+    country === 'km' ||
+    tz.includes('amman') ||
+    tz.includes('gaza') ||
+    tz.includes('hebron') ||
+    tz.includes('jerusalem') ||
+    tz.includes('beirut') ||
+    tz.includes('damascus') ||
+    tz.includes('baghdad') ||
+    tz.includes('casablanca') ||
+    tz.includes('algiers') ||
+    tz.includes('tunis') ||
+    tz.includes('nouakchott') ||
+    tz.includes('mogadishu') ||
+    tz.includes('djibouti') ||
+    tz.includes('comoro')
   ) {
-    return 'Dubai';
+    return 'MWL';
   }
 
-  // 4. Qatar (Calendar House / دار التقويم القطري)
-  if (
-    country.includes('qatar') ||
-    country.includes('قطر') ||
-    tz.includes('qatar') ||
-    city.includes('doha') ||
-    city.includes('الدوحة')
-  ) {
-    return 'Qatar';
-  }
-
-  // 5. Kuwait (Ministry of Awqaf / وزارة الأوقاف - الكويت)
-  if (
-    country.includes('kuwait') ||
-    country.includes('كويت') ||
-    tz.includes('kuwait') ||
-    city.includes('الكويت')
-  ) {
-    return 'Kuwait';
-  }
-
-  // 6. Turkey (Diyanet / رئاسة الشؤون الدينية التركية)
+  // 7. Turkey (Diyanet / رئاسة الشؤون الدينية التركية)
   if (
     country.includes('turkey') ||
     country.includes('türkiye') ||
+    country.includes('turkiye') ||
     country.includes('تركيا') ||
+    country === 'tr' ||
     tz.includes('istanbul') ||
     city.includes('istanbul') ||
     city.includes('ankara')
@@ -215,31 +307,48 @@ export function resolveDefaultCalculationMethodForLocation(
     return 'Turkey';
   }
 
-  // 7. Singapore / Malaysia / Indonesia / Brunei (MUIS / المجلس الإسلامي بسنغافورة)
+  // 8. Singapore / Malaysia / Indonesia / Brunei (MUIS / JAKIM / KEMENAG — 20° / 18°)
   if (
     country.includes('singapore') ||
     country.includes('malaysia') ||
     country.includes('indonesia') ||
     country.includes('brunei') ||
+    country === 'sg' ||
+    country === 'my' ||
+    country === 'id' ||
+    country === 'bn' ||
     country.includes('سنغافورة') ||
     country.includes('ماليزيا') ||
     country.includes('إندونيسيا') ||
+    country.includes('اندونيسيا') ||
+    country.includes('بروناي') ||
     tz.includes('singapore') ||
     tz.includes('kuala_lumpur') ||
-    tz.includes('jakarta')
+    tz.includes('kuching') ||
+    tz.includes('jakarta') ||
+    tz.includes('makassar') ||
+    tz.includes('pontianak') ||
+    tz.includes('jayapura') ||
+    tz.includes('brunei')
   ) {
     return 'Singapore';
   }
 
-  // 8. Pakistan / India / Bangladesh / Afghanistan (University of Islamic Sciences, Karachi)
+  // 9. Pakistan / India / Bangladesh / Afghanistan (University of Islamic Sciences, Karachi — 18° / 18°)
   if (
     country.includes('pakistan') ||
     country.includes('india') ||
     country.includes('bangladesh') ||
     country.includes('afghanistan') ||
+    country === 'pk' ||
+    country === 'in' ||
+    country === 'bd' ||
+    country === 'af' ||
     country.includes('باكستان') ||
     country.includes('الهند') ||
     country.includes('بنغلاديش') ||
+    country.includes('أفغانستان') ||
+    country.includes('افغانستان') ||
     tz.includes('karachi') ||
     tz.includes('kolkata') ||
     tz.includes('calcutta') ||
@@ -249,11 +358,14 @@ export function resolveDefaultCalculationMethodForLocation(
     return 'Karachi';
   }
 
-  // 9. North America (ISNA / الجمعية الإسلامية لأمريكا الشمالية)
+  // 10. North America (ISNA / الجمعية الإسلامية لأمريكا الشمالية — 15° / 15°)
   if (
     country.includes('united states') ||
     country.includes('usa') ||
+    country === 'us' ||
     country.includes('canada') ||
+    country === 'ca' ||
+    country.includes('الولايات المتحدة') ||
     country.includes('أمريكا') ||
     country.includes('كندا') ||
     tz.startsWith('america/')
@@ -261,26 +373,28 @@ export function resolveDefaultCalculationMethodForLocation(
     return 'ISNA';
   }
 
-  // 10. Iran (Institute of Geophysics, Tehran)
+  // 11. Iran (Institute of Geophysics, Tehran)
   if (
     country.includes('iran') ||
     country.includes('إيران') ||
+    country.includes('ايران') ||
+    country === 'ir' ||
     tz.includes('tehran') ||
     city.includes('tehran')
   ) {
     return 'Tehran';
   }
 
-  // 11. Coordinate-based bounding boxes fallback
+  // 12. Coordinate-based bounding boxes fallback (when no country/timezone matched)
   const lat = coords.latitude;
   const lng = coords.longitude;
   if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
-    // Egypt: 21.9°N to 32.0°N, 24.5°E to 37.0°E
-    if (lat >= 21.9 && lat <= 32.0 && lng >= 24.5 && lng <= 37.0) {
+    // Egypt: 22.0°N to 31.6°N, 24.7°E to 34.2°E
+    if (lat >= 22.0 && lat <= 31.6 && lng >= 24.7 && lng <= 34.2) {
       return 'Egypt';
     }
-    // Arabian Peninsula (Saudi Arabia): 16.0°N to 32.5°N, 34.5°E to 55.7°E
-    if (lat >= 16.0 && lat <= 32.5 && lng >= 34.5 && lng <= 55.7) {
+    // Arabian Peninsula: 16.0°N to 32.0°N, 35.0°E to 55.7°E
+    if (lat >= 16.0 && lat <= 32.0 && lng >= 35.0 && lng <= 55.7) {
       return 'Makkah';
     }
     // North America: 24.0°N to 72.0°N, -170.0°W to -50.0°W
@@ -399,7 +513,7 @@ export const DEFAULT_ATHAN_SETTINGS: AthanSettings = {
   manualLocation: {
     latitude: 21.4225,
     longitude: 39.8262,
-    elevation: 277,
+    elevation: 0,
     timezone: 'Asia/Riyadh',
     cityName: 'Makkah',
     countryName: 'Saudi Arabia',

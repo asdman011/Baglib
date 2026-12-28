@@ -35,9 +35,14 @@ import {
 } from './location-mawaqit.service';
 import { getPrayerIconDataUrl } from './prayer-icons';
 import { prayerClock } from '../../../shared/athan-calculator';
+import { isValidIanaTimezone } from '../../../shared/notifications';
+import { findExactPrayerPlaces, isMakkahName, prayerPlaceCountryName } from '../../../shared/prayer-places';
 
 const SETTINGS_KEY = 'athan.settings.v1';
 const MAWAQIT_CACHE_KEY = 'athan.mawaqit.cache.v1';
+const OLD_DEFAULT_LAT = 21.4225;
+const OLD_DEFAULT_LON = 39.8262;
+const OLD_DEFAULT_ELEVATION = 277;
 
 
 
@@ -77,6 +82,51 @@ export class AthanService {
     }
 
     const methodConfiguredByUser = stored.methodConfiguredByUser ?? false;
+    let manualLocation: CoordinatesConfig = {
+      ...DEFAULT_ATHAN_SETTINGS.manualLocation,
+      ...(stored.manualLocation || {}),
+    };
+    // A place without a name keeps none: the default name belongs to the default coordinates only (KEY-939).
+    if (stored.manualLocation && Number.isFinite(stored.manualLocation.latitude)) {
+      manualLocation.cityName = stored.manualLocation.cityName || undefined;
+      manualLocation.countryName = stored.manualLocation.countryName || undefined;
+    }
+    let repaired = false;
+
+    // KEY-939 (F): Legacy default elevation 277 shifted sunrise/maghrib by ~3 minutes.
+    // Published timetables use elevation 0; any other elevation explicitly stored stays untouched.
+    if (manualLocation.elevation === OLD_DEFAULT_ELEVATION) {
+      manualLocation = { ...manualLocation, elevation: 0 };
+      repaired = true;
+    }
+
+    // KEY-939 (F): Legacy settings where the user typed another city without coordinates updating.
+    const isOldDefaultCoords =
+      manualLocation.latitude === OLD_DEFAULT_LAT && manualLocation.longitude === OLD_DEFAULT_LON;
+    const rawCity = (manualLocation.cityName ?? '').trim();
+    if (isOldDefaultCoords && rawCity && !isMakkahName(rawCity)) {
+      const exactMatches = findExactPrayerPlaces(rawCity);
+      if (exactMatches.length === 1) {
+        const place = exactMatches[0];
+        manualLocation = {
+          latitude: place.lat,
+          longitude: place.lon,
+          elevation: 0,
+          timezone: place.tz,
+          cityName: place.en,
+          countryName: prayerPlaceCountryName(place.country, 'en'),
+        };
+      } else {
+        manualLocation = {
+          ...manualLocation,
+          timezone: isValidIanaTimezone(manualLocation.timezone) ? manualLocation.timezone : 'Asia/Riyadh',
+          cityName: 'Makkah',
+          countryName: 'Saudi Arabia',
+        };
+      }
+      repaired = true;
+    }
+
     let calculationMethod = stored.calculationMethod || DEFAULT_ATHAN_SETTINGS.calculationMethod;
 
     // If calculation method has not been explicitly locked in by user,
@@ -85,21 +135,18 @@ export class AthanService {
       const activeCoords =
         stored.locationMode === 'auto' && stored.autoLocationCache
           ? stored.autoLocationCache
-          : stored.manualLocation;
+          : manualLocation;
       if (activeCoords) {
         calculationMethod = resolveDefaultCalculationMethodForLocation(activeCoords);
       }
     }
 
-    return {
+    const result: AthanSettings = {
       ...DEFAULT_ATHAN_SETTINGS,
       ...stored,
       calculationMethod,
       methodConfiguredByUser,
-      manualLocation: {
-        ...DEFAULT_ATHAN_SETTINGS.manualLocation,
-        ...(stored.manualLocation || {}),
-      },
+      manualLocation,
       mawaqit: {
         ...DEFAULT_ATHAN_SETTINGS.mawaqit,
         ...(stored.mawaqit || {}),
@@ -133,6 +180,12 @@ export class AthanService {
         ...(stored.localization || {}),
       },
     };
+
+    if (repaired) {
+      this.settingsRepo.set(SETTINGS_KEY, result);
+    }
+
+    return result;
   }
 
   updateSettings(partial: Partial<AthanSettings>): PrayerStatusSnapshot {
@@ -202,14 +255,18 @@ export class AthanService {
     return buildPrayerStatusSnapshot(settings, this.now(), activeMawaqit);
   }
 
-  async detectAutoLocation(): Promise<{
+  async detectAutoLocation(options?: { save?: boolean }): Promise<{
     ok: boolean;
     location?: CoordinatesConfig;
     error?: string;
     state: PrayerStatusSnapshot;
   }> {
+    const save = options?.save !== false;
     const result = await detectAutomaticLocation(this.fetchFn);
     if (result.ok && result.location) {
+      if (!save) {
+        return { ok: true, location: result.location, state: this.getState() };
+      }
       const current = this.getSettings();
       const partial: Partial<AthanSettings> = {
         locationMode: 'auto',
@@ -357,7 +414,7 @@ export class AthanService {
     const title = type === 'athan'
       ? text.athanTimeForPrayerBanner.replace('{prayer}', useAr ? label.ar : label.en)
       : text.notificationPrePrayer.replace('{prayer}', useAr ? label.ar : label.en).replace('{minutes}', notificationMinutes(minutesRemaining ?? 0, useAr ? 'ar' : 'en'));
-    const body = `${text.athanAthanLabel} ${scheduledTime}${iqamahTime ? ` ? ${text.athanIqamahLabel} ${iqamahTime}` : ''}`;
+    const body = `${text.athanAthanLabel} ${scheduledTime}${iqamahTime ? ` · ${text.athanIqamahLabel} ${iqamahTime}` : ''}`;
 
     const payload: AthanAlertPayload = {
       id: randomUUID(),

@@ -201,7 +201,7 @@ export function registerAthanIpc(): void {
   });
 
   ipcMain.handle('athan:detect-auto-location', async () => {
-    return getAthanService().detectAutoLocation();
+    return getAthanService().detectAutoLocation({ save: false });
   });
 
   ipcMain.handle('athan:sync-mawaqit', async (_event, mosqueIdOrSlug?: string) => {
