@@ -188,6 +188,25 @@ async function run(win) {
       await menu(L.turn); await pause(500);
       const right = await first(); check('comic read from the right: page 1 is on the right', right.pages.join() === '1,2' && right.right, right); await shot('comic-from-right');
     },
+    // KEY-915: Alt + click on every fifth word of the page (every one of a short page) shows that word.
+    lookup: async () => {
+      for (const [id, number] of [['arabic', 6], ['english', 24], ['savedsloping', 1], ['savedvowels', 1]]) {
+        await open(id); if (number > 1) await goTo(number);
+        const plain = text => text.replace(/[\p{M}\u0640]/gu, ''), text = await js(`window.electronAPI.extractPdfText(${JSON.stringify(files[id])}).then(r => r.text.split('---PAGE_SPLIT_MARKER---'))`), laid = await js("document.querySelector('.pdf-page-container .textLayer').textContent"), truth = new Set([...text.slice(Math.max(0, number - 1), number + 1), laid.normalize('NFKC')].join('\n').match(/[\p{L}\p{M}'’-]+/gu).map(plain));
+        const at = await js(`(() => { const view = ${VIEW}.getBoundingClientRect(); return [...document.querySelectorAll('.pdf-page-container .textLayer span:not(.markedContent)')].filter(s => !s.childElementCount && /\\p{L}/u.test(s.textContent)).map(s => s.getBoundingClientRect()).filter(r => r.width > 3 && r.top > view.top + 70 && r.bottom < view.bottom - 70).map(r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 })); })()`);
+        const step = Math.max(1, Math.floor(at.length / 16)), got = [];
+        for (let index = 0; index < at.length; index += step) {
+          const { x, y } = at[index];
+          for (const type of ['mouseDown', 'mouseUp']) win.webContents.sendInputEvent({ type, x: Math.round(x), y: Math.round(y), button: 'left', clickCount: 1, modifiers: ['alt'] });
+          await pause(120); const word = await js("document.querySelector('[data-word-lookup-card]')?.dataset.wordLookupCard ?? ''"); if (word) got.push(word);
+          if (index === 0) await shot('lookup-' + id);
+          win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await pause(60);
+        }
+        // Compared with the text BagLib keeps for the search, which knows a gap without a space, and with that of the page, which does not cut «diff erent».
+        const wrong = got.filter(word => !truth.has(plain(word)) && plain(word) !== 'الله');
+        check(`word lookup ${id}: the word clicked is the word shown`, got.length >= 8 && !wrong.length, { wrong, got });
+      }
+    },
     // KEY-907
     beside: async () => {
       for (const [id, number] of [['arabic', 6], ['english', 24], ['savedvowels', 1]]) {

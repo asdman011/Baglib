@@ -6,6 +6,7 @@ import React, { useEffect, useState } from 'react';
 import type { PdfFoundText, PdfAsset, PdfEditorAPI, PdfFeature, PdfInspection, PdfOperation, PdfSession, PdfJob } from '../../../shared/types/pdf-editor';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
+import { pageRanges } from '../pdf-workstation/pdf-reasons';
 import { Plus, Trash2, Eye, ShieldAlert, Sparkles, Check, Layers, Image as ImageIcon } from 'lucide-react';
 import { PdfInkPad } from './PdfInkPad';
 const PdfCloudPanel = React.lazy(() => import('./PdfCloudPanel').then(m => ({ default: m.PdfCloudPanel })));
@@ -24,13 +25,6 @@ export const REDACTION_PRESETS = [
   { id: 'account', nameKey: 'stirlingPresetAccount' as const, pattern: '[Aa]ccount\\s*#?\\s*\\d{6,}', desc: '[Aa]ccount\\s*#?\\s*\\d{6,}' },
   { id: 'date', nameKey: 'stirlingPresetDate' as const, pattern: '\\d{4}-\\d{2}-\\d{2}', desc: 'YYYY-MM-DD (\\d{4}-\\d{2}-\\d{2})' },
 ];
-
-/** Page numbers as ranges: 1-3, 7. */
-export function pageRanges(pages: readonly number[], lang: 'ar' | 'en'): string {
-  const ranges: [number, number][] = [];
-  for (const page of pages) { const last = ranges.at(-1); if (last && page === last[1] + 1) last[1] = page; else ranges.push([page, page]); }
-  return ranges.slice(0, 12).map(([first, last]) => first === last ? String(first) : `${first}–${last}`).join(lang === 'ar' ? '، ' : ', ') + (ranges.length > 12 ? '…' : '');
-}
 
 export type StirlingWorkstationMode = 'view' | 'organize' | 'edit' | 'security' | 'convert';
 /** How a tool uses the page: drawing a box on it, picking its text, or not at all. */
@@ -58,6 +52,8 @@ export interface PdfToolProps {
   onSource: (value: PdfSession) => void;
   mode?: StirlingWorkstationMode;
   onAppendPages?: (pages: Omit<PagePlanItem, 'id'>[]) => void;
+  /** Words of the page that were clicked. */
+  picked?: { text: string } | null;
   getOrganizerPages?: () => PagePlanItem[];
 }
 
@@ -84,26 +80,33 @@ export function PdfWorkstationTools({
   mode,
   onAppendPages,
   getOrganizerPages,
+  picked,
 }: PdfToolProps) {
   const { t, lang } = useThemeLanguage();
   const [asset, setAsset] = useState<PdfAsset | null>(null);
   const [images, setImages] = useState<PdfAsset[]>([]);
   const [certificate, setCertificate] = useState<PdfAsset | null>(null);
   const [trustRoot, setTrustRoot] = useState<PdfAsset | null>(null);
-  const [kind, setKind] = useState('text');
   const [size, setSize] = useState(12);
   const [color, setColor] = useState('#111111');
   const [direction, setDirection] = useState('auto');
-  const [layer, setLayer] = useState('over');
   const [alignment, setAlignment] = useState('start');
-  const [fontFamily, setFontFamily] = useState('sans-serif');
-  const [crop, setCrop] = useState('');
   const [plan, setPlan] = useState<{ page?: number; sessionId?: string; blank?: boolean; rotation?: number }[] | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [split, setSplit] = useState(1);
   const [external, setExternal] = useState(false);
   const [organizerStart, setOrganizerStart] = useState(0);
   const [replacements, setReplacements] = useState([{ find: '', replace: '' }]);
+  const [shownPicked, setShownPicked] = useState(picked);
+  // Words clicked on the page go into the first empty box of words to change.
+  if (picked !== shownPicked) {
+    setShownPicked(picked);
+    if (picked) setReplacements(previous => {
+      const empty = previous.findIndex(item => !item.find);
+      const at = empty < 0 ? previous.length - 1 : empty;
+      return previous.map((item, index) => index === at ? { ...item, find: picked.text } : item);
+    });
+  }
   const [wholeWordSearch, setWholeWordSearch] = useState(false);
   const [pattern, setPattern] = useState('');
   const [profile, setProfile] = useState('2b');
@@ -130,7 +133,7 @@ export function PdfWorkstationTools({
   const [pageNumberStyle, setPageNumberStyle] = useState('PAGE_NUMBER_ONLY');
   const [pageNumberPosition, setPageNumberPosition] = useState('BOTTOM_CENTER');
   const [pageNumberStart, setPageNumberStart] = useState(1);
-  const [activeEditSubtool, setActiveEditSubtool] = useState<'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms'>(tool === 'add-image' ? 'image' : tool === 'unlock-forms' ? 'forms' : tool === 'page-numbers' ? 'numbers' : 'find-replace');
+  const [activeEditSubtool, setActiveEditSubtool] = useState<'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms'>(tool === 'add-image' ? 'image' : tool === 'unlock-forms' ? 'forms' : tool === 'page-numbers' ? 'numbers' : tool === 'create' ? 'text' : 'find-replace');
   const [activeSecuritySubtool, setActiveSecuritySubtool] = useState<'redact' | 'sanitize' | 'watermark' | 'encrypt' | 'sign' | 'validate'>(tool === 'sanitize' || tool === 'watermark' || tool === 'encrypt' || tool === 'sign' ? tool : tool === 'verify-signatures' ? 'sign' : tool === 'validate' ? 'validate' : 'redact');
   const [confirmed, setConfirmed] = useState(false);
   const [redactMode, setRedactMode] = useState<'manual' | 'auto'>('manual');
@@ -142,6 +145,8 @@ export function PdfWorkstationTools({
     if (initialMarks.length) { setRedactMode('manual'); setActiveSecuritySubtool('redact'); }
   }
   const [foundText, setFoundText] = useState<PdfFoundText | null>(null);
+  // Pages without any text are named by a message of their own.
+  const unsurePages = foundText ? foundText.unsure.filter(number => !foundText.noText.includes(number)) : [];
   const [handledJob, setHandledJob] = useState<string | null>(null);
   // The places of the words found become boxes to look at; once redacted, the boxes are done with (KEY-501).
   if (job?.state === 'completed' && job.id !== handledJob && (job.operation === 'find-text' || job.operation === 'redact')) {
@@ -169,8 +174,8 @@ export function PdfWorkstationTools({
 
   const editing = mode === 'edit' || tool === 'edit-content' || tool === 'add-image';
   const securing = mode === 'security' || tool === 'redact';
-  const canvasUse: PdfCanvasUse = securing && activeSecuritySubtool === 'redact' && redactMode === 'manual' || editing && (activeEditSubtool === 'image' || activeEditSubtool === 'ink') ? 'box'
-    : editing && (activeEditSubtool === 'find-replace' || activeEditSubtool === 'text') ? 'text' : 'none';
+  const canvasUse: PdfCanvasUse = securing && activeSecuritySubtool === 'redact' && redactMode === 'manual' || editing && (activeEditSubtool === 'image' || activeEditSubtool === 'ink' || activeEditSubtool === 'text') ? 'box'
+    : editing && activeEditSubtool === 'find-replace' ? 'text' : 'none';
   useEffect(() => {
     onCanvasUse(canvasUse);
     return () => onCanvasUse('none');
@@ -241,31 +246,7 @@ export function PdfWorkstationTools({
     setSelected([]);
   };
 
-  const edit = () => {
-    const values = crop.trim() ? crop.split(',').map(Number) : undefined;
-    if (values && (values.length !== 4 || values.some(value => !Number.isFinite(value)))) {
-      setFailure(true);
-      return;
-    }
-    apply('edit-content', {
-      edits: [
-        {
-          kind,
-          text,
-          page,
-          rect,
-          fontSize: size,
-          color,
-          direction,
-          layer,
-          align: alignment,
-          fontFamily,
-          ...(asset ? { asset: asset.id } : {}),
-          ...(values ? { crop: values } : {}),
-        },
-      ],
-    });
-  };
+  const write = () => apply('edit-content', { edits: [{ kind: 'text', text, page, ...(boxDrawn ? { rect } : {}), fontSize: size, color, direction, alignment }] });
 
   if (tool === 'cloud') return <React.Suspense fallback={null}><PdfCloudPanel session={session} output={output} /></React.Suspense>;
   if (tool === 'edit-toc') return <PdfTocEditor busy={busy} totalPages={inspection?.totalPages} initialOutline={inspection?.outline} onApply={payload => apply('edit-toc', payload)} />;
@@ -532,7 +513,8 @@ export function PdfWorkstationTools({
           )}
 
           {activeEditSubtool === 'text' && (
-            <div className="space-y-3">
+            <div data-pdf-write-text className="space-y-3">
+              <p className="text-xs text-text-muted leading-relaxed">{t('pdfTextPlaceHint')}</p>
               <label className="block text-xs font-medium space-y-1">
                 <span>{t('pdfText')}</span>
                 <textarea dir="auto" maxLength={100000} value={text} onChange={event => setText(event.target.value)} className={field + ' min-h-24'} />
@@ -548,9 +530,8 @@ export function PdfWorkstationTools({
                 </div>
               </div>
               {select('pdfTextDirection', direction, setDirection, [['auto', 'pdfAutoDirection'], ['rtl', 'pdfRtl'], ['ltr', 'pdfLtr']])}
-              {select('pdfTextAlignment', alignment, setAlignment, [['start', 'pdfAlignStart'], ['center', 'pdfAlignCenter'], ['end', 'pdfAlignEnd'], ['justify', 'pdfAlignJustify']])}
-              {select('pdfFontFamily', fontFamily, setFontFamily, [['sans-serif', 'pdfFontSans'], ['serif', 'pdfFontSerif'], ['monospace', 'pdfFontMono'], ['cursive', 'pdfFontCursive']])}
-              {button('pdfApplyStaged', edit, false, true)}
+              {select('pdfTextAlignment', alignment, setAlignment, [['start', 'pdfAlignStart'], ['center', 'pdfAlignCenter'], ['end', 'pdfAlignEnd']])}
+              {button('pdfApplyStaged', write, !text.trim(), true)}
             </div>
           )}
 
@@ -662,9 +643,10 @@ export function PdfWorkstationTools({
 
                   {foundText && foundText.marks.length > 0 && (
                     <p role="status" data-redact-found={foundText.marks.length} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">
-                      {t('pdfRedactFound', { count: foundText.marks.length, pages: new Set(foundText.marks.map(mark => mark.page)).size })} {t('pdfRedactFoundLook')}
+                      {t('pdfRedactFound', { count: new Set(foundText.marks.map((mark, index) => mark.match ?? `box-${index}`)).size, pages: new Set(foundText.marks.map(mark => mark.page)).size })} {t('pdfRedactFoundLook')}
                       {foundText.limited && ` ${t('pdfRedactFoundLimited')}`}
                       {foundText.noTextCount > 0 && ` ${t('pdfRedactNoText', { count: foundText.noTextCount, pages: pageRanges(foundText.noText, lang) })}`}
+                      {unsurePages.length > 0 && ` ${t('pdfWordsUnsure', { pages: pageRanges(unsurePages, lang) })}`}
                     </p>
                   )}
 
@@ -754,6 +736,7 @@ export function PdfWorkstationTools({
                     <p role="status" data-redact-found={0} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">
                       {t('pdfRedactFoundNone')}
                       {foundText.noTextCount > 0 && ` ${t('pdfRedactNoText', { count: foundText.noTextCount, pages: pageRanges(foundText.noText, lang) })}`}
+                      {unsurePages.length > 0 && ` ${t('pdfWordsUnsure', { pages: pageRanges(unsurePages, lang) })}`}
                     </p>
                   )}
 

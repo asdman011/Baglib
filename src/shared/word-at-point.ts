@@ -3,6 +3,8 @@
  * Arabic diacritics, tatweel and Quranic marks stay part of the word; an apostrophe or hyphen
  * stays inside a Latin word ("don't", "well-known"), never at its edge.
  */
+import { plainLetters } from './utils/pdf-page-text';
+
 const WORD_CHAR = /[\p{L}\p{M}\p{N}\u0640]/u;
 const JOINER = /['’\-]/u;
 
@@ -50,29 +52,31 @@ const ARABIC = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/u;
 const PLAIN_RUN = /[\u0621-\u064A]+/gu;
 const SHAPED = /[\uFB50-\uFDFF\uFE70-\uFEFF]/u;
 
-/** True when a text layer mixes shaped (presentation-form) letters into its Arabic: a sign that its plain letters are stored right to left. */
-export function layerLooksVisual(text: string): boolean {
-  const arabic = text.match(/[\u0621-\u064A\uFB50-\uFDFF\uFE70-\uFEFF]/gu)?.length ?? 0;
-  const shaped = text.match(/[\uFB50-\uFDFF\uFE70-\uFEFF]/gu)?.length ?? 0;
-  return arabic >= 20 && shaped / arabic >= 0.2;
+/** The boxes on the line of `piece`: at its height, or beside one that is; the letters of a sloping font go down step by step. */
+function lineOf(pieces: readonly TextPiece[], piece: TextPiece): TextPiece[] {
+  const level = (a: TextPiece, b: TextPiece, least = 0.5) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >= least * Math.min(a.bottom - a.top, b.bottom - b.top);
+  const beside = (a: TextPiece, b: TextPiece) => Math.max(a.left, b.left) - Math.min(a.right, b.right) <= 0.35 * (a.bottom - a.top);
+  const line = new Set(pieces.filter(other => level(piece, other)));
+  // A set also gives the boxes that are added while it is gone through.
+  for (const one of line) for (const other of pieces) if (!line.has(other) && beside(one, other) && level(one, other, 0.3)) line.add(other);
+  return [...line];
 }
 
 /**
  * KEY-595: the word under the pointer in a PDF text layer. Such layers often cut one Arabic word into
- * boxes laid out right to left («شرور» = «ﺷ» + «ﺮﻭﺭ»), let boxes overlap, and, in PDFs that mix shaped
- * and plain letters, store each run of plain letters reversed («يف» for «في», «حمل» inside «والمحدثين»).
- * The word is rebuilt from touching boxes on the same line in reading order; `words` lists the spellings
- * to try: with plain runs reversed first when the word mixes both kinds or `visual` says the layer does.
+ * boxes laid out right to left («شرور» = «ﺷ» + «ﺮﻭﺭ») and let boxes overlap. The word is rebuilt from touching
+ * boxes on the same line in reading order. The letters of a box are in order (KEY-885), so the word as it stands
+ * comes first (KEY-915). `words` holds a second spelling only for a word of plain letters: backwards, for the few
+ * PDFs whose whole text is stored that way.
  */
-export function wordFromPieces(pieces: readonly TextPiece[], hit: number, offset: number, visual = false): { words: string[]; start: number; end: number } | null {
+export function wordFromPieces(pieces: readonly TextPiece[], hit: number, offset: number): { words: string[]; start: number; end: number } | null {
   const piece = pieces[hit];
   if (!piece) return null;
   const found = wordAround(piece.text, offset);
   if (!found) return null;
   const rtl = ARABIC.test(found.word);
   const height = piece.bottom - piece.top;
-  const row = pieces
-    .filter(q => Math.min(q.bottom, piece.bottom) - Math.max(q.top, piece.top) >= 0.5 * Math.min(height, q.bottom - q.top))
+  const row = lineOf(pieces, piece)
     .sort((a, b) => (rtl ? b.left + b.right - (a.left + a.right) : a.left + a.right - (b.left + b.right)));
   const at = row.indexOf(piece);
   const slack = Math.max(2, 0.2 * height);
@@ -103,10 +107,7 @@ export function wordFromPieces(pieces: readonly TextPiece[], hit: number, offset
     }
   }
   const joined = [...before, found.word, ...after].join('');
-  const asStored = readableWord(joined);
-  const hasPlain = /[\u0621-\u064A]{2}/u.test(joined);
-  if (!hasPlain) return { words: [asStored], start: found.start, end: found.end };
-  const reversed = readableWord(joined.replace(PLAIN_RUN, run => [...run].reverse().join('')));
-  const reversedFirst = visual || SHAPED.test(joined);
-  return { words: [...new Set(reversedFirst ? [reversed, asStored] : [asStored, reversed])], start: found.start, end: found.end };
+  const words = [plainLetters(joined)];
+  if (!SHAPED.test(joined) && /[\u0621-\u064A]{2}/u.test(joined)) words.push(joined.replace(PLAIN_RUN, run => [...run].reverse().join('')));
+  return { words: [...new Set(words)], start: found.start, end: found.end };
 }

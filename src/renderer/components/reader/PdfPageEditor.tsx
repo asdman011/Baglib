@@ -30,6 +30,7 @@ import {
 } from '../../../shared/pdf-organizer-draft';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { Button } from '../ui/Button';
 import { PdfPageThumbnail } from './PdfPageThumbnail';
 
 export interface PagePlanItem {
@@ -93,6 +94,8 @@ interface PdfPageEditorProps {
   document?: PdfViewDocument | null;
   onApply: (plan: PagePlanItem[]) => void;
   onViewPage?: (page: number) => void;
+  /** Back to the page being read. */
+  onLeave?: () => void;
   busy?: boolean;
   theme?: 'dark' | 'light' | 'sepia';
 }
@@ -110,6 +113,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
   document = null,
   onApply,
   onViewPage,
+  onLeave,
   busy = false,
   theme = 'dark',
 }: PdfPageEditorProps, ref) {
@@ -429,6 +433,11 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
     onApply(items.map(item => ({ ...item, splitAfter: splitBoundaries.has(item.id) })));
   };
 
+  const changed = splitBoundaries.size > 0 || items.length !== (totalPages || 1)
+    || items.some((item, index) => item.blank || item.rotation || item.page !== index + 1 || item.sessionId !== session.id);
+  const [leaving, setLeaving] = useState(false);
+  const leave = () => { if (changed) setLeaving(true); else onLeave?.(); };
+
   const isDark = theme === 'dark';
 
   return (
@@ -450,6 +459,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
         }`}
       >
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+          {onLeave && <Button size="sm" variant="secondary" data-page-editor-done onClick={leave} icon={<ArrowLeft size={14} className="rtl:rotate-180" />}>{t('pdfPageEditorDone')}</Button>}
           {/* Select All */}
           <button
             type="button"
@@ -639,6 +649,17 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
           </button>
         </div>
       </div>
+
+      {leaving && (
+        <div role="alertdialog" aria-label={t('pdfPageEditorLeaveQuestion')} data-page-editor-leave className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-3 py-2 text-xs text-text">
+          <span className="font-medium leading-relaxed">{t('pdfPageEditorLeaveQuestion')}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="primary" autoFocus disabled={busy || items.length === 0} onClick={() => { setLeaving(false); applyPlanChanges(); }}>{t('pdfPageEditorApplyChanges')}</Button>
+            <Button size="sm" variant="secondary" data-page-editor-leave-discard onClick={() => { setLeaving(false); resetAll(); onLeave?.(); }}>{t('pdfPageEditorDropChanges')}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setLeaving(false)}>{t('cancel')}</Button>
+          </div>
+        </div>
+      )}
 
       {/* Draft Status Banner */}
       {draftBanner && (

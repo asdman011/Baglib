@@ -327,13 +327,14 @@ export function PdfToolDirectory({
               {/* Tool Cards */}
               <div className="grid grid-cols-1 gap-2">
                 {filtered.map((tool: PdfToolDefinition) => {
-                  if (tool.id === 'saved-actions') return null;
+                  // The controls right above are this tool.
+                  if (tool.id === 'saved-actions' || tool.id === 'ocr' && ocrIntegration) return null;
 
                   const capability = capabilities.find(
                     (item) => item.feature === (tool.id as PdfFeature)
                   );
                   const isAvailable = capability?.available ?? false;
-                  const isToolDisabled = disabled || !isAvailable || tool.id === 'repair-metadata';
+                  const isToolDisabled = disabled || !isAvailable;
 
                   let disabledReason = disabled ? t('pdfToolsBusy') : '';
                   if (!isAvailable) {
@@ -343,8 +344,6 @@ export function PdfToolDirectory({
                         : capability?.reason === 'text-only' ? t('pdfToolTextOnly')
                         : capability?.reason === 'credentials-required' ? t('pdfToolCredentials')
                         : t('pdfToolUnavailable');
-                  } else if (tool.id === 'repair-metadata') {
-                    disabledReason = t('pdfToolRepairDisabled');
                   }
 
                   return (
@@ -360,11 +359,7 @@ export function PdfToolDirectory({
                           : 'bg-surface hover:bg-canvas border-border hover:border-primary-text/40 shadow-xs hover:shadow-sm cursor-pointer'
                       }`}
                       onClick={() => {
-                        if (!isToolDisabled) {
-                          if (tool.id === 'ocr' && ocrIntegration) {
-                            directoryRef.current?.querySelector('[data-ocr-panel-controls]')?.scrollIntoView({ block: 'start' });
-                          } else onSelect(tool.id as PdfFeature, tool.mode);
-                        }
+                        if (!isToolDisabled) onSelect(tool.id as PdfFeature, tool.mode);
                       }}
                       title={[t(tool.descriptionKey), disabledReason].filter(Boolean).join(' · ')}
                      aria-label={[t(tool.descriptionKey), disabledReason].filter(Boolean).join(' · ')}>

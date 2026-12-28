@@ -13,7 +13,7 @@ import { BookA, Layers, Loader2, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { AggregateDictionaryLookupResult } from '../../../shared/types/dictionary';
 import { OPEN_DICTIONARY_EVENT, revisionMeaning } from '../../../shared/dictionary-features';
-import { layerLooksVisual, lookupForms, readableWord, wordAround, wordFromPieces, type TextPiece } from '../../../shared/word-at-point';
+import { lookupForms, readableWord, wordAround, wordFromPieces, type TextPiece } from '../../../shared/word-at-point';
 
 interface Card {
   word: string;
@@ -56,7 +56,7 @@ function pdfWordAtPoint(layer: Element, x: number, y: number, offsetX: number, o
     if (distance < best) { best = distance; offset = i; }
     if (distance === 0) break;
   }
-  const found = wordFromPieces(pieces, hit, offset, layerLooksVisual(layer.textContent ?? ''));
+  const found = wordFromPieces(pieces, hit, offset);
   if (!found) return null;
   const box = pieces[hit];
   return { words: found.words, x: (box.left + box.right) / 2 + offsetX, y: box.bottom + 6 + offsetY };

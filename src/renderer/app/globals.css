@@ -730,6 +730,9 @@ mark.baglib-comment[data-mark-first]::before { content: ''; position: absolute; 
   color: #2c221a;
   border-color: #b9ac94;
 }
+/* The marking tools have nothing to mark while pages are arranged (KEY-893). */
+body:has([data-pdf-arranging]) [data-reader-tool-dock] { display: none; }
+
 [data-collapsed-chrome~="top"] > header,
 [data-collapsed-chrome~="rail"] [data-reader-chrome="rail"],
 [data-collapsed-chrome~="library"] [data-reader-chrome="library"],
