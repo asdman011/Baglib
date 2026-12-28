@@ -22,6 +22,6 @@
     { "no": "D", "key": "pathways-first", "name": "Pathways, first redesign", "about": "The list of pathways, a curriculum, a research pathway and starting a new one", "state": "built, then replaced in parts by 14 and 14b", "url": "https://claude.ai/artifact/MHg4A1NsZbhvtv4T16wMtQ", "slug": "a44abddc-c37e-4282-b983-b42361cd1135", "version": "1797697593-f317", "saved": "2026-12-28", "plan": "docs/features/feature - Pathways redesign (KEY-754).md" }
   ],
   "answers": {
-    "SUN-01": "Recorded as a bug: KEY-902, high", "BYN-01": "Recorded as a bug: KEY-910, high", "BYN-02": "Recorded as a bug: KEY-911, high", "NOT-01": "Recorded as a bug: KEY-913, high", "NOT-02": "Recorded as a bug: KEY-914, high"
+    "QRN-01": "Repaired on 28 December 2026 (KEY-900)", "SUN-01": "Repaired on 28 December 2026 (KEY-902)", "BYN-01": "Repaired on 28 December 2026 (KEY-910)", "BYN-02": "Repaired on 28 December 2026 (KEY-911)", "NOT-01": "Recorded as a bug: KEY-913, high", "NOT-02": "Recorded as a bug: KEY-914, high"
   }
 }

@@ -14,7 +14,7 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 
 ### BYN-01 · Says the poems are not installed, although they are
 
-Broken · Small work · **Recorded as a bug: KEY-910, high** · `ar-byn-state-01-now` `ar-byn-state-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-910)** · `ar-byn-state-01-now` `ar-byn-state-01-better`
 
 - Now: After a start the first list takes 4 to 10 seconds, and with the filters up to 20, without a word. When the computer is busy, BagLib gives up after 30 seconds, tells you to check the installation, and offers to import a file. This came up three times in our tests.
 - Change: The first list comes at once: the cause is found, it sorts all 254,630 poems to show 40. And if it ever takes long, it says so and offers “Try again”.
@@ -22,7 +22,7 @@ Broken · Small work · **Recorded as a bug: KEY-910, high** · `ar-byn-state-01
 
 ### BYN-02 · Your starred poems do not show
 
-Broken · Medium work · **Recorded as a bug: KEY-911, high** · `byn-list-07-now` `byn-list-07-better`
+Broken · Medium work · **Repaired on 28 December 2026 (KEY-911)** · `byn-list-07-now` `byn-list-07-better`
 
 - Now: Two poems are starred and the bar says “Starred · 2”, but the page stays empty and says nothing. BagLib hides the poems that are not in the list only on the first page of 254,630. A poem that stands further on never appears. It is the same for every list.
 - Change: Show every poem of the list, wherever it stands.

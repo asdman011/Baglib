@@ -14,7 +14,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 ### QRN-01 · The hadiths listed do not hold the words of the ayah
 
-Broken · Small work · **Recorded as a bug: KEY-900** · `qrn-win-10-now` `qrn-win-10-better` `ar-qrn-win-10-now` `ar-qrn-win-10-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-900)** · `qrn-win-10-now` `qrn-win-10-better` `ar-qrn-win-10-now` `ar-qrn-win-10-better`
 
 - Now: It promises hadiths “whose text contains the opening words of this verse”. For this ayah none of the 15 does; for Ayat al-Kursi none of 20. They only hold the same common words, scattered.
 - Change: List only hadiths with the words in a row. When there is none, say so.

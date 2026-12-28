@@ -14,7 +14,7 @@ Hadith collections, their explanations, search, lists and cards.
 
 ### SUN-01 · What you write here is in no backup
 
-Broken · Small work · **Recorded as a bug: KEY-902, high** · `sun-own-10-now` `sun-own-10-better` `ar-sun-own-10-now` `ar-sun-own-10-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-902)** · `sun-own-10-now` `sun-own-10-better` `ar-sun-own-10-now` `ar-sun-own-10-better`
 
 - Now: It is kept only in a small store of this one computer. It is not in the backup, not in the sync, not in your notes, and the search does not find it. “Saved locally” does not say so.
 - Change: Keep it in the library like every note, and bring over what is there already.
