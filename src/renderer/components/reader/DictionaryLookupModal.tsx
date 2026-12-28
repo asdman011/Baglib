@@ -631,7 +631,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
 
                       {/* Render formatted definition HTML */}
                       <div
-                        className="text-sm text-main leading-[2.1] font-reading prose prose-sm dark:prose-invert max-w-none break-words"
+                        className="text-sm text-main leading-[2.1] font-reading prose prose-slate prose-sm dark:prose-invert max-w-none break-words"
                         style={{ fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}
                         dir={entry.dictId === 'arlex-direct' || entry.dictId === 'arlex-hanswehr' || entry.dictId === 'arlex-lane' ? 'auto' : /[\u0600-\u06FF]/.test(entry.definitionText) ? 'rtl' : 'ltr'}
                         dangerouslySetInnerHTML={{ __html: entry.definitionHtml }}

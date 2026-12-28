@@ -1149,6 +1149,8 @@ export const API = {
       }>;
     }): Promise<import('../shared/feed').FeedSource | null> =>
       ipcRenderer.invoke('feed:update-source', payload),
+    getSourceRemovalSummary: (sourceId: string): Promise<import('../shared/feed').FeedSourceRemovalSummary> =>
+      ipcRenderer.invoke('feed:source-removal-summary', sourceId),
     removeSource: (sourceId: string): Promise<boolean> =>
       ipcRenderer.invoke('feed:remove-source', sourceId),
     listItems: (filter?: import('../shared/feed').FeedQueryFilter): Promise<import('../shared/feed').FeedItem[]> =>
@@ -1171,8 +1173,20 @@ export const API = {
       sourceId?: string;
       pillar?: import('../shared/feed').FeedDomainPillar;
       categorySlug?: string;
+      listId?: string;
+      smartView?: import('../shared/feed').FeedQueryFilter['smartView'];
     }): Promise<number> =>
       ipcRenderer.invoke('feed:mark-all-read', scope),
+    markAllReadWithIds: (scope?: {
+      sourceId?: string;
+      pillar?: import('../shared/feed').FeedDomainPillar;
+      categorySlug?: string;
+      listId?: string;
+      smartView?: import('../shared/feed').FeedQueryFilter['smartView'];
+    }): Promise<import('../shared/feed').FeedMarkAllReadResult> =>
+      ipcRenderer.invoke('feed:mark-all-read-with-ids', scope),
+    markItemsUnread: (itemIds: string[]): Promise<number> =>
+      ipcRenderer.invoke('feed:mark-items-unread', itemIds),
     getCleanup: (): Promise<{ days: import('../shared/feed').FeedCleanupDays }> =>
       ipcRenderer.invoke('feed:get-cleanup'),
     previewCleanup: (days: import('../shared/feed').FeedCleanupDays): Promise<{ count: number }> =>

@@ -325,6 +325,7 @@ export type FeedSavePageResult =
 
 export interface FeedCountsSnapshot {
   totalUnread: number;
+  totalItems?: number;
   raqaiqUnread: number;
   savedCount: number;
   favoritesCount: number;
@@ -332,6 +333,19 @@ export interface FeedCountsSnapshot {
   byPillar: Record<FeedDomainPillar, number>;
   bySubject?: Partial<Record<ScholarlyInterestTag, number>>;
   unsortedUnread?: number;
+}
+
+export interface FeedSourceRemovalSummary {
+  starredCount: number;
+  savedLaterCount: number;
+  listedCount: number;
+  totalKeptCount: number;
+  unkeptCount: number;
+}
+
+export interface FeedMarkAllReadResult {
+  count: number;
+  itemIds: string[];
 }
 
 export interface FeedSyncResult {

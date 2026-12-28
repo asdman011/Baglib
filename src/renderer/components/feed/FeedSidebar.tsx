@@ -53,8 +53,8 @@ interface FeedSidebarProps {
   onOpenRules: () => void;
   onOpenHealth?: () => void;
   onCreateList: (name: string) => Promise<void>;
-  onDeleteList: (listId: string) => Promise<void>;
-  onRemoveSource: (sourceId: string) => Promise<void>;
+  onDeleteList: (list: FeedList) => void;
+  onRemoveSource: (source: FeedSource) => void;
   onEditSource?: (source: FeedSource) => void;
   onToggleBypassExtensions?: (source: FeedSource) => Promise<void>;
 }
@@ -336,11 +336,11 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                                 }
                                 menuItems.push({
                                   id: 'remove',
-                                  label: t('feedDeleteConfirm'),
+                                  label: t('feedRemoveSourceMenu'),
                                   icon: <Trash2 className="w-3.5 h-3.5" />,
                                   danger: true,
                                   separator: true,
-                                  onClick: () => void onRemoveSource(src.id),
+                                  onClick: () => onRemoveSource(src),
                                 });
                                 return menuItems;
                               })()}
@@ -409,9 +409,11 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                     )}
                     <button
                       type="button"
-                      aria-label={t('feedDeleteConfirm')}
-                      onClick={() => void onDeleteList(list.id)}
-                      className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-text-muted hover:text-red-500 cursor-pointer"
+                      data-feed-delete-list={list.id}
+                      title={t('feedDeleteListAria', { name: list.name })}
+                      aria-label={t('feedDeleteListAria', { name: list.name })}
+                      onClick={() => onDeleteList(list)}
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-0.5 text-text-muted hover:text-danger cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>

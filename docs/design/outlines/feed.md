@@ -6,6 +6,7 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 
 - **State:** drawn; suggestions wait · Jira KEY-928
 - **Design:** https://claude.ai/artifact/18SvaYVTbD2sSjbfx3jH5p (private to the user) · saved 2026-12-28, version 1798493004-1967
+- **The app has changed since; not shown here yet:** articles have headings and lists, a question before a source is removed, true words when something fails, the subject window is solid (KEY-930, 931, 932, 933)
 - **Pictures:** 124. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Real websites and films from the internet, hundreds of sources, the reminder for Raqa'iq, choosing the articles of a page by pointing, files with a list of sources, a touch screen, everything with the keyboard alone
@@ -14,7 +15,7 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 
 ### FED-01 · Headings, lists and quotes look like plain text
 
-Broken · Small work · **Recorded as a bug: KEY-930, high** · `fed-read-03-now` `fed-read-03-better` `ar-fed-read-03-now` `ar-fed-read-03-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-930)** · `fed-read-03-now` `fed-read-03-better` `ar-fed-read-03-now` `ar-fed-read-03-better`
 
 - Now: “The man who knew every book” is a heading, “A book that nobody can find” a quote, and “Put books on one subject together” the first point of a list. Nothing shows it, and there is no space between paragraphs.
 - Change: The same letters and spaces as in the reader: headings, points, quotes.
@@ -22,7 +23,7 @@ Broken · Small work · **Recorded as a bug: KEY-930, high** · `fed-read-03-now
 
 ### FED-02 · Removing a source takes your chosen articles with it, at once
 
-Broken · Small work · **Recorded as a bug: KEY-931, high** · `fed-menu-01-now` `fed-menu-01-better` `ar-fed-menu-01-now` `ar-fed-menu-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-931)** · `fed-menu-01-now` `fed-menu-01-better` `ar-fed-menu-01-now` `ar-fed-menu-01-better`
 
 - Now: “Remove this source?” sounds like a question, but one press removes it for good, with the articles that you gave a star, put aside or put into a list. There is no way back. Your notes stay.
 - Change: A real question that says what will go. Articles that you chose stay.
@@ -30,7 +31,7 @@ Broken · Small work · **Recorded as a bug: KEY-931, high** · `fed-menu-01-now
 
 ### FED-03 · When something fails, the words are wrong or missing
 
-Broken · Small work · **Recorded as a bug: KEY-932** · `fed-st-02-now` `fed-st-02-better` `ar-fed-st-02-now` `ar-fed-st-02-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-932)** · `fed-st-02-now` `fed-st-02-better` `ar-fed-st-02-now` `ar-fed-st-02-better`
 
 - Now: All six sources failed. The bar says “Synced: sources (0), new (0)” and the list “No items cached yet. Click Refresh All”. Only small triangles tell the truth.
 - Change: It says what happened, what you can do, and when BagLib tries again.
@@ -38,7 +39,7 @@ Broken · Small work · **Recorded as a bug: KEY-932** · `fed-st-02-now` `fed-s
 
 ### FED-04 · The small window is see-through
 
-Broken · Small work · **Recorded as a bug: KEY-933** · `fed-sub-01-now` `fed-sub-01-better` `ar-fed-sub-01-now` `ar-fed-sub-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-933)** · `fed-sub-01-now` `fed-sub-01-better` `ar-fed-sub-01-now` `ar-fed-sub-01-better`
 
 - Now: The subjects and the articles behind them run into each other.
 - Change: A solid menu above everything, as elsewhere in BagLib.

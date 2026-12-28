@@ -23,6 +23,7 @@ import {
   type FeedRule,
   type FeedSource,
   type FeedSourceOrigin,
+  type FeedSourceRemovalSummary,
   type FeedSourceSubjectMode,
   type FeedSourceType,
   type FeedSubjectOrigin,
@@ -500,6 +501,7 @@ export class FeedRepository {
       : (input.catalogId ? this.getSourceByCatalogId(input.catalogId) : null) ?? this.getSourceByFeedUrl(input.feedUrl);
 
     if (existing) {
+      const reactivating = existing.isDismissed && input.isDismissed === false;
       this.db.prepare(`
         UPDATE feed_sources SET
           title = ?,
@@ -517,6 +519,11 @@ export class FeedRepository {
           recipe_id = COALESCE(?, recipe_id),
           recipe_version = COALESCE(?, recipe_version),
           is_dismissed = ?,
+          etag = CASE WHEN ? = 1 THEN NULL ELSE etag END,
+          last_modified = CASE WHEN ? = 1 THEN NULL ELSE last_modified END,
+          health_status = CASE WHEN ? = 1 THEN 'ok' ELSE health_status END,
+          last_error = CASE WHEN ? = 1 THEN NULL ELSE last_error END,
+          consecutive_failures = CASE WHEN ? = 1 THEN 0 ELSE consecutive_failures END,
           updated_at = ?
         WHERE id = ?
       `).run(
@@ -535,6 +542,11 @@ export class FeedRepository {
         input.recipeId ?? null,
         input.recipeVersion ?? existing.recipeVersion,
         input.isDismissed !== undefined ? (input.isDismissed ? 1 : 0) : (existing.isDismissed ? 1 : 0),
+        reactivating ? 1 : 0,
+        reactivating ? 1 : 0,
+        reactivating ? 1 : 0,
+        reactivating ? 1 : 0,
+        reactivating ? 1 : 0,
         now,
         existing.id,
       );
@@ -692,21 +704,81 @@ export class FeedRepository {
   }
 
   /**
-   * Remove a source. For developer catalog sources, soft-dismiss so future catalog syncs
-   * never force-resubscribe a source the user intentionally removed.
+   * KEY-931: count kept (starred, Read later, or in a reading list) and unkept articles for a source
+   * before showing the removal confirmation dialog.
    */
-  removeSource(id: string): boolean {
+  getSourceRemovalSummary(sourceId: string): FeedSourceRemovalSummary {
+    const row = this.db.prepare(`
+      SELECT
+        SUM(CASE WHEN is_favorite = 1 THEN 1 ELSE 0 END) AS starred_count,
+        SUM(CASE WHEN is_saved_later = 1 THEN 1 ELSE 0 END) AS saved_later_count,
+        SUM(CASE WHEN EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = feed_items.id) THEN 1 ELSE 0 END) AS listed_count,
+        SUM(CASE WHEN is_favorite = 1 OR is_saved_later = 1 OR EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = feed_items.id) THEN 1 ELSE 0 END) AS total_kept_count,
+        SUM(CASE WHEN is_favorite = 0 AND is_saved_later = 0 AND NOT EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = feed_items.id) THEN 1 ELSE 0 END) AS unkept_count
+      FROM feed_items
+      WHERE source_id = ? AND is_hidden = 0
+    `).get(sourceId) as {
+      starred_count: number | null;
+      saved_later_count: number | null;
+      listed_count: number | null;
+      total_kept_count: number | null;
+      unkept_count: number | null;
+    } | undefined;
+    return {
+      starredCount: row?.starred_count ?? 0,
+      savedLaterCount: row?.saved_later_count ?? 0,
+      listedCount: row?.listed_count ?? 0,
+      totalKeptCount: row?.total_kept_count ?? 0,
+      unkeptCount: row?.unkept_count ?? 0,
+    };
+  }
+
+  /**
+   * Remove a source (KEY-931).
+   * Always deletes only articles the user did not keep (unstarred, not Read later, not in any reading list, and not in
+   * `protectedIds`: those with notes, quotes or highlights, which open from the note).
+   * If any kept articles remain (or the source is from BagLib's directory/catalog), the source row stays
+   * hidden (`is_dismissed = 1, enabled = 0`) so kept articles keep their source name and stay readable under
+   * Favorites, Read later, and Reading Lists, while sync stops fetching it. Adding the same feed URL again
+   * reactivates the source cleanly.
+   */
+  removeSource(id: string, protectedIds: ReadonlySet<string> = new Set()): boolean {
     const src = this.getSource(id);
     if (!src) return false;
-    if (src.catalogId || src.origin === 'developer_default' || src.origin === 'developer_directory') {
-      const res = this.db.prepare('UPDATE feed_sources SET is_dismissed = 1, enabled = 0, updated_at = ? WHERE id = ?').run(
-        new Date().toISOString(),
-        id,
-      );
+    const isCatalogSource = Boolean(
+      src.catalogId || src.origin === 'developer_default' || src.origin === 'developer_directory',
+    );
+    return this.db.transaction(() => {
+      const unkept = (this.db.prepare(`
+        SELECT id FROM feed_items
+        WHERE source_id = ?
+          AND is_favorite = 0
+          AND is_saved_later = 0
+          AND NOT EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = feed_items.id)
+      `).all(id) as { id: string }[]).filter(row => !protectedIds.has(row.id));
+      if (unkept.length > 0) {
+        const delFts = this.db.prepare('DELETE FROM feed_items_fts WHERE item_id = ?');
+        const delItem = this.db.prepare('DELETE FROM feed_items WHERE id = ?');
+        for (const row of unkept) {
+          delFts.run(row.id);
+          delItem.run(row.id);
+        }
+      }
+
+      const remainingKept = (
+        this.db.prepare('SELECT COUNT(*) AS n FROM feed_items WHERE source_id = ?').get(id) as { n: number }
+      ).n;
+
+      if (isCatalogSource || remainingKept > 0) {
+        const res = this.db
+          .prepare('UPDATE feed_sources SET is_dismissed = 1, enabled = 0, updated_at = ? WHERE id = ?')
+          .run(new Date().toISOString(), id);
+        return res.changes > 0;
+      }
+
+      const res = this.db.prepare('DELETE FROM feed_sources WHERE id = ?').run(id);
       return res.changes > 0;
-    }
-    const res = this.db.prepare('DELETE FROM feed_sources WHERE id = ?').run(id);
-    return res.changes > 0;
+    })();
   }
 
   upsertItems(sourceId: string, incoming: readonly FeedItemInput[]): { inserted: number; updated: number; pruned: number } {
@@ -1453,7 +1525,15 @@ export class FeedRepository {
   }
 
   listItems(filter: FeedQueryFilter = {}): FeedItem[] {
-    const where: string[] = ['s.is_dismissed = 0', 'i.is_hidden = 0'];
+    // KEY-931: articles the user kept (starred, Read later, or in a reading list) remain visible
+    // under those views with their source name even after the source was removed (dismissed).
+    const allowDismissedSource =
+      filter.smartView === 'favorites' ||
+      filter.smartView === 'saved_later' ||
+      Boolean(filter.listId);
+    const where: string[] = allowDismissedSource
+      ? ['i.is_hidden = 0']
+      : ['s.is_dismissed = 0', 'i.is_hidden = 0'];
     const params: unknown[] = [];
 
     if (filter.smartView === 'all_unread' || filter.unreadOnly) {
@@ -1597,16 +1677,77 @@ export class FeedRepository {
     return this.getItem(itemId);
   }
 
-  markAllRead(scope?: { sourceId?: string; pillar?: FeedDomainPillar }): number {
+  markAllReadWithIds(scope?: {
+    sourceId?: string;
+    pillar?: FeedDomainPillar;
+    listId?: string;
+    smartView?: FeedQueryFilter['smartView'];
+  }): string[] {
+    const allowDismissed =
+      scope?.smartView === 'favorites' ||
+      scope?.smartView === 'saved_later' ||
+      Boolean(scope?.listId);
+    const where: string[] = ['i.is_read = 0', 'i.is_hidden = 0'];
+    const params: unknown[] = [];
+    if (!allowDismissed) {
+      where.push('s.is_dismissed = 0');
+    }
     if (scope?.sourceId) {
-      return this.db.prepare('UPDATE feed_items SET is_read = 1 WHERE source_id = ? AND is_read = 0').run(scope.sourceId).changes;
+      where.push('i.source_id = ?');
+      params.push(scope.sourceId);
+    } else if (scope?.pillar) {
+      where.push('s.domain_pillar = ?');
+      params.push(scope.pillar);
+    } else if (scope?.listId) {
+      where.push('EXISTS (SELECT 1 FROM feed_item_lists fil WHERE fil.item_id = i.id AND fil.list_id = ?)');
+      params.push(scope.listId);
+    } else if (scope?.smartView === 'raqaiq') {
+      where.push('(s.is_raqaiq_wird = 1 OR s.domain_pillar = ?)');
+      params.push('raqaiq');
+    } else if (scope?.smartView === 'saved_later') {
+      where.push('i.is_saved_later = 1');
+    } else if (scope?.smartView === 'favorites') {
+      where.push('i.is_favorite = 1');
     }
-    if (scope?.pillar) {
-      return this.db
-        .prepare('UPDATE feed_items SET is_read = 1 WHERE is_read = 0 AND source_id IN (SELECT id FROM feed_sources WHERE domain_pillar = ?)')
-        .run(scope.pillar).changes;
-    }
-    return this.db.prepare('UPDATE feed_items SET is_read = 1 WHERE is_read = 0').run().changes;
+
+    return this.db.transaction(() => {
+      const rows = this.db
+        .prepare(
+          `SELECT i.id
+           FROM feed_items i
+           JOIN feed_sources s ON s.id = i.source_id
+           WHERE ${where.join(' AND ')}`,
+        )
+        .all(...params) as { id: string }[];
+      if (!rows.length) return [];
+      const markStmt = this.db.prepare('UPDATE feed_items SET is_read = 1 WHERE id = ?');
+      for (const row of rows) {
+        markStmt.run(row.id);
+      }
+      return rows.map((r) => r.id);
+    })();
+  }
+
+  markAllRead(scope?: {
+    sourceId?: string;
+    pillar?: FeedDomainPillar;
+    listId?: string;
+    smartView?: FeedQueryFilter['smartView'];
+  }): number {
+    return this.markAllReadWithIds(scope).length;
+  }
+
+  markItemsUnread(itemIds: readonly string[]): number {
+    const uniqueIds = Array.from(new Set(itemIds.filter((id) => typeof id === 'string' && id.length > 0)));
+    if (!uniqueIds.length) return 0;
+    return this.db.transaction(() => {
+      const stmt = this.db.prepare('UPDATE feed_items SET is_read = 0 WHERE id = ? AND is_read = 1');
+      let changes = 0;
+      for (const id of uniqueIds) {
+        changes += stmt.run(id).changes;
+      }
+      return changes;
+    })();
   }
 
   getCounts(): FeedCountsSnapshot {
@@ -1615,9 +1756,8 @@ export class FeedRepository {
         s.id AS source_id,
         s.domain_pillar,
         s.is_raqaiq_wird,
-        SUM(CASE WHEN i.is_read = 0 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS unread_count,
-        SUM(CASE WHEN i.is_saved_later = 1 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS saved_count,
-        SUM(CASE WHEN i.is_favorite = 1 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS fav_count
+        SUM(CASE WHEN i.is_hidden = 0 THEN 1 ELSE 0 END) AS total_count,
+        SUM(CASE WHEN i.is_read = 0 AND i.is_hidden = 0 THEN 1 ELSE 0 END) AS unread_count
       FROM feed_sources s
       LEFT JOIN feed_items i ON i.source_id = s.id
       WHERE s.is_dismissed = 0
@@ -1626,16 +1766,24 @@ export class FeedRepository {
       source_id: string;
       domain_pillar: FeedDomainPillar;
       is_raqaiq_wird: number;
+      total_count: number | null;
       unread_count: number | null;
-      saved_count: number | null;
-      fav_count: number | null;
     }[];
+
+    // KEY-931: saved-for-later and starred counts include kept articles from removed (dismissed) sources.
+    const keptTotals = this.db.prepare(`
+      SELECT
+        SUM(CASE WHEN is_saved_later = 1 AND is_hidden = 0 THEN 1 ELSE 0 END) AS saved_count,
+        SUM(CASE WHEN is_favorite = 1 AND is_hidden = 0 THEN 1 ELSE 0 END) AS fav_count
+      FROM feed_items
+    `).get() as { saved_count: number | null; fav_count: number | null } | undefined;
 
     const snapshot: FeedCountsSnapshot = {
       totalUnread: 0,
+      totalItems: 0,
       raqaiqUnread: 0,
-      savedCount: 0,
-      favoritesCount: 0,
+      savedCount: keptTotals?.saved_count ?? 0,
+      favoritesCount: keptTotals?.fav_count ?? 0,
       bySource: {},
       byPillar: { akhirah: 0, dunya: 0, raqaiq: 0 },
       bySubject: {},
@@ -1645,8 +1793,7 @@ export class FeedRepository {
     for (const r of rows) {
       const unread = r.unread_count ?? 0;
       snapshot.totalUnread += unread;
-      snapshot.savedCount += r.saved_count ?? 0;
-      snapshot.favoritesCount += r.fav_count ?? 0;
+      snapshot.totalItems = (snapshot.totalItems ?? 0) + (r.total_count ?? 0);
       snapshot.bySource[r.source_id] = unread;
       snapshot.byPillar[r.domain_pillar] = (snapshot.byPillar[r.domain_pillar] ?? 0) + unread;
       if (r.is_raqaiq_wird === 1 || r.domain_pillar === 'raqaiq') {

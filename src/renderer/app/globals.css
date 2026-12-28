@@ -464,8 +464,13 @@ html[lang='en'] .font-display { word-spacing: 0.14em; }
   .prose-slate :where(ol:dir(rtl)) { list-style: arabic-indic; }
   .prose-slate :where(li) { margin-block: 0.25em; }
   .prose-slate :where(blockquote) { padding-inline-start: 1em; border-inline-start: 3px solid color-mix(in srgb, currentColor 30%, transparent); }
-  .prose-slate :where(pre) { overflow-x: auto; }
+  .prose-slate :where(pre) { overflow-x: auto; padding: 0.85em 1em; border-radius: 0.65rem; background: color-mix(in srgb, currentColor 6%, transparent); border: 1px solid color-mix(in srgb, currentColor 14%, transparent); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.88em; line-height: 1.6; }
+  .prose-slate :where(code) { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; padding: 0.12em 0.35em; border-radius: 0.3rem; background: color-mix(in srgb, currentColor 8%, transparent); }
+  .prose-slate :where(pre code) { padding: 0; border-radius: 0; background: transparent; font-size: inherit; }
+  .prose-slate :where(table) { width: 100%; border-collapse: collapse; }
+  .prose-slate :where(th) { font-weight: 700; text-align: start; background: color-mix(in srgb, currentColor 5%, transparent); }
   .prose-slate :where(th, td) { padding: 0.35em 0.6em; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+  .prose-slate :where(hr) { border: 0; border-block-start: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
   .prose-slate :where(aside, figcaption) { font-size: 0.9em; }
   .prose-slate :where(figcaption) { text-align: center; }
   .prose-slate :where(img, svg) { margin-inline: auto; }

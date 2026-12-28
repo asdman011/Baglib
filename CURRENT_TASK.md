@@ -1,3 +1,17 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-930, KEY-931, KEY-932, KEY-933: four faults of the Feed
+
+Implemented by Antigravity (Gemini 4 Neon, high), reviewed, completed and tested by Claude Code.
+
+- **KEY-930:** articles in the Feed (and entries of the dictionary) use `prose-slate`; tables and code got styles in `globals.css`.
+- **KEY-931:** "Remove source…" and the bin of a reading list ask first, with the number of kept articles. `removeSource` deletes only articles that nobody kept: starred, Read later, listed, and (added in review) those with a note, quote or highlight stay, their source is hidden (`is_dismissed`). Adding the address again works. "Mark all read" has Undo with exactly the articles it changed. No schema change.
+- **KEY-932:** own words for a page that is gone, a search without a result, filters without a match, everything read, no source, and for sources that did not answer, each with the button that helps.
+- **KEY-933:** the subject window is an `AnchoredPopup` outside the row; read rows are dimmed by text colour.
+
+**Checks:** both type checks 0; renderer and main build 0; whole suite in six parts: five time limits exceeded while an agent and two test copies ran, all six files pass alone; feed and translation tests 135 of 135; live in English/light and Arabic/dark with made-up sources: article, search, mark all and Undo, last row's subject window, missing page, removing a source with a star, question for a list, start without internet.
+
+**Open:** the pictures of the Feed design are marked late; they are taken again together with the other repaired screens (KEY-921).
+
+**Correction to the KEY-922 entry:** "never fewer places than before" is not exact: one page (Andalus, justified, which the tool itself names as not sure) had 15 misses instead of 14.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-928: Statistics and Feed in the design folder
 
 - Areas 16 (30 scenarios, 10 suggestions) and 17 (46 scenarios, 12 suggestions) drawn from the real app in both languages, sent, and kept in `docs/design/` (outlines `stats.md`, `feed.md`); the map shows both.

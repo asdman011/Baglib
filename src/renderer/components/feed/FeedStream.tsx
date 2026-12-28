@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bookmark,
   CheckCheck,
@@ -20,9 +20,12 @@ import {
 } from '../../../shared/feed';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import { Button } from '../ui/Button';
 import type { TranslationKey } from '../../translations';
 import { checkPicture } from '../../utils/modesty-filter';
+import type { FeedSelectionScope } from './FeedSidebar';
 import { FeedSubjectPopover } from './FeedSubjectPopover';
+import { classifyFeedEmptyState, type FeedSyncBannerState } from './feed-ui-helpers';
 
 const DISCIPLINE_TITLE_KEY = Object.fromEntries(
   SCHOLARLY_DISCIPLINES.map((d) => [d.tag, d.titleKey]),
@@ -31,6 +34,9 @@ const DISCIPLINE_TITLE_KEY = Object.fromEntries(
 interface FeedStreamProps {
   items: FeedItem[];
   selectedItemId: string | null;
+  selection: FeedSelectionScope;
+  activeSourceCount: number;
+  hasAnyItemsInScope: boolean;
   searchQuery: string;
   mediaFilter: FeedMediaType | 'all';
   subjectFilter: FeedSubjectFilter;
@@ -38,22 +44,29 @@ interface FeedStreamProps {
   unsortedUnread: number;
   unreadOnly: boolean;
   syncing: boolean;
-  syncBanner: string | null;
+  syncBanner: FeedSyncBannerState | null;
   onSearchChange: (q: string) => void;
   onMediaFilterChange: (media: FeedMediaType | 'all') => void;
   onSubjectFilterChange: (subject: FeedSubjectFilter) => void;
   onUnreadOnlyChange: (val: boolean) => void;
+  onClearFilters: () => void;
+  onShowEverything: () => void;
+  onOpenSubscribe: () => void;
   onSelectItem: (item: FeedItem) => void;
   onToggleFavorite: (item: FeedItem) => void;
   onToggleSavedLater: (item: FeedItem) => void;
   onUpdateItemSubjects: (itemId: string, subjects: ScholarlyInterestTag[]) => void;
   onRefreshAll: () => void;
+  onRetrySync?: (scope: 'all' | 'pillar' | 'source', value?: string) => void;
   onMarkAllRead: () => void;
 }
 
 export const FeedStream: React.FC<FeedStreamProps> = ({
   items,
   selectedItemId,
+  selection,
+  activeSourceCount,
+  hasAnyItemsInScope,
   searchQuery,
   mediaFilter,
   subjectFilter,
@@ -66,17 +79,22 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
   onMediaFilterChange,
   onSubjectFilterChange,
   onUnreadOnlyChange,
+  onClearFilters,
+  onShowEverything,
+  onOpenSubscribe,
   onSelectItem,
   onToggleFavorite,
   onToggleSavedLater,
   onUpdateItemSubjects,
   onRefreshAll,
+  onRetrySync,
   onMarkAllRead,
 }) => {
   const [popoverTarget, setPopoverTarget] = useState<{
     itemId: string;
     subject: FeedItemSubject | null;
   } | null>(null);
+  const popoverAnchorRef = useRef<HTMLElement | null>(null);
   // List pictures follow the Clean Reader picture blur (KEY-613); they are small, so they stay blurred.
   // KEY-624: with BagLib's modesty filter ready, each picture is checked and only those showing a woman (or nudity)
   // stay blurred.
@@ -259,17 +277,98 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
         </div>
 
         {syncBanner && (
-          <div className="rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary-text text-start">
-            {syncBanner}
+          <div
+            role={syncBanner.tone === 'error' ? 'alert' : 'status'}
+            data-feed-sync-banner={syncBanner.tone}
+            className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-start flex items-center justify-between gap-2 ${
+              syncBanner.tone === 'error'
+                ? 'bg-danger/10 text-danger border border-danger/25'
+                : syncBanner.tone === 'warning'
+                  ? 'bg-warning/10 text-warning border border-warning/25'
+                  : 'bg-primary/10 text-primary-text'
+            }`}
+          >
+            <span className="min-w-0 leading-relaxed">{syncBanner.text}</span>
+            {syncBanner.retry && onRetrySync && (
+              <Button
+                size="sm"
+                variant="secondary"
+                data-feed-sync-retry
+                disabled={syncing}
+                onClick={() => onRetrySync(syncBanner.retry!.scope, syncBanner.retry!.value)}
+                className="shrink-0 h-6 px-2 text-[11px]"
+              >
+                {t('feedTryAgain')}
+              </Button>
+            )}
           </div>
         )}
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-border">
         {items.length === 0 ? (
-          <div className="p-6 text-center text-xs text-text-muted leading-relaxed">
-            {t('feedNoItems')}
-          </div>
+          (() => {
+            const emptyKind = classifyFeedEmptyState({
+              searchQuery,
+              mediaFilter,
+              subjectFilter,
+              unreadOnly,
+              smartView: selection.smartView,
+              listId: selection.listId,
+              activeSourceCount,
+              hasAnyItemsInScope,
+            });
+            let message = t('feedNoItems');
+            let actionLabel: string | null = null;
+            let onAction: (() => void) | null = null;
+            if (emptyKind === 'search') {
+              message = t('feedEmptySearch', { query: searchQuery.trim() });
+              actionLabel = t('feedClearSearch');
+              onAction = () => onSearchChange('');
+            } else if (emptyKind === 'filters') {
+              message = t('feedEmptyFilters');
+              actionLabel = t('feedClearFilters');
+              onAction = onClearFilters;
+            } else if (emptyKind === 'all_read') {
+              message = t('feedEmptyAllRead');
+              actionLabel = t('feedShowEverything');
+              onAction = onShowEverything;
+            } else if (emptyKind === 'no_sources') {
+              message = t('feedEmptyNoSources');
+              actionLabel = t('feedAddSource');
+              onAction = onOpenSubscribe;
+            } else if (emptyKind === 'empty_favorites') {
+              message = t('feedEmptyFavorites');
+            } else if (emptyKind === 'empty_saved') {
+              message = t('feedEmptySavedLater');
+            } else if (emptyKind === 'empty_list') {
+              message = t('feedEmptyList');
+            } else {
+              actionLabel = t('feedRefreshAll');
+              onAction = onRefreshAll;
+            }
+            return (
+              <div
+                data-feed-empty-state={emptyKind}
+                className="p-6 text-center space-y-3"
+              >
+                <p dir="auto" className="text-xs text-text-muted leading-relaxed">
+                  {message}
+                </p>
+                {actionLabel && onAction && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-feed-empty-action={emptyKind}
+                    disabled={emptyKind === 'empty' && syncing}
+                    onClick={onAction}
+                  >
+                    {actionLabel}
+                  </Button>
+                )}
+              </div>
+            );
+          })()
         ) : (
           items.map((item) => {
             const selected = item.id === selectedItemId;
@@ -279,16 +378,15 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
               <div
                 key={item.id}
                 data-feed-row={item.id}
+                data-feed-row-read={item.isRead ? 'true' : 'false'}
                 onClick={() => onSelectItem(item)}
                 // Rows outside the visible part of the list are not laid out or painted until scrolled to.
                 style={popoverOpen ? undefined : { contentVisibility: 'auto', containIntrinsicSize: 'auto 124px' }}
                 className={`relative p-3 cursor-pointer transition-colors space-y-1.5 ${
-                  popoverOpen ? 'z-30' : ''
-                } ${
                   selected
                     ? 'bg-primary/10 border-is-2 border-primary'
                     : item.isRead
-                      ? 'bg-transparent hover:bg-surface/60 opacity-80'
+                      ? 'bg-transparent hover:bg-surface/60'
                       : 'bg-surface/70 hover:bg-surface'
                 }`}
               >
@@ -311,7 +409,7 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                     <h3
                       dir="auto"
                       className={`text-sm leading-snug line-clamp-2 ${
-                        item.isRead ? 'font-medium text-text' : 'font-bold text-text'
+                        item.isRead ? 'font-medium text-text-muted' : 'font-bold text-text'
                       }`}
                     >
                       {item.title}
@@ -351,13 +449,14 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                             type="button"
                             data-feed-subject-pill={sub.subject}
                             data-feed-subject-origin={sub.origin}
-                            onClick={() =>
+                            onClick={(e) => {
+                              popoverAnchorRef.current = e.currentTarget;
                               setPopoverTarget((prev) =>
                                 prev?.itemId === item.id && prev.subject?.subject === sub.subject
                                   ? null
                                   : { itemId: item.id, subject: sub },
-                              )
-                            }
+                              );
+                            }}
                             className={`rounded-full px-2 py-0.5 text-[10px] leading-tight transition-colors cursor-pointer ${
                               isSolid
                                 ? 'bg-primary/15 text-primary-text border border-primary/30 font-semibold hover:bg-primary/20'
@@ -372,26 +471,18 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                       <button
                         type="button"
                         data-feed-subject-pill="unsorted"
-                        onClick={() =>
+                        onClick={(e) => {
+                          popoverAnchorRef.current = e.currentTarget;
                           setPopoverTarget((prev) =>
                             prev?.itemId === item.id && prev.subject === null
                               ? null
                               : { itemId: item.id, subject: null },
-                          )
-                        }
+                          );
+                        }}
                         className="rounded-full px-2 py-0.5 text-[10px] leading-tight bg-surface/60 text-text-muted border border-dashed border-border hover:text-text hover:border-primary/40 transition-colors cursor-pointer"
                       >
                         {t('feedSubjectUnsorted')}
                       </button>
-                    )}
-
-                    {popoverOpen && (
-                      <FeedSubjectPopover
-                        item={item}
-                        activeSubject={popoverTarget.subject}
-                        onSaveSubjects={onUpdateItemSubjects}
-                        onClose={() => setPopoverTarget(null)}
-                      />
                     )}
                   </div>
 
@@ -429,6 +520,21 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
           })
         )}
       </div>
+
+      {popoverTarget && (() => {
+        const activeItem = items.find((it) => it.id === popoverTarget.itemId);
+        if (!activeItem) return null;
+        return (
+          <FeedSubjectPopover
+            key={`${activeItem.id}:${popoverTarget.subject?.subject ?? 'unsorted'}`}
+            item={activeItem}
+            anchorRef={popoverAnchorRef}
+            activeSubject={popoverTarget.subject}
+            onSaveSubjects={onUpdateItemSubjects}
+            onClose={() => setPopoverTarget(null)}
+          />
+        );
+      })()}
     </section>
   );
 };

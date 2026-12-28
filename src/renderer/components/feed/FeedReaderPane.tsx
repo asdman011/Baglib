@@ -34,6 +34,7 @@ import {
   type FeedList,
 } from '../../../shared/feed';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { Button } from '../ui/Button';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { MenuItemProps } from '../ui/Menu';
 import { FeedKnowledgeDrawer, formatFeedTimestamp } from './FeedKnowledgeDrawer';
@@ -1319,16 +1320,53 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
                 <div
                   dir="auto"
                   ref={readerArticleRef}
+                  data-feed-reader-article
                   data-feed-reader-blur={smartBlur ? 'smart' : blurPictures ? 'on' : 'off'}
                   onClickCapture={blurPictures ? revealPicture : undefined}
-                  className={`${smartBlur ? '[&_img:not([data-revealed=true]):not([data-modesty=clear]):not([data-modesty=faces])]:blur-2xl [&_img:not([data-revealed=true]):not([data-modesty=clear])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : ''}prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh] [&_pre]:overflow-x-auto [&_blockquote]:border-is-4 [&_blockquote]:ps-4`}
+                  className={`${smartBlur ? '[&_img:not([data-revealed=true]):not([data-modesty=clear]):not([data-modesty=faces])]:blur-2xl [&_img:not([data-revealed=true]):not([data-modesty=clear])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : blurPictures ? '[&_img:not([data-revealed=true])]:blur-2xl [&_img:not([data-revealed=true])]:cursor-pointer [&_video:not([data-revealed=true])]:blur-2xl ' : ''}prose prose-slate prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text [&_img]:rounded-xl [&_img]:max-w-full [&_img]:h-auto [&_iframe]:w-full [&_iframe]:aspect-video [&_iframe]:rounded-xl [&_iframe]:border-0 [&_video]:w-full [&_video]:rounded-xl [&_video]:max-h-[70vh]`}
                   // Cleaned in the main process by sanitizeReaderHtml (extractReader); never raw feed HTML.
                   dangerouslySetInnerHTML={{ __html: readerHtml }}
                 />
               ) : item.summary && !extracting ? (
                 // The summary is plain text whose entities were already decoded, so it must never be parsed as HTML.
-                <div dir="auto" className="prose prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text">
+                <div
+                  dir="auto"
+                  data-feed-reader-article
+                  className="prose prose-slate prose-sm sm:prose-base dark:prose-invert max-w-none leading-loose text-text break-words select-text"
+                >
                   <p>{item.summary}</p>
+                </div>
+              ) : !extracting && !youtubeVideoId ? (
+                <div
+                  role="status"
+                  data-feed-reader-load-failed
+                  className="rounded-xl border border-border bg-surface p-5 space-y-3 text-start"
+                >
+                  <p className="text-sm text-text leading-relaxed">
+                    {t('feedReaderLoadFailed')}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      data-feed-reader-retry
+                      icon={<RotateCw className="w-3.5 h-3.5" />}
+                      onClick={() => void refreshArticle()}
+                    >
+                      {t('feedTryAgain')}
+                    </Button>
+                    {item.url && isValidHttpUrl(item.url) && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        data-feed-reader-open-website
+                        icon={<Globe className="w-3.5 h-3.5" />}
+                        onClick={() => openInsideIntegratedBrowser(item.url)}
+                      >
+                        {t('feedOpenWebsite')}
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ) : null}
             </article>

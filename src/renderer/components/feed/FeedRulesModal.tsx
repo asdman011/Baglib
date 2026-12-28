@@ -256,12 +256,12 @@ export const FeedRulesModal: React.FC<FeedRulesModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    aria-label={t('feedDeleteConfirm')}
+                    aria-label={t('feedDeleteRuleAria')}
                     onClick={() => {
                       if (editing?.id === rule.id) resetForm();
                       void onDeleteRule(rule.id);
                     }}
-                    className="rounded-lg p-1 text-text-muted hover:text-red-500 cursor-pointer"
+                    className="rounded-lg p-1 text-text-muted hover:text-danger cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

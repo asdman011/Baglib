@@ -8,9 +8,11 @@ import {
   isValidHttpUrl,
   type FeedBootstrapPayload,
   type FeedItem,
+  type FeedList,
   type FeedMediaType,
   type FeedQueryFilter,
   type FeedSource,
+  type FeedSourceRemovalSummary,
   type FeedSubjectFilter,
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
@@ -37,6 +39,9 @@ export { FEED_OPEN_SCOPE_EVENT };
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT } from '../search/GlobalSearchActionBridge';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { useToastOptional } from '../ui/Toast';
 import { FeedOnboarding } from './FeedOnboarding';
 import { RaqaiqWirdBanner } from './RaqaiqWirdBanner';
 import { FeedSidebar, type FeedSelectionScope } from './FeedSidebar';
@@ -46,9 +51,17 @@ import { FeedSubscribeModal } from './FeedSubscribeModal';
 import { FeedEditSourceModal } from './FeedEditSourceModal';
 import { FeedHealthModal } from './FeedHealthModal';
 import { FeedRulesModal } from './FeedRulesModal';
+import {
+  formatDeleteListBody,
+  formatFeedSyncBanner,
+  formatMarkedReadMessage,
+  formatSourceRemovalKeptNotice,
+  type FeedSyncBannerState,
+} from './feed-ui-helpers';
 
 export const FeedView: React.FC = () => {
   const { t, lang, dir } = useThemeLanguage();
+  const toast = useToastOptional();
   const feedApi = typeof window !== 'undefined' ? window.electronAPI?.feed : undefined;
 
   const [initialScopePayload] = useState<FeedScopeNavigationPayload | null>(() =>
@@ -112,11 +125,17 @@ export const FeedView: React.FC = () => {
   }, [feedApi]);
 
   const [syncing, setSyncing] = useState(false);
-  const [syncBanner, setSyncBanner] = useState<string | null>(null);
+  const [syncBanner, setSyncBanner] = useState<FeedSyncBannerState | null>(null);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [editingSource, setEditingSource] = useState<FeedSource | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [healthOpen, setHealthOpen] = useState(false);
+  const [pendingRemoveSource, setPendingRemoveSource] = useState<{
+    source: FeedSource;
+    summary: FeedSourceRemovalSummary;
+  } | null>(null);
+  const [pendingDeleteList, setPendingDeleteList] = useState<FeedList | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const refreshBootstrap = useCallback(async () => {
     if (!feedApi) return;
@@ -287,16 +306,18 @@ export const FeedView: React.FC = () => {
   const handleRefreshScope = async (scope: 'all' | 'pillar' | 'source', value?: string) => {
     if (!feedApi) return;
     setSyncing(true);
-    setSyncBanner(t('feedRefreshing'));
+    setSyncBanner({ tone: 'info', text: t('feedRefreshing') });
     try {
       const res = await feedApi.refresh({ scope, value });
-      setSyncBanner(
-        t('feedSyncSummary')
-          .replace('{synced}', String(res.syncedCount))
-          .replace('{added}', String(res.newItemsCount)),
-      );
+      setSyncBanner(formatFeedSyncBanner(res, { scope, value }, lang, t));
       await refreshBootstrap();
       await loadItems();
+    } catch {
+      setSyncBanner({
+        tone: 'error',
+        text: t('feedSyncErrorGeneric'),
+        retry: { scope, value },
+      });
     } finally {
       setSyncing(false);
     }
@@ -337,12 +358,97 @@ export const FeedView: React.FC = () => {
 
   const handleMarkAllRead = async () => {
     if (!feedApi) return;
-    await feedApi.markAllRead({
+    const scope = {
       sourceId: selection.sourceId,
       pillar: selection.pillar,
-    });
+      listId: selection.listId,
+      smartView: selection.smartView,
+    };
+    let markedIds: string[] = [];
+    if (feedApi.markAllReadWithIds) {
+      const res = await feedApi.markAllReadWithIds(scope);
+      markedIds = res.itemIds ?? [];
+    } else {
+      await feedApi.markAllRead(scope);
+    }
     await refreshBootstrap();
     await loadItems();
+    if (markedIds.length > 0 && toast) {
+      const undoIds = [...markedIds];
+      toast.showToast({
+        message: formatMarkedReadMessage(undoIds.length, lang, t),
+        duration: 8000,
+        action: {
+          label: t('undo'),
+          onClick: async () => {
+            if (!feedApi.markItemsUnread) return;
+            await feedApi.markItemsUnread(undoIds);
+            setSelectedItem((prev) =>
+              prev && undoIds.includes(prev.id) ? { ...prev, isRead: false } : prev,
+            );
+            await refreshBootstrap();
+            await loadItems();
+          },
+        },
+      });
+    }
+  };
+
+  const handleRequestRemoveSource = async (source: FeedSource) => {
+    if (!feedApi) return;
+    const summary: FeedSourceRemovalSummary = feedApi.getSourceRemovalSummary
+      ? await feedApi.getSourceRemovalSummary(source.id).catch(() => ({
+          starredCount: 0,
+          savedLaterCount: 0,
+          listedCount: 0,
+          totalKeptCount: 0,
+          unkeptCount: 0,
+        }))
+      : { starredCount: 0, savedLaterCount: 0, listedCount: 0, totalKeptCount: 0, unkeptCount: 0 };
+    setPendingRemoveSource({ source, summary });
+  };
+
+  const handleConfirmRemoveSource = async () => {
+    if (!feedApi || !pendingRemoveSource || confirmBusy) return;
+    const { source } = pendingRemoveSource;
+    setConfirmBusy(true);
+    try {
+      await feedApi.removeSource(source.id);
+      setPendingRemoveSource(null);
+      if (selection.sourceId === source.id) {
+        setSelection({ smartView: 'all_unread' });
+      }
+      setSelectedItem((prev) =>
+        prev &&
+        prev.sourceId === source.id &&
+        !prev.isFavorite &&
+        !prev.isSavedLater &&
+        !(prev.listIds && prev.listIds.length > 0)
+          ? null
+          : prev,
+      );
+      await refreshBootstrap();
+      await loadItems();
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const handleConfirmDeleteList = async () => {
+    if (!feedApi || !pendingDeleteList || confirmBusy) return;
+    const list = pendingDeleteList;
+    setConfirmBusy(true);
+    try {
+      await feedApi.deleteList(list.id);
+      setPendingDeleteList(null);
+      if (selection.listId === list.id) {
+        setSelection({ smartView: 'all_unread' });
+      }
+      await refreshBootstrap();
+      await loadItems();
+    } finally {
+      setConfirmBusy(false);
+    }
   };
 
   if (loading || !bootstrap) {
@@ -380,18 +486,8 @@ export const FeedView: React.FC = () => {
             await feedApi.createList(name);
             await refreshBootstrap();
           }}
-          onDeleteList={async (id) => {
-            if (!feedApi) return;
-            await feedApi.deleteList(id);
-            await refreshBootstrap();
-            await loadItems();
-          }}
-          onRemoveSource={async (id) => {
-            if (!feedApi) return;
-            await feedApi.removeSource(id);
-            await refreshBootstrap();
-            await loadItems();
-          }}
+          onDeleteList={(list) => setPendingDeleteList(list)}
+          onRemoveSource={(src) => void handleRequestRemoveSource(src)}
           onEditSource={(src) => setEditingSource(src)}
           onToggleBypassExtensions={async (source) => {
             if (!feedApi) return;
@@ -406,6 +502,17 @@ export const FeedView: React.FC = () => {
         <FeedStream
           items={items}
           selectedItemId={selectedItem?.id ?? null}
+          selection={selection}
+          activeSourceCount={bootstrap.sources.length}
+          hasAnyItemsInScope={
+            selection.smartView === 'favorites'
+              ? bootstrap.counts.favoritesCount > 0
+              : selection.smartView === 'saved_later'
+                ? bootstrap.counts.savedCount > 0
+                : selection.listId
+                  ? (bootstrap.lists.find((l) => l.id === selection.listId)?.itemCount ?? 0) > 0
+                  : (bootstrap.counts.totalItems ?? 0) > 0
+          }
           searchQuery={searchQuery}
           mediaFilter={mediaFilter}
           subjectFilter={subjectFilter}
@@ -418,11 +525,23 @@ export const FeedView: React.FC = () => {
           onMediaFilterChange={setMediaFilter}
           onSubjectFilterChange={setSubjectFilter}
           onUnreadOnlyChange={setUnreadOnly}
+          onClearFilters={() => {
+            setMediaFilter('all');
+            setSubjectFilter('all');
+          }}
+          onShowEverything={() => {
+            setUnreadOnly(false);
+            if (selection.smartView === 'all_unread') {
+              setSelection({ smartView: 'all' });
+            }
+          }}
+          onOpenSubscribe={() => setSubscribeOpen(true)}
           onSelectItem={(item) => void handleSelectItem(item)}
           onToggleFavorite={(item) => void handleToggleFavorite(item)}
           onToggleSavedLater={(item) => void handleToggleSavedLater(item)}
           onUpdateItemSubjects={(itemId, subjects) => void handleUpdateItemSubjects(itemId, subjects)}
           onRefreshAll={() => void handleRefreshScope('all')}
+          onRetrySync={(scope, value) => void handleRefreshScope(scope, value)}
           onMarkAllRead={() => void handleMarkAllRead()}
         />
 
@@ -503,6 +622,89 @@ export const FeedView: React.FC = () => {
           await refreshBootstrap();
         }}
       />
+
+      <Modal
+        open={pendingRemoveSource !== null}
+        onClose={() => {
+          if (!confirmBusy) setPendingRemoveSource(null);
+        }}
+        title={
+          pendingRemoveSource
+            ? t('feedRemoveSourceTitle', { name: pendingRemoveSource.source.title })
+            : undefined
+        }
+        size="sm"
+      >
+        {pendingRemoveSource && (
+          <div data-feed-remove-source-dialog className="space-y-4 text-start text-sm leading-relaxed">
+            <p className="text-text">{t('feedRemoveSourceBody')}</p>
+            <p data-feed-remove-source-kept className="text-text-muted">
+              {formatSourceRemovalKeptNotice(pendingRemoveSource.summary, lang, t)}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-feed-remove-source-cancel
+                disabled={confirmBusy}
+                onClick={() => setPendingRemoveSource(null)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                data-feed-remove-source-confirm
+                loading={confirmBusy}
+                onClick={() => void handleConfirmRemoveSource()}
+              >
+                {t('feedRemoveSourceConfirm')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={pendingDeleteList !== null}
+        onClose={() => {
+          if (!confirmBusy) setPendingDeleteList(null);
+        }}
+        title={
+          pendingDeleteList
+            ? t('feedDeleteListTitle', { name: pendingDeleteList.name })
+            : undefined
+        }
+        size="sm"
+      >
+        {pendingDeleteList && (
+          <div data-feed-delete-list-dialog className="space-y-4 text-start text-sm leading-relaxed">
+            <p className="text-text-muted">
+              {formatDeleteListBody(pendingDeleteList.itemCount ?? 0, lang, t)}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-feed-delete-list-cancel
+                disabled={confirmBusy}
+                onClick={() => setPendingDeleteList(null)}
+              >
+                {t('cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                data-feed-delete-list-confirm
+                loading={confirmBusy}
+                onClick={() => void handleConfirmDeleteList()}
+              >
+                {t('feedDeleteListConfirm')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

@@ -589,9 +589,9 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
 
                 <button
                   type="button"
-                  aria-label={t('feedDeleteConfirm')}
+                  aria-label={t('feedDeleteKnowledgeAria')}
                   onClick={() => void onDeleteKnowledge(entry.id)}
-                  className="rounded p-0.5 text-text-muted hover:text-red-500 cursor-pointer"
+                  className="rounded p-0.5 text-text-muted hover:text-danger cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>

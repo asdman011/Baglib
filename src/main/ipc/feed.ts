@@ -13,6 +13,7 @@ import {
   type FeedItem,
   type FeedKnowledgeAnchor,
   type FeedList,
+  type FeedMarkAllReadResult,
   type FeedOnboardingState,
   type FeedPromoteResult,
   type FeedQueryFilter,
@@ -20,6 +21,7 @@ import {
   type FeedResolveResult,
   type FeedRule,
   type FeedSource,
+  type FeedSourceRemovalSummary,
   type FeedSourceSubjectMode,
   type FeedSourceType,
   type FeedSyncResult,
@@ -469,9 +471,14 @@ export function registerFeedIpc(): void {
     },
   );
 
+  ipcMain.handle('feed:source-removal-summary', (event, sourceId: string): FeedSourceRemovalSummary => {
+    authorize(event);
+    return getFeedRepository().getSourceRemovalSummary(String(sourceId || ''));
+  });
+
   ipcMain.handle('feed:remove-source', (event, sourceId: string): boolean => {
     authorize(event);
-    getFeedRepository().removeSource(sourceId);
+    getFeedRepository().removeSource(sourceId, annotatedFeedItems());
     return true;
   });
 
@@ -525,10 +532,31 @@ export function registerFeedIpc(): void {
     'feed:mark-all-read',
     (
       event,
-      scope?: { sourceId?: string; pillar?: FeedDomainPillar; categorySlug?: string },
+      scope?: { sourceId?: string; pillar?: FeedDomainPillar; categorySlug?: string; listId?: string; smartView?: FeedQueryFilter['smartView'] },
     ): number => {
       authorize(event);
       return getFeedRepository().markAllRead(scope);
+    },
+  );
+
+  ipcMain.handle(
+    'feed:mark-all-read-with-ids',
+    (
+      event,
+      scope?: { sourceId?: string; pillar?: FeedDomainPillar; categorySlug?: string; listId?: string; smartView?: FeedQueryFilter['smartView'] },
+    ): FeedMarkAllReadResult => {
+      authorize(event);
+      const itemIds = getFeedRepository().markAllReadWithIds(scope);
+      return { count: itemIds.length, itemIds };
+    },
+  );
+
+  ipcMain.handle(
+    'feed:mark-items-unread',
+    (event, itemIds: string[]): number => {
+      authorize(event);
+      const safeIds = Array.isArray(itemIds) ? itemIds.filter((id): id is string => typeof id === 'string') : [];
+      return getFeedRepository().markItemsUnread(safeIds);
     },
   );
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Check, Lock, Trash2, X } from 'lucide-react';
 import {
   SCHOLARLY_DISCIPLINES,
@@ -9,10 +9,13 @@ import {
   type ScholarlyInterestTag,
 } from '../../../shared/feed';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { AnchoredPopup } from '../ui/Layer';
 import type { TranslationKey } from '../../translations';
 
 interface FeedSubjectPopoverProps {
   item: FeedItem;
+  /** The button that opened this popover; used to position the portal above or below it. */
+  anchorRef: React.RefObject<HTMLElement | null>;
   /** The clicked subject pill, or null when assigning a subject to an Unsorted item. */
   activeSubject: FeedItemSubject | null;
   onSaveSubjects: (itemId: string, nextSubjects: ScholarlyInterestTag[]) => void;
@@ -43,30 +46,12 @@ export function formatSubjectReason(
 
 export const FeedSubjectPopover: React.FC<FeedSubjectPopoverProps> = ({
   item,
+  anchorRef,
   activeSubject,
   onSaveSubjects,
   onClose,
 }) => {
   const { t, dir } = useThemeLanguage();
-  const ref = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('mousedown', onPointerDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [onClose]);
-
   const currentTags = (item.subjects ?? []).map((s) => s.subject);
 
   const handlePick = (tag: ScholarlyInterestTag) => {
@@ -90,13 +75,14 @@ export const FeedSubjectPopover: React.FC<FeedSubjectPopoverProps> = ({
   };
 
   return (
-    <div
-      ref={ref}
+    <AnchoredPopup
+      anchor={anchorRef}
+      align="start"
+      onClose={onClose}
       dir={dir}
       role="dialog"
       data-feed-subject-popover
-      onClick={(e) => e.stopPropagation()}
-      className="absolute z-40 top-full mt-1 start-0 w-64 rounded-xl border border-border bg-surface shadow-lg p-2.5 space-y-2 text-start"
+      className="w-64 rounded-xl border border-border bg-surface shadow-lg p-2.5 space-y-2 text-start"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
@@ -151,7 +137,7 @@ export const FeedSubjectPopover: React.FC<FeedSubjectPopoverProps> = ({
           type="button"
           data-feed-subject-remove
           onClick={handleRemove}
-          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/5 px-2 py-1 text-[11px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/10 cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-danger/30 bg-danger/5 px-2 py-1 text-[11px] font-semibold text-danger hover:bg-danger/10 cursor-pointer"
         >
           <Trash2 className="w-3 h-3" />
           <span>{t('feedSubjectRemove')}</span>
@@ -161,6 +147,6 @@ export const FeedSubjectPopover: React.FC<FeedSubjectPopoverProps> = ({
       <p className="text-[10px] text-text-muted leading-snug">
         {t('feedSubjectLockedHint')}
       </p>
-    </div>
+    </AnchoredPopup>
   );
 };
