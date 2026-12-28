@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { layerLooksVisual, lookupForms, readableWord, wordAround, wordFromPieces, type TextPiece } from '../../src/shared/word-at-point';
+import { lookupForms, readableWord, wordAround, wordFromPieces, type TextPiece } from '../../src/shared/word-at-point';
 
 describe('wordAround (KEY-595)', () => {
   it('finds an Arabic word with its diacritics', () => {
@@ -32,29 +32,36 @@ describe('wordFromPieces (KEY-595, real PDF text-layer layout)', () => {
   const line = (items: [string, number, number][]): TextPiece[] => items.map(([text, left, right]) => ({ text, left, right, top: 287, bottom: 300 }));
   const pieces = line([
     ['ﺮﻭﺭ', 583, 594], ['ﺷ', 595, 606], [' ', 601, 605], ['ﻣﻦ', 605, 618],
-    ['ﻤﺪﻩ', 720, 740], ['حن', 732, 739], [' ', 738, 742], ['ﷲ', 742, 757], [' ', 748, 752],
-    ['ﻤﺪ', 752, 766], ['حل', 761, 769], ['ﺍ', 768, 771], [' ', 770, 773], ['ﺇﻥ', 773, 783],
+    ['ﻤﺪﻩ', 720, 740], ['نح', 732, 739], [' ', 738, 742], ['ﷲ', 742, 757], [' ', 748, 752],
+    ['ﻤﺪ', 752, 766], ['لح', 761, 769], ['ﺍ', 768, 771], [' ', 770, 773], ['ﺇﻥ', 773, 783],
   ]);
   const at = (text: string) => pieces.findIndex(p => p.text === text);
   it('joins boxes of one word in right-to-left order', () => {
     assert.deepEqual(wordFromPieces(pieces, at('ﺷ'), 0)?.words, ['شرور']);
     assert.deepEqual(wordFromPieces(pieces, at('ﺮﻭﺭ'), 1)?.words, ['شرور']);
   });
-  it('offers the reversed two-letter ligature reading first', () => {
-    assert.deepEqual(wordFromPieces(pieces, at('حل'), 0)?.words, ['الحمد', 'احلمد']);
-    assert.deepEqual(wordFromPieces(pieces, at('ﻤﺪ'), 1)?.words, ['الحمد', 'احلمد']);
-    assert.deepEqual(wordFromPieces(pieces, at('ﻤﺪﻩ'), 0)?.words[0], 'نحمده');
+  it('KEY-915: a word of joined signs is taken as it stands, with no backwards guess', () => {
+    assert.deepEqual(wordFromPieces(pieces, at('لح'), 0)?.words, ['الحمد']);
+    assert.deepEqual(wordFromPieces(pieces, at('ﻤﺪ'), 1)?.words, ['الحمد']);
+    assert.deepEqual(wordFromPieces(pieces, at('ﻤﺪﻩ'), 0)?.words, ['نحمده']);
+    const row = line([['ﻭﺍلمح', 743, 759], [' ', 756, 759], ['ﺀ', 759, 764], ['ﺍﻟﻔﻘﻬﺎ', 762, 790], ['في', 718, 727], [' ', 725, 729], ['ﺪﺛين', 728, 749]]);
+    assert.deepEqual(wordFromPieces(row, 0, 3)?.words, ['والمحدثين']);
+    assert.deepEqual(wordFromPieces(row, 6, 0)?.words, ['والمحدثين']);
+    assert.deepEqual(wordFromPieces(row, 3, 0)?.words, ['الفقهاء']);
   });
-  it('reverses every run of plain letters stored right to left', () => {
-    const row = line([['ﻭﺍحمل', 743, 759], [' ', 756, 759], ['ﺀ', 759, 764], ['ﺍﻟﻔﻘﻬﺎ', 762, 790], ['يف', 718, 727], [' ', 725, 729], ['ﺪﺛني', 728, 749]]);
-    assert.equal(wordFromPieces(row, 0, 3)?.words[0], 'والمحدثين');
-    assert.equal(wordFromPieces(row, 6, 0)?.words[0], 'والمحدثين');
-    assert.equal(wordFromPieces(row, 3, 0)?.words[0], 'الفقهاء');
-    // A word of plain letters only: the layer decides which reading comes first; both are offered.
-    assert.deepEqual(wordFromPieces(row, 4, 0, true)?.words, ['في', 'يف']);
-    assert.deepEqual(wordFromPieces(row, 4, 0, false)?.words, ['يف', 'في']);
-    assert.equal(layerLooksVisual('ﺃﻋﻤﺎﻟﻨﺎ ﻭﺳﻴﺌﺎ ﺃﻧﻔﺴﻨﺎ ﻭﻧﻌﻮﺫ ﺑﺎﷲ ﻣﻦ يف'), true);
-    assert.equal(layerLooksVisual('في البدء كانت الكلمة وكان النص سليما'), false);
+  it('KEY-915: plain letters come as they stand; backwards only after that, for PDFs stored so', () => {
+    assert.deepEqual(wordFromPieces(line([['في', 718, 727]]), 0, 0)?.words, ['في', 'يف']);
+  });
+  it('KEY-915: the name «الله» drawn as «ا» and its sign has one «ا»', () => {
+    assert.deepEqual(wordFromPieces(line([['ﷲ', 742, 757], ['ﺍ', 757, 760]]), 0, 0)?.words, ['الله']);
+  });
+  it('KEY-915: the letters of a sloping font are one word, and a space or the next line ends it', () => {
+    const box = (text: string, left: number, right: number, top: number): TextPiece => ({ text, left, right, top, bottom: top + 15 });
+    const page = [box('ي', 120, 124, 104), box('ف', 124, 130, 100), box(' ', 118, 120, 95), box('الص', 108, 118, 97), box('ف', 104, 108, 100), box('ح', 100, 104, 104), box('ة', 96, 100, 109), box('باب', 96, 130, 122)];
+    assert.equal(wordFromPieces(page, 6, 0)?.words[0], 'الصفحة');
+    assert.equal(wordFromPieces(page, 3, 0)?.words[0], 'الصفحة');
+    assert.equal(wordFromPieces(page, 1, 0)?.words[0], 'في');
+    assert.equal(wordFromPieces(page, 7, 0)?.words[0], 'باب');
   });
   it('stops at spaces and keeps a word inside one box as it is', () => {
     assert.deepEqual(wordFromPieces(pieces, at('ﻣﻦ'), 0)?.words, ['من']);
