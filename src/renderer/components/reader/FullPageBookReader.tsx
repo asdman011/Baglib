@@ -181,6 +181,7 @@ import {
   HIGHLIGHT_COLORS,
 } from '../../libs/reader/highlight-manager';
 import { useReaderPanels } from './useReaderPanels';
+import { ReflowableSpread } from './ReflowableSpread';
 import { PdfReadingOrderOverlay } from './PdfReadingOrderOverlay';
 import type {
   PdfAccessibilityReadingOrderItem,
@@ -4913,24 +4914,7 @@ const SourceBookReader: React.FC = () => {
                   </div>
                 ) : activeFormattedPage ? (
                   viewMode === 'two-column' && secondFormattedPage ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 w-full">
-                      <div
-                        data-study-epub-page={(readerDirection === 'rtl' ? secondFormattedPage : activeFormattedPage).pageNumber}
-                        dangerouslySetInnerHTML={{
-                          __html: (readerDirection === 'rtl' ? secondFormattedPage : activeFormattedPage).html,
-                        }}
-                        className="prose prose-slate dark:prose-invert max-w-none break-words"
-                        style={{ lineHeight: lineSpacing }}
-                      />
-                      <div
-                        data-study-epub-page={(readerDirection === 'rtl' ? activeFormattedPage : secondFormattedPage).pageNumber}
-                        dangerouslySetInnerHTML={{
-                          __html: (readerDirection === 'rtl' ? activeFormattedPage : secondFormattedPage).html,
-                        }}
-                        className="prose prose-slate dark:prose-invert max-w-none break-words md:border-s md:ps-8 md:border-subtle/40"
-                        style={{ lineHeight: lineSpacing }}
-                      />
-                    </div>
+                    <ReflowableSpread first={activeFormattedPage} second={secondFormattedPage} lineHeight={lineSpacing} />
                   ) : (
                     <div
                       data-study-epub-page={activeFormattedPage.pageNumber}
