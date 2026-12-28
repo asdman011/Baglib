@@ -211,5 +211,5 @@
 - **SUN-01** · What you write here is in no backup. Repaired on 28 December 2026 (KEY-902) [Sunnah](outlines/sunnah.md)
 - **BYN-01** · Says the poems are not installed, although they are. Repaired on 28 December 2026 (KEY-910) [Poetry](outlines/poetry.md)
 - **BYN-02** · Your starred poems do not show. Repaired on 28 December 2026 (KEY-911) [Poetry](outlines/poetry.md)
-- **NOT-01** · A note on a book can lose its title and its tags. Recorded as a bug: KEY-913, high [Notes](outlines/notes.md)
+- **NOT-01** · A note on a book can lose its title and its tags. Repaired on 28 December 2026 (KEY-913) [Notes](outlines/notes.md)
 - **NOT-02** · A button in this bar erases the words you chose. Recorded as a bug: KEY-914, high [Notes](outlines/notes.md)

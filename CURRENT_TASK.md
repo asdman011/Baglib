@@ -11,6 +11,7 @@
 - **Live**, hidden windows, throwaway profiles (deleted), English and Arabic, `scripts/note-first-opened-live`: 14 of 14 in each. It covers the steps of KEY-913, slow reading, words typed in the editor, a new note begun during the reading, and the box beside a passage.
 - **Not checked live:** the joining and the conflict question (tests only, since a stand-in can no longer be opened); boards; the lecture and course columns.
 - **For a worktree with linked `node_modules`:** `build:renderer` needs `turbopack.root` set to the main folder for that build. It was set for the build only and is not committed.
+- **Jira:** KEY-913 is Done, with the evidence as a comment. Design record: NOT-01 says repaired.
 - **Known limit:** titles and tags that were already overwritten before this fix are not brought back by it.
 
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-902, 900, 910, 911: four faults that had to go before version one

@@ -14,7 +14,7 @@ Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 ### NOT-01 · A note on a book can lose its title and its tags
 
-Broken · Small work · **Recorded as a bug: KEY-913, high** · `not-home-01-now` `not-home-01-better` `ar-not-home-01-now` `ar-not-home-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-913)** · `not-home-01-now` `not-home-01-better` `ar-not-home-01-now` `ar-not-home-01-better`
 
 - Now: When BagLib has just started and the newest note belongs to a book, it opens with its first words as the title and without tags. Its own title was “Unity of knowledge”, with the tag “method”. As soon as you change a word, the wrong title is saved and the tags are gone. It came three times out of three.
 - Change: The note opens only when it has been read in full.
