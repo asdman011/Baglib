@@ -888,7 +888,7 @@ export function TodayFocus({
         className={`grid grid-cols-1 gap-4 @min-[38rem]:grid-cols-2 ${quran ? '@min-[60rem]:grid-cols-4' : '@min-[60rem]:grid-cols-3'}`}
       >
         {quran && (
-          <div data-today-quran-slot dir={dir} className={`min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : ''}`}>
+          <div data-today-quran-slot dir={dir} className={`min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : '@min-[38rem]:col-span-2 @min-[60rem]:col-span-1'}`}>
             {quran}
           </div>
         )}

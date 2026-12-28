@@ -202,6 +202,22 @@ for (const lang of ['ar', 'en'] as const) {
   });
 }
 
+test('the Quran card takes the whole row when no hadith or prayer card stands beside it (KEY-879)', async () => {
+  for (const alone of [true, false]) {
+    const env = await renderToday('en', [], {}, {
+      quran: createElement('div', null, 'Quran'),
+      prayer: alone ? null : buildPrayerStatusSnapshot(DEFAULT_ATHAN_SETTINGS, new Date('2026-03-20T10:00:00Z')),
+    });
+    try {
+      const place = env.window.document.querySelector('[data-today-quran-slot]')!.className;
+      assert.equal(place.includes('@min-[38rem]:col-span-2'), alone);
+      assert.equal(place.includes('@min-[38rem]:row-span-2'), !alone);
+    } finally {
+      await act(async () => env.root.unmount());
+    }
+  }
+});
+
 test('time to the next prayer reads calmly in both languages', () => {
   assert.equal(formatRemaining(25 * 60, 'en'), '25 min');
   assert.equal(formatRemaining(65 * 60, 'en'), '1 hr 5 min');

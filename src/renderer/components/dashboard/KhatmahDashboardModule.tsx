@@ -346,7 +346,8 @@ export const KhatmahDashboardModule: React.FC<KhatmahDashboardModuleProps> = ({
  * AND Electron frameless desktop mini-window overlay).
  */
 export const CompanionMiniWidget: React.FC<{
-  prayerSnapshot: PrayerStatusSnapshot;
+  /** Null when the Prayer times add-on is off: the next prayer is left out (KEY-879). */
+  prayerSnapshot: PrayerStatusSnapshot | null;
   readingStreakDays: number;
   onClose?: () => void;
   onPopoutDesktop?: () => void;
@@ -361,7 +362,7 @@ export const CompanionMiniWidget: React.FC<{
   const { lang, dir } = useThemeLanguage();
   const khatmah = useKhatmah();
 
-  const forceAr = prayerSnapshot.settings.localization.forceArabicWidgets;
+  const forceAr = prayerSnapshot?.settings.localization.forceArabicWidgets ?? false;
   const effectiveLang = forceAr ? 'ar' : lang;
   const effectiveDir = forceAr ? 'rtl' : dir;
   const tr = translations[effectiveLang];
@@ -370,7 +371,6 @@ export const CompanionMiniWidget: React.FC<{
   const kStats = activePlan ? khatmahStats(activePlan, khatmah.today) : null;
   const remainingPages = kStats ? kStats.todayPages.length : 0;
   const effectiveStreak = Math.max(readingStreakDays, kStats?.streak || 0);
-  const nextPrayerLabel = PRAYER_LABELS[prayerSnapshot.nextPrayer.name][effectiveLang];
 
   if (khatmah.loading) return <FeedbackSkeleton />;
 
@@ -417,7 +417,7 @@ export const CompanionMiniWidget: React.FC<{
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2.5 text-center">
+      <div className={`grid gap-2.5 text-center ${prayerSnapshot ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {/* Remaining Khatmah Target */}
         <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1">
           <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 block leading-relaxed">
@@ -440,9 +440,9 @@ export const CompanionMiniWidget: React.FC<{
         </div>
 
         {/* Next Prayer Time */}
-        <div className="p-2.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/20 space-y-1">
+        {prayerSnapshot && <div data-companion-prayer className="p-2.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/20 space-y-1">
           <span className="text-[10px] font-bold text-pale-sky-700 dark:text-pale-sky-300 block leading-relaxed">
-            {nextPrayerLabel}
+            {PRAYER_LABELS[prayerSnapshot.nextPrayer.name][effectiveLang]}
           </span>
           <span className="text-xs font-black text-main font-mono block">
             {formatPrayerTime(prayerSnapshot.nextPrayer.time, prayerSnapshot.settings.localization.timeFormat, lang)}
@@ -450,7 +450,7 @@ export const CompanionMiniWidget: React.FC<{
           <span className="text-[10px] font-mono text-muted block">
             {prayerSnapshot.nextPrayer.countdownFormatted}
           </span>
-        </div>
+        </div>}
       </div>
     </aside>
   );

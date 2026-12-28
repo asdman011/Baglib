@@ -239,7 +239,8 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
     }
   };
 
-  if (!athanState.ready) {
+  // The prayer clock starts only when its add-on is on, so Home waits for it only then (KEY-879).
+  if (!addonsReady || (athanAddonEnabled && !athanState.ready)) {
     return (
       <div className="flex-1 bg-canvas p-4" role="status">
         <FeedbackSkeleton />
@@ -300,6 +301,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
           </div>
         );
       case 'athan':
+        if (!athanAddonEnabled) return null;
         return (
           <div key="athan" data-dashboard-item="athan" className="@container col-span-full xl:col-span-1">
             <React.Suspense fallback={<FeedbackSkeleton />}>
@@ -427,8 +429,8 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             <span>{t('dashCustomizeLayout')}</span>
           </button>}
 
-          {/* Prayer Snooze Button (Links to KEY-239 Snooze) */}
-          <button
+          {/* Prayer Snooze Button (Links to KEY-239 Snooze); it belongs to the Prayer times add-on (KEY-879). */}
+          {athanAddonEnabled && <button
             type="button"
             data-dashboard-snooze-btn
             onClick={() => setIsSnoozeModalOpen(true)}
@@ -436,7 +438,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
           >
             <Moon className="w-3.5 h-3.5 text-primary-text" />
             <span>{t('dashPrayerSnoozeBtn')}</span>
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -455,8 +457,10 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             </span>
           </button>
 
-          <button
+          {/* The desktop window is opened and closed by the Prayer times add-on, so it goes with it (KEY-879). */}
+          {athanAddonEnabled && <button
             type="button"
+            data-dashboard-popout-btn
             onClick={() => {
               void athanState.toggleMiniWidget();
             }}
@@ -464,7 +468,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
           >
             <ExternalLink className="w-3.5 h-3.5" />
             <span>{t('dashboardPopoutMiniWindow')}</span>
-          </button>
+          </button>}
 
           <div className="my-0.5 border-t border-border" />
           <button
@@ -485,12 +489,12 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
       {showCompanionTile && (
         <React.Suspense fallback={null}>
           <LazyCompanionMiniWidget
-            prayerSnapshot={athanState.snapshot}
+            prayerSnapshot={athanAddonEnabled ? athanState.snapshot : null}
             readingStreakDays={currentStreak}
             onClose={() => setShowCompanionTile(false)}
-            onPopoutDesktop={() => {
+            onPopoutDesktop={athanAddonEnabled ? () => {
               void athanState.toggleMiniWidget();
-            }}
+            } : undefined}
           />
         </React.Suspense>
       )}
