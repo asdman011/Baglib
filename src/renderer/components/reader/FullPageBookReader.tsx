@@ -181,6 +181,7 @@ import {
   HIGHLIGHT_COLORS,
 } from '../../libs/reader/highlight-manager';
 import { useReaderPanels } from './useReaderPanels';
+import { ComicSpread } from './ComicSpread';
 import { ReflowableSpread } from './ReflowableSpread';
 import { PdfReadingOrderOverlay } from './PdfReadingOrderOverlay';
 import type {
@@ -4776,19 +4777,12 @@ const SourceBookReader: React.FC = () => {
                 <div className="flex flex-col items-center space-y-4 w-full">
                   {/* Two-Column Comic Layout or Wide Page Spread */}
                   {viewMode === 'two-column' && !isWideComicPage && secondComicPageUrl ? (
-                    <div className="flex items-center justify-center gap-4 w-full">
-                      <img
-                        src={readerDirection === 'rtl' ? secondComicPageUrl : comicPageUrl}
-                        alt={t('uiPageOf', { page: readingPage })}
-                        onLoad={handleComicImageLoad}
-                        className="max-w-[48%] max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-subtle"
-                      />
-                      <img
-                        src={readerDirection === 'rtl' ? comicPageUrl : secondComicPageUrl}
-                        alt={t('uiPageOf', { page: readingPage + 1 })}
-                        className="max-w-[48%] max-h-[82vh] object-contain rounded-2xl shadow-2xl border border-subtle"
-                      />
-                    </div>
+                    <ComicSpread
+                      first={{ url: comicPageUrl, label: t('uiPageOf', { page: readingPage }) }}
+                      second={{ url: secondComicPageUrl, label: t('uiPageOf', { page: readingPage + 1 }) }}
+                      direction={readerDirection}
+                      onFirstLoad={handleComicImageLoad}
+                    />
                   ) : (
                     /* Single Column or Unified Wide Splash Image */
                     <div className="flex items-center justify-center w-full">
