@@ -1,3 +1,13 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-914: a note offers nothing that makes a second document
+
+- **What was wrong (design atlas NOT-02):** a note holds one page only. Everything in its editor that made or linked another document moved the user's words into a document that is never kept.
+- **Implemented by Antigravity (Gemini 4 Neon, high), reviewed by Claude Code.** In a note these are gone: "New Doc" and "Linked Doc" of the "/" menu, "Create Linked Doc" of three bars, two entries of the canvas menu, the `[[` / `@` window and `[[selected words]]`, Mod-Shift-L on a chosen block. 65 of 67 "/" items stay. The rules are in `src/shared/note-editor-commands.ts`; `research-editor/app/src/main.ts` and `blocks/slash-widget.ts` use them.
+- **A ninth way, found in the review:** the details of a table row offered "Click to create a linked doc in center peek", which replaced the row's name. Hidden in a note by `research-editor/app/src/host-style.css`, with a test and a step in the live check.
+- **The full research editor keeps all of them.** No vendor file was edited.
+- **Checks:** tsc 0 errors; `check:vendor` OK; 57 of 57 note tests; editor built; live check `node scripts/key914-live/run.cjs` passed in English and Arabic (all 14 toolbar buttons, `[[`, `@`, table row, full editor untouched).
+- **Seen, not changed:** a callout without a colour comes back as a quote; a Loom film is blocked by the page's own rule.
+- Words that were lost earlier can still be read under More actions › Details › Change history of that note.
+- Files: `research-editor/app/src/{main.ts,host-style.css,blocks/slash-widget.ts}`, `src/shared/note-editor-commands.ts`, `tests/services/note-editor-commands.test.ts`, `scripts/key914-live/{run,verify}.cjs`. Commit d4eb5fbb.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-913: a note on a book keeps its title and tags when it is the first one opened
 
 - **Request:** a task from another Claude session: fix KEY-913 (data loss in Notes) and look at the other places that write through `useStudyNotes`.
