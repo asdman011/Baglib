@@ -1,3 +1,11 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-898: locked PDFs open with their password
+
+- **Implemented by Antigravity** (Gemini 4 Neon, high; report `docs/agent-ops/reports/KEY-898.md`), reviewed and corrected here. Commit a6efbf3b.
+- **What changed:** a PDF with an opening password asks for it in the Reader (new `PdfPasswordPrompt`); pages, text layer, search in the book, contents and printing use the opened document. Files with only an owner password open without a question. Locking in PDF tools keeps the page visible and warns before the locked copy goes over the book; "Remove the lock" passes the password. Import, covers, compare, text recognition and AI actions say that the file is locked.
+- **Password:** only in memory (`src/shared/pdf-password.ts`), dropped when the last tab with the book closes; never in the database, settings, addresses or logs.
+- **Corrected in review:** the first version wrote the words of an opened locked book into the search index on disk. It no longer does, and the library keeps calling the book "Password-protected". Search inside the open book still works; search in the whole library does not find its words.
+- **Checked:** both type checks, 301 related tests (all pass), pictures of the 9 live steps in both languages (made before that correction).
+- **Open:** a book that was indexed before it was locked keeps its old words in the index until the index is made again. Not tried with a file locked by another program than the PDF engine. Designs `reader` and `pdf` are marked late.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-917: BagLib 13 · Lectures drawn
 - Done: design artifact "BagLib 13 · Lectures" (83 scenarios, 275 boards, 173 pictures, English light and Arabic dark), 12 suggestions LEC-01 to LEC-12, none broken. Map and Review artifacts updated (REV-01, REV-02 marked repaired). `docs/design`: entry, outline, suggestions.
 - Checked: every control on the pictures has an answer (4,593); the 26 drawings of suggestions looked at in both languages; `design.mjs check` passes. No app code changed.
