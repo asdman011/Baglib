@@ -82,6 +82,9 @@ export function isArabicText(text: string): boolean {
   return arabicChars.length >= latinChars.length;
 }
 
+/** The side a paragraph begins at: that of its own letters (KEY-905); one without letters stands as the book does. */
+const paragraphDirection = (text: string, book: 'rtl' | 'ltr'): 'rtl' | 'ltr' => isArabicText(text) ? 'rtl' : /\p{L}/u.test(text) ? 'ltr' : book;
+
 export interface TextBlockItem {
   text: string;
   x: number;
@@ -117,8 +120,7 @@ export function buildReflowParagraphs(
       .filter(p => p.length > 0);
 
     return rawParagraphs.map((text, idx) => {
-      const isAr = isArabicText(text);
-      const direction = isAr ? 'rtl' : (fallbackDirection === 'rtl' ? 'rtl' : 'ltr');
+      const direction = paragraphDirection(text, fallbackDirection);
       return {
         id: `p-${idx + 1}`,
         order: idx + 1,
@@ -179,8 +181,7 @@ export function buildReflowParagraphs(
 
   return paragraphGroups.map((group, idx) => {
     const text = group.map(b => b.text.trim()).join(' ');
-    const isAr = isArabicText(text);
-    const direction = isAr ? 'rtl' : fallbackDirection;
+    const direction = paragraphDirection(text, fallbackDirection);
     return {
       id: `p-${idx + 1}`,
       order: idx + 1,

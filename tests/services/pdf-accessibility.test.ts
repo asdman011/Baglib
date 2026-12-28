@@ -41,6 +41,13 @@ test('KEY-272: PDF Accessibility & Reflow Utilities', async (t) => {
     assert.match(paragraphs[1].text, /second paragraph/u);
   });
 
+  await t.test('KEY-905: a paragraph begins at the side of its own letters, one without letters at that of the book', () => {
+    const raw = 'An English paragraph.\n\nفقرة عربية فيها word\n\n125';
+    assert.deepEqual(buildReflowParagraphs(raw, 'rtl').map(p => p.direction), ['ltr', 'rtl', 'rtl']);
+    assert.deepEqual(buildReflowParagraphs(raw, 'ltr').map(p => p.direction), ['ltr', 'rtl', 'ltr']);
+    assert.equal(buildReflowParagraphs([{ text: 'English', x: 0, y: 0, width: 10, height: 10 }], 'rtl')[0].direction, 'ltr');
+  });
+
   await t.test('buildReflowParagraphs from TextBlockItem respects geometry and RTL order', () => {
     // Two lines of Arabic text: on the same line (y=100), the rightmost block (higher x) comes first in RTL
     const arabicBlocks: TextBlockItem[] = [
