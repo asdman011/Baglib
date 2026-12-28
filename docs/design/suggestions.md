@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-221 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+238 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (115)
+## Confusing (126)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -121,8 +121,19 @@
 - **TSK-03** · Medium · Rows without a name, and dates in American order. [Tasks](outlines/tasks.md)
 - **TSK-06** · Large · The calendar is a small window with empty boxes. [Tasks](outlines/tasks.md)
 - **TSK-07** · Small · Deleting cannot be taken back. [Tasks](outlines/tasks.md)
+- **STA-02** · Medium · No list of the books you read. [Statistics](outlines/stats.md)
+- **STA-03** · Large · One page, five screens long. [Statistics](outlines/stats.md)
+- **STA-04** · Medium · The bars have no measure. [Statistics](outlines/stats.md)
+- **STA-05** · Medium · The same success, told twice, in the words of specialists. [Statistics](outlines/stats.md)
+- **STA-07** · Small · The empty page is a row of empty boxes. [Statistics](outlines/stats.md)
+- **FED-05** · Medium · Three rows of filters above the list. [Feed](outlines/feed.md)
+- **FED-06** · Medium · Two rows with eleven buttons above every article. [Feed](outlines/feed.md)
+- **FED-07** · Medium · Four pages with the words of a programmer. [Feed](outlines/feed.md)
+- **FED-08** · Medium · Three empty boxes and four buttons for one note. [Feed](outlines/feed.md)
+- **FED-11** · Small · The reason is written for a machine. [Feed](outlines/feed.md)
+- **FED-12** · Medium · A rule is a form with codes. [Feed](outlines/feed.md)
 
-## Untidy (94)
+## Untidy (99)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -218,8 +229,13 @@
 - **TSK-08** · Small · One screen, two names. [Tasks](outlines/tasks.md)
 - **TSK-10** · Small · A menu as long as the window. [Tasks](outlines/tasks.md)
 - **TSK-11** · Small · A joke in place of an answer. [Tasks](outlines/tasks.md)
+- **STA-08** · Medium · Plans hide in the statistics. [Statistics](outlines/stats.md)
+- **STA-09** · Small · A row of boxes for a simple question. [Statistics](outlines/stats.md)
+- **STA-10** · Small · The assistant’s button covers “Show more statistics”. [Statistics](outlines/stats.md)
+- **FED-09** · Small · In Arabic the name of the place is cut. [Feed](outlines/feed.md)
+- **FED-10** · Small · Every article has only a day. [Feed](outlines/feed.md)
 
-## Idea (12)
+## Idea (13)
 
 - **LIB-22** · Medium · Books without a cover get a drawn one. [Library](outlines/library.md)
 - **LIB-26** · Small · When nothing is found, offer the search inside books and notes. [Library](outlines/library.md)
@@ -233,8 +249,9 @@
 - **REV-20** · Small · The exercises are hidden. [Review](outlines/review.md)
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 - **TSK-09** · Small · The timer waits without saying why. [Tasks](outlines/tasks.md)
+- **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (34)
+## Answered, repaired or recorded as a bug (39)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -258,7 +275,7 @@
 - **PDF-04** · “Add text” can never work. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **PDF-05** · Four entries lead nowhere. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **PDF-06** · Replacing Arabic words changes some places and leaves others, without a word. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
-- **PDF-07** · Two buttons are white on white. Recorded as a bug: KEY-896 [PDF tools](outlines/pdf.md)
+- **PDF-07** · Two buttons are white on white. Repaired on 28 December 2026 (KEY-896) [PDF tools](outlines/pdf.md)
 - **PDF-08** · Comparing two Arabic editions shows the words backwards. Recorded as a bug: KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-21** · In some Arabic PDFs words run together in the new file. Noted with the bug KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
@@ -268,5 +285,10 @@
 - **BYN-02** · Your starred poems do not show. Repaired on 28 December 2026 (KEY-911) [Poetry](outlines/poetry.md)
 - **NOT-01** · A note on a book can lose its title and its tags. Repaired on 28 December 2026 (KEY-913) [Notes](outlines/notes.md)
 - **NOT-02** · A button in this bar erases the words you chose. Repaired on 28 December 2026 (KEY-914) [Notes](outlines/notes.md)
-- **REV-01** · What you typed is never compared. Recorded as a bug: KEY-918, high [Review](outlines/review.md)
-- **REV-02** · The list shows code in place of the text. Recorded as a bug: KEY-919, high [Review](outlines/review.md)
+- **REV-01** · What you typed is never compared. Repaired on 28 December 2026 (KEY-918) [Review](outlines/review.md)
+- **REV-02** · The list shows code in place of the text. Repaired on 28 December 2026 (KEY-919) [Review](outlines/review.md)
+- **STA-01** · Pages are called books. Recorded as a bug: KEY-929 [Statistics](outlines/stats.md)
+- **FED-01** · Headings, lists and quotes look like plain text. Recorded as a bug: KEY-930, high [Feed](outlines/feed.md)
+- **FED-02** · Removing a source takes your chosen articles with it, at once. Recorded as a bug: KEY-931, high [Feed](outlines/feed.md)
+- **FED-03** · When something fails, the words are wrong or missing. Recorded as a bug: KEY-932 [Feed](outlines/feed.md)
+- **FED-04** · The small window is see-through. Recorded as a bug: KEY-933 [Feed](outlines/feed.md)

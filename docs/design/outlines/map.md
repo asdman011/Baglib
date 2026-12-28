@@ -5,7 +5,7 @@
 Every area, how the user moves between them, and all suggestions that wait for an answer.
 
 - **State:** kept up to date · Jira KEY-867
-- **Design:** https://claude.ai/artifact/S79Nwv34rDwT9YD8Be6DJP (private to the user) · saved 2026-12-28, version 1798490490-01fd
+- **Design:** https://claude.ai/artifact/S79Nwv34rDwT9YD8Be6DJP (private to the user) · saved 2026-12-28, version 1798493066-33a6
 - **Pictures:** 10. A name in `this form` is a picture: `docs/design/previews/map/<name>.webp`. Its page is `docs/design/canvases/map/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 
 ## Pages

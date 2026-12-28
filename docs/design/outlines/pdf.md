@@ -6,7 +6,7 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
 - **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-28, version 1798490482-7ab9
-- **The app has changed since; not shown here yet:** PDF-01 to PDF-06 are repaired, and arranging pages has a way back (28 December 2026); the pictures still show the app before it; Locking a book over itself warns first, the page stays, and the lock can be removed (KEY-898)
+- **The app has changed since; not shown here yet:** PDF-01 to PDF-06 are repaired, and arranging pages has a way back (28 December 2026); the pictures still show the app before it; Locking a book over itself warns first, the page stays, and the lock can be removed (KEY-898); Removing words finds Arabic in more fonts and names pages it cannot read safely, and the buttons of Automations can be read (KEY-922, KEY-896)
 - **Pictures:** 224. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.
@@ -63,7 +63,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it be
 
 ### PDF-07 · Two buttons are white on white
 
-Broken · Small work · **Recorded as a bug: KEY-896** · `pdf-auto-01-now` `pdf-auto-01-better` `ar-pdf-auto-01-now` `ar-pdf-auto-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-896)** · `pdf-auto-01-now` `pdf-auto-01-better` `ar-pdf-auto-01-now` `ar-pdf-auto-01-better`
 
 - Now: “Connect Folder Inbox” and “New Custom Pipeline” cannot be read in the light theme.
 - Change: The same buttons as everywhere.

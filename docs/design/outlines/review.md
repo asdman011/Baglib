@@ -15,7 +15,7 @@ Cards and decks: today's cards, making cards, the list of cards, options, number
 
 ### REV-01 · What you typed is never compared
 
-Broken · Small work · **Recorded as a bug: KEY-918, high** · `rev-kind-04-now` `rev-kind-04-better` `ar-rev-kind-04-now` `ar-rev-kind-04-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-918)** · `rev-kind-04-now` `rev-kind-04-better` `ar-rev-kind-04-now` `ar-rev-kind-04-better`
 
 - Now: You type an answer, press “Show Answer”, and your words have vanished. Only the right answer stands there. That is the whole purpose of this kind of card.
 - Change: Your words stay, with right and wrong letters in two colours, above the answer.
@@ -23,7 +23,7 @@ Broken · Small work · **Recorded as a bug: KEY-918, high** · `rev-kind-04-now
 
 ### REV-02 · The list shows code in place of the text
 
-Broken · Small work · **Recorded as a bug: KEY-919, high** · `rev-list-02-now` `ar-rev-list-02-now`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-919)** · `rev-list-02-now` `ar-rev-list-02-now`
 
 - Now: “<div class="surah">al-Fatiha 5</div>…” stands where the ayah should be. The same for hadiths, verses, and cards with a hidden or typed word.
 - Change: The plain words of the card, Arabic in Amiri.

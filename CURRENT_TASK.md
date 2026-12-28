@@ -1,3 +1,9 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-928: Statistics and Feed in the design folder
+
+- Areas 16 (30 scenarios, 10 suggestions) and 17 (46 scenarios, 12 suggestions) drawn from the real app in both languages, sent, and kept in `docs/design/` (outlines `stats.md`, `feed.md`); the map shows both.
+- Bugs recorded: KEY-929 (pages called books), KEY-930 (articles lose headings, lists, quotes; high), KEY-931 (removing a source or list loses starred and saved articles at once; high), KEY-932 (wrong or missing words on failure), KEY-933 (see-through subject window). No app code changed.
+- Not tried: real websites, hundreds of sources, the Raqa'iq reminder, files with a list of sources, touch, keyboard alone.
+
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-922, KEY-896: hidden Arabic words are really removed, and the buttons of Automations can be read
 
 - Implemented by Antigravity (gemini-4-neon-high), reviewed and completed by Claude Code. Report: `docs/agent-ops/reports/KEY-922.md`.
