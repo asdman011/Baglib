@@ -1,3 +1,12 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-904: design atlas, area 10 Poetry
+
+- No app code changed. "BagLib 10 · Poetry" is drawn: 71 scenarios in English and Arabic, 4,124 controls answered, 17 suggestions (BYN-01 to BYN-17), 15 of them wait for the user. Outline: `docs/design/outlines/poetry.md`.
+- Two findings are bugs: KEY-910 (High; the first list takes 4 to 10 s because all 254,630 poems are sorted, and past the limit of 30 s Poetry says that the poems are not installed) and KEY-911 (High; the filter by a list, also "Starred", filters only the first page, so the page is mostly empty).
+- The Map holds area 10; its list of scenarios is split into three boards, because one board may be 8,000 high at most. SUN-01 now names its bug (KEY-902).
+- `docs/design/tools/design.mjs`: the table of designs in `docs/design/README.md` stayed empty, and `check` did not see it. Repaired: the table is written, and a README without its two marks is an error now.
+- Files: `docs/design/designs.json`, `README.md`, `suggestions.md`, `outlines/{map,poetry,sunnah}.md`, `tools/design.mjs`.
+- Checked: `node docs/design/tools/design.mjs check` (18 designs, all up to date); it failed before the table was written, as it should; ESLint on the tools. Not tried in Poetry: see the outline.
+- Next: area 11 Notes.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-909: faint words, raw errors, and the places the nine-bug task had not seen
 
 - **Request:** the user quoted "not checked" and "seen, not changed" of the entry on KEY-869 to 880 and wrote "fix those".

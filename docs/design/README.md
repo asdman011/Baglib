@@ -30,6 +30,26 @@ Without the command: the letters before the number are in the table below, the o
 ## All designs
 
 <!-- designs -->
+| No. | Design | What it shows | State | Numbers | Outline | Artifact |
+| --- | --- | --- | --- | --- | --- | --- |
+| 00 | Map | Every area, how the user moves between them, and all suggestions that wait for an answer | kept up to date |  | [map](outlines/map.md) | [open](https://claude.ai/artifact/S79Nwv34rDwT9YD8Be6DJP) |
+| 01 | Foundation | Colours, letters, buttons, windows, and the eight approved rules every screen follows | drawn; the rules are approved, the suggestions wait | FND-… (8 wait) | [foundation](outlines/foundation.md) | [open](https://claude.ai/artifact/HS5FQF8jwqkuhnbBH7LfC2) |
+| 02 | Library | All books, series, lists and categories | drawn; suggestions wait | LIB-… (25 wait) | [library](outlines/library.md) | [open](https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC) |
+| 03 | Add material | Links, searching online, files, the Feed; the approved drawings, and the same screens checked in the app | approved and built; new suggestions wait | ADD-… (8 wait) | [add](outlines/add.md) | [open](https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC) |
+| 03b | Scan and paper books | The phone as a camera, shelves, places and numbers | approved and built |  | [scan](outlines/scan.md) | [open](https://claude.ai/artifact/3jCgBB1BaKUtfwuWspK2R8) |
+| 04 | Top bar, tabs and menus | The list of all places, tabs, messages, the assistant, small windows | drawn; suggestions wait | TOP-… (7 wait) | [top](outlines/top.md) | [open](https://claude.ai/artifact/RUNwdGsD8wLeoJrppEBDBh) |
+| 05 | Home | What to do today, and where you left off | drawn; suggestions wait | HOM-… (12 wait) | [home](outlines/home.md) | [open](https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D) |
+| 06 | Reader | Reading and marking PDF, EPUB and plain text | drawn; suggestions wait | RDR-… (19 wait) | [reader](outlines/reader.md) | [open](https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw) |
+| 07 | PDF tools | Editing, organising, converting, recognising text, signing and protecting | drawn; suggestions wait | PDF-… (13 wait) | [pdf](outlines/pdf.md) | [open](https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose) |
+| 08 | Quran | Reading, listening, tafsir, marks and the daily wird | drawn; suggestions wait | QRN-… (21 wait) | [quran](outlines/quran.md) | [open](https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj) |
+| 09 | Sunnah | Hadith collections, their explanations, search, lists and cards | drawn; suggestions wait | SUN-… (20 wait) | [sunnah](outlines/sunnah.md) | [open](https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY) |
+| 10 | Poetry | The library of Arabic poems: finding, reading, reciting and learning them by heart | drawn; suggestions wait | BYN-… (15 wait) | [poetry](outlines/poetry.md) | [open](https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN) |
+| 14 | Pathways | A plan with its books, lectures and tasks; the sources stand beside the plan | approved and built |  | [path](outlines/path.md) | [open](https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R) |
+| 14b | Pathway steps | Each step, its pages or minutes, and its circle | approved and built |  | [step](outlines/step.md) | [open](https://claude.ai/artifact/TFQ3j3UPNtZiqyknZGA5HH) |
+| A | Notes screen and design identity | The one bar, the one menu, the citation after a dash, and the letters; the look of the whole app comes from here | approved and built, 25 December 2026 |  | [notes-identity](outlines/notes-identity.md) | [open](https://claude.ai/artifact/Mqf21pDyzP6BLvoG2Hnbuc) |
+| B | One note box, the drawn highlighter and the lectures | The same small box for notes on every screen, the drawn highlighter, and a lecture with its words beside it | approved, 25 December 2026; see its plan for what is built |  | [note-box](outlines/note-box.md) | [open](https://claude.ai/artifact/UPQZtyJXqBmXhvuLZYAJY7) |
+| C | Reader layout options | Three ways to lay out the reader: toolbar, reading bar, full view | decided: the user keeps all three |  | [reader-layouts](outlines/reader-layouts.md) | [open](https://claude.ai/artifact/8z7LrSmaLkMhh9Vf92zD8h) |
+| D | Pathways, first redesign | The list of pathways, a curriculum, a research pathway and starting a new one | built, then replaced in parts by 14 and 14b |  | [pathways-first](outlines/pathways-first.md) | [open](https://claude.ai/artifact/MHg4A1NsZbhvtv4T16wMtQ) |
 <!-- /designs -->
 
 ## Build from a design
