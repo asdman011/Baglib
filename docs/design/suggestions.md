@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-210 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+221 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (110)
+## Confusing (115)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -116,8 +116,13 @@
 - **PTH-09** · Small · After the exam nothing changes. [Pathways](outlines/path.md)
 - **PTH-12** · Small · What you search for appears below the edge. [Pathways](outlines/path.md)
 - **PTH-13** · Small · What you search for is cut off in the small window. [Pathways](outlines/path.md)
+- **TSK-01** · Medium · The steps of a pathway push your own tasks away. [Tasks](outlines/tasks.md)
+- **TSK-02** · Small · The window of a list speaks about tasks. [Tasks](outlines/tasks.md)
+- **TSK-03** · Medium · Rows without a name, and dates in American order. [Tasks](outlines/tasks.md)
+- **TSK-06** · Large · The calendar is a small window with empty boxes. [Tasks](outlines/tasks.md)
+- **TSK-07** · Small · Deleting cannot be taken back. [Tasks](outlines/tasks.md)
 
-## Untidy (89)
+## Untidy (94)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -208,8 +213,13 @@
 - **PTH-07** · Small · “Create pathway” slips out of sight. [Pathways](outlines/path.md)
 - **PTH-08** · Small · The name of an Arabic book stands far from its step. [Pathways](outlines/path.md)
 - **PTH-11** · Small · Fourteen things in one bar. [Pathways](outlines/path.md)
+- **TSK-04** · Small · Dates are figures, and the stars do not stand in one line. [Tasks](outlines/tasks.md)
+- **TSK-05** · Small · The line for a new task lies on the last tasks. [Tasks](outlines/tasks.md)
+- **TSK-08** · Small · One screen, two names. [Tasks](outlines/tasks.md)
+- **TSK-10** · Small · A menu as long as the window. [Tasks](outlines/tasks.md)
+- **TSK-11** · Small · A joke in place of an answer. [Tasks](outlines/tasks.md)
 
-## Idea (11)
+## Idea (12)
 
 - **LIB-22** · Medium · Books without a cover get a drawn one. [Library](outlines/library.md)
 - **LIB-26** · Small · When nothing is found, offer the search inside books and notes. [Library](outlines/library.md)
@@ -222,6 +232,7 @@
 - **REV-18** · Small · The end does not say how it went. [Review](outlines/review.md)
 - **REV-20** · Small · The exercises are hidden. [Review](outlines/review.md)
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
+- **TSK-09** · Small · The timer waits without saying why. [Tasks](outlines/tasks.md)
 
 ## Answered, repaired or recorded as a bug (34)
 
@@ -250,7 +261,7 @@
 - **PDF-07** · Two buttons are white on white. Recorded as a bug: KEY-896 [PDF tools](outlines/pdf.md)
 - **PDF-08** · Comparing two Arabic editions shows the words backwards. Recorded as a bug: KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-21** · In some Arabic PDFs words run together in the new file. Noted with the bug KEY-897 [PDF tools](outlines/pdf.md)
-- **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Recorded as a bug: KEY-898 [PDF tools](outlines/pdf.md)
+- **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **QRN-01** · The hadiths listed do not hold the words of the ayah. Repaired on 28 December 2026 (KEY-900) [Quran](outlines/quran.md)
 - **SUN-01** · What you write here is in no backup. Repaired on 28 December 2026 (KEY-902) [Sunnah](outlines/sunnah.md)
 - **BYN-01** · Says the poems are not installed, although they are. Repaired on 28 December 2026 (KEY-910) [Poetry](outlines/poetry.md)

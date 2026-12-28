@@ -1,3 +1,13 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-926: Pathways and Tasks in the design folder
+
+**Done (no app code changed)**
+- 14 Pathways: the approved drawings stay; 74 scenarios of the app as it is now stand beside them, 13 suggestions (PTH). 15 Tasks is new: 38 scenarios in both languages, 11 suggestions (TSK). None is broken. The Map (221 open suggestions) and PDF tools (PDF-22 marked repaired) are sent too.
+- `docs/design`: entries, outlines and list of suggestions; `check` passes. Ten designs stay marked late until their new pictures are taken.
+- `scripts/library-series-sort-live/main.cjs`: no longer looks for the "number of parts" field that KEY-927 removed.
+
+**Not tried:** a reminder at its hour, printing and copying a list, dragging, touch, keyboard alone, the AI draft of a pathway.
+**Next:** 16 Statistics and 17 Feed.
+
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-927: playlists and series as one thing, menus by kind of material
 
 **Request (user, 28 December):** a YouTube playlist lay in the Library as loose videos; videos, articles and documents had the menu of a book; series of books were not shown; "number of parts" said nothing true.

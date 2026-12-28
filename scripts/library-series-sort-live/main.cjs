@@ -73,9 +73,6 @@ app.on('browser-window-created', (_, win) => {
     await click('[data-new-series-create]');
     await until("!!document.querySelector('[data-series-sheet]')"); await pause(600);
     check('a series of one part', (await parts()).length === 1);
-    await set('[data-series-total]', '4'); await evaluate("document.querySelector('[data-series-total]').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))"); await until("document.querySelectorAll('[data-series-missing-part]').length === 3", 'missing parts', 60).catch(() => {});
-    check('the three missing parts are named', JSON.stringify(await evaluate("[...document.querySelectorAll('[data-series-missing-part]')].map(e => e.dataset.seriesMissingPart)")) === '["2","3","4"]', await evaluate("[...document.querySelectorAll('[data-series-missing-part]')].map(e => e.dataset.seriesMissingPart)"));
-    await shot('series-missing');
     choices.push(files.filter(file => file !== first));
     await click('[data-series-add-toggle]'); await click('[data-series-import]');
     await until("document.querySelectorAll('[data-series-item]').length === 4", 'four parts', 600); await pause(800);

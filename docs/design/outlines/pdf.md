@@ -5,7 +5,7 @@
 Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
-- **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-28, version 1798472074-2a3a
+- **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-28, version 1798490482-7ab9
 - **The app has changed since; not shown here yet:** PDF-01 to PDF-06 are repaired, and arranging pages has a way back (28 December 2026); the pictures still show the app before it; Locking a book over itself warns first, the page stays, and the lock can be removed (KEY-898)
 - **Pictures:** 224. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
@@ -87,7 +87,7 @@ Broken · Medium work · **Noted with the bug KEY-897** · `pdf-other-01-now` `a
 
 ### PDF-22 · A PDF with a password cannot be read. BagLib says it “may be damaged”
 
-Broken · Medium work · **Recorded as a bug: KEY-898** · `pdf-safe-07-now` `pdf-safe-07-better` `ar-pdf-safe-07-now` `ar-pdf-safe-07-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-safe-07-now` `pdf-safe-07-better` `ar-pdf-safe-07-now` `ar-pdf-safe-07-better`
 
 - Now: BagLib never asks for the password. Right after you lock your own book, this message takes the place of the page, as if the lock had destroyed it. A locked book that you add from elsewhere shows the same. “Remove the lock” beside the book refuses the right password; only the tool in the large window works.
 - Change: BagLib says that the book is locked and asks for the password. After locking, the page stays, and you are told that the password will be needed.
