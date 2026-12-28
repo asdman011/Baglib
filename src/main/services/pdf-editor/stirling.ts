@@ -515,7 +515,7 @@ export class StirlingSidecarService {
       let settled = false;
       let probing = false;
       let stdoutBuffer = '';
-      const timeoutMs = options.startupTimeoutMs ?? 45_000;
+      const timeoutMs = options.startupTimeoutMs ?? 90_000;
       const timer = setTimeout(() => {
         if (!settled) {
           settled = true;
@@ -653,6 +653,7 @@ import { pdfEngineRoot } from './engine-root';
 import { markdownHasText, textToHtml, textToMarkdown } from './text-export';
 import type { PdfFoundText } from '../../../shared/types/pdf-editor';
 import { engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionPageGeometry, type RedactionRegion } from '../../../shared/redaction-plan';
+import { pageContentText, plainLetters } from '../../../shared/utils/pdf-page-text';
 import { runPdfHelper } from './view-cache-runtime';
 import { pageTool, pageToolsAvailable, runEngineStep, tablesToWorkbook, unzipped, type EngineCall, type EngineFile, type EngineResponse, type EngineStep, type PageToolContext } from './page-tools';
 export function extractZipEntries(zipBuffer: Buffer): { name: string; data: Buffer }[] {
@@ -729,7 +730,7 @@ export function canStirlingHandle(operation: PdfOperation | 'capabilities', payl
   if (operation === 'edit-content') {
     const replacements = payload?.textReplacements;
     const edits = payload?.edits;
-    if (Array.isArray(edits) && edits.length > 0 && edits.length <= 100 && edits.every(edit => edit && typeof edit === 'object' && edit.kind === 'ink-signature') && !replacements && !payload?.images) return true;
+    if (Array.isArray(edits) && edits.length > 0 && edits.length <= 100 && (['ink-signature', 'text'] as const).some(kind => edits.every(edit => edit && typeof edit === 'object' && edit.kind === kind)) && !replacements && !payload?.images) return true;
     return Array.isArray(replacements) && replacements.length > 0 && (!Array.isArray(edits) || edits.length === 0) && (!Array.isArray(payload?.images) || payload.images.length === 0);
   }
   if (operation === 'organize') {
@@ -1074,7 +1075,7 @@ export async function findRedactionText(tools: PdfEngineTools, source: string, p
   const words = Array.isArray(payload.words) ? payload.words.filter((word): word is string => typeof word === 'string').map(word => word.trim()).filter(Boolean) : [];
   if (!pattern && !words.length) throw new Error('no-redactions');
   const { patternIsRegex, wordsAreRegex, expression } = redactionExpression(pattern, payload);
-  const terms = { literals: [] as string[], patterns: [] as string[], wholeWord: payload.wholeWordSearch === true, padding: Math.min(30, Math.max(0, Number(payload.customPadding) || 0)) };
+  const terms = { literals: [] as string[], patterns: [] as string[], wholeWord: payload.wholeWordSearch === true, caseSensitive: payload.caseSensitive === true, padding: Math.min(30, Math.max(0, Number(payload.customPadding) || 0)) };
   if (pattern) (patternIsRegex ? terms.patterns : terms.literals).push(expression);
   (wordsAreRegex ? terms.patterns : terms.literals).push(...words);
   const work = await mkdtemp(path.join(outputDir, 'find-'));
@@ -1084,6 +1085,29 @@ export async function findRedactionText(tools: PdfEngineTools, source: string, p
     await runPdfHelper(tools, 'find_text.py', [source, termsFile, report], signal, password ? { BAGLIB_PDF_PASSWORD: password } : undefined);
     return JSON.parse(await readFile(report, 'utf8')) as PdfFoundText;
   } finally { await rm(work, { recursive: true, force: true }); }
+}
+
+/** A word as it is compared between two readers: without vowel marks, and with the forms of a letter as one. */
+const comparable = (text: string) => plainLetters(text).normalize('NFKC').replace(/[\p{M}\u0640\p{Cf}]/gu, '').replace(/[آأإٱ]/gu, 'ا').replace(/[ىی]/gu, 'ي').replace(/ک/gu, 'ك').replace(/\s+/gu, ' ').trim();
+
+/** The pages on which another reader than the one that searched still reads one of the words. */
+export async function wordsStillRead(data: Buffer, words: readonly string[], { wholeWord, caseSensitive, password }: { wholeWord: boolean; caseSensitive: boolean; password?: string }, signal: AbortSignal): Promise<number[]> {
+  const wanted = words.map(comparable).filter(word => word.length > 1);
+  if (!wanted.length) return [];
+  const [before, after] = wholeWord ? ['(?<![\\p{L}\\p{N}])', '(?![\\p{L}\\p{N}])'] : ['', ''];
+  const looked = new RegExp(wanted.map(word => `${before}${word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}${after}`).join('|'), caseSensitive ? 'u' : 'iu');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const loading = pdfjs.getDocument({ data: new Uint8Array(data), password, isEvalSupported: false, enableXfa: false, verbosity: 0 });
+  try {
+    const document = await loading.promise, found: number[] = [];
+    for (let number = 1; number <= document.numPages; number++) {
+      if (signal.aborted) throw new Error('cancelled');
+      const page = await document.getPage(number);
+      if (looked.test(comparable(pageContentText(await page.getTextContent())))) found.push(number);
+      page.cleanup();
+    }
+    return found;
+  } finally { await loading.destroy(); }
 }
 
 /**
@@ -1096,7 +1120,8 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
   if (!pageToolsAvailable(context.tools)) return engine(step, [file]);
   const { parameters } = step, isOn = (name: string) => String(parameters[name]) === 'true';
   const words = String(parameters.listOfText ?? '').split(/[\r\n]+/u).map(line => line.trim()).filter(Boolean);
-  const terms = { words, useRegex: isOn('useRegex'), wholeWordSearch: isOn('wholeWordSearch') };
+  const terms = { words, useRegex: isOn('useRegex'), wholeWordSearch: isOn('wholeWordSearch'), caseSensitive: isOn('caseSensitive') };
+  let unsure: number[] = [];
   const work = await mkdtemp(path.join(os.tmpdir(), 'baglib-redact-'));
   try {
     const source = path.join(work, 'source.pdf');
@@ -1105,10 +1130,12 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
       const found = await findRedactionText(context.tools, source, context.password, work, { ...terms, customPadding }, context.signal);
       // Past this many places nobody could be told which were left, so nothing is given back.
       if (found.limited) throw new Error('document-too-large');
-      return isOn('caseSensitive') && !terms.useRegex ? found.marks.filter(mark => words.some(word => mark.text.includes(word))) : found.marks;
+      return found;
     };
     const places = async () => {
-      const marks = await find(file.data, Number(parameters.customPadding) || 0);
+      // Only the file as it came is judged: a page turned into a picture on purpose is not a page left unread.
+      const { marks, unsure: unread } = await find(file.data, Number(parameters.customPadding) || 0);
+      unsure = unread;
       // Inside a sequence, a file without such words simply goes on to the next step.
       if (!marks.length) { if (alone) throw new Error('words-not-found'); return file.data; }
       const color = /^#[0-9a-f]{6}$/iu.test(String(parameters.redactColor)) ? String(parameters.redactColor) : '#000000';
@@ -1121,19 +1148,27 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
       }
       const written = items.filter(item => !pictured.has(item.place[0]));
       if (written.length) data = (await pageTool(context, 'cover', data, { items: written, color }))!;
-      if ((await find(data, 0)).length) throw new Error('redaction-unverified');
+      const left = [...new Set((await find(data, 0)).marks.map(mark => mark.page))];
+      if (left.length) throw Object.assign(new Error('redaction-unverified'), { pages: left });
+      return data;
+    };
+    // The same reader that missed a word misses it again, so another one looks at the finished file.
+    const checked = async (data: Buffer) => {
+      const left = terms.useRegex || !isPdfBytes(data) ? [] : await wordsStillRead(data, words, { wholeWord: terms.wholeWordSearch, caseSensitive: terms.caseSensitive, password: context.password }, context.signal);
+      if (left.length) throw Object.assign(new Error('redaction-unverified'), { pages: left });
       return data;
     };
     let data: Buffer;
-    try { data = await places(); } catch (error) {
+    try { data = await checked(await places()); } catch (error) {
       if (context.signal.aborted || !['redaction-unverified', 'engine-stopped', 'engine-failed', 'unsupported'].includes((error as Error).message)) throw error;
       const second = await engine(step, [file]);
       // What it left behind is looked for as well: a word still there must never pass as removed.
-      if (isPdfBytes(second.data) && (await find(second.data, 0)).length) throw error;
-      return second;
+      if (isPdfBytes(second.data) && (await find(second.data, 0)).marks.length) throw error;
+      await checked(second.data);
+      return { ...second, unsure };
     }
-    if (pictures === 'file') return await engine({ operation: '/api/v1/misc/flatten', parameters: { flattenOnlyForms: false, renderDpi: 200 } }, [{ ...file, data }]);
-    return { data, contentType: 'application/pdf', disposition: null };
+    if (pictures === 'file') return await engine({ operation: '/api/v1/misc/flatten', parameters: { flattenOnlyForms: false, renderDpi: 200 } }, [{ ...file, data }]).then(response => ({ ...response, unsure }));
+    return { data, contentType: 'application/pdf', disposition: null, unsure };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
@@ -1154,21 +1189,23 @@ export async function scrubHiddenText(tools: PdfEngineTools, data: Buffer, terms
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 
-/** Writes new words in place of old ones and leaves the rest of the page as it is. */
-async function replaceWords(tools: PdfEngineTools, source: string, password: string | undefined, outputDir: string, edits: { find: string; replace: string }[], wholeWord: boolean, signal: AbortSignal): Promise<Buffer> {
+/** Writes new words in place of old ones, leaves the rest of the page as it is, and tells how many places it changed. */
+export async function replaceWords(tools: PdfEngineTools, source: string, password: string | undefined, outputDir: string, edits: { find: string; replace: string }[], wholeWord: boolean, signal: AbortSignal): Promise<{ data: Buffer; replaced: number; left: number[]; unsure: number[] }> {
   const context: PageToolContext = { tools, signal, password };
   const items: { place: number[]; text: string; free?: boolean }[] = [];
-  const plain = (value: string) => value.normalize('NFKC').split(/\s+/u).join(' ').trim();
+  // As word processors do: "pattern" also finds "Pattern", which stays capitalized.
+  const isExact = (words: string) => /[\u0620-\u06ff]|\p{Lu}/u.test(words);
+  const look = (file: string, words: string) => findRedactionText(tools, file, password, outputDir, { words: [words], wholeWordSearch: wholeWord, caseSensitive: isExact(words) }, signal);
+  let replaced = 0, unsure: number[] = [];
   for (const edit of edits) {
-    const found = await findRedactionText(tools, source, password, outputDir, { words: [edit.find], wholeWordSearch: wholeWord }, signal);
+    const found = await look(source, edit.find);
+    unsure = found.unsure;
     if (found.limited) throw new Error('document-too-large');
     const arabic = /[\u0620-\u06ff]/u.test(edit.find);
-    // As word processors do: "pattern" also finds "Pattern", which stays capitalized.
-    const exact = arabic || /\p{Lu}/u.test(edit.find);
+    const exact = isExact(edit.find);
     const capital = (text: string, by: string) => !exact && /^\P{L}*\p{Lu}/u.test(by) ? text.replace(/\p{L}/u, letter => letter.toUpperCase()) : text;
     const written = new Set<string>();
     for (const mark of found.marks) {
-      if (!arabic && !(exact ? mark.text : mark.text.toLowerCase()).includes(plain(edit.find))) continue;
       const key = `${mark.page}:${mark.match}`;
       const [left, top, right, bottom] = mark.rect;
       // The found box is a little wider than the letters; the neighbours must stay out of it.
@@ -1180,11 +1217,19 @@ async function replaceWords(tools: PdfEngineTools, source: string, password: str
       items.push({ place, text: written.has(key) ? '' : capital(edit.replace.normalize('NFC').replace(/\s+/gu, ' ').trim(), mark.text), ...(split ? { free: true } : {}) });
       written.add(key);
     }
+    replaced += written.size;
   }
   if (!items.length) throw new Error('words-not-found');
   const written = await pageTool(context, 'words', await readFile(source), { items });
   if (!written) throw new Error('invalid-output');
-  return written;
+  // What was asked to go and is still there is told, not passed over; new words may hold the old ones.
+  const left = new Set<number>(), work = await mkdtemp(path.join(outputDir, 'replace-'));
+  try {
+    const result = path.join(work, 'result.pdf');
+    await writeFile(result, written);
+    for (const { find: words } of edits) if (!edits.some(edit => comparable(edit.replace).toLowerCase().includes(comparable(words).toLowerCase()))) for (const mark of (await look(result, words)).marks) left.add(mark.page);
+  } finally { await rm(work, { recursive: true, force: true }); }
+  return { data: written, replaced, left: [...left].sort((a, b) => a - b), unsure };
 }
 
 async function editPicture(tools: PdfEngineTools, input: PythonPdfInput, outputDir: string, signal: AbortSignal): Promise<Buffer> {
@@ -1490,8 +1535,11 @@ export async function runStirlingPdf(
       return { outputs: [out] };
     }
 
-    const baseUrl = await liveEngine(tools, signal);
-    if (tools.stirlingUrl) await probeStirlingReadiness(baseUrl, signal, 20_000);
+    // The page helper shows a page and writes on it alone, so nobody waits for the engine's server to start.
+    const onePicture = input.operation === 'preview' && !input.payload?.thumbnail && input.payload?.items === undefined && input.payload?.pages === undefined;
+    const alone = pageToolsAvailable(tools) && (onePicture || input.operation === 'edit-content' || input.operation === 'find-text');
+    const baseUrl = alone ? '' : await liveEngine(tools, signal);
+    if (!alone && tools.stirlingUrl) await probeStirlingReadiness(baseUrl, signal, 20_000);
 
     if (!input.filename || !fs.existsSync(input.filename)) {
       throw new Error('invalid-source');
@@ -1608,7 +1656,8 @@ export async function runStirlingPdf(
       if (width * height > 16_000_000) throw new Error('document-too-large');
     } finally { await loading.destroy(); }
     const dpi = payload.thumbnail ? Math.max(1, Math.floor(Math.min(180 / width, 240 / height, 96 / 72) * 72)) : 96;
-    const { buffer } = await postStirlingMultipart(baseUrl, '/api/v1/convert/pdf/img', [fileField,
+    const drawn = alone ? await pageTool({ tools, signal, password: input.password }, 'picture', sourceBytes, { page: pageNumber, dpi }) : null;
+    const { buffer } = drawn ? { buffer: drawn } : await postStirlingMultipart(baseUrl, '/api/v1/convert/pdf/img', [fileField,
       { name: 'imageFormat', value: 'png' }, { name: 'singleOrMultiple', value: 'single' },
       { name: 'colorType', value: 'color' }, { name: 'dpi', value: String(dpi) },
       { name: 'pageNumbers', value: String(pageNumber) }, { name: 'includeAnnotations', value: 'true' },
@@ -1701,6 +1750,14 @@ export async function runStirlingPdf(
 
   if (input.operation === 'edit-content') {
     if (!canStirlingHandle('edit-content', payload)) throw new Error('engine-missing');
+    if (Array.isArray(payload.edits) && payload.edits[0]?.kind === 'text') {
+      if (!pageToolsAvailable(tools)) throw new Error('engine-missing');
+      const written = await pageTool({ tools, signal, password: input.password }, 'write', sourceBytes, { edits: payload.edits });
+      if (!written) throw new Error('invalid-output');
+      const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', written);
+      progress(1, 1);
+      return { outputs: [out] };
+    }
     if (Array.isArray(payload.edits) && payload.edits.length) {
       const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
       const loading = pdfjs.getDocument({ data: new Uint8Array(sourceBytes), password: input.password, isEvalSupported: false, enableXfa: false, verbosity: 0 });
@@ -1728,9 +1785,10 @@ export async function runStirlingPdf(
     const edits = replacements.map(item => ({ find: item.find as string, replace: item.replace as string }));
     await stirlingPageCount(sourceBytes, input.password);
     if (pageToolsAvailable(tools)) {
-      const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', await replaceWords(tools, input.filename, input.password, outputDir, edits, payload.wholeWordSearch === true, signal));
+      const { data, replaced, left, unsure } = await replaceWords(tools, input.filename, input.password, outputDir, edits, payload.wholeWordSearch === true, signal);
+      const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', data);
       progress(1, 1);
-      return { outputs: [out], visualSignatureOnly: false };
+      return { outputs: [out], visualSignatureOnly: false, replaced, ...(left.length ? { notice: 'words-left' as const, noticePages: left } : unsure.length ? { notice: 'words-unsure' as const, noticePages: unsure } : {}) };
     }
     if (payload.rtlAwareJsonRoundTrip !== false && edits.some(item => /[\u0600-\u06ff]/u.test(item.find + item.replace))) {
       try {
@@ -1854,6 +1912,7 @@ export async function runStirlingPdf(
     const terms = { literals: [] as string[], phrases: [] as string[], patterns: [] as string[] };
     let currentBuffer: Buffer = sourceBytes;
     let totalCount = 0;
+    let unsure: number[] = [];
 
     if (regions.length > 0) {
       const redacted = await redactPagesInPlace(tools, input.filename, input.password, baseUrl, outputDir, regions.map(region => ({ page: Number(region.page), rect: Array.isArray(region.rect) ? region.rect.map(Number) : [] })), payload.convertPdfToImage !== false, signal);
@@ -1880,13 +1939,14 @@ export async function runStirlingPdf(
         toEngine,
       );
       currentBuffer = found.data;
+      unsure = found.unsure ?? [];
       totalCount += 1;
     }
 
     if (payload.scrubHidden !== false) currentBuffer = (await scrubHiddenText(tools, currentBuffer, terms, input.password, outputDir, signal)).data;
     const out = await stageSingleOutput(outputDir, 'document.pdf', 'pdf', currentBuffer);
     progress(1, 1);
-    return { outputs: [out], redactionsApplied: totalCount };
+    return { outputs: [out], redactionsApplied: totalCount, ...(unsure.length ? { notice: 'words-unsure' as const, noticePages: unsure } : {}) };
   }
 
   if (input.operation === 'encrypt') {

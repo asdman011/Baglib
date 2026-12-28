@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, Clock, Combine, FileDown, FileOutput, FilePlus2, FolderOpen, Lock, Save } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { Layer } from '../ui/Layer';
 import { useOpenFiles } from './useOpenFiles';
 import { lastOpened, recentlyOpened } from '../../../shared/recent-books';
 const PdfWorkstationPanel = React.lazy(() => import('./PdfWorkstationPanel').then(m => ({ default: m.PdfWorkstationPanel })));
@@ -84,7 +85,7 @@ export function ReaderFileMenu({ currentBookId, onSave, saveDisabled, onExportPd
       </div>
       {creating && (
         <React.Suspense fallback={null}>
-          <PdfWorkstationPanel onClose={() => { setCreating(false); void refreshBooks(); }} />
+          <Layer><PdfWorkstationPanel onClose={() => { setCreating(false); void refreshBooks(); }} /></Layer>
         </React.Suspense>
       )}
     </div>

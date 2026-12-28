@@ -26,6 +26,7 @@ import math
 import os
 import re
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -115,8 +116,6 @@ def numbers(values):
 
 def draw(document, page, commands, resources, behind=""):
     """Adds drawing after the page's own content, which is boxed in so its settings cannot leak into ours."""
-    page.contents_add(pikepdf.Stream(document, f"{behind}\nq\n".encode()), prepend=True)
-    page.contents_add(pikepdf.Stream(document, f"\nQ\n{commands}\n".encode()))
     own = page.obj.get("/Resources")
     if own is None:
         node = page.obj
@@ -127,8 +126,17 @@ def draw(document, page, commands, resources, behind=""):
     for kind, items in resources.items():
         merged = Dictionary(own.get(kind, Dictionary()))
         for key, value in items.items():
-            merged[key] = value
+            # A name taken by an earlier drawing keeps its picture, words or font; this one gets a name of its own.
+            name, count = key, 1
+            while name in merged:
+                count += 1
+                name = f"{key}x{count}"
+            if name != key:
+                commands, behind = (re.sub(re.escape(key) + r"(?=\s)", name, part) for part in (commands, behind))
+            merged[name] = value
         own[kind] = merged
+    page.contents_add(pikepdf.Stream(document, f"{behind}\nq\n".encode()), prepend=True)
+    page.contents_add(pikepdf.Stream(document, f"\nQ\n{commands}\n".encode()))
     page.obj.Resources = own
 
 
@@ -343,6 +351,79 @@ def text(source, output, options):
         save(document, output)
 
 
+def in_reading_order(runs, size, x, baseline, fonts):
+    """Shaped words as drawing commands, letter after letter as they are read: Arabic sentences are then copied whole."""
+    commands = []
+    for key, font, glyphs, offset in runs:
+        fonts["/" + key] = font.resource
+        for gid, original, position, cluster in glyphs:
+            at = (x + position.x_offset * size / font.upem, baseline + position.y_offset * size / font.upem)
+            commands.append((offset + cluster, position.x_advance == 0, f"BT /{key} {numbers((size,))} Tf 1 0 0 1 {numbers(at)} Tm <{font.cid(gid, original):04X}> Tj ET"))
+            x += position.x_advance * size / font.upem
+    return [command for _, _, command in sorted(commands, key=lambda item: item[:2])]
+
+
+def write(source, output, options):
+    """Words written in a box on the page, wrapped at its width, each paragraph in the direction of its first letter."""
+    from baglib_marks import TextAppearances
+    with open_pdf(source, True) as document:
+        writer = TextAppearances(document)
+        drawings = []
+        for edit in options.get("edits") or []:
+            words = str(edit.get("text", "")).replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ").strip("\n")
+            number = int(edit.get("page", 1))
+            if not words.strip() or not 1 <= number <= len(document.pages):
+                raise ToolError("invalid-request")
+            page = document.pages[number - 1]
+            seen = Seen(page)
+            size = min(144.0, max(5.0, float(edit.get("fontSize") or 12)))
+            box = edit.get("rect")
+            if box:
+                left, top, right, bottom = max(0.0, box[0]), max(0.0, box[1]), min(seen.width, box[2]), min(seen.height, box[3])
+            else:
+                left, top, right, bottom = seen.width * 0.08, seen.height * 0.06, seen.width * 0.92, seen.height * 0.96
+            # So much as one letter must fit in the box.
+            if right - left < size or bottom <= top:
+                raise ToolError("text-does-not-fit")
+            lines = []
+            for paragraph in words.split("\n"):
+                strong = next((unicodedata.bidirectional(letter) for letter in paragraph if unicodedata.bidirectional(letter) in ("L", "R", "AL")), None)
+                chosen = edit.get("direction")
+                rtl = chosen == "rtl" if chosen in ("rtl", "ltr") else strong in ("R", "AL")
+                for line in writer.lines(paragraph, rtl, right - left, size):
+                    line = line.strip()
+                    runs = writer.shaped(line, rtl) if line else []
+                    if any(gid == 0 and original.strip() for _, _, glyphs, _ in runs for gid, original, _, _ in glyphs):
+                        raise ToolError("letters-missing")
+                    lines.append((line, rtl, runs))
+            shapes = [font for _, _, runs in lines for _, font, _, _ in runs]
+            ascent = max(font.font["hhea"].ascent / font.upem for font in shapes) * size
+            descent = max(-font.font["hhea"].descent / font.upem for font in shapes) * size
+            if (ascent + descent) * len(lines) > bottom - top + size * 0.5:
+                raise ToolError("text-does-not-fit")
+            fonts, ops, baseline = {}, [f"{numbers(color_of(edit.get('color'), '#111111'))} rg"], seen.height - top - ascent
+            for line, rtl, runs in lines:
+                room = right - left - writer.width(runs, size)
+                side = edit.get("alignment")
+                x = left + (room / 2 if side == "center" else room if (side == "end") != rtl else 0)
+                if line:
+                    ops.append(f"/Span << /ActualText <{(chr(0xFEFF) + line).encode('utf-16-be').hex().upper()}> >> BDC")
+                    ops.extend(in_reading_order(runs, size, x, baseline, fonts))
+                    ops.append("EMC")
+                baseline -= ascent + descent
+            drawings.append((page, seen, ops, fonts))
+        if not drawings:
+            raise ToolError("invalid-request")
+        writer.finish()
+        for page, seen, ops, fonts in drawings:
+            form = document.make_indirect(pikepdf.Stream(document, "\n".join(ops).encode()))
+            form.Type, form.Subtype = Name.XObject, Name.Form
+            form.BBox = Array([0, 0, seen.width, seen.height])
+            form.Resources = Dictionary(Font=Dictionary(fonts))
+            draw(document, page, f"q {numbers(seen.matrix)} cm /BagLibWriting Do Q", {"/XObject": {"/BagLibWriting": form}})
+        save(document, output)
+
+
 def image(source, output, options):
     from PIL import Image, ImageOps
     with Image.open(options["image"]) as opened:
@@ -479,6 +560,9 @@ class Eraser:
                 return index
         return None
 
+    def meet(self, kind, code, whole, words):
+        """Every drawn sign on the way: its font and code, where it stands, and the spans that say what it reads as."""
+
     def type_of(self, resources, name):
         font = (resources.get("/Font") or Dictionary()).get(str(name)) if resources is not None else None
         if font is None:
@@ -509,6 +593,7 @@ class Eraser:
                 for raw, code in kind.codes(data):
                     step = kind.width(code) * size_ + state["space"] + (state["word"] if raw == b" " else 0)
                     whole = times((size_ * state["stretch"], 0, 0, size_, 0, state["rise"]), times(place, state["ctm"]))
+                    self.meet(kind, code, whole, [kept[span][0][1] for span in spans if span is not None])
                     middle = kind.width(code) / 2
                     index = self.at(middle * whole[0] + 0.25 * whole[2] + whole[4], middle * whole[1] + 0.25 * whole[3] + whole[5])
                     if index is None:
@@ -739,7 +824,7 @@ def words(source, output, options):
                             raise ToolError("unsupported")
                         size_ = size_ if item.get("free") else min(size_, room / max(writer.width(runs, 1), 0.01))
                         x = right - writer.width(runs, size_) if rtl else left
-                        commands.extend(written(runs, size_, x, baseline, fonts))
+                        commands.extend((in_reading_order if rtl else written)(runs, size_, x, baseline, fonts))
                 commands.append("Q")
                 if len(commands) == 2:
                     continue
@@ -1187,11 +1272,21 @@ def scripts(source, output):
         Path(output).write_text(json.dumps({"scripts": every_script(document)}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def picture(source, output, options):
+    """One page as it is seen, with its notes and form fields."""
+    import pypdfium2
+    document, number = pypdfium2.PdfDocument(source, password=os.environ.get("BAGLIB_PDF_PASSWORD") or None), int(options.get("page", 1))
+    if not 1 <= number <= len(document):
+        raise ToolError("invalid-request")
+    document.init_forms()
+    document[number - 1].render(scale=float(options.get("dpi", 96)) / 72).to_pil().convert("RGB").save(output, format="PNG")
+
+
 def main(arguments):
     command, source, output, *rest = arguments
     if command in ("prepare", "web", "facts", "scripts"):
         return globals()[command](source, output)
-    if command in ("crop", "text", "image", "colors", "size", "details", "clean", "notes", "merge", "front", "overlay", "words", "cover", "scale", "upright", "number"):
+    if command in ("crop", "text", "write", "picture", "image", "colors", "size", "details", "clean", "notes", "merge", "front", "overlay", "words", "cover", "scale", "upright", "number"):
         return globals()[command](source, output, json.loads(Path(rest[0]).read_text(encoding="utf-8")))
     raise ToolError("invalid-request")
 

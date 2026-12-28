@@ -677,9 +677,9 @@ with zipfile.ZipFile(sys.argv[1]) as zf:
       record({ tool: 'auto-redact (ar - Sakran)', input: 'مآلات الخطاب المدني (5p copy)', checked: `Opens, 5 pages, matched Arabic pages redacted & rasterized`, result: 'PASS', note: `${resSakran.ms} ms` });
 
       const resAzzam = await singleToolCall('auto-redact', '/api/v1/security/auto-redact', [arPdf], { listOfText: 'المسلمين', useRegex: false, wholeWordSearch: false, redactColor: '#000000', customPadding: 0.1, convertPDFToImage: true });
-      assert.equal(resAzzam.ok, false);
-      assert.equal(resAzzam.error, 'redaction-unverified');
-      record({ tool: 'auto-redact (ar - Azzam PUA font)', input: path.basename(arPdf), checked: `Engine E077 on legacy Windows XP Arabic PUA font mapped to localized redaction-unverified message (pdfAutoRedactUnverified)`, result: 'ENGINE-LIMIT-LOCALIZED', note: `Advises Manual Redact in Workstation` });
+      // Since KEY-895 the words of this old Arabic type are found and removed; before, the tool had to refuse.
+      assert.equal(resAzzam.ok, true);
+      record({ tool: 'auto-redact (ar - Azzam PUA font)', input: path.basename(arPdf), checked: 'The words are gone for a second reader too', result: 'PASS', note: `${resAzzam.ms} ms` });
 
       const resEn = await singleToolCall('auto-redact', '/api/v1/security/auto-redact', [slice10pEnLyrics], { listOfText: 'Lyrics', useRegex: false, wholeWordSearch: false, redactColor: '#000000', customPadding: 0.1, convertPDFToImage: true });
       assert.equal(resEn.ok, true);

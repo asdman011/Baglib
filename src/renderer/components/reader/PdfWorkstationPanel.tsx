@@ -1,5 +1,5 @@
 'use client';
-import { PDF_REASONS } from '../pdf-workstation/pdf-reasons';
+import { PDF_REASONS, pdfNotice } from '../pdf-workstation/pdf-reasons';
 import { Layer } from '../ui/Layer';
 import type { ReaderHeaderProps } from './ReaderHeader';
 import { clampZoom } from '../../libs/reader/pdf-zoom';
@@ -157,6 +157,8 @@ const MODE_TABS: { id: StirlingWorkstationMode; labelKey: TranslationKey; defaul
   { id: 'convert', labelKey: 'stirlingModeConvert', defaultTool: 'export-docx' },
 ];
 
+const HUB_WINDOWS: Partial<Record<PdfFeature, string>> = { 'convert-file-pdf': 'convert-file-to-pdf', crop: 'crop', inspect: 'doc-properties', 'repair-metadata': 'repair-pdf' };
+
 export function PdfWorkstationPanel({
   workId,
   sourceId,
@@ -270,12 +272,20 @@ export function PdfWorkstationPanel({
   }, [setRevealedEdge, renderReaderHeader]);
   const initialLanguage = useRef(lang);
   const [session, setSession] = useState<PdfSession | null>(null);
-  const [mode, setMode] = useState<StirlingWorkstationMode>('view');
+  const [mode, setMode] = useState<StirlingWorkstationMode>(workId ? 'view' : 'edit');
   if (mode === 'organize' && session && organizerOpenedFor !== session.id) setOrganizerOpenedFor(session.id);
   const isToolsHubOpen = activeOverlay === 'hub';
   const quickToolsOpen = activeOverlay === 'quick-tools';
   const setIsToolsHubOpen = (open: boolean) => setActiveOverlay(current => setReaderOverlay(current, 'hub', open));
   const setQuickToolsOpen = (open: boolean) => setActiveOverlay(current => setReaderOverlay(current, 'quick-tools', open));
+  /** Tools whose own window does the work: the panel only leads to them. */
+  const openInHub = (selected: PdfFeature) => {
+    const window = HUB_WINDOWS[selected];
+    if (!window) return false;
+    setHubInitialTool(window);
+    setIsToolsHubOpen(true);
+    return true;
+  };
   const [quickToolsSearch, setQuickToolsSearch] = useState('');
   const [hubView, setHubView] = useState<'columns' | 'pipelines'>('columns');
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
@@ -298,12 +308,13 @@ export function PdfWorkstationPanel({
   const [directorySection, setDirectorySection] = useState<PdfToolSectionId | undefined>(undefined);
   // KEY-749: which button of the reader's bar opened the tools: the Menu (file, save, then all tools) or one group.
   const [barSection, setBarSection] = useState<ReaderToolsSection | undefined>(undefined);
-  const [toolDirectoryOpen, setToolDirectoryOpen] = useState(true);
+  const [toolDirectoryOpen, setToolDirectoryOpen] = useState(Boolean(workId));
   const [engineStatus, setEngineStatus] = useState<StirlingEngineInfo>({ status: 'stopped', version: '3.2.2' });
   const [viewMode, setViewMode] = useState<'single' | 'double' | 'scroll'>('single');
   const [zoom, setZoom] = useState(100);
-  const [inlineBlock, setInlineBlock] = useState<PdfTextBlock | null>(null);
-  const [selectedImage, setSelectedImage] = useState<{ xref: number; originalRect: number[] } | null>(null);
+  const [picked, setPicked] = useState<{ text: string } | null>(null);
+  // What the last change came to. The page is drawn anew by a job of its own, which must not wipe it away.
+  const [outcome, setOutcome] = useState<PdfJob['result']>(undefined);
   const [imageCrop, setImageCrop] = useState('');
   const [sources, setSources] = useState<{ id: string; filename: string }[]>([]);
   const [capabilities, setCapabilities] = useState<PdfCapability[]>([]);
@@ -548,13 +559,13 @@ export function PdfWorkstationPanel({
         if (result.ok === true) {
           originalSession.current = result.data.id;
           setSession(result.data);
-          if (workId && !fileUrl) {
+          // A new document gets its first page at once: there is nothing to write on before.
+          if (!workId || !fileUrl) {
             setStarting(true);
             try {
               const initialPreview = await editorApi.start({
                 sessionId: result.data.id,
-                operation: 'preview',
-                payload: { page: openingPage.current },
+                ...(workId ? { operation: 'preview' as const, payload: { page: openingPage.current } } : { operation: 'create' as const }),
                 language: initialLanguage.current,
               });
               if (!alive) return;
@@ -596,12 +607,11 @@ export function PdfWorkstationPanel({
           setJob(result.data);
           if (result.data.state === 'running') timer = setTimeout(() => void poll(), 350);
           else if (result.data.state === 'completed') {
+            if (result.data.operation !== 'preview') setOutcome(result.data.result);
             if (replacementJob.current === result.data.id) {
               setInspection(null);
               setPreview(null);
               setThumbnails({});
-              setInlineBlock(null);
-              setSelectedImage(null);
               replacementJob.current = null;
             }
             if (result.data.inspection) setInspection(result.data.inspection);
@@ -609,6 +619,8 @@ export function PdfWorkstationPanel({
             if (result.data.outputs?.length) {
               setOutput(result.data);
               requestedPreview.current = '';
+              // What was written on the page is not offered a second time.
+              if (result.data.operation === 'edit-content') { setText(''); setBoxPage(null); }
             }
             if (result.data.previewUrl) {
               setWorkingFileUrl(result.data.previewUrl);
@@ -616,7 +628,7 @@ export function PdfWorkstationPanel({
               setPreview(null);
               setThumbnails({});
               if (result.data.operation === 'redact') setPictureMarks([]);
-              else if (result.data.operation !== 'edit-image') {
+              else if (result.data.operation !== 'edit-image' && result.data.operation !== 'create') {
                 setMode('view');
                 setToolDirectoryOpen(true);
               }
@@ -656,6 +668,7 @@ export function PdfWorkstationPanel({
     setStarting(true);
     setError(null);
     setSaved(false);
+    if (operation !== 'preview') setOutcome(undefined);
     try {
       const result = await api().start({
         sessionId: session.id,
@@ -704,9 +717,8 @@ export function PdfWorkstationPanel({
     setOutput(null);
     setPage(1);
     setError(null);
+    setOutcome(undefined);
     setSaveMode('copy');
-    setInlineBlock(null);
-    setSelectedImage(null);
   };
 
   const loadVersions = async () => {
@@ -1042,6 +1054,8 @@ export function PdfWorkstationPanel({
     else if (id === 'screen-settings') openSettingsWindow({ section: 'reader' });
   };
 
+  const toolsShown = !readOnly && (!renderReaderHeader || readerToolsVisible || tool !== 'inspect');
+
   return (
     <aside
       role="region"
@@ -1079,7 +1093,7 @@ export function PdfWorkstationPanel({
       className={
         embedded
           ? `relative w-full h-full min-h-0 ${workstationTheme === 'dark' ? 'bg-canvas text-text' : 'bg-canvas text-text'} flex flex-col overflow-hidden`
-          : `fixed top-12 bottom-6 inset-x-3 mx-auto z-50 max-w-[1600px] rounded-2xl border ${workstationTheme === 'dark' ? 'border-border bg-canvas text-text' : 'border-border bg-canvas text-text'} shadow-2xl flex flex-col overflow-hidden`
+          : `fixed top-12 z-50 border ${workId ? 'bottom-6 inset-x-3 mx-auto max-w-[1600px] rounded-2xl' : 'bottom-0 inset-x-0'} ${workstationTheme === 'dark' ? 'border-border bg-canvas text-text' : 'border-border bg-canvas text-text'} shadow-2xl flex flex-col overflow-hidden`
       }
     >
       {/* Keyboard focus continues to reveal the header through :focus-within. */}
@@ -1111,6 +1125,7 @@ export function PdfWorkstationPanel({
           setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
         },
         openTool: readOnly ? undefined : (selected, selectedMode) => {
+          if (openInHub(selected)) return;
           setReaderToolsVisible(true); setToolDirectoryOpen(false); setDirectorySection(undefined); setTool(selected); setMode(selectedMode);
           setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
         },
@@ -1992,19 +2007,21 @@ export function PdfWorkstationPanel({
         {/* CENTER HIGH-DPI CANVAS VIEWPORT OR MULTI-TOOL PAGE EDITOR */}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-hidden relative" style={{ backgroundColor: workstationTheme === 'dark' ? '#111317' : workstationTheme === 'sepia' ? '#eae5db' : '#eef1f5' }}>
           {session && (mode === 'organize' || organizerOpenedFor === session.id) && (
-            <div aria-hidden={mode !== 'organize' || undefined} style={{ display: mode === 'organize' ? 'flex' : 'none' }} className="w-full h-full overflow-hidden flex-col">
+            <div aria-hidden={mode !== 'organize' || undefined} data-pdf-arranging={mode === 'organize' || undefined} data-beside-tools={renderReaderHeader && toolsShown ? barSection ? 'start' : 'end' : undefined} style={{ display: mode === 'organize' ? 'flex' : 'none' }} className="w-full h-full overflow-hidden flex-col data-[beside-tools=start]:ps-[290px] data-[beside-tools=end]:pe-[290px]">
               <React.Suspense fallback={null}>
               <PdfPageEditor
                 ref={pageEditorRef}
-                key={`${session.id}:${totalPages}`}
+                key={`${session.id}:${totalPages}:${workingFileUrl ?? ''}`}
                 session={session}
                 totalPages={totalPages}
                 thumbnails={thumbnails}
                 document={pdfDocument}
                 busy={starting || job?.state === 'running'}
                 theme={workstationTheme}
+                onLeave={() => { setMode('view'); setTool('inspect'); setToolDirectoryOpen(true); }}
                 onViewPage={p => {
                   setPage(p);
+                  setTool('inspect');
                   setMode('view');
                   setToolDirectoryOpen(true);
                   if (!fileUrl) void start('preview', { page: p });
@@ -2092,56 +2109,6 @@ export function PdfWorkstationPanel({
                   className="w-full h-full pointer-events-none block"
                 />
 
-                {/* Embedded Images selection */}
-                {tool === 'edit-content' &&
-                  inspection?.pages
-                    .find(item => item.page === preview.page)
-                    ?.images?.flatMap(image =>
-                      image.rects.map((area, index) => (
-                        <button
-                          key={`${image.xref}-${index}`}
-                          type="button"
-                          aria-label={t('pdfSelectEmbeddedImage')}
-                          onPointerDown={event => event.stopPropagation()}
-                          onClick={() => {
-                            setPage(preview.page);
-                            setRect(area);
-                            setSelectedImage({ xref: image.xref, originalRect: area });
-                            setInlineBlock(null);
-                          }}
-                          className="absolute z-10 border border-border/30 hover:bg-primary/10"
-                          style={{
-                            left: `${(area[0] / preview.width) * 100}%`,
-                            top: `${(area[1] / preview.height) * 100}%`,
-                            width: `${((area[2] - area[0]) / preview.width) * 100}%`,
-                            height: `${((area[3] - area[1]) / preview.height) * 100}%`,
-                          }}
-                        />
-                      )),
-                    )}
-
-                {/* Inline Text Replacement Input */}
-                {tool === 'edit-content' && inlineBlock && (
-                  <textarea
-                    data-pdf-inline-text
-                    autoFocus
-                    aria-label={t('pdfText')}
-                    dir={inlineBlock.direction}
-                    value={text}
-                    onChange={event => setText(event.target.value)}
-                    onPointerDown={event => event.stopPropagation()}
-                    onPointerUp={event => event.stopPropagation()}
-                    className="absolute z-20 bg-white text-black border-2 border-border leading-relaxed resize text-xs p-1"
-                    style={{
-                      left: `${(rect[0] / preview.width) * 100}%`,
-                      top: `${(rect[1] / preview.height) * 100}%`,
-                      width: `${((rect[2] - rect[0]) / preview.width) * 100}%`,
-                      height: `${((rect[3] - rect[1]) / preview.height) * 100}%`,
-                      minHeight: '2.5rem',
-                    }}
-                  />
-                )}
-
                 {/* The boxes waiting to be redacted: the page is seen as it will be covered, through the boxes. */}
                 {canvasUse === 'box' && redactionMarks.filter(mark => mark.page === preview.page).map((mark, index) => (
                   <div
@@ -2171,28 +2138,17 @@ export function PdfWorkstationPanel({
                 )}
 
                 {/* Text Blocks highlighting */}
-                {tool === 'edit-content' &&
+                {canvasUse === 'text' &&
                   inspection?.pages
                     .find(item => item.page === preview.page)
-                    ?.blocks.map((block, index) => (
+                    ?.blocks.filter(block => block.text.trim()).map((block, index) => (
                       <button
                         key={index}
                         type="button"
                         aria-label={t('pdfEditBlock', { text: block.text.slice(0, 80) })}
                         title={block.text}
                         onPointerDown={event => event.stopPropagation()}
-                        onClick={() => {
-                          setPage(preview.page);
-                          setText(block.text);
-                          setInlineBlock(block);
-                          setSelectedImage(null);
-                          setRect([
-                            Math.max(0, block.x - 2),
-                            Math.max(0, block.y - 2),
-                            Math.min(preview.width, block.x + block.width + 8),
-                            Math.min(preview.height, block.y + block.height + (block.fontSize || 12)),
-                          ]);
-                        }}
+                        onClick={() => setPicked({ text: block.text.trim() })}
                         className="absolute z-10 border border-transparent hover:border-border hover:bg-primary/10 cursor-pointer"
                         style={{
                           left: `${(block.x / preview.width) * 100}%`,
@@ -2210,7 +2166,7 @@ export function PdfWorkstationPanel({
           </div>
         </div>
 
-        {!readOnly && (!renderReaderHeader || readerToolsVisible || tool !== 'inspect') && <aside data-reader-chrome="tools" data-tools-side={renderReaderHeader && barSection ? 'start' : 'end'} className={`w-[290px] shrink-0 ${renderReaderHeader && barSection ? '' : 'border-s'} border-border bg-surface text-text ${
+        {toolsShown && <aside data-reader-chrome="tools" data-tools-side={renderReaderHeader && barSection ? 'start' : 'end'} className={`w-[290px] shrink-0 ${renderReaderHeader && barSection ? '' : 'border-s'} border-border bg-surface text-text ${
           // KEY-749: opened from Menu, Edit, Organize or Convert, the panel slides in on the bar's start side, beside
           // those buttons, as in Acrobat (mirrored in Arabic); the wrench still opens it on the end side.
           renderReaderHeader ? `absolute ${barSection ? 'start-0 border-e z-50' : 'end-0 z-40'} top-11 bottom-0 max-w-full flex shadow-2xl` : mode === 'organize' ? 'hidden md:flex' : 'flex'
@@ -2267,11 +2223,7 @@ export function PdfWorkstationPanel({
                 onCombine={() => { setHubInitialTool('merge'); setIsToolsHubOpen(true); }}
                 onProtect={() => { setHubInitialTool('add-password'); setIsToolsHubOpen(true); }} /></React.Suspense> : undefined}
               onSelect={(selected, selectedMode) => {
-                if (selected === 'convert-file-pdf') {
-                  setHubInitialTool('convert-file-to-pdf');
-                  setIsToolsHubOpen(true);
-                  return;
-                }
+                if (openInHub(selected)) return;
                 setTool(selected);
                 setMode(selectedMode);
                 setToolDirectoryOpen(false);
@@ -2309,6 +2261,7 @@ export function PdfWorkstationPanel({
               output={output}
               thumbnails={thumbnails}
               boxDrawn={boxPage === page}
+              picked={picked}
               job={job}
               initialMarks={pictureMarks}
               onMarks={setRedactionMarks}
@@ -2374,8 +2327,11 @@ export function PdfWorkstationPanel({
             </div>
           )}
 
-          {job?.state === 'completed' && job.result?.notice && (
-            <p role="status" data-pdf-notice={job.result.notice} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{t(job.result.notice === 'limits-remain' ? 'pdfNoticeLimits' : 'pdfToolAlreadySmall')}</p>
+          {outcome?.notice && (
+            <p role="status" data-pdf-notice={outcome.notice} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{pdfNotice(t, lang, outcome.notice, outcome.noticePages)}</p>
+          )}
+          {outcome?.replaced !== undefined && (
+            <p role="status" data-pdf-replaced={outcome.replaced} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{t('pdfWordsReplaced', { count: outcome.replaced })}</p>
           )}
 
           {/* Save Output Controls */}

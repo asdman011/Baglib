@@ -15,7 +15,9 @@ import { runPdfHelper } from './view-cache-runtime';
  */
 export interface EngineStep { operation: string; parameters: Record<string, unknown> }
 export interface EngineFile { name: string; data: Buffer }
-export interface EngineResponse { data: Buffer; contentType: string | null; disposition: string | null }
+export interface EngineResponse { data: Buffer; contentType: string | null; disposition: string | null;
+  /** Pages the search for words could not read surely. */
+  unsure?: number[] }
 export interface PageToolContext { tools: PdfEngineTools; signal: AbortSignal; password?: string; language?: 'ar' | 'en' }
 export type EngineCall = (step: EngineStep, files: EngineFile[]) => Promise<EngineResponse>;
 
@@ -85,12 +87,13 @@ export async function runEngineStep(context: PageToolContext, step: EngineStep, 
   }
   // Every other tool here works on one book, so several books are done one after another.
   if (files.length > 1) {
-    const done: EngineFile[] = [];
+    const done: EngineFile[] = [], unsure = new Set<number>();
     for (const item of files) {
       const result = await runEngineStep(context, step, [item], engine);
+      result.unsure?.forEach(page => unsure.add(page));
       done.push(...(isZipBytes(result.data) ? unzipped(result.data) : [{ name: item.name, data: result.data }]));
     }
-    return zip(zipped(done));
+    return { ...zip(zipped(done)), ...(unsure.size ? { unsure: [...unsure] } : {}) };
   }
   const helped = async (command: string, options?: Record<string, unknown>, data = file.data, others?: Record<string, Buffer>) => pdf(await pageTool(context, command, data, options, others));
 

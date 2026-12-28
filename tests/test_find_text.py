@@ -87,6 +87,20 @@ class FindText(unittest.TestCase):
         self.assertEqual(find_text.literal("\ufeeb\ufeea"), "هه")
         self.assertEqual(find_text.literal("مـحـمد  علي"), "محمد علي")
 
+    def test_the_alef_that_a_joined_sign_holds_again(self):
+        # «الله» drawn as an alef and one sign said to be the whole name (KEY-895).
+        sign = lambda char, box: {"char": char, "box": box}
+        signs = [sign("ا", [30, 0, 33, 10]), *(sign(char, [10, 0, 30, 10]) for char in "الله"), sign(" ", [5, 0, 10, 10])]
+        self.assertEqual(find_text.literal("".join(item["char"] for item in find_text.one_alef(signs))).strip(), find_text.literal("الله"))
+        apart = [sign(char, [index, 0, index + 1, 10]) for index, char in enumerate("االله ")]
+        self.assertEqual("".join(item["char"] for item in find_text.one_alef(apart)), "االله ")
+
+    def test_two_readings_that_differ_are_not_trusted(self):
+        line = lambda text: [{"char": char, "origin": (index * 10.0, 50.0), "size": 12} for index, char in enumerate(text)]
+        self.assertFalse(find_text.doubtful([line("هذا كتاب القارئ")]))
+        self.assertFalse(find_text.doubtful([line("هذا كتاب القارئ"), line("هذا كتاب القارئ")]))
+        self.assertTrue(find_text.doubtful([line("هذا كتاب القارئ"), line("ذاه تابك لقارئا")]))
+
 
 if __name__ == "__main__":
     unittest.main()
