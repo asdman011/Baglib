@@ -1,3 +1,8 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-867: design atlas started; the "adding material" design split into four canvases
+
+- **Split (the user's request):** the 122 drawings are now in four canvases. Every moved drawing was compared with its original (88 of 88 the same apart from picture ids and links) before it left the first one. New names: `BagLib 03 · Add material` (https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC, was "BagLib: adding material"), `BagLib 03b · Scan and paper books` (https://claude.ai/artifact/3jCgBB1BaKUtfwuWspK2R8), `BagLib 14 · Pathways` (https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R), `BagLib 14b · Pathway steps` (https://claude.ai/artifact/TFQ3j3UPNtZiqyknZGA5HH). Each has an overview page, and rows "as built after your try on 28 December" with real pictures; the drawings they replace say so.
+- **KEY-868 (bug, new):** links to people made with @ in a note open nothing.
+- **KEY-867 (epic, new):** the design atlas, by the rules in `docs/agents/Agent Prompt - BagLib Design Atlas.md`. No app code changes. Tools and working lists: `docs/agent-ops/design-atlas/` (local); the files sent to the canvases: `.baglib-data/atlas/` (local).
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-842, KEY-863, KEY-864, KEY-865, KEY-866: fixes after the user's own try
 
 - **KEY-863/864/865** (`705adc9f`): phone page in BagLib's language, thin bars around a 4:3 picture, pictures list with retake, turn, trim and delete, a yellow title-page mode, first step "Open the camera"; steadier automatic capture (page finder benchmark 41/99 before, 78/99 now); covers looked up online with an i note about the fallback; turning the whole scanned picture.
