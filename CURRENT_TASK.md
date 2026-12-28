@@ -1,3 +1,12 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-921, KEY-916: every change also changes its design; the design of Review
+
+- **New rule, set by the user:** any change to how BagLib looks or behaves changes its design in the same task, both the copy in `docs/design/` and the artifact online, so that the designs never show an outdated app. It stands in `AGENTS.md` ("Designs live in one place", and in the Definition of Done). How to do it: `docs/design/README.md`, "When the app changes".
+- **Before every commit:** `node docs/design/tools/design.mjs touched` names the designs your changes belong to. New commands: `picture`, `late`, `tosend`, `done`.
+- **Only Claude Code can change the artifacts online.** Every other agent updates the copy here and runs `design.mjs tosend <key> "what changed (KEY-…, agent)"`; the next Claude Code session sends it.
+- **Open:** nine designs (library, top, home, reader, pdf, quran, sunnah, poetry, notes) are marked `late`: the faults repaired on 28 December are gone in the app, but the pictures were taken before. New pictures are planned before the design atlas is closed (KEY-867).
+- **Design of Review (KEY-916):** 94 scenarios in both languages, 21 suggestions. Two of them are faults and are being repaired now: KEY-918, KEY-919.
+- **Checks:** `design.mjs check` says 20 designs, all up to date; each new command was tried. No app code was changed.
+- Commit: see `git log --grep KEY-921`.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-922, KEY-923: two bugs recorded, nothing built
 
 - The user asked to record what KEY-895 had left open. Both are bugs under KEY-190, label `Reader`, To Do.
