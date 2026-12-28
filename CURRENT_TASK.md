@@ -1,3 +1,9 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-934: Search, dictionary, prayer and Islamic studies in the design folder
+- Atlas areas 18 (63 scenarios, 14 suggestions) and 19 (40 scenarios, 11 suggestions) are drawn, sent as private artifacts and saved in `docs/design/` (outlines `search.md`, `prayer.md`; map rebuilt with 16–19).
+- Suggestions SEA-01, 02, 03, 04, 14 are marked repaired (KEY-935–938, commit 8c2e4439). The design "search" is marked late: its pictures still show the app before that repair.
+- PRA-01, 04, 05 and parts of 02 are KEY-939 (prayer times of another town), in work with Antigravity.
+- Check: `design.mjs check` passes, 26 designs. No app code changed.
+- Not checked: online libraries and Wikipedia card, how the athan sounds, messages while BagLib is closed, finding the place through the internet, touch, keyboard alone.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-938, KEY-935, KEY-936, KEY-937: the dictionary shows the right word, and search says the truth
 
 Implemented by Antigravity (Neon high), reviewed, corrected, tested and committed by Claude Code.
