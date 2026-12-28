@@ -1,3 +1,9 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-917: BagLib 13 · Lectures drawn
+- Done: design artifact "BagLib 13 · Lectures" (83 scenarios, 275 boards, 173 pictures, English light and Arabic dark), 12 suggestions LEC-01 to LEC-12, none broken. Map and Review artifacts updated (REV-01, REV-02 marked repaired). `docs/design`: entry, outline, suggestions.
+- Checked: every control on the pictures has an answer (4,593); the 26 drawings of suggestions looked at in both languages; `design.mjs check` passes. No app code changed.
+- Not checked: choosing files in the windows of Windows, the small film above other windows, the blurring of faces, looking for new videos, a lecture of many hours, touch; pressing the links online (needs the user).
+- Next: 14 Pathways and courses, 15 Tasks. KEY-898 (locked PDFs) is with Antigravity; its files are uncommitted in this folder.
+- Left behind: `D:/L` (11 MB, a copy of the Lectures pages made for sending; the safety check did not let it be removed).
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-918, KEY-919: typed answers are compared, the card list shows words
 
 - **Implemented by Antigravity (gemini-4-neon-high), reviewed and committed by Claude Code.** Report: `docs/agent-ops/reports/KEY-918.md` (local).
