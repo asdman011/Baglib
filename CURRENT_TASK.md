@@ -1,3 +1,10 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-940: Settings in the design folder
+
+- New design "BagLib 20 · Settings" (92 scenarios, 310 boards, 184 pictures, 14 suggestions SET-01 to SET-14), pictures of commit 8c2e4439 in both languages. Outline `docs/design/outlines/settings.md`, entry in `docs/design/designs.json`; the map (00) lists it.
+- Faults found: KEY-941 (retired names of Claude models; brief for Antigravity ready), KEY-942 (Installed packs says that the poems are not installed).
+- Checked: `design.mjs save` and `check` pass; every one of 1,982 controls has an answer. Not tried: signing in to a cloud, a real key for the assistant, restart into a put-back copy, an empty library, moving BagLib, browser extensions, Windows Hello, touch, keyboard alone.
+- Next in KEY-940: First start and tours.
+
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-934: Search, dictionary, prayer and Islamic studies in the design folder
 - Atlas areas 18 (63 scenarios, 14 suggestions) and 19 (40 scenarios, 11 suggestions) are drawn, sent as private artifacts and saved in `docs/design/` (outlines `search.md`, `prayer.md`; map rebuilt with 16–19).
 - Suggestions SEA-01, 02, 03, 04, 14 are marked repaired (KEY-935–938, commit 8c2e4439). The design "search" is marked late: its pictures still show the app before that repair.

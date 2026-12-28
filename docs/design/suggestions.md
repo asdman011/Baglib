@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-255 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+267 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (137)
+## Confusing (143)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -143,8 +143,14 @@
 - **PRA-07** · Small · “Custom angles” can be chosen, but not written. [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-08** · Medium · Your wird stands here twice, or stands here without existing. [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-11** · Small · The button that stops the athan is hard to find. [Prayer and Islamic studies](outlines/prayer.md)
+- **SET-02** · Medium · “Configure” often does not configure. [Settings](outlines/settings.md)
+- **SET-03** · Medium · The same thing in several places. [Settings](outlines/settings.md)
+- **SET-04** · Medium · Seven pages with one single row. [Settings](outlines/settings.md)
+- **SET-05** · Medium · Words only programmers know. [Settings](outlines/settings.md)
+- **SET-08** · Small · The search does not know everyday words. [Settings](outlines/settings.md)
+- **SET-11** · Small · Program code in the settings. [Settings](outlines/settings.md)
 
-## Untidy (105)
+## Untidy (111)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -251,6 +257,12 @@
 - **SEA-13** · Small · Names of surahs in the other language. [Search and dictionary](outlines/search.md)
 - **PRA-09** · Small · A grey bar, and digits of two kinds. [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-10** · Small · The same day in two ways of writing the hour. [Prayer and Islamic studies](outlines/prayer.md)
+- **SET-06** · Small · Windows that look like another program. [Settings](outlines/settings.md)
+- **SET-09** · Small · Other names than in the rest of BagLib. [Settings](outlines/settings.md)
+- **SET-10** · Small · Two languages in one message. [Settings](outlines/settings.md)
+- **SET-12** · Small · It still offers Warsh. [Settings](outlines/settings.md)
+- **SET-13** · Small · One good word above a hundred lines. [Settings](outlines/settings.md)
+- **SET-14** · Small · A question in the grey box of Windows. [Settings](outlines/settings.md)
 
 ## Idea (13)
 
@@ -268,7 +280,7 @@
 - **TSK-09** · Small · The timer waits without saying why. [Tasks](outlines/tasks.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (47)
+## Answered, repaired or recorded as a bug (49)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -317,3 +329,5 @@
 - **PRA-01** · It says Cairo and shows the times of Makkah. Recorded as a bug: KEY-939 [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-04** · Question marks where a sign was lost. Recorded as a bug: KEY-939 [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-05** · Maghrib is three minutes late, sunrise three minutes early. Recorded as a bug: KEY-939 [Prayer and Islamic studies](outlines/prayer.md)
+- **SET-01** · The proposed model does not exist any more. Recorded as a bug: KEY-941 [Settings](outlines/settings.md)
+- **SET-07** · It says that the poems are not installed. Recorded as a bug: KEY-942 [Settings](outlines/settings.md)
