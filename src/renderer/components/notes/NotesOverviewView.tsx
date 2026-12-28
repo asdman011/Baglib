@@ -106,7 +106,7 @@ export const NotesOverviewView: React.FC = () => {
   const boardsVisible = areStudyBoardsVisible(researchEditorAvailable);
   const [lectureSeries, setLectureSeries] = useState<LectureSeries[]>([]);
 
-  const { notes: allNotes, refresh, upsertNote, removeNote, error, failedSources, loading } = useStudyNotes();
+  const { notes: allNotes, refresh, upsertNote, removeNote, error, failedSources, loading, ready } = useStudyNotes();
   // Ayahs saved before the lists held them were kept as notes with only a link; the Lists folder shows them now.
   const notes = useMemo(() => allNotes.filter(note => !isSavedAyahNote(note)), [allNotes]);
   const { lists } = usePersonalLists();
@@ -1162,6 +1162,8 @@ export const NotesOverviewView: React.FC = () => {
                   setWordOptions(savedWordLayout());
                 }}
               />
+            ) : !ready ? (
+              <div aria-hidden="true" data-note-waiting className="flex-1 space-y-4 p-8"><Skeleton className="h-8 w-1/2" /><Skeleton className="h-24" /></div>
             ) : (
               <div className="flex-1 flex items-center justify-center p-8">
                 <EmptyState

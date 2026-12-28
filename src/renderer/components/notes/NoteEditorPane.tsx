@@ -347,7 +347,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
       if (savedNote) onSaved?.(savedNote);
     },
     onClean: () => setIsDirty(false),
-    onShow: shown => { setTitle(shown.title); setTitled(givenTitle(shown.title, shown.content)); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); showText(shown.content); },
+    onShow: (shown, sameText) => { setTitle(shown.title); setTitled(givenTitle(shown.title, shown.content)); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); if (!sameText) showText(shown.content); },
   }, freshId);
   const keeperRef = useRef(keeper);
   useEffect(() => { keeperRef.current = keeper; });

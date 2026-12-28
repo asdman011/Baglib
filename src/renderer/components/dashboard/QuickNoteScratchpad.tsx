@@ -313,7 +313,7 @@ export const QuickNoteScratchpad: React.FC<{
     dirty: content !== (initialNote?.content ?? ''),
     onSaved: () => { void refreshTags(); window.dispatchEvent(new CustomEvent('baglib:notes-changed')); },
     onClean: () => {},
-    onShow: shown => { changeContent(shown.content); setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); if (slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, shown.content); },
+    onShow: (shown, sameText) => { if (!sameText) changeContent(shown.content); setTitle(shown.title); setTagsInput(shown.tags.join(', ')); setAliasesInput(shown.aliases.join(', ')); setWorkId(shown.workId); if (!sameText && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, shown.content); },
   });
   const keeperRef = useRef(keeper);
   const keptRef = useRef(keptValue);

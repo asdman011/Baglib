@@ -80,12 +80,12 @@ const cardKind = (target: string): CardSourceKind => target.startsWith('quran:')
 const kindOf = (note: StudyNote): CommentaryKind | null => note.sourceRef?.startsWith('commentary:') ? COMMENTARY_KINDS.find(kind => note.sourceRef!.endsWith(`:${kind}`)) ?? null : null;
 
 function PassageNote({ request, near, onClose, onPinned }: { request: NotePanelRequest; near: Pressed | null; onClose: () => void; onPinned: (pinned: boolean) => void }) {
-  const { notes, loading } = useStudyNotes();
+  const { notes, ready } = useStudyNotes();
   // Opened to read: the note that is there is the one in the box. The list is read first, so that no empty box flashes by.
   const [chosen, setChosen] = useState<string | null>(null);
   const existing = notesForTarget(notes.filter(note => !note.tags.includes('bookmark')), request.target);
   const [fresh] = useState(() => crypto.randomUUID());
-  if (request.reading && loading && !notes.length) return null;
+  if (request.reading && !ready) return null;
   const id = chosen ?? (request.reading ? existing.find(note => Boolean(kindOf(note)) === Boolean(request.comment))?.id ?? existing[0]?.id : undefined) ?? fresh;
   return <PassageBox key={id} id={id} note={existing.find(note => note.id === id)} others={existing.filter(note => note.id !== id)} request={request} near={near} onChoose={setChosen} onClose={onClose} onPinned={onPinned} />;
 }
@@ -124,6 +124,8 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
   const revision = useRef<number | undefined>(opened?.revision ?? (opened ? undefined : 0));
   const lead = source?.lead ?? (opened ? '' : [studyLinkText(request.target, request.label, request.embed), quotation(request.text)].filter(Boolean).join('\n\n'));
   const whole = (words: string) => lead ? withSource({ lead }, words) : words;
+  /** The title and the hashtags this box gave the note: they go on following its words. */
+  const given = useRef<{ title: string | null; tags: string[] }>({ title: null, tags: [] });
   const save = async (words: string) => {
     if (kindRef.current) {
       const reference = (opened?.commentRef ?? opened?.sourceRef)?.slice('commentary:'.length).replace(/:[^:]+$/u, '') ?? request.comment!;
@@ -134,10 +136,13 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
     }
     const content = whole(words);
     // A title the user gave stays; one that was the note's first words goes on being that.
-    const own = opened?.title && !titleIsDerived(opened.title, opened.content, [from], source) ? opened.title : '';
-    const tags = [...new Set([...(opened?.tags ?? []), ...noteHashtags(words)])];
-    const saved = await window.electronAPI.studyNotes.save({ id, title: own || studyNoteHeading(words) || from, content, aliases: opened?.aliases ?? [], tags, workId: opened?.workId, expectedRevision: revision.current });
+    // Both are the note's as it is now: a title or a tag given in the Notes screen meanwhile is not put back (KEY-913).
+    const own = live?.title && live.title !== given.current.title && !titleIsDerived(live.title, live.content, [from], live === opened ? source : noteSource(live.content, passageOf(request.target))) ? live.title : '';
+    const title = own || studyNoteHeading(words) || from, hashtags = noteHashtags(words);
+    const theirs = (live?.tags ?? []).filter(tag => !given.current.tags.includes(tag));
+    const saved = await window.electronAPI.studyNotes.save({ id, title, content, aliases: live?.aliases ?? [], tags: [...new Set([...theirs, ...hashtags])], workId: live?.workId, expectedRevision: revision.current });
     revision.current = saved.revision;
+    given.current = { title: own ? null : title, tags: hashtags.filter(tag => !theirs.includes(tag)) };
     window.dispatchEvent(new CustomEvent('baglib:notes-changed', { detail: { action: 'save', note: saved } }));
   };
   // Changed in the Notes screen meanwhile: what is written here next follows that.

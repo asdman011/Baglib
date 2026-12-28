@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StudyNote } from '../../shared/study-notes';
 import { studyNoteHeading } from '../../shared/study-notes';
 import type { KnowledgeItemDTO, KnowledgeType } from '../../shared/types/knowledge';
-import { useBookNotes } from '../components/context/WorkspaceContext';
 import { readHadithPlaces, shownPlace } from '../libs/hadith-places';
 
 export const STUDY_NOTE_KNOWLEDGE_TYPES: readonly KnowledgeType[] = [
@@ -59,24 +58,78 @@ export function syncKnowledgeRowForNote(prev: readonly KnowledgeItemDTO[], note:
   return next;
 }
 
+/** A change that came while the notes were being read, put on what was read; not when the reading is newer. */
+export function changeSavedNotes(read: StudyNote[], change: StudyNotesChangePayload): StudyNote[] {
+  if (change.action === 'remove') return read.filter((item) => item.id !== change.id);
+  const older = (read.find((item) => item.id === change.note.id)?.revision ?? 0) <= (change.note.revision ?? 0);
+  return older ? upsertSavedStudyNote(read, change.note) : read;
+}
+
+export function changeKnowledgeRows(read: KnowledgeItemDTO[], change: StudyNotesChangePayload): KnowledgeItemDTO[] {
+  if (change.action === 'remove') return read.filter((item) => item.id !== change.id);
+  const older = (read.find((item) => item.id === change.note.id)?.revision ?? 0) <= (change.note.revision ?? 0);
+  return older ? syncKnowledgeRowForNote(read, change.note) : read;
+}
+
+/**
+ * The notes, from the two places they are read from. Only what was read is a note here (KEY-913): stand-ins made from the
+ * notes of the books, with a guessed title, no tags and no revision, were opened and saved over the real ones.
+ */
+export function mergeStudyNotes(saved: readonly StudyNote[], knowledge: readonly KnowledgeItemDTO[]): StudyNote[] {
+  const all = new Map<string, StudyNote>();
+  for (const item of knowledge) {
+    if (!STUDY_NOTE_KNOWLEDGE_TYPES.includes(item.knowledgeType) || typeof item.noteContent !== 'string') continue;
+    const sourceRef = shownPlace(item.location);
+    all.set(item.id, {
+      id: item.id,
+      knowledgeId: item.id,
+      revision: item.revision,
+      title: item.title || studyNoteHeading(item.noteContent),
+      content: item.noteContent,
+      aliases: [],
+      tags: item.tags?.map((tag) => tag.name) || [],
+      workId: item.workId || undefined,
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      kind: item.knowledgeType,
+      sourceRef,
+      ...(sourceRef !== item.location ? { commentRef: item.location } : {}),
+    });
+  }
+  for (const note of saved) {
+    const row = all.get(note.id);
+    if (!row) { all.set(note.id, note); continue; }
+    const place = { kind: row.kind, sourceRef: row.sourceRef, commentRef: row.commentRef, knowledgeId: row.knowledgeId };
+    const ahead = (row.revision ?? 0) - (note.revision ?? 0);
+    // When only one of the two could be read again, the words, the tags and the revision still come from the same one.
+    all.set(note.id, ahead < 0 ? { ...note, ...place }
+      : { ...note, ...place, content: row.content, tags: row.tags, updatedAt: row.updatedAt, ...(ahead > 0 && note.revision !== undefined ? { title: row.title, revision: row.revision } : {}) });
+  }
+  return [...all.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
 /** `enabled: false` waits to read the notes until a caller needs them (KEY-740: Today's notepad reads them when used). */
 export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
-  const bookNotes = useBookNotes();
   const [saved, setSaved] = useState<StudyNote[]>([]);
   const [knowledge, setKnowledge] = useState<KnowledgeItemDTO[]>([]);
   const [failedSources, setFailedSources] = useState<('notes' | 'knowledge')[]>([]);
   const [loading, setLoading] = useState(true);
   const generation = useRef(0);
   const invalidate = useCallback(() => { generation.current++; }, []);
-  const [loadedKnowledge, setLoadedKnowledge] = useState(false);
+  /** The notes were read once: until then a note that is missing here may well exist (KEY-913). */
+  const [ready, setReady] = useState(false);
+  /** What was saved or removed while the notes are being read: that reading may be older than it. */
+  const meanwhile = useRef<StudyNotesChangePayload[] | null>(null);
   const [places, setPlaces] = useState(0);
 
   const upsertNote = useCallback((note: StudyNote) => {
+    meanwhile.current?.push({ action: 'save', note });
     setSaved((prev) => upsertSavedStudyNote(prev, note));
     setKnowledge((prev) => syncKnowledgeRowForNote(prev, note));
   }, []);
 
   const removeNote = useCallback((id: string) => {
+    meanwhile.current?.push({ action: 'remove', id });
     setSaved((prev) => {
       const next = prev.filter((item) => item.id !== id);
       return next.length === prev.length ? prev : next;
@@ -89,6 +142,7 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
+    meanwhile.current = [];
     setLoading(true);
     const [personal, existing] = await Promise.allSettled([
       Promise.resolve().then(() => window.electronAPI?.studyNotes?.list() ?? []),
@@ -96,14 +150,15 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
     ]);
     if (current !== generation.current) return;
     const failures: ('notes' | 'knowledge')[] = [];
-    if (personal.status === 'fulfilled') setSaved(personal.value);
+    const changes = meanwhile.current ?? [];
+    meanwhile.current = null;
+    if (personal.status === 'fulfilled') setSaved(changes.reduce(changeSavedNotes, personal.value));
     else failures.push('notes');
-    if (existing.status === 'fulfilled') {
-      setKnowledge(Array.isArray(existing.value) ? existing.value : []);
-      setLoadedKnowledge(Boolean(window.electronAPI?.knowledge?.getAll));
-    } else failures.push('knowledge');
+    if (existing.status === 'fulfilled') setKnowledge(changes.reduce(changeKnowledgeRows, Array.isArray(existing.value) ? existing.value : []));
+    else failures.push('knowledge');
     setFailedSources(failures);
     setLoading(false);
+    setReady(true);
   }, []);
 
   // Which hadiths the comments are on is read after the list is shown, and once for each.
@@ -141,67 +196,9 @@ export function useStudyNotes({ enabled = true }: { enabled?: boolean } = {}) {
     };
   }, [refresh, invalidate, enabled, upsertNote, removeNote]);
 
-  const notes = useMemo(() => {
-    const all = new Map<string, StudyNote>();
-    if (!loadedKnowledge) {
-      for (const note of bookNotes) {
-        all.set(note.id, {
-          id: note.id,
-          title: studyNoteHeading(note.content),
-          content: note.content,
-          aliases: [],
-          tags: [],
-          workId: note.bookId,
-          createdAt: note.createdAt,
-          updatedAt: note.createdAt,
-        });
-      }
-    }
-    for (const item of knowledge) {
-      if (['note', 'study_note', 'reading_reflection'].includes(item.knowledgeType) && typeof item.noteContent === 'string') {
-        all.set(item.id, {
-          id: item.id,
-          knowledgeId: item.id,
-          revision: item.revision,
-          title: item.title || studyNoteHeading(item.noteContent),
-          content: item.noteContent,
-          aliases: [],
-          tags: item.tags?.map((tag) => tag.name) || [],
-          workId: item.workId || undefined,
-          createdAt: item.createdAt,
-          updatedAt: item.updatedAt,
-        });
-      }
-    }
-    for (const item of knowledge) {
-      const note = all.get(item.id);
-      if (note) {
-        note.kind = item.knowledgeType;
-        note.sourceRef = shownPlace(item.location);
-        if (note.sourceRef !== item.location) note.commentRef = item.location;
-      }
-    }
-    for (const note of saved) {
-      const canonical = all.get(note.id);
-      all.set(
-        note.id,
-        canonical
-          ? {
-              ...note,
-              kind: canonical.kind,
-              sourceRef: canonical.sourceRef,
-              commentRef: canonical.commentRef,
-              knowledgeId: canonical.knowledgeId,
-              content: canonical.content,
-              tags: canonical.tags,
-              updatedAt: canonical.updatedAt,
-            }
-          : note
-      );
-    }
-    return [...all.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const notes = useMemo(() => mergeStudyNotes(saved, knowledge),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `places` says that more places are known
-  }, [bookNotes, saved, knowledge, loadedKnowledge, places]);
+    [saved, knowledge, places]);
 
-  return { notes, refresh, upsertNote, removeNote, error: failedSources.length > 0, failedSources, loading };
+  return { notes, refresh, upsertNote, removeNote, error: failedSources.length > 0, failedSources, loading, ready };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromEditorMarkdown, keptByEditor, toEditorMarkdown } from '../../src/shared/note-editor-markdown';
-import { MAX_NOTE_LENGTH, NoteKeeper, usefulDraft, type NoteDraft } from '../../src/renderer/libs/note-keeper';
+import { joinNote, MAX_NOTE_LENGTH, NoteKeeper, usefulDraft, type NoteDraft } from '../../src/renderer/libs/note-keeper';
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const value = (content: string, title = 't') => ({ title, content, tags: [], aliases: [], workId: '' });
@@ -94,4 +94,29 @@ test('KEY-505: a note that comes back with something missing is noticed', () => 
   assert.equal(keptByEditor('نص ![a](b)', 'نص'), false);
   assert.equal(keptByEditor('نص[^1]\n\n[^1]: ح', 'نص'), false);
   assert.equal(keptByEditor('نص', '# Untitled\n\nنص'), false);
+});
+
+test('KEY-913: a note that is read only after it was written in keeps both sides', async () => {
+  const input = (title: string, content: string, tags: string[] = [], workId = 'b') => ({ title, content, tags, aliases: [] as string[], workId });
+  const base = input('First words', 'First words'), real = input('My title', 'First words', ['keep']);
+  assert.deepEqual(joinNote(base, input('First words', 'First words', ['new']), real), { value: input('My title', 'First words', ['keep', 'new']), clash: false });
+  assert.deepEqual(joinNote(base, input('First words more', 'First words more'), real), { value: input('My title', 'First words more', ['keep']), clash: false }, 'a title that is only the first words is not one the writer gave');
+  assert.equal(joinNote(base, input('Named here', 'First words'), real).value.title, 'Named here');
+  assert.equal(joinNote(base, input('First words more', 'First words more'), input('First words', 'First words')).value.title, 'First words more');
+  assert.equal(joinNote(base, input('First words', 'First words', [], ''), real).value.workId, '', 'taken off its book by the writer');
+  const clash = joinNote(base, input('Mine', 'Mine'), input('My title', 'Theirs', ['keep']));
+  assert.deepEqual([clash.clash, clash.value.content, clash.value.title, clash.value.tags], [true, 'Mine', 'My title', ['keep']]);
+
+  const saved: { content: string; expectedRevision?: number }[] = [];
+  const { keeper, drafts } = setup(async item => { saved.push(item); if (item.expectedRevision !== undefined && item.expectedRevision !== 7) throw new Error('history-conflict'); return { id: 'n', revision: 8 }; });
+  keeper.change(value('mine'));
+  await keeper.flush();
+  assert.equal(keeper.state, 'conflict');
+  keeper.adopt(value('mine', 'My title'), 7, false);
+  assert.equal(await keeper.flush(), true, 'joined, so it is saved on the revision that was read');
+  assert.equal(saved.at(-1)?.expectedRevision, 7);
+  keeper.adopt(value('mine again'), 9, true);
+  assert.equal(await keeper.flush(), false, 'two texts: not without being told');
+  assert.equal(drafts.get('note.draft.v1:n')?.content, 'mine again');
+  await keeper.close();
 });

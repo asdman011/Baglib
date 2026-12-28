@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { StudyNote } from '../../shared/study-notes';
-import { NOTE_DRAFT_PREFIX, NoteKeeper, usefulDraft, type NoteDraft, type NoteKeeperInput, type NoteKeeperState } from '../libs/note-keeper';
+import { joinNote, NOTE_DRAFT_PREFIX, NoteKeeper, usefulDraft, type NoteDraft, type NoteKeeperInput, type NoteKeeperState } from '../libs/note-keeper';
 import { registerCloseGuard } from '../utils/close-guard';
 
 interface Options {
@@ -10,9 +10,11 @@ interface Options {
   dirty: boolean;
   onSaved: (note: { id: string; revision?: number }) => void;
   onClean: () => void;
-  /** Put this text in the editor: a draft, or what another window wrote. */
-  onShow: (value: NoteKeeperInput) => void;
+  /** Put this in the editor: a draft, or what another window wrote. `sameText`: its text is there already, and is left alone. */
+  onShow: (value: NoteKeeperInput, sameText?: boolean) => void;
 }
+
+const inputOf = (note: StudyNote): NoteKeeperInput => ({ title: note.title, content: note.content, tags: note.tags, aliases: note.aliases, workId: note.workId ?? '' });
 
 /**
  * Keeps the note that is open (KEY-505). A new note gets the id it will have (`freshId`, KEY-819), so that it is kept like any
@@ -27,11 +29,14 @@ export function useNoteKeeper(note: StudyNote | null, options: Options, freshId?
   const [draft, setDraft] = useState<NoteDraft | null>(null);
   const id = note?.id;
   const own = id ?? freshId;
-  const [keeper] = useState(() => own ? new NoteKeeper(own, note?.revision, {
+  /** KEY-913: a note without a revision was not read whole yet. This is what stood there, until the note itself comes. */
+  const base = useRef(note && note.revision === undefined ? inputOf(note) : null);
+  // Such a note is saved as one that is not there yet, so that the store refuses it when there is one.
+  const [keeper] = useState(() => own ? new NoteKeeper(own, id ? note?.revision ?? 0 : undefined, {
     save: input => window.electronAPI.studyNotes.save({ ...input, workId: input.workId || undefined }),
     writeDraft: (key, value) => Promise.resolve(value ? window.electronAPI?.settings?.set(key, value) : window.electronAPI?.settings?.delete?.(key)),
     onState: next => { stateRef.current = next; setState(next); if (next === 'saved') optionsRef.current.onClean(); },
-    onSaved: saved => optionsRef.current.onSaved(saved),
+    onSaved: saved => { base.current = null; optionsRef.current.onSaved(saved); },
   }, id ? 8_000 : 1_200) : null);
 
   // What a crash or a refused save left behind.
@@ -51,9 +56,22 @@ export function useNoteKeeper(note: StudyNote | null, options: Options, freshId?
   useEffect(() => {
     noteRef.current = note;
     if (!keeper || !note || revision === undefined || keeper.revision === undefined || revision <= keeper.revision) return;
-    if (keeper.dirty || optionsRef.current.dirty) return;
+    const from = base.current;
+    if (keeper.dirty || optionsRef.current.dirty) {
+      if (!from) return;
+      base.current = null;
+      void keeper.settled().then(() => {
+        const real = noteRef.current;
+        if (!real || real.revision === undefined || real.revision <= (keeper.revision ?? 0)) return;
+        const mine = optionsRef.current.value(), { value, clash } = joinNote(from, mine, inputOf(real));
+        keeper.adopt(value, real.revision, clash);
+        optionsRef.current.onShow(value, value.content === mine.content);
+      });
+      return;
+    }
+    base.current = null;
     keeper.follow(revision);
-    optionsRef.current.onShow({ title: note.title, content: note.content, tags: note.tags, aliases: note.aliases, workId: note.workId ?? '' });
+    optionsRef.current.onShow(inputOf(note), note.content === optionsRef.current.value().content);
   }, [keeper, note, revision]);
 
   useEffect(() => {

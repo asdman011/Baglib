@@ -1,3 +1,5 @@
+import { titleIsDerived } from '../../shared/note-source';
+
 export type NoteKeeperState = 'saved' | 'unsaved' | 'saving' | 'failed' | 'too-long' | 'conflict';
 
 export interface NoteDraft { title: string; content: string; tags: string[]; aliases: string[]; workId: string; baseRevision?: number; updatedAt: string }
@@ -36,6 +38,20 @@ export class NoteKeeper {
 
   /** The note was saved elsewhere and nothing is unsaved here. */
   follow(revision: number): void { if (!this.value) this.revision = revision; }
+
+  /** Until a save that is on its way has ended. */
+  async settled(): Promise<void> { await this.running; }
+
+  /** What is written here goes on from the note as it was read just now (`joinNote`); when the texts differ, the reader chooses. */
+  adopt(value: NoteKeeperInput, revision: number, clash: boolean): void {
+    if (this.closed) return;
+    this.revision = revision;
+    this.state = 'unsaved';
+    this.change(value);
+    if (!clash) return;
+    if (this.idleTimer) { clearTimeout(this.idleTimer); this.idleTimer = null; }
+    this.set('conflict');
+  }
 
   /** The note as it is being written. */
   change(value: NoteKeeperInput): void {
@@ -104,6 +120,26 @@ export class NoteKeeper {
     await this.flush();
     for (const timer of [this.draftTimer, this.idleTimer]) if (timer) clearTimeout(timer);
   }
+}
+
+/**
+ * KEY-913: a note was opened and written in before it was read whole (`base` is what stood there). What the writer changed is
+ * theirs, the rest is the note's own: its title, its tags, its text. `clash`: both have a new text, and neither may be lost.
+ */
+export function joinNote(base: NoteKeeperInput, mine: NoteKeeperInput, real: NoteKeeperInput): { value: NoteKeeperInput; clash: boolean } {
+  const list = (was: string[], now: string[], own: string[]) => [...new Set([...own.filter(item => !was.includes(item) || now.includes(item)), ...now.filter(item => !was.includes(item))])];
+  const retitled = mine.title !== base.title && !titleIsDerived(mine.title, mine.content);
+  const written = mine.content !== base.content;
+  return {
+    value: {
+      title: retitled || titleIsDerived(real.title, real.content) ? mine.title || real.title : real.title,
+      content: written ? mine.content : real.content,
+      tags: list(base.tags, mine.tags, real.tags),
+      aliases: list(base.aliases, mine.aliases, real.aliases),
+      workId: mine.workId === base.workId ? real.workId : mine.workId,
+    },
+    clash: written && real.content !== base.content && real.content !== mine.content,
+  };
 }
 
 /** A draft worth offering: it says something the note does not. */
