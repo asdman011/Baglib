@@ -23,6 +23,7 @@ type Choice = 'accept' | 'reject' | null;
 const ERRORS: Record<string, TranslationKey> = {
   'no-annotations': 'bookQuestionsNoAnnotations',
   'ai-disabled': 'bookQuestionsAiDisabled',
+  'not-configured': 'researchAiNotConfigured',
   'learning-mode-off': 'aiLearningModeOffNotice',
   'permission-denied': 'bookQuestionsNeedConsent',
   'invalid-output': 'bookQuestionsBadOutput',

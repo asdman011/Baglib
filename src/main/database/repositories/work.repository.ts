@@ -24,6 +24,7 @@ import { ONLINE_LECTURE_SOURCE } from '../../../shared/online-lectures';
 import { bookVolumeIssue } from '../../../shared/book-volumes';
 import { languageName } from '../../../shared/language-names';
 import { shelfNumber } from '../../../shared/shelf-place';
+import { loanReturnDate } from '../../../shared/loan-date';
 
 type WorkRow = Omit<Partial<BookItem>, 'categories' | 'readingProgress'> & Pick<BookItem, 'id' | 'title'> & {
   deletedAt?: string;
@@ -416,7 +417,7 @@ export class SqliteWorkRepository implements IWorkRepository {
           borrowerName: r.borrowerName,
           borrowerContact: r.borrowerContact || undefined,
           borrowDate: r.borrowDate,
-          expectedReturnDate: r.expectedReturnDate || 'غير محدد',
+          expectedReturnDate: loanReturnDate(r.expectedReturnDate),
           actualReturnDate: r.actualReturnDate || undefined,
           isReturned: isRet,
           conditionOnReturn: r.conditionOnReturn || undefined,
@@ -990,7 +991,7 @@ export class SqliteWorkRepository implements IWorkRepository {
                 loan.borrowerName,
                 (loan).borrowerContact || null,
                 loan.borrowDate,
-                loan.expectedReturnDate || null,
+                loanReturnDate(loan.expectedReturnDate) || null,
                 loan.actualReturnDate || null,
                 loan.isReturned ? 1 : 0,
                 (loan).conditionOnReturn || null,
@@ -1153,7 +1154,7 @@ export class SqliteWorkRepository implements IWorkRepository {
     const now = new Date().toISOString();
     const today = now.split('T')[0];
     const borrowDate = loanData.borrowDate || today;
-    const expectedReturnDate = loanData.expectedReturnDate || null;
+    const expectedReturnDate = loanReturnDate(loanData.expectedReturnDate) || null;
     const isReturned = loanData.isReturned ? 1 : 0;
     const status = isReturned ? 'returned' : (expectedReturnDate && expectedReturnDate < today ? 'overdue' : 'active');
 
@@ -1195,7 +1196,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       borrowerName: loanData.borrowerName || 'مستعير',
       borrowerContact: (loanData).borrowerContact,
       borrowDate,
-      expectedReturnDate: expectedReturnDate || 'غير محدد',
+      expectedReturnDate: expectedReturnDate || '',
       actualReturnDate: loanData.actualReturnDate,
       isReturned: Boolean(isReturned),
       conditionOnReturn: loanData.conditionOnReturn,
@@ -1242,7 +1243,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       id: loanId,
       borrowerName: existing.borrower_name,
       borrowDate: existing.borrow_date,
-      expectedReturnDate: existing.expected_return_date || 'غير محدد',
+      expectedReturnDate: loanReturnDate(existing.expected_return_date),
       actualReturnDate: actualReturn,
       isReturned: true,
       conditionOnReturn,
@@ -1284,7 +1285,7 @@ export class SqliteWorkRepository implements IWorkRepository {
         borrowerName: r.borrowerName,
         borrowerContact: r.borrowerContact || undefined,
         borrowDate: r.borrowDate,
-        expectedReturnDate: r.expectedReturnDate || 'غير محدد',
+        expectedReturnDate: loanReturnDate(r.expectedReturnDate),
         actualReturnDate: r.actualReturnDate || undefined,
         isReturned: isRet,
         conditionOnReturn: r.conditionOnReturn || undefined,
@@ -1324,7 +1325,7 @@ export class SqliteWorkRepository implements IWorkRepository {
       borrowerName: r.borrowerName,
       borrowerContact: r.borrowerContact || undefined,
       borrowDate: r.borrowDate,
-      expectedReturnDate: r.expectedReturnDate || 'غير محدد',
+      expectedReturnDate: loanReturnDate(r.expectedReturnDate),
       isReturned: false,
       notes: r.notes || undefined,
       status: (r.expectedReturnDate && r.expectedReturnDate < today) ? 'overdue' : 'active',
@@ -1861,7 +1862,7 @@ export class SqliteWorkRepository implements IWorkRepository {
             borrowerName: r.borrowerName,
             borrowerContact: r.borrowerContact || undefined,
             borrowDate: r.borrowDate,
-            expectedReturnDate: r.expectedReturnDate || 'غير محدد',
+            expectedReturnDate: loanReturnDate(r.expectedReturnDate),
             actualReturnDate: r.actualReturnDate || undefined,
             isReturned: Boolean(r.isReturned),
             conditionOnReturn: r.conditionOnReturn || undefined,

@@ -23,7 +23,7 @@ export { EXPLAIN_BACK_EVENT, openExplainBack, type ExplainBackTrigger };
 
 const ERROR_KEYS: Partial<Record<ExplainBackErrorCode, TranslationKey>> = {
   'ai-disabled': 'assistantErrorDisabled',
-  'not-configured': 'assistantErrorEngine',
+  'not-configured': 'researchAiNotConfigured',
   'permission-denied': 'assistantErrorRemote',
   'learning-mode-off': 'explainBackLearningModeOff',
   'missing-source': 'assistantMissingBookSource',

@@ -123,4 +123,26 @@ describe('Lending History Repository Tests (Task 4.4)', () => {
     repo.deleteBook('book-lend-3');
     assert.strictEqual(repo.getLendingHistory('book-lend-3').length, 0);
   });
+
+  // KEY-872: a loan without a return date is empty in the data; the screen chooses the words, in its own language.
+  it('keeps a loan without a return date empty, and reads the words of earlier versions as empty', () => {
+    const stored = () => (db.prepare('SELECT expected_return_date AS due FROM lending_record ORDER BY borrower_name').all() as { due: string | null }[]).map(row => row.due);
+    repo.addBook({ id: 'book-undated', title: 'Undated', author: 'A', bookType: 'physical' });
+    const loan = repo.recordLoan('book-undated', { borrowerName: 'Bilal', borrowDate: '2026-10-01' });
+    assert.equal(loan.expectedReturnDate, '');
+    assert.deepEqual(stored(), [null]);
+
+    db.prepare("UPDATE lending_record SET expected_return_date = 'غير محدد'").run();
+    assert.equal(repo.getLendingHistory('book-undated')[0].expectedReturnDate, '');
+    assert.equal(repo.getActiveLoans()[0].expectedReturnDate, '');
+    const book = repo.getById('book-undated')!;
+    assert.equal(book.lendingHistory![0].expectedReturnDate, '');
+    assert.equal(repo.getPaginatedWorks().items.find(item => item.id === 'book-undated')!.lendingHistory![0].expectedReturnDate, '');
+    assert.equal(repo.getAllWorks().find(item => item.id === 'book-undated')!.lendingHistory![0].expectedReturnDate, '');
+
+    // Saving the book writes the loan back: empty, not the words.
+    repo.updateBook({ ...book, lendingHistory: [{ ...book.lendingHistory![0], expectedReturnDate: 'غير محدد' }] });
+    assert.deepEqual(stored(), [null]);
+    assert.equal(repo.returnLoan(loan.id, '2026-10-20')?.expectedReturnDate, '');
+  });
 });

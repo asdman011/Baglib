@@ -171,7 +171,7 @@ const ReturnBookModalContent: React.FC<ReturnBookModalProps> = ({
             <div>
               <span className="text-muted block text-[10px]">{t('expectedReturnDate')}</span>
               <span className={`font-mono font-bold ${isOverdue ? 'text-red-500' : 'text-main'}`}>
-                {targetLoan.expectedReturnDate}
+                {targetLoan.expectedReturnDate || t('loanNoReturnDate')}
               </span>
             </div>
           </div>

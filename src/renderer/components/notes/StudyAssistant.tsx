@@ -29,7 +29,7 @@ const taskKeys: Record<AssistantTask, TranslationKey> = {
   qa: 'assistantTaskQa', guide: 'assistantTaskGuide', questions: 'assistantTaskQuestions', terms: 'assistantTaskTerms', organise: 'assistantTaskOrganise', cards: 'assistantTaskCards',
 };
 const errorKeys: Record<string, TranslationKey> = {
-  'ai-disabled': 'assistantErrorDisabled', 'learning-mode-off': 'aiLearningModeOffNotice', 'permission-denied': 'assistantErrorRemote', 'invalid-output': 'assistantErrorUnchecked',
+  'ai-disabled': 'assistantErrorDisabled', 'not-configured': 'researchAiNotConfigured', 'learning-mode-off': 'aiLearningModeOffNotice', 'permission-denied': 'assistantErrorRemote', 'invalid-output': 'assistantErrorUnchecked',
   'online-source-failed': 'assistantOnlineFailed', 'warsh-not-installed': 'assistantWarshMissing', 'invalid-resource': 'assistantInvalidResource', 'ambiguous-alignment': 'assistantAlignmentFailed',
   'missing-source': 'assistantMissingBookSource', 'missing-page': 'assistantMissingBookPage', 'no-text-layer': 'assistantNoTextLayer',
   busy: 'assistantErrorBusy', 'no-sources': 'assistantErrorNoSources', 'invalid-request': 'assistantErrorRequest',

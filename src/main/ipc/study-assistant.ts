@@ -31,7 +31,7 @@ const failure = (error: unknown, known: string[]) => {
   if (/^provider-|Gemini|OpenAI|Claude|Ollama|HTTP \d{3}|fetch failed|aborted|no answer within|API key/i.test(message)) return { error: providerErrorCode(message), detail: providerErrorDetail(message) };
   return { error: 'engine-failed', detail: providerErrorDetail(message) };
 };
-const KNOWN = ['invalid-request', 'permission-denied', 'learning-mode-off', 'invalid-output', 'busy', 'no-sources', 'ai-disabled', 'warsh-not-installed', 'invalid-resource', 'ambiguous-alignment', 'missing-source', 'missing-page', 'no-text-layer', 'online-source-failed'];
+const KNOWN = ['invalid-request', 'permission-denied', 'not-configured', 'learning-mode-off', 'invalid-output', 'busy', 'no-sources', 'ai-disabled', 'warsh-not-installed', 'invalid-resource', 'ambiguous-alignment', 'missing-source', 'missing-page', 'no-text-layer', 'online-source-failed'];
 
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;

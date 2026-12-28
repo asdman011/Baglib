@@ -173,8 +173,8 @@ export class ExplainBackCheckService {
       return { ok: true, data: feedback };
     } catch (error) {
       const message = errorMessage(error);
-      if (message === 'invalid-output') {
-        return { ok: false, error: 'invalid-output' };
+      if (message === 'invalid-output' || message === 'not-configured') {
+        return { ok: false, error: message };
       }
       return {
         ok: false,

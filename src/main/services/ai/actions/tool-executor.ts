@@ -218,7 +218,7 @@ export class AiActionsService {
     const caller = this.deps.completeWithTools ?? ((req, s) => callModelWithTools(req, s));
     const result = await caller({ ...request, instruction, language }, settings);
     if (!result.ok) {
-      return { ok: false, error: 'provider-error', detail: result.detail };
+      return { ok: false, error: result.error, detail: result.detail };
     }
     if (result.kind === 'unsupported') {
       return { ok: true, kind: 'unsupported', reason: result.reason };

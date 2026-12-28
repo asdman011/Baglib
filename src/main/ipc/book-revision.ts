@@ -16,7 +16,7 @@ import { providerErrorCode, providerErrorDetail } from '../../shared/ai-errors';
 import { validateAcceptQuestions, validateGenerateQuestions } from '../../shared/book-questions';
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/u;
-const KNOWN = ['invalid-request', 'permission-denied', 'learning-mode-off', 'invalid-output', 'busy', 'ai-disabled', 'no-annotations', 'no-books', 'source-not-found'];
+const KNOWN = ['invalid-request', 'permission-denied', 'not-configured', 'learning-mode-off', 'invalid-output', 'busy', 'ai-disabled', 'no-annotations', 'no-books', 'source-not-found'];
 
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;

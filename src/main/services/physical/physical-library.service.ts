@@ -18,6 +18,7 @@ import type {
 } from '../../../shared/types/physical-library';
 import type { LendingRecord, LoanStatus } from '../../../shared/types/metadata';
 import { shelfNumber } from '../../../shared/shelf-place';
+import { loanReturnDate } from '../../../shared/loan-date';
 
 type PhysicalLoanRow = Omit<LendingRecord, 'isReturned'> & {
  workId: string; workTitle: string; isReturned: number; status: LoanStatus;
@@ -371,7 +372,7 @@ export class PhysicalLibraryService {
       borrowerName: loan.borrower_name,
       borrowerContact: loan.borrower_contact || undefined,
       borrowDate: loan.borrow_date,
-      expectedReturnDate: loan.expected_return_date || '',
+      expectedReturnDate: loanReturnDate(loan.expected_return_date),
       actualReturnDate: retDate,
       isReturned: true,
       conditionOnReturn,
@@ -472,7 +473,7 @@ export class PhysicalLibraryService {
       borrowerName: r.borrowerName,
       borrowerContact: r.borrowerContact || undefined,
       borrowDate: r.borrowDate,
-      expectedReturnDate: r.expectedReturnDate || '',
+      expectedReturnDate: loanReturnDate(r.expectedReturnDate),
       actualReturnDate: r.actualReturnDate || undefined,
       isReturned: Boolean(r.isReturned),
       conditionOnReturn: r.conditionOnReturn || undefined,
@@ -525,6 +526,7 @@ export class PhysicalLibraryService {
 
     return (this.db.prepare(query).all() as PhysicalLoanRow[]).map((r) => ({
       ...r,
+      expectedReturnDate: loanReturnDate(r.expectedReturnDate),
       isReturned: Boolean(r.isReturned),
     }));
   }

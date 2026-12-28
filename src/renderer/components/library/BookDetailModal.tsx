@@ -791,7 +791,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
         borrowerName: newBorrower.trim(),
         borrowerContact: newBorrowerContact.trim() || undefined,
         borrowDate: newBorrowDate,
-        expectedReturnDate: newReturnDate || 'غير محدد',
+        expectedReturnDate: newReturnDate,
         isReturned: false,
         notes: newLendingNotes.trim() || undefined,
       };
@@ -2422,7 +2422,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                             {t('borrowDate')}: <span className="font-mono text-main">{rec.borrowDate}</span> •{' '}
                             {t('expectedReturnDate')}:{' '}
                             <span className={`font-mono ${isOverdue ? 'text-red-500 font-bold' : 'text-main'}`}>
-                              {rec.expectedReturnDate}
+                              {rec.expectedReturnDate || t('loanNoReturnDate')}
                             </span>
                             {rec.actualReturnDate && (
                               <span>

@@ -10,7 +10,7 @@ import { customProviderSettings, normaliseBaseUrl } from '../../../../shared/ai-
 import { errorMessage } from '../../../../shared/errors';
 import { AI_ACTION_TOOLS, formatExecutedActionsBlock, type AiActionPlanRequest } from '../../../../shared/ai-actions';
 import type { AISettings } from '../../../../shared/types/ai';
-import { geminiModelName } from '../ai-provider.service';
+import { geminiModelName, localAiMissing } from '../ai-provider.service';
 
 export interface RawToolCall {
   id?: string;
@@ -22,7 +22,7 @@ export type ToolCallingResult =
   | { ok: true; kind: 'tool_calls'; calls: RawToolCall[]; assistantText?: string }
   | { ok: true; kind: 'message'; text: string }
   | { ok: true; kind: 'unsupported'; reason: string }
-  | { ok: false; error: 'provider-error'; detail: string };
+  | { ok: false; error: 'provider-error' | 'not-configured'; detail: string };
 
 type FetchLike = typeof fetch;
 
@@ -378,7 +378,7 @@ export async function callModelWithTools(
     }
     return { ok: true, kind: 'message', text: (msg?.content || '').trim() };
   } catch (err: unknown) {
-    return { ok: false, error: 'provider-error', detail: errorMessage(err).slice(0, 300) };
+    return { ok: false, error: localAiMissing(err, settings) ? 'not-configured' : 'provider-error', detail: errorMessage(err).slice(0, 300) };
   } finally {
     clearTimeout(timeout);
   }

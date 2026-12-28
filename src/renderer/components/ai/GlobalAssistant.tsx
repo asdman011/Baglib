@@ -257,7 +257,7 @@ export function GlobalAssistant() {
           module: activeModule, inRevisionOrTest: assistant.inRevisionOrTest,
         });
         if (result.ok && result.data.cards.length) push({ id: id(), role: 'cards', cards: result.data.cards, state: {} });
-        else push({ id: id(), role: 'error', text: result.ok ? t('assistantErrorUnchecked') : errorText(result.error, result.detail) });
+        else push({ id: id(), role: 'error', text: result.ok ? t('assistantErrorUnchecked') : errorText(result.error, result.detail), settings: !result.ok && result.error === 'not-configured' });
         return;
       }
       const history = messages.filter((message): message is Extract<Message, { role: 'user' | 'assistant' }> => message.role === 'user' || message.role === 'assistant').map(message => ({ role: message.role, text: message.text }));

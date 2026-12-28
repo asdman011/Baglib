@@ -4,7 +4,7 @@
  */
 import type Database from 'better-sqlite3';
 import { errorMessage } from '../../../shared/errors';
-import { providerErrorCode, providerErrorDetail } from '../../../shared/ai-errors';
+import { aiOperationErrorCode, providerErrorDetail } from '../../../shared/ai-errors';
 import { aiPrivacyError } from '../../../shared/ai-consent';
 import { applyHintsPrompt, resolveLearningMode } from '../../../shared/ai-learning-mode';
 import { markUnsourcedStatements } from '../../../shared/cited-answer';
@@ -68,6 +68,6 @@ export async function runAssistantChat(input: unknown, deps: AssistantChatDeps):
     return { ok: true, text, citations: parsed.citations, sourceCount: sources.length };
   } catch (error) {
     const message = errorMessage(error);
-    return { ok: false, error: providerErrorCode(message), detail: providerErrorDetail(message) };
+    return { ok: false, error: aiOperationErrorCode(error), detail: providerErrorDetail(message) };
   }
 }

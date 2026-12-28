@@ -278,6 +278,7 @@ export interface LendingRecord {
   borrowerName: string;
   borrowerContact?: string;
   borrowDate: string;
+  /** Empty when the loan has no return date. */
   expectedReturnDate: string;
   actualReturnDate?: string;
   isReturned: boolean;

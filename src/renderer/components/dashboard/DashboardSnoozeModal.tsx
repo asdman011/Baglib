@@ -42,9 +42,6 @@ export const DashboardSnoozeModal: React.FC<DashboardSnoozeModalProps> = ({
                   {t('dashPrayerSnoozeActive')}
                 </span>
               </div>
-              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                {t('dashPrayerSnoozeDesc')}
-              </p>
             </div>
           </div>
 

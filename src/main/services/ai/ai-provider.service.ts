@@ -1,5 +1,5 @@
-import { aiPrivacyError } from '../../../shared/ai-consent';
-import { AiOperationError, aiOperationErrorCode } from '../../../shared/ai-errors';
+import { aiPrivacyError, isLocalAi } from '../../../shared/ai-consent';
+import { AiOperationError, aiOperationErrorCode, connectionRefused, type AiOperationErrorCode } from '../../../shared/ai-errors';
 import { AI_SCHOLARLY_POLICY } from '../../../shared/ai-principles';
 import { errorMessage } from '../../../shared/errors';
 import { chatModelIds, customProviderSettings, normaliseBaseUrl } from '../../../shared/ai-providers';
@@ -48,6 +48,13 @@ export interface HealthCheckResult {
   success: boolean;
   message?: string;
   modelsFound?: string[];
+  /** Why it failed, when that is known for certain; else the reason is read from `message`. */
+  code?: AiOperationErrorCode;
+}
+
+/** KEY-877: the AI is chosen to run on this computer, and no program answers there. */
+export function localAiMissing(error: unknown, settings: AISettings): boolean {
+  return isLocalAi(settings) && connectionRefused(error);
 }
 
 export class AIProviderService {
@@ -115,7 +122,7 @@ export class AIProviderService {
       default:
         return await this.callOpenAI(request, settings);
     }
-    } catch (error) { throw new AiOperationError(aiOperationErrorCode(error)); }
+    } catch (error) { throw new AiOperationError(localAiMissing(error, settings) ? 'not-configured' : aiOperationErrorCode(error)); }
   }
 
   /**
@@ -183,6 +190,7 @@ export class AIProviderService {
       return {
         success: false,
         message: `Could not reach Ollama at ${endpoint}. Make sure the Ollama server is running. (${errorMessage(err)})`,
+        code: localAiMissing(err, settings) ? 'not-configured' : undefined,
       };
     }
   }
@@ -227,7 +235,7 @@ export class AIProviderService {
       return data.message?.content || '';
     } catch (err: unknown) {
       clearTimeout(timeout);
-      throw new Error(`Ollama request failed: ${errorMessage(err)}`);
+      throw new Error(`Ollama request failed: ${errorMessage(err)}`, { cause: err });
     }
   }
 
@@ -275,6 +283,7 @@ export class AIProviderService {
       return {
         success: false,
         message: `Failed to connect to ${baseUrl}: ${errorMessage(err)}`,
+        code: localAiMissing(err, settings) ? 'not-configured' : undefined,
       };
     }
   }
@@ -322,7 +331,7 @@ export class AIProviderService {
       return data.choices?.[0]?.message?.content || '';
     } catch (err: unknown) {
       clearTimeout(timeout);
-      throw new Error(`OpenAI request failed: ${errorMessage(err)}`);
+      throw new Error(`OpenAI request failed: ${errorMessage(err)}`, { cause: err });
     }
   }
 

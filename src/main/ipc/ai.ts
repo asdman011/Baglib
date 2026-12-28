@@ -72,7 +72,7 @@ export function registerAIIpc(): void {
       authorizeAiSender(event);
       const service = getAIService();
       const result = await service.testConnection(customSettings);
-      return result.success ? { success: true } : { success: false, error: aiOperationErrorCode(new Error(result.message)) };
+      return result.success ? { success: true } : { success: false, error: result.code ?? aiOperationErrorCode(new Error(result.message)) };
     } catch (err: unknown) {
 
       return {

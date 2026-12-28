@@ -18,6 +18,14 @@ export function providerErrorCode(message: string): ProviderErrorCode {
   return 'provider-error';
 }
 
+/** KEY-877: no program answers at the address (Node's `fetch` keeps the reason in `cause`): on this computer, no AI is set up or it is not started. */
+export function connectionRefused(error: unknown): boolean {
+  for (let at = error, depth = 0; at instanceof Error && depth < 4; at = at.cause, depth += 1) {
+    if ((at as Error & { code?: unknown }).code === 'ECONNREFUSED' || at.message.includes('ECONNREFUSED')) return true;
+  }
+  return false;
+}
+
 /** A short provider message for display, with anything that looks like a key removed. */
 export function providerErrorDetail(message: string): string {
   if (PROVIDER_ERROR_CODES.includes(message as ProviderErrorCode)) return '';
