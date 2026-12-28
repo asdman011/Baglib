@@ -1,3 +1,18 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-913: a note on a book keeps its title and tags when it is the first one opened
+
+- **Request:** a task from another Claude session: fix KEY-913 (data loss in Notes) and look at the other places that write through `useStudyNotes`.
+- **Cause:** until the notes were read, `useStudyNotes` listed stand-ins made from `bookNotes` (first words as title, no tags, no revision) under the ids of the real notes. Notes opened the newest one; the real note had the same id, so the pane was not mounted again, `useNoteKeeper` ignored it (`keeper.revision === undefined`), and the save went out without `expectedRevision` over the real title and tags.
+- **Now** (`f4edfd5a`):
+  - `useStudyNotes` lists only what was read. `mergeStudyNotes` takes words, tags and revision from the same reading. New flag `ready`; Notes shows a skeleton (`data-note-waiting`) until then. A note saved or removed during a reading is no longer undone by that older reading.
+  - Second guard: a note without a revision is saved with revision 0, so the store refuses it if there is a real one. When the real note comes: nothing unsaved → title, tags, text and revision are taken over; something written → `joinNote` (what the writer changed is theirs, the rest is the note's, tags of both); two different texts → the existing conflict question.
+  - `NoteSidePanel` waits for `ready` when opened to read, and saves with the title and tags the note has now, not those from when the box was opened.
+- **Looked at, not changed:** `QuickNoteModal` (always a new id), `SendToNote` (reads the note again first), `LectureColumn`, `CourseNoteBox`, `ReaderComments` (got stand-ins only through the shared list). `QuickNoteScratchpad`: only `onShow`, which no longer reloads a text that is already there.
+- **Tests:** new `tests/ui/notes-read-before-writing.test.ts` (11, ar and en) and one in `note-keeper.test.ts`. With the old `useNoteKeeper.ts` put back, 5 of the 11 fail. After joining KEY-891 to 895 and KEY-915 (`a66f56ca`): `build:main`, `build:renderer` and `tsc --noEmit` pass; full suite 4,028: 4,026 pass, 2 skipped, 0 fail.
+- **Live**, hidden windows, throwaway profiles (deleted), English and Arabic, `scripts/note-first-opened-live`: 14 of 14 in each. It covers the steps of KEY-913, slow reading, words typed in the editor, a new note begun during the reading, and the box beside a passage.
+- **Not checked live:** the joining and the conflict question (tests only, since a stand-in can no longer be opened); boards; the lecture and course columns.
+- **For a worktree with linked `node_modules`:** `build:renderer` needs `turbopack.root` set to the main folder for that build. It was set for the build only and is not committed.
+- **Known limit:** titles and tags that were already overwritten before this fix are not brought back by it.
+
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-915: Alt+click in an Arabic PDF looks up the word as it stands
 
 - **Request:** the user said "Fix it" to the point the entry on KEY-905 to 908 had left open.
