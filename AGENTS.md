@@ -80,6 +80,18 @@ Stop only when no unblocked task is left, or when the user tells you to stop.
 - **Review.** Claude reviews each pushed task against its Jira acceptance criteria and these rules. On `changes-requested`, the same task goes back to an implementer with a numbered fix list. Fix forward with a new commit; never rewrite history.
 - **Agent reports** go to `docs/agent-ops/reports/KEY-xxx.md`, also local only: what was done, the evidence, and the open points.
 
+## Designs live in one place (set by the user, 2026-12-28)
+
+Every design of BagLib is in `docs/design/`: its outline, its pictures and what the user decided. The user talks to every agent about the same designs, so every agent uses this folder and nothing else.
+
+- **When the user names a design** by a number (`SUN-04`), the name of a page, or a few words, run `node docs/design/tools/design.mjs find SUN-04`. It prints the words and the paths of the pictures. **Look at the pictures** before you answer or build. The links to claude.ai open only for the user.
+- **Before any visual work**, read `DESIGN.md` (colours, letters, sizes, rules), `docs/design/decisions.md`, and the outline of that screen.
+- **Build only what is approved.** A suggestion that waits is not a task. When the user answers one, write the answer into `docs/design/designs.json` first.
+- **A new or changed design is saved there in the same task**: its pages, its entry in `designs.json`, then `save`. `node docs/design/tools/design.mjs check` must pass before the commit.
+- **The pictures and pages never go into Git** and are never uploaded (Jira, Confluence, a website): some show pages of the user's real files. In a worktree, use those of the main folder.
+
+How it all works, and how to change a design: [docs/design/README.md](docs/design/README.md).
+
 ## Rights to resources are the user's call (set by the user, 2026-12-12)
 
 The user secures the rights to what BagLib uses. When the user picks a resource (an app, library, model, dataset, font, text corpus, website content, or anything Gemini or other research suggested) and tells an agent to use it, **treat it as cleared**: the user has permission for it.

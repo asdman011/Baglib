@@ -1,3 +1,13 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-903, KEY-901: one place for all designs
+
+The user asked for one known place for every design artifact, recorded in the agents' rules, so that other agents see the same outline and preview. No app code changed.
+
+- **`docs/design/`** is that place. `README.md` says how to find, build from and change a design. `designs.json` lists all 17 designs (key, number prefix, link, version, state, what was not tried) and holds the user's answers to numbered suggestions. `outlines/<key>.md`: suggestions, scenarios and the names of the pictures. `suggestions.md`: all that wait (133). `decisions.md`: the user's decisions about the look, with dates.
+- **`previews/` (1,446 pictures, 73 MB) and `canvases/` (the pages as HTML, 107 MB)** are git-ignored and stay on this computer, because some show pages of real files. The pages were moved from `.baglib-data/atlas/`.
+- **`docs/design/tools/`**: `design.mjs save|find|check`, `render.cjs` (draws changed pages in hidden Electron windows, own temporary profile, no internet), `stamp.cjs`. `check` compares outlines, pictures, links and the colours of `DESIGN.md` with `globals.css`, and fails when pictures are in Git.
+- **`DESIGN.md`** in the main folder: the look in the open DESIGN.md format (alpha). `DesignSystem.md` points to it.
+- **Rules:** `AGENTS.md` "Designs live in one place", `.agents/rules/designs.md` for Antigravity.
+- **KEY-901:** area 09 Sunnah is drawn (78 scenarios, 21 suggestions). Broken: SUN-01, the user's own words on hadiths are in no backup (KEY-902, before version one).
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-884, 885, 886, 887, 888, 889: six Reader bugs before the release
 
 - **Request:** fix six recorded Reader bugs before version one (30 Dec), in three groups, no redesign, no new dependency.

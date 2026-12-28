@@ -1,3 +1,5 @@
+> The short rules for every screen are in [DESIGN.md](../../DESIGN.md), and all designs with their pictures in [README.md](README.md). This page keeps the reasons for the colours and examples of the parts in code. Where they disagree, `src/renderer/app/globals.css` is right.
+
 ## Design System Vision: "Baghdad Library" (`baglib`)
 
 `baglib` bridges classical Islamic scholarship—evoking the intellectual depth of _Bayt al-Hikmah_ (the House of Wisdom)—with modern, local-first digital research software (like Obsidian, Zotero, and Readwise).

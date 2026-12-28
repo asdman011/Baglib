@@ -70,6 +70,9 @@ docs/*
 !docs/plan/
 !docs/data-model/
 !docs/design/
+# pictures and pages of the designs: some show pages of the user's real files (docs/design/README.md)
+docs/design/previews/
+docs/design/canvases/
 !docs/legal/
 !docs/engineering/
 !docs/agents/
