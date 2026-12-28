@@ -2,12 +2,12 @@ export const COMMENTARY_KINDS = ['reflection', 'question', 'research', 'cross-re
 export type CommentaryKind = typeof COMMENTARY_KINDS[number];
 
 const MAX_TEXT = 100_000;
-// An ayah, some ayahs or a hadith; with `#w3-5` it is about those of its words (`passage-words.ts`).
-const REFERENCE = /^(quran:(?:(?:hafs|warsh):)?\d{1,3}:\d{1,3}(?:-\d{1,3})?(?:#w[1-9]\d{0,2}(?:-[1-9]\d{0,2})?)?|hadith:\d{1,12}(?:#[wt][1-9]\d{0,3}(?:-[1-9]\d{0,3})?)?)$/u;
+// An ayah, some ayahs or a hadith, by its number in the research database or by its own address (KEY-902); with `#w3-5` it is about those of its words (`passage-words.ts`).
+const REFERENCE = /^(quran:(?:(?:hafs|warsh):)?\d{1,3}:\d{1,3}(?:-\d{1,3})?(?:#w[1-9]\d{0,2}(?:-[1-9]\d{0,2})?)?|(?:hadith:\d{1,12}|sunnah:[A-Za-z][\w-]{0,60}:\d{1,4}:[^\s\[\]|#%]{1,180})(?:#[wt][1-9]\d{0,3}(?:-[1-9]\d{0,3})?)?)$/u;
 
 export interface CommentaryEntry {
   id: string;
-  /** Profile-qualified Quran target or hadith id. Legacy unqualified Quran targets belong to Hafs. */
+  /** Profile-qualified Quran target, hadith id or hadith address. Legacy unqualified Quran targets belong to Hafs. */
   reference: string;
   kind: CommentaryKind;
   text: string;

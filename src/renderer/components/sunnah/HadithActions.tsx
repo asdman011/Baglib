@@ -11,6 +11,7 @@ import { collectionKeys as names } from '../../utils/sunnah-collections';
 import { passageNote } from '../actions/passage-actions';
 import { getSunnahIsnadScope, setSunnahIsnadScope } from '../../utils/corpus-lookup';
 import { formatPassageWithAnnotations, getShareSourceOnlyPref } from '../../utils/share-with-annotations';
+import { HadithReflection } from './HadithReflection';
 import { openExplainBack } from '../ai/ExplainBackModal';
 
 export function formatHadith(
@@ -58,14 +59,7 @@ export function HadithActions({ chapter, hadith, showEnglish, t }: { chapter: Su
     return () => { alive = false; };
   }, []);
   const [sharing, setSharing] = useState(false);
-  const key = `baglib:sunnah:reflection:${hadith.id}`;
-  const [initial] = useState(() => {
-    try { return { text: typeof localStorage === 'undefined' ? '' : localStorage.getItem(key) || '', available: true }; }
-    catch { return { text: '', available: false }; }
-  });
-  const [note, setNote] = useState(initial.text);
   const [status, setStatus] = useState<TranslationKey | null>(null);
-  const [noteStatus, setNoteStatus] = useState<TranslationKey | null>(initial.available ? null : 'sunnahSaveFailed');
   const english = englishOverride ?? showEnglish;
   const output = formatHadith(chapter, hadith, english, includeIsnad, reference, {
     ar: t('sunnahReaderUnsplitNotice'),
@@ -132,12 +126,6 @@ export function HadithActions({ chapter, hadith, showEnglish, t }: { chapter: Su
           void getShareSourceOnlyPref().then(setSourceOnly);
         }}>{t('sunnahResetOptions')}</button>
       </div>}
-    <div>
-      <label className="block mt-3"><span>{t('sunnahReflection')}</span><textarea rows={2} dir="auto" value={note} className="block w-full resize-y p-3 mt-2 rounded-lg border border-subtle bg-canvas leading-loose" onChange={event => {
-        const value = event.target.value; setNote(value);
-        try { localStorage.setItem(key, value); setNoteStatus('sunnahSaved'); } catch { setNoteStatus('sunnahSaveFailed'); }
-      }} /></label>
-      {noteStatus && <p role="status">{t(noteStatus)}</p>}
-    </div>
+    <HadithReflection key={hadith.id} target={`sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`} hadithId={hadith.id} t={t} />
   </footer>;
 }

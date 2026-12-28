@@ -119,9 +119,6 @@ app.whenReady().then(async () => {
     await until('typeof window.copiedText==="string"');
     results.copiedChars = await evaluate('window.copiedText.length');
     assert.ok(Number(results.copiedChars) > 20, 'copy still formats the hadith');
-    await evaluate(`(()=>{const area=document.querySelector('${selector(bukhariRow.id)} textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(area,'live reflection');area.dispatchEvent(new Event('input',{bubbles:true}));area.dispatchEvent(new Event('change',{bubbles:true}));area.dispatchEvent(new FocusEvent('blur',{bubbles:true}));area.dispatchEvent(new FocusEvent('focusout',{bubbles:true}))})()`);
-    await until(`localStorage.getItem('baglib:sunnah:reflection:${bukhariRow.id}')==='live reflection'`);
-    results.reflectionSavedForStableId = bukhariRow.id;
     await open('AbuDaud', opposed.chapter, opposedRow.id);
     results.navigationAfterGrading = true;
     assert.deepEqual(errors, []);

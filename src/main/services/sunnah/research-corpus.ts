@@ -6,6 +6,7 @@ import { arabicForms, englishForms, type HadithPair, type HadithPairs, type Rend
 import { narratorPath, narratorRelation, plausibleEdge, plausibleShared, type NarratorConnection, type NarratorPerson, type NarratorStep, type Neighbours } from '../../../shared/narrator-path';
 import { excerpt, PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
+import { standsInRow } from '../../../shared/ayah-in-hadith';
 
 const collections: Record<string, SunnahCollectionId> = { Bukhari: 'Bukhari', Muslim: 'Muslim', AbuDaud: 'AbuDaud', Tirmidhi: 'Tirmizi', Nesai: 'Nesai', IbnMajah: 'IbnMaja', MuwattaMalik: 'MuwattaMalik', MusnadAhmad: 'MusnadAhmad', SunanDarimi: 'SunanDarimi', Nawawi40: 'Nawawi40', Qudsi40: 'Qudsi40', Dehlawi40: 'Dehlawi40', HadeethEnc: 'HadeethEnc', SourceOnly: 'SourceOnly', ReviewQueue: 'ReviewQueue' };
 type Row = Record<string, string | number | null>;
@@ -101,7 +102,9 @@ export class SunnahResearchCorpus {
     const collection = collections[String(row.book_key)];
     const chapter = Number(row.Chapter_Number || 0);
     // Preserve original six-book chapter/row identities used by notes and links.
-    const ordinal = position ?? (this.db.prepare(`SELECT COUNT(*) AS n FROM hadiths WHERE book_key=? AND ${chapterExpr}=? AND id<=?`).get(row.book_key, chapter, row.id) as { n: number }).n;
+    // Counted from the chapter's first row: from the first of the book it reads the whole book for every hadith found (KEY-900).
+    const first = this.chapterRanges.get(`${row.book_key}|${chapter}`)?.[0] ?? 0;
+    const ordinal = position ?? (this.db.prepare(`SELECT COUNT(*) AS n FROM hadiths NOT INDEXED WHERE book_key=? AND ${chapterExpr}=? AND id BETWEEN ? AND ?`).get(row.book_key, chapter, first, row.id) as { n: number }).n;
     const hadith: SunnahHadith = { id: `${collection}:${chapter}:${ordinal}`, researchId: Number(row.id), number: num(row.Hadith_number),
       section: { number: num(row.Section_Number), title: { ar: value(row.Section_Arabic), en: value(row.Section_English) } },
       text: { ar: { full: value(row.Arabic_Hadith), isnad: value(row.Arabic_Isnad), matn: value(row.Arabic_Matn) }, en: { full: value(row.English_Hadith), isnad: value(row.English_Isnad), matn: value(row.English_Matn) } },
@@ -192,6 +195,7 @@ export class SunnahResearchCorpus {
     if (!query || typeof query !== 'object') throw new Error('Invalid search');
     const limit = query.limit ?? 201, offset = query.offset ?? 0;
     if (!Number.isInteger(limit) || limit < 1 || limit > 201 || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw new Error('Invalid search bounds');
+    if (query.inRow !== undefined) return this.inRow(query.inRow, limit);
     const clauses: string[] = [], params: (string | number)[] = [];
     let exactTerms: string[] = [];
     let rankJoin = '';
@@ -280,6 +284,23 @@ export class SunnahResearchCorpus {
       selected.sort((a, b) => (Number(isMatnMatch(b)) - Number(isMatnMatch(a))) || (Number(hasExactPhrase(b)) - Number(hasExactPhrase(a))));
     }
     return selected.map(row => this.hit(row));
+  }
+  /** KEY-900: hadiths whose text has one of these spellings, its words one after another, in the order of the books. */
+  private inRow(spellings: unknown, limit: number): SunnahSearchHit[] {
+    if (!Array.isArray(spellings) || !spellings.length || spellings.length > 64 || !spellings.every(item => typeof item === 'string' && item.length <= 300)) throw new Error('Invalid search text');
+    // The index folds more than spelling allows, so what it finds is compared with the text itself.
+    const fold = (text: string) => normalizeArabicText(text.replace(/[ؤئ]/g, 'ء')).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/gu, ' ').trim();
+    const phrases = [...new Set((spellings as string[]).map(fold))].filter(Boolean).map(phrase => `"${phrase}"`);
+    if (!phrases.length) return [];
+    const ids = this.db.prepare('SELECT rowid AS id FROM hadiths_fts WHERE hadiths_fts MATCH ? ORDER BY rowid').all(`{Arabic_Matn_Norm}: (${phrases.join(' OR ')})`) as { id: number }[];
+    const read = this.db.prepare(`SELECT ${baseColumns},Arabic_Tafseel FROM hadiths WHERE id=?`), found: SunnahSearchHit[] = [];
+    for (const { id } of ids) {
+      const row = read.get(id) as Row | undefined;
+      if (!row || !collections[String(row.book_key)] || !standsInRow(value(row.Arabic_Matn) || value(row.Arabic_Hadith), spellings as string[])) continue;
+      found.push(this.hit(row));
+      if (found.length === limit) break;
+    }
+    return found;
   }
   /** KEY-531: a phrase in the texts of the hadiths (without their chains), or in their English. Reads for PHRASE_TIME at most. */
   phrase(query: PhraseQuery): PhraseResult {

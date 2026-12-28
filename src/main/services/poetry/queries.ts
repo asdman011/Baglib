@@ -8,6 +8,7 @@ import type { PoetryQuery, PoetQuery, PoetrySummary, PoetryDetail } from '../../
 import { MUALLAQAT } from '../../../shared/muallaqat';
 export type { PoetryQuery } from '../../../shared/types/poetry';
 
+const MAX_IDS = 300_000;
 
 export function searchPoetry(database: Database.Database, input: PoetryQuery) {
   const limit = input.limit ?? 40, after = input.requestId ? 0 : input.after ?? 0, offset = input.offset ?? 0;
@@ -15,12 +16,26 @@ export function searchPoetry(database: Database.Database, input: PoetryQuery) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(after) || after < 0 || (input.language !== undefined && !['ar', 'en'].includes(input.language))) throw new Error('invalid-poetry-query');
   const conditions = ['p.id > ?'];
   const values: (number | string)[] = [after];
-  const filters = [[input.language ?? 'ar', 'p.language'], [input.poetId, 'p.poet_id'], [input.meter, 'p.meter'], [input.theme, 'p.theme'], [input.era, 'a.era'], [input.variant, 'p.language_variant'], [input.location, 'a.location']] as const;
+  // KEY-910: the indexes of the poems begin with the language, which nearly every poem shares. They hold the poems in the
+  // order of their numbers only with a meter or a theme as well; for the language alone SQLite would read and sort them
+  // all. The "+" keeps it from that: the poems are read in their order, and the reading ends with the page.
+  const language = input.meter !== undefined || input.theme !== undefined ? 'p.language' : '+p.language';
+  const filters = [[input.language ?? 'ar', language], [input.poetId, 'p.poet_id'], [input.meter, 'p.meter'], [input.theme, 'p.theme'], [input.variant, 'p.language_variant']] as const;
   for (const [value, column] of filters) {
     if (value === undefined) continue;
     if (typeof value === 'string' && value.length > 300) throw new Error('invalid-poetry-query');
     if (typeof value === 'number' && (!Number.isSafeInteger(value) || value < 1)) throw new Error('invalid-poetry-query');
     conditions.push(`${column} = ?`); values.push(value);
+  }
+  // Of the poets first, whose poems an index names: a place with a single poem is found without reading them all.
+  for (const [value, column] of [[input.era, 'era'], [input.location, 'location']] as const) {
+    if (value === undefined) continue;
+    if (typeof value !== 'string' || value.length > 300) throw new Error('invalid-poetry-query');
+    conditions.push(`p.id IN (SELECT id FROM poems WHERE poet_id IN (SELECT id FROM poets WHERE ${column} = ?))`); values.push(value);
+  }
+  if (input.ids !== undefined) {
+    if (!Array.isArray(input.ids) || input.ids.length > MAX_IDS || !input.ids.every(id => Number.isSafeInteger(id) && id > 0)) throw new Error('invalid-poetry-query');
+    conditions.push('p.id IN (SELECT value FROM json_each(?))'); values.push(JSON.stringify(input.ids));
   }
   if (input.collection !== undefined) {
     if (input.collection !== 'muallaqat') throw new Error('invalid-poetry-query');

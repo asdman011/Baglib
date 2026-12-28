@@ -108,6 +108,8 @@ export interface SunnahResearchQuery {
   text?: string; collection?: SunnahCollectionId; chapter?: number;
   root?: string; narratorId?: string; limit?: number; offset?: number; requestId?: string;
   isnadScope?: SunnahIsnadScope;
+  /** KEY-900: only hadiths that have one of these in their text, its words one after another. Nothing else is asked for then. */
+  inRow?: string[];
 }
 
 /** Counted from the attached corpus; nothing here is a scholarly judgment. */

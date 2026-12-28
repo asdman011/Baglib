@@ -13,6 +13,26 @@
 - **For a worktree with linked `node_modules`:** `build:renderer` needs `turbopack.root` set to the main folder for that build. It was set for the build only and is not committed.
 - **Known limit:** titles and tags that were already overwritten before this fix are not brought back by it.
 
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-902, 900, 910, 911: four faults that had to go before version one
+
+- **Request:** a task from the design atlas session (SUN-01, QRN-01, BYN-01, BYN-02), for version one. Repairs only: no redesign, no new dependency, no database migration.
+- **KEY-902** (`39fc7a9c`), the user's words on hadiths. They are now personal comments of the library (`commentary:sunnah:<collection>:<chapter>:<hadith>:reflection`), like those of the Quran and the poems, so the backup, the search and Notes have them. `hadith-reflections.ts` brings the old ones over once at the start of the app; an old copy is removed only after the new one was written and read back. The box saves while you write, also when you leave at once; an emptied box moves its note to the trash. Sharing reads the library, the old store only as a fallback.
+- **KEY-900** (`01ef52eb`), the tab Hadith of an ayah. It listed hadiths that hold the words anywhere and in any order. Now the first five words (or the whole short ayah) must stand one after another (`ayah-in-hadith.ts`), as books of hadith spell them, for Hafs and Warsh; they are marked in the text, and an ayah no hadith quotes says so. The place of a found hadith in its chapter is counted from the start of the chapter, no longer from the start of the book (322 ms to 37 ms).
+- **KEY-910** (`e2546a88`), the first list of poems: 4 to 10 s before, about 0.65 s now, read in the order of the library without sorting. The values of the filters have a worker of their own. The time limit counts only the work, not the waiting. A slow or failed question says so and offers "Try again"; only a missing library speaks of the installation.
+- **KEY-911** (`e2c16e73`), a list of poems is part of the query, with the other filters, the search and the paging.
+- **Tests:** new `hadith-reflections`, `ayah-in-hadith` and `poetry-lists`; the poetry ones fail on the old query, and the ayah ones prove what the old search listed. Full suite 4,008: 3,992 passed in the separate copy; the 16 others need files only this folder has, and those test files pass here with the repairs in. Types (main and renderer), eslint, `build:main` and `build:renderer` clean.
+- **Live**, hidden windows, throwaway profiles, English and Arabic, all 254,630 poems: `scripts/four-repairs-live/main.cjs en|ar [902 910 911 900]` (new; needs `BAGLIB_POETRY_LIBRARY`), 29 checks each, all passed.
+- **Not checked:** the installed app; the move of the user's own old words (tested with made-up ones). `scripts/sunnah-live` and `scripts/sunnah-merged-live` lost their step on the old store and were not run again.
+- **Seen, not changed:** the list filter of the Sunnah screen hides only within the open chapter (`SunnahView.tsx`), as Poetry did; the tab Hadith shows at most 20 hadiths without saying there are more.
+- **Commits:** the four above, joined with KEY-912 in `270c3539`, pushed. **Design:** the four answers say "Repaired". **Jira:** the four get a comment and move to Done after the push.
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-912: design atlas, area 11 Notes
+
+- **Request:** the user's design atlas: every screen as it is, with suggestions beside it. No app code is changed.
+- **Done:** "BagLib 11 · Notes" (private) with 75 scenarios, English and Arabic, 272 boards, 7,026 controls answered, 20 suggestions (`NOT-01` to `NOT-20`), all waiting for the user. Saved in `docs/design/` (outline, table, suggestions; pictures only on this computer). The map names Notes as drawn and Review as next; six PDF faults (KEY-891 to KEY-895) are marked as repaired there and in "BagLib 07 · PDF tools".
+- **Broken, recorded as bugs:** KEY-913 (first note on a book after a start opens under a wrong title and without tags, and saves that) and KEY-914 ("Create Linked Doc" erases the chosen words). KEY-913 is with its own session, KEY-914 with Antigravity (gemini-4-neon-high, in the background; reviewed and committed by Claude Code).
+- **Checked:** `node docs/design/tools/design.mjs check` passes; all 26 suggested pictures looked at in both languages, and the numbers on the 87 marked screens.
+- **Not checked:** a real microphone, file windows and the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, touch, keyboard alone.
+- **Next:** 12 Review.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-915: Alt+click in an Arabic PDF looks up the word as it stands
 
 - **Request:** the user said "Fix it" to the point the entry on KEY-905 to 908 had left open.

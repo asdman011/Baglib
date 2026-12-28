@@ -9,6 +9,7 @@ import { NoteSidePanel } from '../notes/NoteSidePanel';
 import { openStudyNote } from '../../utils/study-navigation';
 import { studyLinkText } from '../../../shared/study-notes';
 import type { StudyNote } from '../../../shared/study-notes';
+import { moveHadithReflections } from '../../libs/hadith-reflections';
 export function ActionOverlays() {
     const { t } = useThemeLanguage();
     const { viewMode } = useTabView();
@@ -19,6 +20,7 @@ export function ActionOverlays() {
         label: string;
     } | null>(null);
     const [notes, setNotes] = useState<StudyNote[]>([]);
+    useEffect(() => { void moveHadithReflections(); }, []);
     useEffect(() => {
         const key = (event: KeyboardEvent) => { if (matchesShortcut(event, 'help', viewMode)) {
             event.preventDefault();

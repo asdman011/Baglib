@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { confirmedQuitCleanup } from '../services/quit-cleanup';
 import { PoetryQueryProcess } from '../services/poetry/process';
+import { keptVariants } from '../services/poetry/kept-values';
 import { PoetryProvisioner } from '../services/poetry/provision';
 import { getDatabase as getMainDatabase } from '../database/connection';
 import { PoetryKnowledgeService, validatePoetrySave } from '../services/poetry/knowledge';
@@ -53,6 +54,7 @@ export function registerPoetryIpc(): void {
   // The installer ships a verified poetry pack in resources/poetry-pack (development builds have none).
   const provisioning = () => provisioner ??= new PoetryProvisioner(app.getAppPath(), app.getPath('userData'), app.isPackaged ? path.join(process.resourcesPath, 'poetry/parquet_rows.py') : path.join(app.getAppPath(), 'assets/poetry/parquet_rows.py'), () => [app.isPackaged ? path.join(process.resourcesPath, 'poetry-pack', 'bayan_poetry-v1.pack.json') : null, addedResource('poetry-pack/bayan_poetry-v1.pack.json'), app.isPackaged ? null : developmentData(app.getAppPath(), path.join('.baglib-data', 'poetry-pack', 'bayan_poetry-v1.pack.json'), path.join('poetry-pack', 'bayan_poetry-v1.pack.json'))].find(file => file && existsSync(file)) ?? null);
   let database: PoetryQueryProcess | undefined;
+  const phraseFile = path.join(app.getPath('userData'), 'partitions', 'bayan_poetry.sqlite');
   const slashDatabase = new PoetryQueryProcess(path.join(__dirname, 'poetry-worker.js'), path.join(app.getPath('userData'), 'partitions', 'bayan_poetry.sqlite'));
   confirmedQuitCleanup.register(() => slashDatabase.close());
   const slashPoetry = slashLane();
@@ -68,7 +70,9 @@ export function registerPoetryIpc(): void {
     try { return { ok: true, data: await action(input, event) }; }
     catch (error) {
       const code = error instanceof Error ? error.message : '';
-      return { ok: false, error: code === 'unsupported-poetry-narration' || code === 'invalid-poetry-narration' ? code : 'poetry-unavailable' };
+      if (code === 'unsupported-poetry-narration' || code === 'invalid-poetry-narration') return { ok: false, error: code };
+      // KEY-910: a slow or failed question is not a missing library: the screen offers another try.
+      return { ok: false, error: !existsSync(phraseFile) ? 'poetry-unavailable' : code === 'poetry-slow' || code === 'poetry-busy' ? 'poetry-slow' : code === 'poetry-query-failed' ? 'poetry-failed' : 'poetry-unavailable' };
     }
   });
   register('poetry:search', async input => {
@@ -78,7 +82,6 @@ export function registerPoetryIpc(): void {
     return slashPoetry(requestId, () => slashDatabase.query('search', input));
   });
   // KEY-531: a worker of its own; a new phrase ends the one before it.
-  const phraseFile = path.join(app.getPath('userData'), 'partitions', 'bayan_poetry.sqlite');
   const phraseDatabase = new PoetryQueryProcess(path.join(__dirname, 'poetry-worker.js'), phraseFile);
   confirmedQuitCleanup.register(() => phraseDatabase.close());
   poetryShutdownHook = () => {
@@ -86,8 +89,15 @@ export function registerPoetryIpc(): void {
     database = undefined;
     slashDatabase.close();
     phraseDatabase.close();
+    valuesDatabase.close();
   };
   let phrases = 0;
+  // KEY-910: the values of the filters have a worker of their own, so that the poems never wait for them.
+  const valuesDatabase = new PoetryQueryProcess(path.join(__dirname, 'poetry-worker.js'), phraseFile, 120_000);
+  confirmedQuitCleanup.register(() => valuesDatabase.close());
+  const readValues = async (operation: 'facets' | 'variants', input?: unknown) => {
+    try { return await valuesDatabase.query(operation, input); } finally { if (valuesDatabase.idle) valuesDatabase.close(); }
+  };
   register('poetry:phrase', async input => {
     if (!validPhraseQuery(input)) throw new Error('invalid-poetry-query');
     if (!existsSync(phraseFile)) return null;
@@ -98,8 +108,8 @@ export function registerPoetryIpc(): void {
   // KEY-534.
   register('poetry:word', async input => existsSync(phraseFile) ? phraseDatabase.query('word', input) : null);
   register('poetry:detail', input => getDatabase().query('detail', input));
-  register('poetry:facets', input => getDatabase().query('facets', input));
-  register('poetry:variants', () => getDatabase().query('variants'));
+  register('poetry:facets', input => readValues('facets', input));
+  register('poetry:variants', () => keptVariants(phraseFile, () => readValues('variants') as Promise<string[]>));
   register('poetry:poets', input => getDatabase().query('poets', input));
   register('poetry:provision', () => provisioning().start());
   register('poetry:status', () => provisioning().getStatus());

@@ -5,7 +5,7 @@
 Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
-- **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-28, version 1798438049-e06c
+- **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-28, version 1798472074-2a3a
 - **Pictures:** 224. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.
@@ -14,7 +14,7 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 ### PDF-01 · Arabic words that you removed “for good” are still in the file
 
-Broken · Large work · **Recorded as a bug: KEY-895, highest** · `ar-pdf-safe-03-now` `ar-pdf-safe-03-better`
+Broken · Large work · **Repaired on 28 December 2026; the picture shows it before** · `ar-pdf-safe-03-now` `ar-pdf-safe-03-better`
 
 - Now: You remove «الصفحة». Two of the four places on this page are black, the other two can still be read. In the whole book 80 of 160 stay. BagLib says “Done”. It happens in PDFs saved from a web browser, or by BagLib itself; in a real Arabic book nearly all words were found.
 - Change: Every place is found. Afterwards BagLib looks again in a second way. If it is not sure about a page, it names the page and does not say “Done”.
@@ -22,7 +22,7 @@ Broken · Large work · **Recorded as a bug: KEY-895, highest** · `ar-pdf-safe-
 
 ### PDF-02 · The first pages are covered, and there is no clear way out
 
-Broken · Medium work · **Recorded as a bug: KEY-893** · `pdf-pages-01-now` `pdf-pages-01-better` `ar-pdf-pages-01-now` `ar-pdf-pages-01-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-pages-01-now` `pdf-pages-01-better` `ar-pdf-pages-01-now` `ar-pdf-pages-01-better`
 
 - Now: The panel lies over pages 1, 2, 9, 10, 17 … and over the first buttons. The marking tools lie over a third column. “Back”, “Menu” and × do not take the pages away; you must leave the book.
 - Change: The pages take the whole window: their buttons above, “Cancel” and “Done” at the end. No panel, no marking tools.
@@ -30,7 +30,7 @@ Broken · Medium work · **Recorded as a bug: KEY-893** · `pdf-pages-01-now` `p
 
 ### PDF-03 · “New blank document” opens squeezed into the narrow panel
 
-Broken · Small work · **Recorded as a bug: KEY-891** · `pdf-file-02-now` `pdf-file-02-better` `ar-pdf-file-02-now` `ar-pdf-file-02-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-file-02-now` `pdf-file-02-better` `ar-pdf-file-02-now` `ar-pdf-file-02-better`
 
 - Now: A whole workspace with its own bars, library and small pictures is pressed into a strip as wide as a hand. The page cannot be seen, so nothing can be written.
 - Change: The new page opens in the middle of the window, ready to write on, with “Add a page” and “Save…”.
@@ -38,7 +38,7 @@ Broken · Small work · **Recorded as a bug: KEY-891** · `pdf-file-02-now` `pdf
 
 ### PDF-04 · “Add text” can never work
 
-Broken · Medium work · **Recorded as a bug: KEY-892** · `pdf-write-06-now` `pdf-write-06-better` `ar-pdf-write-06-now` `ar-pdf-write-06-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-write-06-now` `pdf-write-06-better` `ar-pdf-write-06-now` `ar-pdf-write-06-better`
 
 - Now: Whatever you type, the answer is that a part like “LibreOffice or Tesseract” is missing. Nothing is missing. There is also no way to say where the text should go.
 - Change: You press the place on the page and type there, with size, colour and side in a small bar. The marking tools beside the book already have such a box.
@@ -46,7 +46,7 @@ Broken · Medium work · **Recorded as a bug: KEY-892** · `pdf-write-06-now` `p
 
 ### PDF-05 · Four entries lead nowhere
 
-Broken · Small work · **Recorded as a bug: KEY-894** · `pdf-file-06-now` `pdf-file-06-better` `ar-pdf-file-06-now` `ar-pdf-file-06-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-file-06-now` `pdf-file-06-better` `ar-pdf-file-06-now` `ar-pdf-file-06-better`
 
 - Now: “About this file” opens an empty panel. “Crop margins” opens the pages, where nothing crops. “Recognize text in scans” scrolls to the block above it. “Repair a file” is always grey, although the error message says “run Repair a file first”.
 - Change: Each opens the window that the large list already has, and that works. What cannot work is not in the list.
@@ -54,7 +54,7 @@ Broken · Small work · **Recorded as a bug: KEY-894** · `pdf-file-06-now` `pdf
 
 ### PDF-06 · Replacing Arabic words changes some places and leaves others, without a word
 
-Broken · Medium work · **Recorded as a bug: KEY-895** · `ar-pdf-write-03-now` `ar-pdf-write-03-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `ar-pdf-write-03-now` `ar-pdf-write-03-better`
 
 - Now: Some places have the new words, others keep the old ones. Nothing tells you. The cause is the same as with the hidden words (PDF-01).
 - Change: All places change. The answer says how many, after looking a second time.

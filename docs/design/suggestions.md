@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-148 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+166 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (78)
+## Confusing (85)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -84,8 +84,15 @@
 - **BYN-08** · Medium · The first poet is called “dataset collectors”. [Poetry](outlines/poetry.md)
 - **BYN-11** · Small · An empty page and no word. [Poetry](outlines/poetry.md)
 - **BYN-16** · Medium · The panel covers the poem. [Poetry](outlines/poetry.md)
+- **NOT-03** · Medium · The “/” menu hides what BagLib is best at. [Notes](outlines/notes.md)
+- **NOT-04** · Medium · Nine signs without names, some only in English. [Notes](outlines/notes.md)
+- **NOT-06** · Medium · Looking for «النيات» does not bring the famous hadith first. [Notes](outlines/notes.md)
+- **NOT-07** · Medium · Details: a small window full of technical words. [Notes](outlines/notes.md)
+- **NOT-08** · Small · Three boxes all say “All notes”. [Notes](outlines/notes.md)
+- **NOT-11** · Small · The message speaks of “unavailable sources”. [Notes](outlines/notes.md)
+- **NOT-19** · Small · A folder is gone at one press. [Notes](outlines/notes.md)
 
-## Untidy (64)
+## Untidy (74)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -151,8 +158,18 @@
 - **BYN-14** · Small · The first screen looks unfinished. [Poetry](outlines/poetry.md)
 - **BYN-15** · Small · Three large buttons for copying between the letters. [Poetry](outlines/poetry.md)
 - **BYN-17** · Small · Leads to the storage of the whole app. [Poetry](outlines/poetry.md)
+- **NOT-05** · Medium · An ayah in the text looks unlike an ayah above it. [Notes](outlines/notes.md)
+- **NOT-09** · Medium · Lists still have the old look. [Notes](outlines/notes.md)
+- **NOT-10** · Small · Nothing found is said twice. [Notes](outlines/notes.md)
+- **NOT-12** · Small · Raw signs and bright blue in your text. [Notes](outlines/notes.md)
+- **NOT-13** · Small · The options for Word push the whole page down. [Notes](outlines/notes.md)
+- **NOT-14** · Small · The recorder is a box in a box. [Notes](outlines/notes.md)
+- **NOT-15** · Medium · The canvas looks like another program. [Notes](outlines/notes.md)
+- **NOT-16** · Small · A long title is cut off, also in the open note. [Notes](outlines/notes.md)
+- **NOT-18** · Small · A “/” you gave up stays as a note. [Notes](outlines/notes.md)
+- **NOT-20** · Small · An empty title above the title you wrote. [Notes](outlines/notes.md)
 
-## Idea (6)
+## Idea (7)
 
 - **LIB-22** · Medium · Books without a cover get a drawn one. [Library](outlines/library.md)
 - **LIB-26** · Small · When nothing is found, offer the search inside books and notes. [Library](outlines/library.md)
@@ -160,8 +177,9 @@
 - **HOM-14** · Small · Home says “Good evening” until four in the morning. [Home](outlines/home.md)
 - **HOM-15** · Small · After saving a quick note nothing leads to it. [Home](outlines/home.md)
 - **RDR-25** · Small · Three finished reading aids have no button. [Reader](outlines/reader.md)
+- **NOT-17** · Medium · “[[” does not offer your own notes. [Notes](outlines/notes.md)
 
-## Answered, repaired or recorded as a bug (30)
+## Answered, repaired or recorded as a bug (32)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -179,17 +197,19 @@
 - **RDR-04** · The easy reading view shows Arabic PDFs as scattered letters. Repaired on 28 December 2026; the picture shows it before [Reader](outlines/reader.md)
 - **RDR-05** · Two pages of an Arabic EPUB stand in the wrong order. Repaired on 28 December 2026; the picture shows it before [Reader](outlines/reader.md)
 - **RDR-06** · In some Arabic PDFs the search says that a word is not there, although you see it. Repaired on 28 December 2026; the picture shows it before [Reader](outlines/reader.md)
-- **PDF-01** · Arabic words that you removed “for good” are still in the file. Recorded as a bug: KEY-895, highest [PDF tools](outlines/pdf.md)
-- **PDF-02** · The first pages are covered, and there is no clear way out. Recorded as a bug: KEY-893 [PDF tools](outlines/pdf.md)
-- **PDF-03** · “New blank document” opens squeezed into the narrow panel. Recorded as a bug: KEY-891 [PDF tools](outlines/pdf.md)
-- **PDF-04** · “Add text” can never work. Recorded as a bug: KEY-892 [PDF tools](outlines/pdf.md)
-- **PDF-05** · Four entries lead nowhere. Recorded as a bug: KEY-894 [PDF tools](outlines/pdf.md)
-- **PDF-06** · Replacing Arabic words changes some places and leaves others, without a word. Recorded as a bug: KEY-895 [PDF tools](outlines/pdf.md)
+- **PDF-01** · Arabic words that you removed “for good” are still in the file. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
+- **PDF-02** · The first pages are covered, and there is no clear way out. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
+- **PDF-03** · “New blank document” opens squeezed into the narrow panel. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
+- **PDF-04** · “Add text” can never work. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
+- **PDF-05** · Four entries lead nowhere. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
+- **PDF-06** · Replacing Arabic words changes some places and leaves others, without a word. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **PDF-07** · Two buttons are white on white. Recorded as a bug: KEY-896 [PDF tools](outlines/pdf.md)
 - **PDF-08** · Comparing two Arabic editions shows the words backwards. Recorded as a bug: KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-21** · In some Arabic PDFs words run together in the new file. Noted with the bug KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Recorded as a bug: KEY-898 [PDF tools](outlines/pdf.md)
-- **QRN-01** · The hadiths listed do not hold the words of the ayah. Recorded as a bug: KEY-900 [Quran](outlines/quran.md)
-- **SUN-01** · What you write here is in no backup. Recorded as a bug: KEY-902, high [Sunnah](outlines/sunnah.md)
-- **BYN-01** · Says the poems are not installed, although they are. Recorded as a bug: KEY-910, high [Poetry](outlines/poetry.md)
-- **BYN-02** · Your starred poems do not show. Recorded as a bug: KEY-911, high [Poetry](outlines/poetry.md)
+- **QRN-01** · The hadiths listed do not hold the words of the ayah. Repaired on 28 December 2026 (KEY-900) [Quran](outlines/quran.md)
+- **SUN-01** · What you write here is in no backup. Repaired on 28 December 2026 (KEY-902) [Sunnah](outlines/sunnah.md)
+- **BYN-01** · Says the poems are not installed, although they are. Repaired on 28 December 2026 (KEY-910) [Poetry](outlines/poetry.md)
+- **BYN-02** · Your starred poems do not show. Repaired on 28 December 2026 (KEY-911) [Poetry](outlines/poetry.md)
+- **NOT-01** · A note on a book can lose its title and its tags. Recorded as a bug: KEY-913, high [Notes](outlines/notes.md)
+- **NOT-02** · A button in this bar erases the words you chose. Recorded as a bug: KEY-914, high [Notes](outlines/notes.md)
