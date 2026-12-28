@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-185 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+197 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (94)
+## Confusing (102)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -100,8 +100,16 @@
 - **REV-10** · Small · A field with “0” and nothing else. [Review](outlines/review.md)
 - **REV-11** · Medium · A wrong press cannot be taken back. [Review](outlines/review.md)
 - **REV-14** · Medium · New cards are made in seven places. [Review](outlines/review.md)
+- **LEC-01** · Medium · The text has mistakes, and you can neither know nor correct them. [Lectures](outlines/lectures.md)
+- **LEC-02** · Small · Two windows for the same thing, one of them for experts. [Lectures](outlines/lectures.md)
+- **LEC-03** · Small · The next lecture announces itself in tiny letters. [Lectures](outlines/lectures.md)
+- **LEC-04** · Small · Nothing says how a note is kept. [Lectures](outlines/lectures.md)
+- **LEC-07** · Small · Buttons that cannot work. [Lectures](outlines/lectures.md)
+- **LEC-09** · Small · In a small window two good things are gone. [Lectures](outlines/lectures.md)
+- **LEC-10** · Small · A PDF by mistake gives a list of ten formats. [Lectures](outlines/lectures.md)
+- **LEC-11** · Small · A lecture cannot get another name. [Lectures](outlines/lectures.md)
 
-## Untidy (81)
+## Untidy (85)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -184,6 +192,10 @@
 - **REV-17** · Small · Seven words without a question. [Review](outlines/review.md)
 - **REV-19** · Small · Ayahs are small, and texts lean to the wrong side. [Review](outlines/review.md)
 - **REV-21** · Medium · The list is cut off in a small window. [Review](outlines/review.md)
+- **LEC-05** · Small · Small windows from another time. [Lectures](outlines/lectures.md)
+- **LEC-06** · Small · A section cannot be changed. [Lectures](outlines/lectures.md)
+- **LEC-08** · Medium · Sound recordings all look the same. [Lectures](outlines/lectures.md)
+- **LEC-12** · Small · It opens at its last second. [Lectures](outlines/lectures.md)
 
 ## Idea (10)
 
