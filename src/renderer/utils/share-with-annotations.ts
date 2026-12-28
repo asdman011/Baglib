@@ -6,6 +6,8 @@ import type { TranslationKey } from '../translations';
 import { loadedTranslations as translations } from '../locales/loader';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../shared/quran-wird';
 import { collectionKeys } from './sunnah-collections';
+import { oldReflection } from '../libs/hadith-reflections';
+import { passageTarget } from '../../shared/passage-words';
 import { colorKeys } from '../components/reader/ReaderMarkupBar';
 import {
   WORKSPACE_PREFS_SETTING,
@@ -199,6 +201,7 @@ export async function collectAnnotationsForTarget(
       commentaryRefs.add(mt.replace(/^quran:(?:hafs|warsh):/u, 'quran:'));
     }
   }
+  if (ctx.target.startsWith('sunnah:')) commentaryRefs.add(passageTarget(ctx.target));
   if (ctx.hadithResearchId) {
     commentaryRefs.add(`hadith:${ctx.hadithResearchId}`);
   }
@@ -215,17 +218,9 @@ export async function collectAnnotationsForTarget(
     }
   }
 
-  // 3. Hadith local reflection (saved in HadithActions)
-  if (ctx.hadithId && typeof localStorage !== 'undefined') {
-    try {
-      const reflection = localStorage.getItem(`baglib:sunnah:reflection:${ctx.hadithId}`);
-      if (reflection && reflection.trim()) {
-        comments.push(reflection.trim());
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  }
+  // 3. A reflection on the hadith that could not be brought into the library yet (KEY-902)
+  const waiting = ctx.hadithId ? oldReflection(ctx.hadithId).trim() : '';
+  if (waiting && !comments.includes(waiting)) comments.push(waiting);
 
   // 4. Study notes & connections touching this target
   let notesList: StudyNote[] = preloaded?.notes ?? [];

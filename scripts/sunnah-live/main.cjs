@@ -149,9 +149,6 @@ app.whenReady().then(async () => {
   await until("document.querySelectorAll('article footer input[type=checkbox]').length === 3");
   await evaluate("document.querySelector('article footer button[aria-expanded]').click()");
   await until("document.querySelectorAll('article footer input[type=checkbox]').length === 0");
-  await evaluate("(() => { const input = document.querySelector('article footer textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, 'تأمل شخصي — reflection'); input.dispatchEvent(new Event('input', { bubbles: true })); })()");
-  const reflectionId = await evaluate("document.querySelector('[data-hadith-id]').dataset.hadithId");
-  assert.equal(await evaluate(`localStorage.getItem('baglib:sunnah:reflection:' + ${JSON.stringify(reflectionId)})`), 'تأمل شخصي — reflection');
   assert.deepEqual(consoleErrors, []);
   console.log(JSON.stringify({ checks: 'six collections, translation toggle, continuous append, cross-chapter navigation, bilingual search, remount position, offline', networkRequests, consoleErrors }));
   window.destroy();
