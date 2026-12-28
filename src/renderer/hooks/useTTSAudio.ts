@@ -19,7 +19,7 @@ import { relocateSentence, segmentTextIntoSentences } from '../../shared/utils/t
 import { rescheduleSounds, type ScheduledSound } from '../../shared/audio-schedule';
 import { STUDY_PAUSE_EVENT } from '../../shared/study-rhythm';
 
-export type TTSProviderNoticeKind = 'unavailable' | 'arabicUnsupported' | 'arabicVoiceMissing' | 'playbackFallback';
+export type TTSProviderNoticeKind = 'unavailable' | 'arabicUnsupported' | 'arabicVoiceMissing' | 'playbackFallback' | 'speechFailed';
 
 /** With automatic switching off, a sentence is read whole, in the voice of its main language. */
 export function segmentsFor(text: string, autoSwitch: boolean, bookLanguage = 'en'): TTSUtteranceSegment[] {
@@ -119,6 +119,11 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
   const pocketPlayRef = useRef<(sentenceIdx: number) => void>(() => undefined);
   const playTTSRef = useRef<(sentenceIdx: number) => void>(() => undefined);
   const arabicNoticeRef = useRef(false);
+  /** KEY-889: how many letters of this sentence a system voice said, and how many it could not. */
+  const saidRef = useRef({ heard: 0, unheard: 0, failed: false, noArabicVoice: false });
+  /** The sentence that could not be spoken just before this one. */
+  const unheardRef = useRef<{ index: number; text: string } | null>(null);
+  const voiceNoticeAtRef = useRef(-Infinity);
   const pocketPrefetchRef = useRef<{ index: number; text: string; jobId: string; chunks: TTSProviderAudioChunk[]; complete: boolean } | null>(null);
   const pocketChunkRef = useRef<(chunk: TTSProviderAudioChunk) => void>(() => undefined);
   const pocketSessionRef = useRef(0);
@@ -246,6 +251,23 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     };
   }, [onProviderNotice]);
 
+  // Two sentences in a row that no voice could speak: wait at the first of them, instead of running to the end of the book.
+  const stopUnheard = useCallback((index: number, noArabicVoice: boolean) => {
+    speechNumberRef.current++;
+    speechRef.current = null;
+    unheardRef.current = null;
+    isPlayingRef.current = false;
+    setPlaybackState('paused');
+    setActiveWord('');
+    currentSentenceRef.current = index;
+    setCurrentSentenceIndex(index);
+    onSentenceChange(index, sentencesRef.current[index]);
+    // Said a moment ago, when the reading began.
+    if (noArabicVoice && performance.now() - voiceNoticeAtRef.current < 4000) return;
+    if (noArabicVoice) onProviderNotice('No Arabic system voice is installed.', 'arabicVoiceMissing');
+    else onProviderNotice('No system voice could speak the text.', 'speechFailed');
+  }, [onSentenceChange, onProviderNotice]);
+
   // Handle SpeechSynthesis segment execution
   const speakSegment = useCallback(
     function speakSegment(segments: TTSUtteranceSegment[], segIdx: number, sentenceIdx: number, from = 0) {
@@ -254,6 +276,13 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       // A sentence that was cut short must not go on in the background beside the one asked for.
       const number = ++speechNumberRef.current;
       if (segIdx >= segments.length) {
+        const said = saidRef.current, before = unheardRef.current;
+        const ends = currentSentenceRef.current + 1 >= sentencesRef.current.length;
+        if (!said.failed || said.heard > said.unheard) unheardRef.current = null;
+        else if (before || ends) {
+          stopUnheard(before && sentencesRef.current[before.index] === before.text ? before.index : sentenceIdx, said.noArabicVoice);
+          return;
+        } else unheardRef.current = { index: sentenceIdx, text: sentencesRef.current[sentenceIdx] };
         // Move to next sentence
         // Through playTTS, so an English sentence after an Arabic one gets its own voice back.
         const nextSentenceIdx = currentSentenceRef.current + 1;
@@ -271,6 +300,15 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       const text = seg.text.slice(from);
       const utterance = new SpeechSynthesisUtterance(text);
       speechRef.current = { number, segments, index: segIdx, sentence: sentenceIdx, done: from };
+      if (segIdx === 0 && from === 0) saidRef.current = { heard: 0, unheard: 0, failed: false, noArabicVoice: false };
+      let started = from > 0, noArabicVoice = false;
+      const goOn = (heard: boolean) => {
+        if (!isPlayingRef.current || speechNumberRef.current !== number) return;
+        const letters = seg.text.match(/\p{L}/gu)?.length ?? 0, said = saidRef.current;
+        if (heard) said.heard += letters;
+        else { said.unheard += letters; said.failed = true; said.noArabicVoice ||= noArabicVoice; }
+        speakSegment(segments, segIdx + 1, sentenceIdx);
+      };
 
       utterance.rate = config.rate;
       utterance.pitch = config.pitch;
@@ -279,16 +317,19 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       // Select voice based on segment language
       const allVoices = window.speechSynthesis.getVoices();
       if (seg.lang === 'ar') {
-        const arV = allVoices.find((v) => (config.voiceAr ? v.voiceURI === config.voiceAr : v.lang.startsWith('ar')));
+        const arV = allVoices.find((v) => v.voiceURI === config.voiceAr) ?? allVoices.find((v) => v.lang.toLowerCase().startsWith('ar'));
         if (arV) utterance.voice = arV;
         utterance.lang = arV?.lang || 'ar-SA';
+        noArabicVoice = !arV;
       } else {
         const enV = allVoices.find((v) => (config.voiceEn ? v.voiceURI === config.voiceEn : v.lang.startsWith('en')));
         if (enV) utterance.voice = enV;
         utterance.lang = enV?.lang || 'en-US';
       }
 
+      utterance.onstart = () => { started = true; };
       utterance.onboundary = (e) => {
+        started = true;
         if (e.name === 'word') {
           if (speechRef.current?.number === number) speechRef.current.done = from + e.charIndex;
           const word = text.substring(e.charIndex, e.charIndex + (e.charLength || 6));
@@ -296,24 +337,18 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
         }
       };
 
-      utterance.onend = () => {
-        if (isPlayingRef.current && speechNumberRef.current === number) {
-          speakSegment(segments, segIdx + 1, sentenceIdx);
-        }
-      };
+      // A voice of another language ends an Arabic text without a sound, and a sentence no voice took ends before it starts.
+      utterance.onend = () => goOn(started && !(noArabicVoice && allVoices.length > 0));
 
       utterance.onerror = (e) => {
-        if (e.error !== 'canceled' && e.error !== 'interrupted') {
-          console.warn('[useTTSAudio] SpeechSynthesis error:', e);
-        }
-        if (isPlayingRef.current && speechNumberRef.current === number) {
-          speakSegment(segments, segIdx + 1, sentenceIdx);
-        }
+        const cut = e.error === 'canceled' || e.error === 'interrupted';
+        if (!cut) console.warn('[useTTSAudio] SpeechSynthesis error:', e);
+        goOn(cut);
       };
 
       synthRef.current.speak(utterance);
     },
-    []
+    [stopUnheard]
   );
 
   // Play TTS
@@ -334,7 +369,8 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       synthRef.current.cancel();
       if (hasArabic && !arabicNoticeRef.current) {
         arabicNoticeRef.current = true;
-        const arabicVoice = window.speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith('ar'));
+        const arabicVoice = window.speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().startsWith('ar') || voice.voiceURI === configRef.current.voiceAr);
+        if (!arabicVoice) voiceNoticeAtRef.current = performance.now();
         onProviderNotice?.(arabicVoice ? 'Arabic is read with a system voice.' : 'No Arabic system voice is installed.', arabicVoice ? 'arabicUnsupported' : 'arabicVoiceMissing');
       }
 
@@ -372,6 +408,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     if (!isPlayingRef.current || !pocketJobCompleteRef.current) return;
     pocketJobRef.current = null;
     pocketJobCompleteRef.current = false;
+    unheardRef.current = null;
     const nextIndex = currentSentenceRef.current + 1;
     if (nextIndex < sentencesRef.current.length) {
       currentSentenceRef.current = nextIndex;
@@ -670,6 +707,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
       setPlaybackState('playing');
       if (pocketJobCompleteRef.current && pocketSourcesRef.current.size === 0) finishPocketSentence();
     } else {
+      unheardRef.current = null;
       playTTS(currentSentenceIndex);
     }
   }, [playbackMode, audiobookPairing, currentAudioFileIndex, currentTime, playAudioFile, playTTS, currentSentenceIndex, finishPocketSentence]);
@@ -754,6 +792,7 @@ export function useTTSAudio(options: UseTTSAudioOptions = {}) {
     (index: number) => {
       if (index >= 0 && index < sentencesRef.current.length) {
         cancelPocketQueue();
+        unheardRef.current = null;
         playTTS(index);
       }
     },

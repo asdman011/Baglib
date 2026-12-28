@@ -6497,6 +6497,8 @@ export const enTranslations = {
     ttsReadAloud: "Read aloud",
     ttsProviderUnavailable: "The local speech engine could not be prepared. Check the Pocket TTS installation and selected voice files.",
     ttsArabicVoiceMissing: "No Arabic voice is installed on this computer. Add one in the Windows speech settings to hear Arabic text.",
+    ttsSpeechFailed: "This computer could not read the text aloud. Check the voices in the Windows speech settings.",
+    ttsOpenSpeechSettings: "Open speech settings",
     ttsTextLoading: "The book's text is still being prepared. Try again in a moment.",
     ttsNoText: "There is no text to read from this page.",
     ttsArabicFallback: "Pocket TTS does not officially support Arabic yet. Available system voices will read Arabic text instead.",

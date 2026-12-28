@@ -6497,6 +6497,8 @@ export const arTranslations = {
     ttsReadAloud: "القراءة بصوت عالٍ",
     ttsProviderUnavailable: "تعذّر تجهيز محرك القراءة المحلي. تحقّق من تثبيت Pocket TTS وملفات الصوت المختار.",
     ttsArabicVoiceMissing: "لا يوجد صوت عربي مثبّت على هذا الجهاز. أضف صوتًا عربيًا من إعدادات النطق في Windows لسماع النص العربي.",
+    ttsSpeechFailed: "تعذّر على هذا الجهاز قراءة النص بصوت مسموع. تحقّق من الأصوات في إعدادات النطق في Windows.",
+    ttsOpenSpeechSettings: "فتح إعدادات النطق",
     ttsTextLoading: "لا يزال نص الكتاب قيد التجهيز. حاول بعد لحظات.",
     ttsNoText: "لا يوجد نص لقراءته من هذه الصفحة.",
     ttsArabicFallback: "لا يدعم Pocket TTS العربية رسميًا بعد. ستُستخدم أصوات النظام المتاحة لقراءة النص العربي.",

@@ -1,3 +1,6 @@
+/** Where Windows adds a voice. The one address of the system that BagLib opens (KEY-889). */
+export const SPEECH_SETTINGS_URL = 'ms-settings:speech';
+
 export interface TTSReadableSentence {
   text: string;
   startIndex: number;

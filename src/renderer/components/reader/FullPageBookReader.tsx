@@ -159,6 +159,7 @@ import { ParagraphOverlay } from './ParagraphOverlay';
 import { AnnotationsDrawer } from './AnnotationsDrawer';
 import { InkCanvasOverlay } from './InkCanvasOverlay';
 import { InBookSearchDrawer } from './InBookSearchDrawer';
+import { AUTO_SCROLL_PAGE_SECONDS, autoScroller } from '../../libs/reader/auto-scroll';
 import { useTTSAudio, type TTSProviderNoticeKind } from '../../hooks/useTTSAudio';
 import { TTSMiniPlayer } from '../tts/TTSMiniPlayer';
 import type { AudiobookPairingData } from '../../../shared/types/audio';
@@ -201,7 +202,7 @@ import { blockOf, sentenceBeside, sentenceKept } from '../../utils/sentence-besi
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
 import { BookFileMissingScreen, BookLoadErrorScreen } from './BookFileMissingScreen';
 import { useReadingSessions } from '../../hooks/useReadingSessions';
-import { segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
+import { SPEECH_SETTINGS_URL, segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { useMaterialSave } from '../../hooks/useMaterialSave';
@@ -704,15 +705,18 @@ const SourceBookReader: React.FC = () => {
   }, [autoScrollSpeed]);
 
   const handleToggleAutoScroll = useCallback(() => {
-    setIsAutoScrolling((prev) => {
-      const next = !prev;
-      if (next && viewMode !== 'scrolled') {
-        isPositioningEpubScrollRef.current = true;
+    if (!isAutoScrolling) {
+      // KEY-886: a PDF keeps a view of its own; changing only the reader's left it on one page, and every frame turned it.
+      const pdf = isPdfLikeReader ? pdfControlsRef.current : null;
+      if (pdf) {
+        if (pdf.viewMode !== 'scrolled') pdf.onViewMode('scrolled');
+      } else if (viewMode !== 'scrolled') {
+        isPositioningEpubScrollRef.current = isReflowable;
         setViewMode('scrolled');
       }
-      return next;
-    });
-  }, [viewMode]);
+    }
+    setIsAutoScrolling(!isAutoScrolling);
+  }, [isAutoScrolling, isPdfLikeReader, isReflowable, viewMode]);
 
   // Helper to discover true scrollable node in EPUB / reflowable reader
   const getEpubScrollElement = useCallback((mountEl: HTMLElement | null): HTMLElement | null => {
@@ -942,59 +946,33 @@ const SourceBookReader: React.FC = () => {
     getEpubScrollElement,
   ]);
 
-  // Hands-Free Auto-Scrolling Engine: Continuous Scroll Mode (rAF loop with Sub-Pixel Accumulator)
+  // Hands-free reading in a view that scrolls: every PDF view, and the continuous view of the other books.
   useEffect(() => {
-    if (!isAutoScrolling || viewMode !== 'scrolled') return;
+    if (!isAutoScrolling || (!isPdfLikeReader && viewMode !== 'scrolled')) return;
 
     let animId: number;
     let lastTime = performance.now();
-    let accumulatedScroll = 0;
-
-    const getScrollEl = (): HTMLElement | null => {
-      if (!contentContainerRef.current) return null;
-      const root = contentContainerRef.current;
-
-      // 1. PDF scroll container
-      if ((effectiveFormat === 'PDF' || isDocx) && viewType === 'native_pdf') {
-        const pdfEl = (root.classList.contains('pdf-native-viewer-container')
-          ? root
-          : root.querySelector('.pdf-native-viewer-container')) as HTMLElement | null;
-        if (pdfEl && pdfEl.scrollHeight > pdfEl.clientHeight) {
-          return pdfEl;
-        }
-      }
-
-      // 2. EPUB / reflowable scroll element
-      return getEpubScrollElement(root) || root;
-    };
+    const next = autoScroller();
 
     const step = (now: number) => {
-      const dt = (now - lastTime) / 1000;
+      const seconds = (now - lastTime) / 1000;
       lastTime = now;
-
-      const el = getScrollEl();
-      if (el) {
-        // Base speed: 45 px/sec at 1x multiplier, scaled smoothly with sub-pixel accumulator
-        const pxPerSec = 45 * autoScrollSpeed;
-        accumulatedScroll += pxPerSec * dt;
-
-        if (accumulatedScroll >= 1) {
-          const wholePixels = Math.floor(accumulatedScroll);
-          el.scrollTop += wholePixels;
-          accumulatedScroll -= wholePixels;
-        }
-
-        // Check if reached bottom of scroll container: advance to next chapter/page
-        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 4) {
-          if (readingPage < maxBookPages) {
-            handleNextPage();
-          } else {
-            setIsAutoScrolling(false);
-            return;
-          }
-        }
+      const root = contentContainerRef.current;
+      if (root) {
+        const pdf = root.classList.contains('pdf-native-viewer-container') ? root : root.querySelector<HTMLElement>('.pdf-native-viewer-container');
+        const el = pdf ?? getEpubScrollElement(root) ?? root;
+        const view = (isPdfLikeReader ? pdfControlsRef.current?.viewMode : undefined) ?? viewMode;
+        const pages = view === 'two-column' ? 2 : 1;
+        const move = next({
+          seconds, speed: autoScrollSpeed,
+          room: el.scrollHeight - el.clientHeight - el.scrollTop,
+          continuous: view === 'scrolled' && (!!pdf || !!root.querySelector('.epub-stream-page')),
+          last: readingPage + pages > maxBookPages,
+        });
+        if (move === 'end') { setIsAutoScrolling(false); return; }
+        if (move === 'turn') setReadingPage(readingPage + pages);
+        else if (move !== 'hold' && move.scroll) el.scrollTop += move.scroll;
       }
-
       animId = requestAnimationFrame(step);
     };
 
@@ -1004,22 +982,19 @@ const SourceBookReader: React.FC = () => {
     };
   }, [
     isAutoScrolling,
+    isPdfLikeReader,
     viewMode,
     autoScrollSpeed,
-    detectedFormat,
     viewType,
     readingPage,
     maxBookPages,
-    handleNextPage,
+    setReadingPage,
     getEpubScrollElement,
   ]);
 
-  // Hands-Free Auto-Scrolling Engine: Paginated / Book Spread Mode (Timed page turn)
+  // Hands-free reading page by page in the other books: a timed page turn.
   useEffect(() => {
-    if (!isAutoScrolling || viewMode === 'scrolled') return;
-
-    // Base interval: 20 seconds at 1x, scaled inversely by speed (0.5x -> 40s, 1x -> 20s, 1.5x -> 13.3s, 2x -> 10s)
-    const intervalMs = Math.round((20 / autoScrollSpeed) * 1000);
+    if (!isAutoScrolling || isPdfLikeReader || viewMode === 'scrolled') return;
 
     const timer = setInterval(() => {
       if (readingPage < maxBookPages) {
@@ -1028,12 +1003,12 @@ const SourceBookReader: React.FC = () => {
         // Reached end of book
         setIsAutoScrolling(false);
       }
-    }, intervalMs);
+    }, Math.round((AUTO_SCROLL_PAGE_SECONDS / autoScrollSpeed) * 1000));
 
     return () => {
       clearInterval(timer);
     };
-  }, [isAutoScrolling, viewMode, autoScrollSpeed, readingPage, maxBookPages, handleNextPage]);
+  }, [isAutoScrolling, isPdfLikeReader, viewMode, autoScrollSpeed, readingPage, maxBookPages, handleNextPage]);
 
   // Full Screen-Reader Accessible Keyboard Navigation & Physics
   useEffect(() => {
@@ -2191,14 +2166,18 @@ const SourceBookReader: React.FC = () => {
   const narrationSentences = useMemo(() => narrationPages.map((sentence) => sentence.text), [narrationPages]);
   const narrationSentencePages = useMemo(() => narrationPages.map((sentence) => sentence.pageIndex), [narrationPages]);
 
+  // Two sentences can follow each other before the page is drawn, so the page asked for last is what counts.
+  const askedPageRef = useRef(readingPage);
+  useEffect(() => { askedPageRef.current = readingPage; }, [readingPage]);
   const handleTtsSentenceChange = useCallback(
     (sentenceIndex: number) => {
       const targetPage = narrationSentencePages[sentenceIndex];
-      if (typeof targetPage === 'number' && targetPage + 1 !== readingPage) {
+      if (typeof targetPage === 'number' && targetPage + 1 !== askedPageRef.current) {
+        askedPageRef.current = targetPage + 1;
         setReadingPage(targetPage + 1);
       }
     },
-    [narrationSentencePages, readingPage, setReadingPage]
+    [narrationSentencePages, setReadingPage]
   );
 
   const handleTtsProviderNotice = useCallback((message: string, kind: TTSProviderNoticeKind = 'unavailable') => {
@@ -2208,9 +2187,11 @@ const SourceBookReader: React.FC = () => {
       arabicUnsupported: t('ttsArabicFallback'),
       arabicVoiceMissing: t('ttsArabicVoiceMissing'),
       playbackFallback: t('ttsPlaybackFallback'),
+      speechFailed: t('ttsSpeechFailed'),
     };
-    setShowToast(notices[kind]);
-  }, [t]);
+    if (kind !== 'arabicVoiceMissing' && kind !== 'speechFailed') { setShowToast(notices[kind]); return; }
+    notify({ message: notices[kind], type: 'warning', duration: 10000, action: { label: t('ttsOpenSpeechSettings'), onClick: () => window.electronAPI?.openExternal?.(SPEECH_SETTINGS_URL) } });
+  }, [t, notify, setShowToast]);
 
   // TTS & Audiobook Playback Engine Hook (KEY-145)
   const ttsAudio = useTTSAudio({
