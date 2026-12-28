@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  canOpenSideBySide, clickTab, copyLinksText, extendSelection, listableTargets, menuTargets, normalizeSelection,
+  canOpenSideBySide, clickTab, copyLinksText, extendSelection, keepSelection, listableTargets, menuTargets, normalizeSelection,
   otherTabIds, rangeTo, singleSelection, tabIdsAfter, toggleTab, type TabSelection,
 } from '../../src/shared/workspace-tab-selection';
 import { formatDeepLink, parseDeepLink } from '../../src/shared/deep-link';
@@ -78,6 +78,18 @@ describe('tab selection', () => {
   it('normalizing drops closed tabs and always includes the focused tab', () => {
     const state = tabsReducer(five(), { type: 'close', id: 't4', homeId: 'h', now: 30 });
     assert.deepEqual(normalizeSelection(state, { ids: ['t4', 't1'], anchor: 't4' }), { ids: ['t1', 't3'], anchor: 't3' });
+  });
+
+  it('KEY-875: a gesture holds only while the tab it focused has focus', () => {
+    const state = five();
+    const last = toggleTab(state, singleSelection('t3'), 't1');
+    const selected = focus(state, last.focus);
+    assert.equal(keepSelection(selected, last), last, 'unchanged, so nothing is rendered again');
+    const opened = tabsReducer(selected, { type: 'open', id: 't6', location: { view: 'dashboard', title: '' }, now: 40 });
+    assert.deepEqual(keepSelection(opened, last), { selection: { ids: ['t6'], anchor: 't6' }, focus: 't6' });
+    // Closing the focused tab hands focus to a neighbour nobody chose.
+    const closed = tabsReducer(selected, { type: 'close', id: 't1', homeId: 'h', now: 40 });
+    assert.deepEqual(keepSelection(closed, last).selection.ids, [closed.activeId]);
   });
 });
 

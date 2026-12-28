@@ -10,7 +10,8 @@
  * | Esc           | Clears the selection                                        |
  * | Ctrl+Shift+←/→| Extends the selection one tab (visual direction in Arabic) |
  *
- * The focused tab is always part of the selection. Ids are kept in the bar's order.
+ * The focused tab is always part of the selection. Ids are kept in the bar's order. When another tab takes focus
+ * without one of these gestures (a new tab, a reopened tab, a pinned place), only that tab is selected (KEY-875).
  */
 import { formatDeepLink } from './deep-link';
 import { canonicalItemRef, cleanItemLabel, type PersonalListItemKind } from './personal-lists';
@@ -44,6 +45,14 @@ export function normalizeSelection(state: TabsState, selection: TabSelection): T
   const ids = inBarOrder(state, state.activeId ? [...selection.ids, state.activeId] : selection.ids);
   const anchor = selection.anchor && ids.includes(selection.anchor) ? selection.anchor : state.activeId;
   return { ids, anchor };
+}
+
+/**
+ * The last gesture, as long as the tab it focused still has focus. When focus moved without a gesture, the tabs of
+ * the earlier one are no longer meant, so only the focused tab is left. Returns `last` itself when nothing changed.
+ */
+export function keepSelection(state: TabsState, last: SelectionChange): SelectionChange {
+  return last.focus === state.activeId ? last : { selection: singleSelection(state.activeId), focus: state.activeId };
 }
 
 /** A plain click: select and focus that tab only. */

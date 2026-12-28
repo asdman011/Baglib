@@ -17,9 +17,9 @@ import { TabScope, useTabs, useTabView, useThemeLanguage, useWorkspaceLibrary } 
 import { formatTabsLinksWithAnnotations } from '../../utils/share-with-annotations';
 import { activeTab, currentLocation, homeLocation, SINGLE_INSTANCE_VIEWS, TAB_GROUP_COLORS, type TabGroupColor, type TabLocation, type TabsState, type WorkspaceTab, type WorkspaceView } from '../../../shared/workspace-tabs';
 import {
-  canOpenSideBySide, clickTab, copyLinksText, extendSelection, listableTargets, menuTargets,
+  canOpenSideBySide, clickTab, copyLinksText, extendSelection, keepSelection, listableTargets, menuTargets,
   normalizeSelection, otherTabIds, rangeTo, singleSelection, tabIdsAfter, tabTargetToListItem, toggleTab,
-  type TabSelection,
+  type SelectionChange,
 } from '../../../shared/workspace-tab-selection';
 import { personalLists, usePersonalLists } from '../../libs/personal-lists';
 import { navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
@@ -77,15 +77,19 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
   const quick = useQuickOpenData(state);
 
   // KEY-428 (WS-10): multi-select state (UI only, never saved).
-  const [rawSelection, setRawSelection] = React.useState<TabSelection>(() => singleSelection(state.activeId));
-  const selection = React.useMemo(() => normalizeSelection(state, rawSelection), [state, rawSelection]);
+  const [lastGesture, setLastGesture] = React.useState<SelectionChange>(() => ({ selection: singleSelection(state.activeId), focus: state.activeId }));
+  // KEY-875: a tab that took focus without a gesture (new, reopened, a pinned place) is selected alone. The gesture is
+  // really dropped, so its tabs don't come back when its tab has focus again.
+  const gesture = keepSelection(state, lastGesture);
+  if (gesture !== lastGesture) setLastGesture(gesture);
+  const selection = React.useMemo(() => normalizeSelection(state, gesture.selection), [state, gesture.selection]);
   const selectedIds = React.useMemo(() => new Set(selection.ids), [selection.ids]);
 
   // Clear multi-selection on Escape anywhere in the window.
   React.useEffect(() => {
     if (selection.ids.length <= 1) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setRawSelection(singleSelection(state.activeId));
+      if (event.key === 'Escape') setLastGesture({ selection: singleSelection(state.activeId), focus: state.activeId });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -97,15 +101,15 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
       : modifiers.shift
         ? rangeTo(state, selection, id)
         : clickTab(id);
-    setRawSelection(change.selection);
+    setLastGesture(change);
     if (change.focus && change.focus !== state.activeId) activate(change.focus);
   }, [state, selection, activate]);
 
-  const onClearSelection = React.useCallback(() => setRawSelection(singleSelection(state.activeId)), [state.activeId]);
+  const onClearSelection = React.useCallback(() => setLastGesture({ selection: singleSelection(state.activeId), focus: state.activeId }), [state.activeId]);
 
   const onExtendSelection = React.useCallback((step: 1 | -1) => {
     const change = extendSelection(state, selection, step);
-    setRawSelection(change.selection);
+    setLastGesture(change);
     if (change.focus && change.focus !== state.activeId) activate(change.focus);
   }, [state, selection, activate]);
 

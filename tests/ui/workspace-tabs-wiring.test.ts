@@ -298,6 +298,50 @@ describe('workspace tabs wired to the providers', () => {
     } finally { restore(); }
   });
 
+  it('KEY-875: a tab that took focus by itself leaves the earlier tab out of the menu', async () => {
+    const ways: Record<string, (window: Window) => void> = {
+      'new tab': window => { press(window, { key: 't', code: 'KeyT', ctrlKey: true }); },
+      'reopened tab': window => { press(window, { key: 'T', code: 'KeyT', ctrlKey: true, shiftKey: true }); },
+      'pinned place': () => { probe.tabs!.open({ view: 'notes', title: '' }); },
+    };
+    for (const [name, openIt] of Object.entries(ways)) {
+      const { window, root, restore } = setup();
+      try {
+        await act(async () => root.render(createElement(WorkspaceProvider, { initialTabs: threeTabs() }, createElement(Shell))));
+        const selected = () => [...window.document.querySelectorAll('[data-tab-id][data-selected]')].map(el => el.getAttribute('data-tab-id'));
+        if (name === 'reopened tab') {
+          await act(async () => fire(window.document.querySelector('[data-tab-id="t2"]')!, 'onClick'));
+          await act(async () => { press(window, { key: 'w', code: 'KeyW', ctrlKey: true }); });
+        }
+        const earlier = window.document.querySelector('[data-tab-id="t1"]')!;
+        await act(async () => fire(earlier, 'onClick'));
+        await act(async () => openIt(window));
+        const active = probe.tabs!.state.activeId!;
+        assert.notEqual(active, 't1', name);
+        assert.deepEqual(selected(), [active], name);
+
+        await act(async () => fire(earlier, 'onContextMenu', { clientX: 20, clientY: 10, target: earlier }));
+        assert.equal(window.document.querySelector('[data-menu-action="selection-count"]'), null, name);
+        await act(async () => fire(window.document.querySelector('[data-menu-action="close"]')!, 'onClick'));
+        assert.ok(!tabIds(window).includes('t1'), name + ': the tab under the pointer closed');
+        assert.ok(tabIds(window).includes(active), name + ': the active tab stayed');
+      } finally { restore(); }
+    }
+  });
+
+  it('KEY-875: an old selection does not come back when its tab has focus again', async () => {
+    const { window, root, restore } = setup();
+    try {
+      await act(async () => root.render(createElement(WorkspaceProvider, { initialTabs: threeTabs() }, createElement(Shell))));
+      const selected = () => [...window.document.querySelectorAll('[data-tab-id][data-selected]')].map(el => el.getAttribute('data-tab-id'));
+      await act(async () => fire(window.document.querySelector('[data-tab-id="t3"]')!, 'onClick', { ctrlKey: true, shiftKey: false }));
+      assert.deepEqual(selected(), ['t1', 't3']);
+      await act(async () => { press(window, { key: 't', code: 'KeyT', ctrlKey: true }); });
+      await act(async () => { press(window, { key: '3', code: 'Digit3', ctrlKey: true }); });
+      assert.deepEqual(selected(), ['t3']);
+    } finally { restore(); }
+  });
+
   it('creates, collapses, expands, and ungroups tab groups from the tab bar UI', async () => {
     const { window, root, restore } = setup();
     try {
