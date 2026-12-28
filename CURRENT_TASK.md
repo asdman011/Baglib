@@ -1,3 +1,12 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-918, KEY-919: typed answers are compared, the card list shows words
+
+- **Implemented by Antigravity (gemini-4-neon-high), reviewed and committed by Claude Code.** Report: `docs/agent-ops/reports/KEY-918.md` (local).
+- **KEY-918:** migration `048_basic_typing_back` sets the back of `stock-basic-typing` to `{{type:nc:Back}}`, only while it still holds the seeded text; no schema change. `computeTypeDiff` compares letters together with their marks, groups equal runs into one span (Arabic joining) and takes its direction from the answer. Typed answers are cleared after every grade. Colours for light and dark.
+- **KEY-919:** `src/shared/revision/card-text.ts` turns card HTML into words for the Browse list, its search and the screen-reader text. Translated sources, states and dates; load error with "Try again".
+- **Checks (run again by Claude):** tsc 0 errors, renderer project 0 errors, 73/73 of 13 related test files; live run in English light and Arabic dark (Antigravity: ALL PASSED both), pictures looked at. Not checked: opening an exported deck in Anki itself.
+- **Design:** `12 Review` marked late; its pictures are taken again together with the other repaired screens (KEY-921).
+- **Files:** `src/main/database/migrations/{index,048_basic_typing_back}.ts`, `src/main/services/revision-browser.service.ts`, `src/renderer/components/knowledge/{RevisionBrowserPanel,SafeCardRenderer,SrsReviewPanel,SrsReviewScreen}.tsx`, `src/renderer/locales/{ar,en}.ts`, `src/shared/revision/{template-engine,card-text}.ts`, `scripts/key918-live/`, `tests/services/key918-typing-and-browser.test.ts`, `docs/design/`.
+
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-924, KEY-925: two open points of KEY-900 and KEY-911 recorded as bugs
 
 - **Request:** the user asked to record them and hand them to the main session, to be done through Antigravity. No code changed.
