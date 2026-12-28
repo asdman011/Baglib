@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-166 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+185 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (85)
+## Confusing (94)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -91,8 +91,17 @@
 - **NOT-08** · Small · Three boxes all say “All notes”. [Notes](outlines/notes.md)
 - **NOT-11** · Small · The message speaks of “unavailable sources”. [Notes](outlines/notes.md)
 - **NOT-19** · Small · A folder is gone at one press. [Notes](outlines/notes.md)
+- **REV-03** · Medium · A card in the list cannot be opened. [Review](outlines/review.md)
+- **REV-04** · Medium · Nobody can know what happens to the cards. [Review](outlines/review.md)
+- **REV-05** · Medium · About 60 options, and most need an expert. [Review](outlines/review.md)
+- **REV-06** · Small · Wrong and frightening messages. [Review](outlines/review.md)
+- **REV-07** · Large · Making a card needs knowledge you cannot have. [Review](outlines/review.md)
+- **REV-08** · Medium · It opens with a line of code. [Review](outlines/review.md)
+- **REV-10** · Small · A field with “0” and nothing else. [Review](outlines/review.md)
+- **REV-11** · Medium · A wrong press cannot be taken back. [Review](outlines/review.md)
+- **REV-14** · Medium · New cards are made in seven places. [Review](outlines/review.md)
 
-## Untidy (74)
+## Untidy (81)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -168,8 +177,15 @@
 - **NOT-16** · Small · A long title is cut off, also in the open note. [Notes](outlines/notes.md)
 - **NOT-18** · Small · A “/” you gave up stays as a note. [Notes](outlines/notes.md)
 - **NOT-20** · Small · An empty title above the title you wrote. [Notes](outlines/notes.md)
+- **REV-12** · Small · The small windows speak like a program. [Review](outlines/review.md)
+- **REV-13** · Small · A whole screen squeezed into a window. [Review](outlines/review.md)
+- **REV-15** · Small · English words in the Arabic app. [Review](outlines/review.md)
+- **REV-16** · Small · Numbers without meaning. [Review](outlines/review.md)
+- **REV-17** · Small · Seven words without a question. [Review](outlines/review.md)
+- **REV-19** · Small · Ayahs are small, and texts lean to the wrong side. [Review](outlines/review.md)
+- **REV-21** · Medium · The list is cut off in a small window. [Review](outlines/review.md)
 
-## Idea (7)
+## Idea (10)
 
 - **LIB-22** · Medium · Books without a cover get a drawn one. [Library](outlines/library.md)
 - **LIB-26** · Small · When nothing is found, offer the search inside books and notes. [Library](outlines/library.md)
@@ -178,8 +194,11 @@
 - **HOM-15** · Small · After saving a quick note nothing leads to it. [Home](outlines/home.md)
 - **RDR-25** · Small · Three finished reading aids have no button. [Reader](outlines/reader.md)
 - **NOT-17** · Medium · “[[” does not offer your own notes. [Notes](outlines/notes.md)
+- **REV-09** · Medium · The screen does not say what to do today. [Review](outlines/review.md)
+- **REV-18** · Small · The end does not say how it went. [Review](outlines/review.md)
+- **REV-20** · Small · The exercises are hidden. [Review](outlines/review.md)
 
-## Answered, repaired or recorded as a bug (32)
+## Answered, repaired or recorded as a bug (34)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -212,4 +231,6 @@
 - **BYN-01** · Says the poems are not installed, although they are. Repaired on 28 December 2026 (KEY-910) [Poetry](outlines/poetry.md)
 - **BYN-02** · Your starred poems do not show. Repaired on 28 December 2026 (KEY-911) [Poetry](outlines/poetry.md)
 - **NOT-01** · A note on a book can lose its title and its tags. Repaired on 28 December 2026 (KEY-913) [Notes](outlines/notes.md)
-- **NOT-02** · A button in this bar erases the words you chose. Recorded as a bug: KEY-914, high [Notes](outlines/notes.md)
+- **NOT-02** · A button in this bar erases the words you chose. Repaired on 28 December 2026 (KEY-914) [Notes](outlines/notes.md)
+- **REV-01** · What you typed is never compared. Recorded as a bug: KEY-918, high [Review](outlines/review.md)
+- **REV-02** · The list shows code in place of the text. Recorded as a bug: KEY-919, high [Review](outlines/review.md)

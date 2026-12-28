@@ -87,6 +87,11 @@ Every design of BagLib is in `docs/design/`: its outline, its pictures and what 
 - **When the user names a design** by a number (`SUN-04`), the name of a page, or a few words, run `node docs/design/tools/design.mjs find SUN-04`. It prints the words and the paths of the pictures. **Look at the pictures** before you answer or build. The links to claude.ai open only for the user.
 - **Before any visual work**, read `DESIGN.md` (colours, letters, sizes, rules), `docs/design/decisions.md`, and the outline of that screen.
 - **Build only what is approved.** A suggestion that waits is not a task. When the user answers one, write the answer into `docs/design/designs.json` first.
+- **Every change to how BagLib looks or behaves changes its design in the same task**, so that the designs always show the app as it is now. This holds for features, repairs and small changes, for every agent. The task is not done before it:
+  1. Before the commit, run `node docs/design/tools/design.mjs touched`. It names the designs your change belongs to.
+  2. Bring the copy in `docs/design/` up to date: new pictures of the changed screens in both languages, the words beside them, and the answer of the suggestion you built. A new screen gets a page of its own.
+  3. The artifact online must show the same. Claude Code, signed in as the user, sends it at once. Any other agent runs `design.mjs tosend <key> "what changed (KEY-…, agent)"` and says so in its handoff; the next Claude Code session sends it before other work on designs.
+  4. If you cannot take the pictures, never leave it silent: run `design.mjs late <key> "what changed"`. That design then says itself that it is out of date.
 - **A new or changed design is saved there in the same task**: its pages, its entry in `designs.json`, then `save`. `node docs/design/tools/design.mjs check` must pass before the commit.
 - **The pictures and pages never go into Git** and are never uploaded (Jira, Confluence, a website): some show pages of the user's real files. In a worktree, use those of the main folder.
 
@@ -437,6 +442,7 @@ Before describing implementation work as complete, verify as applicable:
 - Arabic/RTL behavior works;
 - English/LTR behavior works;
 - relevant documentation has been updated;
+- the design in `docs/design/` shows the change (see "Designs live in one place");
 - reverse-engineering findings have been recorded when applicable;
 - architectural constraints have been respected; and
 - the final diff has been reviewed.

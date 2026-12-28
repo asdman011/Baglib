@@ -5,7 +5,8 @@
 The library of Arabic poems: finding, reading, reciting and learning them by heart.
 
 - **State:** drawn; suggestions wait · Jira KEY-904
-- **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-28, version 1798456156-b97a
+- **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-28, version 1798474108-b4c6
+- **The app has changed since; not shown here yet:** BYN-01 and BYN-02 are repaired (28 December 2026); the pictures still show the app before it
 - **Pictures:** 166. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A poetry file of your own, a real microphone and sound file, players from the web, the share window of Windows, dragging a verse into a note, adding a verse to a note, answers of an AI, choosing several verses by dragging, a touch screen, everything with the keyboard alone, the copy buttons.

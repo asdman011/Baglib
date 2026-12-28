@@ -5,7 +5,8 @@
 Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 - **State:** drawn; suggestions wait · Jira KEY-912
-- **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-28, version 1798472008-ad2d
+- **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-28, version 1798474662-b3fa
+- **The app has changed since; not shown here yet:** NOT-01 and NOT-02 are repaired (28 December 2026); the pictures still show the app before it
 - **Pictures:** 195. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real microphone, choosing files in the windows of Windows, the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, a touch screen, everything with the keyboard alone.
@@ -22,7 +23,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-913)** · `not-home-
 
 ### NOT-02 · A button in this bar erases the words you chose
 
-Broken · Small work · **Recorded as a bug: KEY-914, high** · `not-words-02-now` `not-words-02-better` `ar-not-words-02-now` `ar-not-words-02-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-914)** · `not-words-02-now` `not-words-02-better` `ar-not-words-02-now` `ar-not-words-02-better`
 
 - Now: The last button before the three dots turns the words into a second document. BagLib has no second documents, so the words are not saved.
 - Change: The button goes away, in the bar, in the “/” menu and behind “[[”.

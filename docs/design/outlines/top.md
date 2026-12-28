@@ -6,6 +6,7 @@ The list of all places, tabs, messages, the assistant, small windows.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RUNwdGsD8wLeoJrppEBDBh (private to the user) · saved 2026-12-28, version 1798438153-1f11
+- **The app has changed since; not shown here yet:** TOP-01, TOP-02 and TOP-03 are repaired (28 December 2026); the pictures still show the app before it
 - **Pictures:** 93. A name in `this form` is a picture: `docs/design/previews/top/<name>.webp`. Its page is `docs/design/canvases/top/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real answer from an AI, dragging a tab out of the window or onto another.

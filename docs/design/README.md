@@ -45,6 +45,7 @@ Without the command: the letters before the number are in the table below, the o
 | 09 | Sunnah | Hadith collections, their explanations, search, lists and cards | drawn; suggestions wait | SUN-… (20 wait) | [sunnah](outlines/sunnah.md) | [open](https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY) |
 | 10 | Poetry | The library of Arabic poems: finding, reading, reciting and learning them by heart | drawn; suggestions wait | BYN-… (15 wait) | [poetry](outlines/poetry.md) | [open](https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN) |
 | 11 | Notes | Your own words: writing, folders, finding, comments, lists, taking notes out | drawn; suggestions wait | NOT-… (18 wait) | [notes](outlines/notes.md) | [open](https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU) |
+| 12 | Review | Cards and decks: today's cards, making cards, the list of cards, options, numbers, other ways to practise | drawn; suggestions wait | REV-… (19 wait) | [review](outlines/review.md) | [open](https://claude.ai/artifact/4WoXPWwa1K7dcXtukEtC8j) |
 | 14 | Pathways | A plan with its books, lectures and tasks; the sources stand beside the plan | approved and built |  | [path](outlines/path.md) | [open](https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R) |
 | 14b | Pathway steps | Each step, its pages or minutes, and its circle | approved and built |  | [step](outlines/step.md) | [open](https://claude.ai/artifact/TFQ3j3UPNtZiqyknZGA5HH) |
 | A | Notes screen and design identity | The one bar, the one menu, the citation after a dash, and the letters; the look of the whole app comes from here | approved and built, 25 December 2026 |  | [notes-identity](outlines/notes-identity.md) | [open](https://claude.ai/artifact/Mqf21pDyzP6BLvoG2Hnbuc) |
@@ -60,13 +61,26 @@ Without the command: the letters before the number are in the table below, the o
 3. Follow the drawing. When the code makes something else better, ask or say so; do not change it silently.
 4. When it is built and checked, change the answer to `"Built on … (KEY-…)"`, run `save`, and compare the running screen with the picture.
 
+## When the app changes
+
+The user wants the designs to show the app as it is now, always. So every change that can be seen or felt changes its design too, in the same task, also a repair or a small one.
+
+1. `node docs/design/tools/design.mjs touched` names the designs your changed files belong to. A screen that no design shows yet gets a page, or an entry of its own.
+2. Take new pictures of the changed screens: the running app in a hidden window of the same size (most pages need 1456×939, the tool tells you), English in light colours and Arabic in dark, with made-up material in a throwaway profile.
+3. `design.mjs picture <key> <page> <file.png>` puts each one in place of the old one, for example `picture sunnah sun-find-01-now new.png`. On a drawn page, change the page itself.
+4. Look at the numbers on the picture and at the note beside it. A fault that is gone is no longer "Now". Write the answer into `designs.json`: `"SUN-04": "Built on 3 January 2027 (KEY-…)"`.
+5. `design.mjs save <key>`, then `check`.
+6. Send the changed pages to the artifact (Claude Code), then `design.mjs done <key> <new version>`. Every other agent: `design.mjs tosend <key> "what changed (KEY-…, agent)"`.
+
+If new pictures are not possible in this task: `design.mjs late <key> "what changed (KEY-…)"`. The outline of that design then says at its top what it does not show yet, and `check` repeats it every time. A Claude Code session that starts work on designs clears these first.
+
 ## Change a design, or add one
 
 1. A design that exists keeps its artifact, so that its link keeps working. Never delete or redraw a screen the user approved: mark it "built", "replaced by …" or "option not chosen".
 2. Change the page in `canvases/<key>/`. The pages of the areas 01 to 21 are written by the scripts in `docs/agent-ops/design-atlas/` (on this computer only): change the script, not the page.
-3. A new design gets an entry in `designs.json` and its pages in `canvases/<key>/`, with the `canvas.json` of the artifact.
+3. A new design gets an entry in `designs.json` (with `code`: which files of the app belong to it) and its pages in `canvases/<key>/`, with the `canvas.json` of the artifact.
 4. Run `node docs/design/tools/design.mjs save <key>`. It writes the outline, the lists and the changed pictures.
-5. Only Claude Code, signed in as the user, can change the artifact online. It reads the newest version first, because the user may have edited it by hand, and then writes the new `version` and `saved` into `designs.json`. Any other agent adds `"toSend": "what changed (date, agent)"` to the entry instead and tells the user.
+5. Only Claude Code, signed in as the user, can change the artifact online. It reads the newest version first, because the user may have edited it by hand, and then writes the new `version` and `saved` into `designs.json`. Any other agent runs `design.mjs tosend <key> "what changed (KEY-…, agent)"` instead and tells the user.
 6. When the user changed something online, Claude Code brings those pages back into `canvases/<key>/` and runs `save`.
 7. Run `node docs/design/tools/design.mjs check` before you commit. It must say that all is up to date.
 
