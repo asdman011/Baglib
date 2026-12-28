@@ -97,6 +97,13 @@ import type { PdfCanvasUse, StirlingWorkstationMode } from './PdfWorkstationTool
 import type { PdfPageEditorHandle } from './PdfPageEditor';
 import { PdfPageThumbnail } from './PdfPageThumbnail';
 import type { PdfViewDocument } from '../../libs/reader/pdf-view-document';
+import {
+  clearPdfPassword,
+  createPdfPasswordHolderId,
+  getPdfPassword,
+  releasePdfPassword,
+  setPdfPassword,
+} from '../../../shared/pdf-password';
 
 // KEY-762: heavy PDF workstation tools and dialogs load on first open.
 const PdfAccessibilityDrawer = React.lazy(() => import('./PdfAccessibilityDrawer').then(m => ({ default: m.PdfAccessibilityDrawer })));
@@ -214,7 +221,7 @@ export function PdfWorkstationPanel({
     onRedoMark?: () => Promise<boolean>;
     onReloadMarks?: () => Promise<void>;
   };
-  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'cardMarkIds' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick' | 'bookTitle' | 'workId' | 'onFileMissing' | 'onRelinked' | 'onRemoveFromLibrary' | 'onBackToLibrary'> & {
+  readerIntegration?: Pick<React.ComponentProps<typeof PdfNativeViewer>, 'highlights' | 'cardMarkIds' | 'activeSelectionInfo' | 'onSelectionChange' | 'onHighlightClick' | 'onPictureMenu' | 'onPdfDocLoaded' | 'onOutlineLoaded' | 'onTotalPagesLoaded' | 'contentContainerRef' | 'autoCropMargins' | 'direction' | 'ocrPages' | 'ocrShowDebug' | 'activeOcrWordIndex' | 'onOcrWordClick' | 'bookTitle' | 'workId' | 'onFileMissing' | 'onRelinked' | 'onRemoveFromLibrary' | 'onBackToLibrary' | 'passwordHolderId' | 'onPasswordRequired' | 'onPasswordUnlocked'> & {
     onMakeCard?: (item: KnowledgeItemDTO) => void;
   };
 }) {
@@ -319,7 +326,17 @@ export function PdfWorkstationPanel({
   const [sources, setSources] = useState<{ id: string; filename: string }[]>([]);
   const [capabilities, setCapabilities] = useState<PdfCapability[]>([]);
   const [job, setJob] = useState<PdfJob | null>(null);
-  const [password, setPassword] = useState('');
+  const [ownPasswordHolder] = useState(() => createPdfPasswordHolderId('pdf-workstation'));
+  const activePasswordHolder = readerIntegration?.passwordHolderId || ownPasswordHolder;
+  const pendingEncryptJob = useRef<{ jobId: string; mode: 'encrypt' | 'decrypt'; userPassword?: string } | null>(null);
+  const stagedLock = useRef<{ jobId: string; locked: boolean; userPassword?: string } | null>(null);
+  const [stagedLockJobId, setStagedLockJobId] = useState<string | null>(null);
+  const [lastEncryptUsedPassword, setLastEncryptUsedPassword] = useState(false);
+  useEffect(() => () => {
+    pendingEncryptJob.current = null;
+    stagedLock.current = null;
+    releasePdfPassword(ownPasswordHolder);
+  }, [ownPasswordHolder]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -622,6 +639,19 @@ export function PdfWorkstationPanel({
               // What was written on the page is not offered a second time.
               if (result.data.operation === 'edit-content') { setText(''); setBoxPage(null); }
             }
+            const pendingEncrypt = pendingEncryptJob.current?.jobId === result.data.id ? pendingEncryptJob.current : null;
+            if (pendingEncrypt) {
+              pendingEncryptJob.current = null;
+              if (pendingEncrypt.mode === 'encrypt' && pendingEncrypt.userPassword) {
+                if (result.data.previewUrl) setPdfPassword(result.data.previewUrl, pendingEncrypt.userPassword, activePasswordHolder);
+                stagedLock.current = { jobId: result.data.id, locked: true, userPassword: pendingEncrypt.userPassword };
+                setStagedLockJobId(result.data.id);
+              } else if (pendingEncrypt.mode === 'decrypt') {
+                if (result.data.previewUrl) clearPdfPassword(result.data.previewUrl);
+                stagedLock.current = { jobId: result.data.id, locked: false };
+                setStagedLockJobId(null);
+              }
+            }
             if (result.data.previewUrl) {
               setWorkingFileUrl(result.data.previewUrl);
               setInspection(null);
@@ -642,6 +672,7 @@ export function PdfWorkstationPanel({
                 ),
               }));
           } else if (result.data.state === 'failed') {
+            if (pendingEncryptJob.current?.jobId === result.data.id) pendingEncryptJob.current = null;
             const failed = result.data;
             setOutput(current => outputAfterFailedJob(current, failed));
           }
@@ -670,15 +701,35 @@ export function PdfWorkstationPanel({
     setSaved(false);
     if (operation !== 'preview') setOutcome(undefined);
     try {
+      let requestPayload = payload;
+      let explicitPassword: string | undefined;
+      if (operation === 'encrypt' && payload?.mode === 'decrypt' && typeof payload.password === 'string') {
+        explicitPassword = payload.password || undefined;
+        const { password: _omitted, ...rest } = payload;
+        requestPayload = rest;
+      }
+      const effectivePassword = explicitPassword || getPdfPassword(displayFileUrl) || getPdfPassword(fileUrl);
       const result = await api().start({
         sessionId: session.id,
         operation,
-        payload,
+        payload: requestPayload,
         language: lang,
-        ...(password ? { password } : {}),
+        ...(effectivePassword ? { password: effectivePassword } : {}),
       });
       if (result.ok === true) {
-        if (operation === 'edit-content' && Array.isArray(payload?.textReplacements)) replacementJob.current = result.data.id;
+        if (operation === 'edit-content' && Array.isArray(requestPayload?.textReplacements)) replacementJob.current = result.data.id;
+        if (operation === 'encrypt') {
+          setLastEncryptUsedPassword(Boolean(effectivePassword));
+          if (requestPayload?.mode === 'decrypt') {
+            pendingEncryptJob.current = { jobId: result.data.id, mode: 'decrypt' };
+          } else {
+            pendingEncryptJob.current = {
+              jobId: result.data.id,
+              mode: 'encrypt',
+              userPassword: typeof requestPayload?.userPassword === 'string' ? requestPayload.userPassword : undefined,
+            };
+          }
+        }
         setJob(result.data);
       } else {
         if (operation === 'preview') requestedPreview.current = '';
@@ -950,6 +1001,54 @@ export function PdfWorkstationPanel({
     }
   };
 
+  const saveStagedOutput = async (
+    targetOutput: PdfJob,
+    outputIndex: number,
+    mode: 'copy' | 'overwrite' | 'edition' | 'new-work',
+    saveTitle?: string,
+  ) => {
+    const lockInfo = stagedLock.current?.jobId === targetOutput.id ? stagedLock.current : null;
+    const previousFilePassword = fileUrl ? getPdfPassword(fileUrl) : undefined;
+    // Register the new password for the canonical file before overwrite so onSourceChanged reloads seamlessly.
+    if (mode === 'overwrite' && lockInfo?.locked && lockInfo.userPassword && fileUrl) {
+      setPdfPassword(fileUrl, lockInfo.userPassword, activePasswordHolder);
+    }
+    try {
+      const res = await api().save({
+        jobId: targetOutput.id,
+        outputIndex,
+        mode,
+        ...(saveTitle !== undefined ? { title: saveTitle } : {}),
+      });
+      if (res.ok) {
+        if (mode === 'overwrite') {
+          if (lockInfo?.locked && lockInfo.userPassword) {
+            if (res.data.session?.previewUrl) setPdfPassword(res.data.session.previewUrl, lockInfo.userPassword, activePasswordHolder);
+          } else if (lockInfo && !lockInfo.locked) {
+            if (fileUrl) clearPdfPassword(fileUrl);
+            if (res.data.session?.previewUrl) clearPdfPassword(res.data.session.previewUrl);
+          }
+        } else if ((mode === 'edition' || mode === 'new-work') && lockInfo?.locked && lockInfo.userPassword && res.data.session?.previewUrl) {
+          setPdfPassword(res.data.session.previewUrl, lockInfo.userPassword, activePasswordHolder);
+        }
+        if (lockInfo) {
+          stagedLock.current = null;
+          setStagedLockJobId(null);
+        }
+      } else if (mode === 'overwrite' && lockInfo?.locked && fileUrl) {
+        if (previousFilePassword) setPdfPassword(fileUrl, previousFilePassword, activePasswordHolder);
+        else clearPdfPassword(fileUrl);
+      }
+      return res;
+    } catch (err) {
+      if (mode === 'overwrite' && lockInfo?.locked && fileUrl) {
+        if (previousFilePassword) setPdfPassword(fileUrl, previousFilePassword, activePasswordHolder);
+        else clearPdfPassword(fileUrl);
+      }
+      throw err;
+    }
+  };
+
   const handleQuickSave = async () => {
     if (!session) return;
     if ((output?.outputs?.length || 0) > 1) {
@@ -965,12 +1064,21 @@ export function PdfWorkstationPanel({
       return;
     }
     if (output?.outputs?.length) {
-      try {
-        const res = await api().save({
-          jobId: output.id,
-          outputIndex: 0,
-          mode: session?.sha256 && output.outputs[0].format === 'pdf' ? 'overwrite' : 'copy',
+      const willOverwrite = Boolean(session?.sha256 && output.outputs[0].format === 'pdf');
+      // Before overwriting a book with a newly locked copy, direct the user to the panel warning first.
+      if (willOverwrite && stagedLockJobId === output.id) {
+        setSaveMode('overwrite');
+        setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+        setRevealedEdge('end');
+        requestAnimationFrame(() => {
+          if (!mounted.current) return;
+          stagedOutputs.current?.scrollIntoView({ block: 'nearest' });
+          stagedOutputs.current?.querySelector<HTMLButtonElement>('button')?.focus();
         });
+        return;
+      }
+      try {
+        const res = await saveStagedOutput(output, 0, willOverwrite ? 'overwrite' : 'copy');
         if (res.ok) {
           setSaved(true);
           setOutput(null);
@@ -2291,7 +2399,7 @@ export function PdfWorkstationPanel({
                   : error === 'source-required'
                   ? 'pdfSuiteSourceRequired'
                   : error === 'encrypted' || job?.error === 'encrypted'
-                  ? 'pdfSuiteEncrypted'
+                  ? (job?.operation === 'encrypt' && lastEncryptUsedPassword ? 'pdfWrongPassword' : 'pdfSuiteEncrypted')
                   : error === 'source-changed' || job?.error === 'source-changed'
                   ? 'pdfSuiteSourceChanged'
                   : error === 'engine-missing' || job?.error === 'engine-missing'
@@ -2367,6 +2475,11 @@ export function PdfWorkstationPanel({
                 </label>
               )}
               {effectiveSaveMode === 'overwrite' && <p className="text-xs text-text-muted">{t('pdfBackupWarning')}</p>}
+              {effectiveSaveMode === 'overwrite' && stagedLockJobId === output.id && (
+                <p role="note" data-pdf-lock-overwrite-warning className="rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs leading-relaxed text-text">
+                  {t('pdfLockOverwriteWarning')}
+                </p>
+              )}
               {output.outputs.map((item, index) => (
                 <button
                   type="button"
@@ -2374,8 +2487,7 @@ export function PdfWorkstationPanel({
                   className="rounded-lg bg-primary text-white px-3 py-2 w-full text-xs font-semibold break-all hover:bg-primary transition-colors"
                   disabled={starting || job?.state === 'running' || ((effectiveSaveMode === 'edition' || effectiveSaveMode === 'new-work') && !title.trim())}
                   onClick={() => {
-                    void api()
-                      .save({ jobId: output.id, outputIndex: index, mode: effectiveSaveMode, title })
+                    void saveStagedOutput(output, index, effectiveSaveMode, title)
                       .then(result => {
                         if (result.ok === true) {
                           setSaved(result.data.saved);

@@ -43,7 +43,7 @@ function warmCore(assets: string): Worker {
   return coreWorker;
 }
 
-async function initialize(url: string, assets: string): Promise<pdfjs.PDFDocumentProxy> {
+async function initialize(url: string, assets: string, password?: string): Promise<pdfjs.PDFDocumentProxy> {
   controller = new AbortController();
   warmCore(assets);
   const ownerDocument = { fonts: scope.fonts, createElement: (tag: string) => {
@@ -64,6 +64,7 @@ async function initialize(url: string, assets: string): Promise<pdfjs.PDFDocumen
     range,
     length: source.length,
     url: new URL(url),
+    ...(password !== undefined ? { password } : {}),
     ownerDocument,
     FilterFactory: WorkerFilters,
     useWorkerFetch: true,
@@ -168,9 +169,16 @@ scope.onmessage = event => {
   if (message.type === 'warm') {
     warmCore(message.assets);
   } else if (message.type === 'init') {
-    documentReady = initialize(message.url, message.assets);
+    documentReady = initialize(message.url, message.assets, typeof message.password === 'string' ? message.password : undefined);
     void documentReady.then(async document => scope.postMessage({ type: 'ready', pages: document.numPages, firstPage: await pageInfo(document, 1) }))
-      .catch(error => scope.postMessage({ type: 'error', error: String(error) }));
+      .catch(error => {
+        const err = error as { name?: string; code?: number } | null;
+        if (err?.name === 'PasswordException') {
+          scope.postMessage({ type: 'password-error', code: err.code === 2 ? 2 : 1 });
+          return;
+        }
+        scope.postMessage({ type: 'error', error: String(error) });
+      });
   } else if (message.type === 'call') {
     void Promise.resolve(documentReady).then(document => {
       if (!document) throw new Error('invalid-request');

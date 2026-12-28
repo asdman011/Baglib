@@ -30,10 +30,15 @@ export function useBookMaterial(book: BookItem | undefined): Material {
     const stop = new AbortController();
     setFound({ chapters: [], size: pages, loading: true });
     void (async () => {
-      const [{ PdfViewDocument }, { normalizePdfUrl }] = await Promise.all([import('../../../libs/reader/pdf-view-document'), import('../../reader/PdfNativeViewer')]);
+      const [{ PdfViewDocument }, { normalizePdfUrl }, { getPdfPassword }] = await Promise.all([
+        import('../../../libs/reader/pdf-view-document'),
+        import('../../reader/PdfNativeViewer'),
+        import('../../../../shared/pdf-password'),
+      ]);
       const url = normalizePdfUrl(path);
       if (!url || stop.signal.aborted) return;
-      const document = await PdfViewDocument.open(url, stop.signal, () => {});
+      const password = getPdfPassword(path);
+      const document = await PdfViewDocument.open(url, stop.signal, () => {}, password ? { password } : undefined);
       try {
         const outline = await document.outline().catch(() => []);
         if (!stop.signal.aborted) setFound({ chapters: chaptersOf(outline, document.numPages), size: document.numPages, loading: false });

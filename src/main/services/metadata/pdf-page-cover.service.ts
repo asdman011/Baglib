@@ -4,6 +4,7 @@ import path from 'node:path';
 import { confirmedQuitCleanup } from '../quit-cleanup';
 import { pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
+import { isPdfPasswordError } from '../../../shared/pdf-password';
 
 export interface PdfPageCover {
   coverUrl: string;
@@ -101,6 +102,9 @@ export class PdfPageCoverService {
       }
       return results;
     } catch (error) {
+      if (isPdfPasswordError(error)) {
+        throw Object.assign(new Error('PDF_PASSWORD_REQUIRED'), { code: 'ENCRYPTED' });
+      }
       if (!window.isDestroyed()) window.destroy();
       if (this.window === window) this.window = undefined;
       throw error;

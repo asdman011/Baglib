@@ -1,4 +1,5 @@
 import { extractPassages } from '../../shared/passage-extract';
+import { getPdfPassword } from '../../shared/pdf-password';
 import { bookCfiTarget, bookStudyTarget, studyLinkText } from '../../shared/study-notes';
 import { lectureTarget } from './lecture-navigation';
 import type { SubtitleCue } from '../../shared/subtitles';
@@ -155,7 +156,7 @@ export async function prepareSlashMaterial(result: SlashResult): Promise<SlashMa
   } else {
     material.indexed = await window.electronAPI.isBookIndexed(book.id);
     if (!material.indexed && book.filePath && /\.pdf$/iu.test(book.filePath)) {
-      const extracted = await window.electronAPI.extractPdfText(book.filePath);
+      const extracted = await window.electronAPI.extractPdfText(book.filePath, getPdfPassword(book.filePath));
       if (extracted?.text && !extracted.isScannedImagePdf) {
         const parts = extracted.text.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n|\f/u);
         if (!parts[0].trim()) parts.shift(); // Remove only the preamble, never empty physical pages.

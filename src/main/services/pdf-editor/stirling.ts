@@ -980,8 +980,12 @@ async function postStirlingMultipart(
   }).catch((error: Error) => { throw signal.aborted ? error : new Error('engine-stopped'); });
   if (!response.ok) {
     const detail = (await response.text().catch(() => '')).slice(0, 4000);
-    console.warn('[pdf-editor] Engine refused:', endpointPath, response.status, detail);
     const code = refusalCode(detail);
+    if (endpointPath.includes('/security/')) {
+      console.warn('[pdf-editor] Engine refused:', endpointPath, response.status, code ?? 'refused');
+    } else {
+      console.warn('[pdf-editor] Engine refused:', endpointPath, response.status, detail);
+    }
     if (code) throw Object.assign(new Error(code), code === 'redaction-unverified' ? { pages: unverifiedPages(detail) } : {});
     if (response.status === 401 || response.status === 403) throw new Error('permission-denied');
     if (response.status === 400 || response.status === 422) throw new Error('invalid-request');
@@ -1982,6 +1986,7 @@ export async function runStirlingPdf(
       '/api/v1/security/add-password',
       [
         fileField,
+        ...(input.password ? [{ name: 'sourcePassword', value: input.password }] : []),
         { name: 'password', value: userPassword },
         { name: 'ownerPassword', value: ownerPassword },
         { name: 'keyLength', value: String(bits) },

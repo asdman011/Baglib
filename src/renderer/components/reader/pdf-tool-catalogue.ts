@@ -434,7 +434,7 @@ export function searchPdfTools(
   });
 }
 
-export type OcrStatusState = 'checking' | 'no-text-layer' | 'text-layer' | 'running' | 'done';
+export type OcrStatusState = 'checking' | 'locked' | 'no-text-layer' | 'text-layer' | 'running' | 'done';
 
 export interface OcrStatusChipInfo {
   state: OcrStatusState;
@@ -452,6 +452,8 @@ export function getOcrStatusChipInfo(
   switch (state) {
     case 'checking':
       return { state, label: t('ocrChipChecking'), tooltip: t('ocrChipChecking') };
+    case 'locked':
+      return { state, label: t('ocrChipLocked'), tooltip: t('ocrChipLocked') };
     case 'no-text-layer':
       return {
         state,

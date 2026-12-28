@@ -2,6 +2,7 @@ import { LECTURE_EXTENSIONS } from '../../../shared/lectures';
 import { extractFolderTags } from '../../../shared/folder-tags';
 import { cancelledImport, summarizeImports } from '../../../shared/import-batch';
 import { errorCode } from '../../../shared/errors';
+import { isPdfPasswordError } from '../../../shared/pdf-password';
 import path from 'path';
 import { hashImportFile } from './import-files';
 import { app } from 'electron';
@@ -74,7 +75,11 @@ export class DigitalImportPipelineService {
       try {
         const cover = this.pdfCoverRenderer ? await this.pdfCoverRenderer(filePath) : await getPdfPageCoverService().render(filePath, 1);
         return { ...metadata, coverBuffer: undefined, coverDataUrl: undefined, coverPath: cover.coverUrl };
-      } catch (error) { throw Object.assign(new Error(`PDF cover rendering failed: ${String(error)}`), { code: 'METADATA_ERROR' }); }
+      } catch (error) {
+        // Password-protected PDFs cannot render a cover at import; import cleanly without a cover.
+        if (isPdfPasswordError(error)) return metadata;
+        throw Object.assign(new Error(`PDF cover rendering failed: ${String(error)}`), { code: 'METADATA_ERROR' });
+      }
     }
     if (format === 'DOCX' && (this.docxToPdfRenderer || this.pdfCoverRenderer || app?.isReady?.())) {
       try {

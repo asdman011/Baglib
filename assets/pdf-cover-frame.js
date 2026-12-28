@@ -10,7 +10,15 @@ window.initializeCoverRenderer = ({ workerScript }) => {
 window.renderCoverPages = async ({ url, pages, width, cMapUrl, standardFontDataUrl }) => {
   const task = globalThis.baglibCoverPdfjs.getDocument({ url, cMapUrl, cMapPacked: true, standardFontDataUrl, isEvalSupported: false });
   try {
-    const document = await task.promise;
+    let document;
+    try {
+      document = await task.promise;
+    } catch (error) {
+      if (error && error.name === 'PasswordException') {
+        throw new Error('PDF_PASSWORD_REQUIRED');
+      }
+      throw error;
+    }
     const totalPages = Math.min(5, document.numPages);
     const selected = [...new Set(pages.map(page => Math.max(1, Math.min(page, totalPages))))];
     const results = [];

@@ -17,6 +17,7 @@ import { bibliographicMetadataService } from '../services/metadata/bibliographic
 import { FilenameParser } from '../services/metadata/filename-parser';
 import { coverResolverService } from '../services/metadata/cover-resolver.service';
 import { getPdfPageCoverService } from '../services/metadata/pdf-page-cover.service';
+import { isPdfPasswordError } from '../../shared/pdf-password';
 import { quotaTracker } from '../services/metadata/quotaTracker';
 import { providerConfigService } from '../services/metadata/provider-config.service';
 
@@ -322,7 +323,11 @@ export function setupMetadataIPC() {
         : resolved;
       return { success: true, pages: await getPdfPageCoverService().renderPages(targetPdf) };
     }
-    catch (error) { console.error('[baglib:pdf-covers]', error); return { success: false, pages: [] }; }
+    catch (error) {
+      if (isPdfPasswordError(error)) return { success: false, pages: [], error: 'ENCRYPTED' };
+      console.error('[baglib:pdf-covers]', error);
+      return { success: false, pages: [] };
+    }
   });
   ipcMain.handle('library:extract-pdf-cover', async (_, filePath: string, pageIndex?: number) => {
     try {
@@ -342,6 +347,9 @@ export function setupMetadataIPC() {
       }
       return { success: false, error: 'PAGE_RENDER_FAILED' };
     } catch (err: unknown) {
+      if (isPdfPasswordError(err)) {
+        return { success: false, error: 'ENCRYPTED' };
+      }
       console.error('[baglib/metadata-ipc] extract-pdf-cover error:', err);
       return { success: false, error: errorMessage(err) || 'EXTRACTION_FAILED' };
     }

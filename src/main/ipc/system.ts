@@ -23,6 +23,7 @@ export const bookFileFilters = (words: ReturnType<typeof dialogWords>, formatHin
 };
 
 import { extractPdfText } from '../services/pdf-text';
+import { isPdfPasswordError } from '../../shared/pdf-password';
 import { renderDocxToViewPdf } from '../services/digital/docx-view.service';
 import { getDatabase } from '../database/connection';
 import { BookTextStatusRepository } from '../database/repositories/book-text-status.repository';
@@ -189,21 +190,23 @@ export function setupSystemIPC() {
   });
 
   // Smart PDF Text Extractor with Scanned / Watermark Detection
-  ipcMain.handle('system:extract-pdf-text', async (_, filePath: string) => {
+  ipcMain.handle('system:extract-pdf-text', async (_, filePath: string, password?: unknown) => {
+    const safePassword = typeof password === 'string' && password.length > 0 && password.length <= 2048 ? password : undefined;
     try {
       const resolvedPath = await resolveReadableFile(filePath);
       if (resolvedPath) {
         let extracted: import('../services/pdf-text').PdfText | null = null;
         let extractionError: unknown = undefined;
         try {
-          extracted = await extractPdfText(resolvedPath);
+          extracted = await extractPdfText(resolvedPath, safePassword ? { password: safePassword } : undefined);
         } catch (err) {
           extractionError = err;
         }
         try {
           const repo = new BookTextStatusRepository(getDatabase());
           const work = repo.findWorkByFilePath(resolvedPath) ?? repo.findWorkByFilePath(filePath);
-          if (work) {
+          // KEY-898: a book opened with its password stays "protected" here, because its words are not in the search index.
+          if (work && !safePassword) {
             const currentFingerprint = repo.fingerprintForFile(resolvedPath, work.fileHash);
             const existingStatus = repo.get(work.workId);
             if (!existingStatus || existingStatus.fileFingerprint !== currentFingerprint || extractionError !== undefined) {
@@ -227,7 +230,11 @@ export function setupSystemIPC() {
       }
       return null;
     } catch (err: unknown) {
-      console.warn('[baglib:pdf-text] Could not extract text from PDF:', errorMessage(err) || err);
+      if (isPdfPasswordError(err)) {
+        console.warn('[baglib:pdf-text] PDF is password-protected.');
+      } else {
+        console.warn('[baglib:pdf-text] Could not extract text from PDF:', errorMessage(err) || err);
+      }
       return null;
     }
   });

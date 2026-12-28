@@ -627,8 +627,10 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
     try {
       const pages = await renderPdfCoverChoices(formData.filePath);
       if (request !== pdfCoverRequest.current) return;
-      setPdfCoverPages(pages);
-      const res = pages.find(candidate => candidate.currentPage === page) || pages[0];
+      const encrypted = pages.some(candidate => candidate.error === 'ENCRYPTED');
+      const usablePages = pages.filter(candidate => candidate.success && candidate.coverUrl);
+      setPdfCoverPages(usablePages);
+      const res = usablePages.find(candidate => candidate.currentPage === page) || usablePages[0];
       if (res?.success && res.coverUrl) {
         handleInputChange('coverImage', res.coverUrl);
         setCurrentPdfPage(res.currentPage || page);
@@ -640,7 +642,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
         );
         setTimeout(() => setPdfCoverMessage(null), 3500);
       } else {
-        setPdfCoverMessage(t('pdfCoverRenderFailed'));
+        setPdfCoverMessage(t(encrypted ? 'pdfCoverLocked' : 'pdfCoverRenderFailed'));
         setTimeout(() => setPdfCoverMessage(null), 3500);
       }
     } catch (err) {

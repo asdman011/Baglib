@@ -21,6 +21,7 @@ import type { OcrPageResult } from '../../../shared/types/ocr';
 import { BookItem } from '../../types/library';
 import { DocumentLoader, detectFormat } from '../../libs/reader/document-loader';
 import { PdfNativeViewer } from './PdfNativeViewer';
+import { createPdfPasswordHolderId, getPdfPassword, releasePdfPassword } from '../../../shared/pdf-password';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import type { BookDoc, BookFormat, TOCItem, ReaderTheme } from '../../libs/reader/types';
 import {
@@ -77,6 +78,18 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
   const [isExtractingText, setIsExtractingText] = useState<boolean>(false);
   const [extractionFailed, setExtractionFailed] = useState<boolean>(false);
   const [scannedInfo, setScannedInfo] = useState<{ numPages: number; totalChars: number } | null>(null);
+  const [passwordHolderId] = useState(() => createPdfPasswordHolderId(`pane-${paneId}`));
+  const [pdfUnlockTick, setPdfUnlockTick] = useState<number>(0);
+
+  useEffect(() => () => {
+    releasePdfPassword(passwordHolderId);
+  }, [book.filePath, passwordHolderId]);
+
+  const handlePdfUnlocked = useCallback(() => {
+    setIsExtractingText(true);
+    setExtractionFailed(false);
+    setPdfUnlockTick(n => n + 1);
+  }, []);
 
   // Privileged stream asset URL & Native PDF Blob URL
   const [assetUrl, setAssetUrl] = useState<string | null>(null);
@@ -245,7 +258,7 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
 
       if (format === 'PDF' && windowAPI?.extractPdfText) {
         try {
-          const result = await windowAPI.extractPdfText(filePath);
+          const result = await windowAPI.extractPdfText(filePath, getPdfPassword(filePath));
           if (!isCancelled) {
             if (result && result.isScannedImagePdf) {
               setExtractionFailed(true);
@@ -295,6 +308,49 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
       bookDoc?.destroy?.();
     };
   }, [book.filePath]);
+
+  // Re-extract PDF text once unlocked in Split View (KEY-898).
+  useEffect(() => {
+    if (pdfUnlockTick === 0 || detectedFormat !== 'PDF' || !book.filePath) return;
+    const windowAPI = typeof window !== 'undefined' ? window.electronAPI : null;
+    const password = getPdfPassword(book.filePath);
+    if (!windowAPI?.extractPdfText || !password) return;
+    let isCancelled = false;
+    void (async () => {
+      try {
+        const result = await windowAPI.extractPdfText(book.filePath!, password);
+        if (isCancelled) return;
+        if (result && result.isScannedImagePdf) {
+          setExtractionFailed(true);
+          setScannedInfo({ numPages: result.numpages || 1, totalChars: result.totalChars || 0 });
+          setViewType('native_pdf');
+        } else if (result && result.text && result.text.trim().length > 20) {
+          const full = result.text;
+          setExtractedFullText(full);
+          const pageRegex = /(?:\r?\n---PAGE_SPLIT_MARKER---\r?\n|\f)/g;
+          let rawPages = full.split(pageRegex).map((p: string) => p.trim()).filter((p: string) => p.length > 0);
+          if (rawPages.length === 0) {
+            const chunkSize = 1200;
+            rawPages = [];
+            for (let i = 0; i < full.length; i += chunkSize) {
+              rawPages.push(full.substring(i, i + chunkSize));
+            }
+          }
+          setExtractedPages(rawPages);
+          if (result.numpages) {
+            setScannedInfo({ numPages: result.numpages, totalChars: full.length });
+          }
+        } else {
+          setExtractionFailed(true);
+        }
+      } catch {
+        if (!isCancelled) setExtractionFailed(true);
+      } finally {
+        if (!isCancelled) setIsExtractingText(false);
+      }
+    })();
+    return () => { isCancelled = true; };
+  }, [pdfUnlockTick, book.filePath, detectedFormat]);
 
   // Update section content when currentPage changes
   useEffect(() => {
@@ -867,6 +923,9 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
               direction={readerDirection}
               viewMode="single"
               ocrPages={ocrPages}
+              bookTitle={book.title}
+              passwordHolderId={passwordHolderId}
+              onPasswordUnlocked={handlePdfUnlocked}
             />
           </div>
         ) : (

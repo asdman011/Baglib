@@ -15,6 +15,16 @@ import { pdfPassage } from '../../utils/pdf-passage';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { BookFileMissingScreen, BookLoadErrorScreen, extractLocalPathFromAssetUrl, isMissingPdfError } from './BookFileMissingScreen';
+import { PdfPasswordPrompt } from './PdfPasswordPrompt';
+import {
+  clearPdfPassword,
+  createPdfPasswordHolderId,
+  getPdfPassword,
+  getPdfPasswordError,
+  releasePdfPassword,
+  retainPdfPassword,
+  setPdfPassword,
+} from '../../../shared/pdf-password';
 import type { ReaderTheme, TOCItem } from '../../libs/reader/types';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { getPdfThemeFilter } from '../../libs/reader/typography';
@@ -149,6 +159,10 @@ interface PdfNativeViewerProps {
   onRelinked?: (newFilePath: string) => void | Promise<void>;
   onRemoveFromLibrary?: () => void | Promise<void>;
   onBackToLibrary?: () => void;
+  /** Shared holder ID for the in-memory PDF password store (KEY-898). */
+  passwordHolderId?: string;
+  onPasswordRequired?: () => void;
+  onPasswordUnlocked?: () => void;
 }
 
 // Semantic colors mapping
@@ -1048,11 +1062,26 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   onRelinked,
   onRemoveFromLibrary,
   onBackToLibrary,
+  passwordHolderId,
+  onPasswordRequired,
+  onPasswordUnlocked,
 }) => {
   const { t, dir: workspaceDir } = useThemeLanguage();
   const pdfToolsEnabled = useAddonEnabled('pdfTools');
   const { url: viewingUrl, preview: instantPreview, rejectCachedSource, savePreview } = usePdfViewSource(fileUrl, extractDiskPathFromUrl(fileUrl), useViewCache && pdfToolsEnabled, currentPage);
   const [pdfDoc, setPdfDoc] = useState<PdfViewDocument | null>(null);
+  const ownPasswordHolder = useRef<string | null>(null);
+  const getPasswordHolderId = useCallback(() => {
+    if (passwordHolderId) return passwordHolderId;
+    if (!ownPasswordHolder.current) ownPasswordHolder.current = createPdfPasswordHolderId('pdf-viewer');
+    return ownPasswordHolder.current;
+  }, [passwordHolderId]);
+  useEffect(() => () => {
+    if (ownPasswordHolder.current) {
+      releasePdfPassword(ownPasswordHolder.current);
+      ownPasswordHolder.current = null;
+    }
+  }, []);
   const paintBarrier = useRef<{ document: PdfViewDocument; finish: () => void } | null>(null);
   const previewStored = useRef<PdfViewDocument | null>(null);
   const previewWork = useRef<AbortController | null>(null);
@@ -1061,6 +1090,8 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   useEffect(() => { hasInstantPreview.current = Boolean(instantPreview); }, [instantPreview]);
   const onPagePainted = useCallback((doc: PdfViewDocument, page: number) => {
     if (paintBarrier.current?.document === doc) paintBarrier.current.finish();
+    // Never write a disk preview image for a password-protected PDF.
+    if (doc.requiredPassword) return;
     if (previewStored.current === doc) return;
     previewStored.current = doc;
     if (hasInstantPreview.current) return;
@@ -1081,7 +1112,14 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isFileMissing, setIsFileMissing] = useState(false);
+  const [passwordPrompt, setPasswordPrompt] = useState<{ wrong: boolean; attempt: number; submitting: boolean } | null>(null);
+  const candidatePasswordRef = useRef<{ source: string; password: string } | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const handlePasswordSubmit = useCallback((typedPassword: string) => {
+    candidatePasswordRef.current = { source: viewingUrl || fileUrl, password: typedPassword };
+    setPasswordPrompt(prev => ({ wrong: prev?.wrong ?? false, attempt: prev?.attempt ?? 0, submitting: true }));
+    setReloadTick(n => n + 1);
+  }, [viewingUrl, fileUrl]);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // 2. Fit to the real page. A page of another size is fitted when it is turned to; reading continuously, the first page
   // decides, so that the scale does not change while scrolling.
@@ -1164,9 +1202,10 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
     setPreviousPdfSource(inputsPdfSource);
     // KEY-786: marks are saved into the open file a moment after they are made, which gives it a new address. The page
     // being read then stays, in its place, until the refreshed file is open; only another file shows the loading screen.
-    const refreshed = previousPdfSource?.[0] === fileUrl && Boolean(viewingUrl) && Boolean(pdfDoc) && !isLoadingDoc && !loadError && !isFileMissing;
+    const refreshed = previousPdfSource?.[0] === fileUrl && Boolean(viewingUrl) && Boolean(pdfDoc) && !isLoadingDoc && !loadError && !isFileMissing && !passwordPrompt;
     if (!refreshed) setIsLoadingDoc(true);
     setLoadError(null);
+    setPasswordPrompt(null);
   }
   const openDoc = useRef<PdfViewDocument | null>(null);
   const pagesHidden = useRef(true);
@@ -1252,13 +1291,32 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         }
       }
 
+      const sourceKey = viewingUrl || fileUrl;
+      const pendingCandidate = candidatePasswordRef.current?.source === sourceKey ? candidatePasswordRef.current.password : null;
+      const storedPassword = getPdfPassword(fileUrl) ?? getPdfPassword(viewingUrl);
+      const activePassword = pendingCandidate ?? storedPassword;
+
       try {
-        const doc = await PdfViewDocument.open(targetUrl, backgroundWork.signal, () => {
-          // A cached derivative failed after opening: the source effect reopens the original at the same page.
-          if (!isCancelled && !rejectCachedSource()) setLoadError(t('pdfDocumentLoadFailed'));
-        });
+        const doc = await PdfViewDocument.open(
+          targetUrl,
+          backgroundWork.signal,
+          () => {
+            // A cached derivative failed after opening: the source effect reopens the original at the same page.
+            if (!isCancelled && !rejectCachedSource()) setLoadError(t('pdfDocumentLoadFailed'));
+          },
+          activePassword !== undefined ? { password: activePassword } : undefined,
+        );
         loadedDoc = doc;
         if (isCancelled) { await doc.destroy(); return; }
+        const holderId = getPasswordHolderId();
+        if (pendingCandidate !== null) {
+          candidatePasswordRef.current = null;
+          setPdfPassword(fileUrl, pendingCandidate, holderId);
+          if (targetUrl !== fileUrl) setPdfPassword(targetUrl, pendingCandidate, holderId);
+        } else if (storedPassword !== undefined) {
+          retainPdfPassword(fileUrl, holderId);
+          if (targetUrl !== fileUrl) retainPdfPassword(targetUrl, holderId);
+        }
         const firstPaint = onOutlineLoaded ? new Promise<void>(resolve => {
           const finish = () => { backgroundWork.signal.removeEventListener('abort', finish); resolve(); };
           backgroundWork.signal.addEventListener('abort', finish, { once: true });
@@ -1268,9 +1326,11 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         if (pagesHidden.current) setPageDimensions(new Map());
         openDoc.current = doc;
         setPdfDoc(doc);
+        setPasswordPrompt(null);
         setIsLoadingDoc(false);
         onTotalPagesLoaded?.(doc.numPages);
         onPdfDocLoaded?.(doc);
+        if (pendingCandidate !== null) onPasswordUnlocked?.();
 
         if (!onOutlineLoaded) return;
         await firstPaint;
@@ -1279,6 +1339,29 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         await applyOutline(doc).catch(tocErr => { if (!isCancelled) console.warn('[PdfNativeViewer] Outline extraction notice:', tocErr); });
       } catch (err: unknown) {
         if (!isCancelled) {
+          const passwordError = getPdfPasswordError(err);
+          if (passwordError) {
+            const hadCandidate = pendingCandidate !== null;
+            candidatePasswordRef.current = null;
+            if (!hadCandidate && storedPassword !== undefined && passwordError === 'incorrect') {
+              clearPdfPassword(fileUrl);
+              if (targetUrl !== fileUrl) clearPdfPassword(targetUrl);
+            }
+            if (openDoc.current) {
+              closeDocument(openDoc.current);
+              openDoc.current = null;
+            }
+            setPdfDoc(null);
+            setLoadError(null);
+            setIsLoadingDoc(false);
+            setPasswordPrompt(prev => ({
+              wrong: passwordError === 'incorrect',
+              attempt: (prev?.attempt ?? 0) + 1,
+              submitting: false,
+            }));
+            onPasswordRequired?.();
+            return;
+          }
           if (rejectCachedSource()) return;
           if (isMissingPdfError(err)) {
             setIsFileMissing(true);
@@ -1646,7 +1729,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
   }, [highlights]);
   const getHighlightsForPage = useCallback((page: number) => pageHighlights.get(page) || EMPTY_HIGHLIGHTS, [pageHighlights]);
 
-  const failed = !isLoadingDoc && !isFileMissing && (Boolean(loadError) || !pdfDoc);
+  const failed = !isLoadingDoc && !isFileMissing && !passwordPrompt && (Boolean(loadError) || !pdfDoc);
   const numPages = pdfDoc?.numPages ?? 0;
 
   return (
@@ -1671,7 +1754,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         scrollbarGutter: 'stable',
       }}
     >
-      {isLoadingDoc && (instantPreview ? (
+      {isLoadingDoc && !passwordPrompt && (instantPreview ? (
         <div className="pdf-viewer-viewport flex flex-col items-center justify-center min-w-full w-max min-h-full" dir="ltr">
           <img
             src={instantPreview.image}
@@ -1702,6 +1785,19 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
         />
       )}
 
+      {passwordPrompt && (
+        <PdfPasswordPrompt
+          t={t}
+          dir={workspaceDir}
+          bookTitle={bookTitle}
+          wrong={passwordPrompt.wrong}
+          attempt={passwordPrompt.attempt}
+          submitting={passwordPrompt.submitting}
+          onSubmit={handlePasswordSubmit}
+          onBack={onBackToLibrary}
+        />
+      )}
+
       {failed && (
         <BookLoadErrorScreen
           t={t}
@@ -1711,7 +1807,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       )}
 
       {/* 1. Scrolled Continuous View Mode */}
-      {!isLoadingDoc && !failed && pdfDoc && viewMode === 'scrolled' && (
+      {!isLoadingDoc && !failed && !passwordPrompt && pdfDoc && viewMode === 'scrolled' && (
         <div
           className="pdf-viewer-viewport min-w-full w-max flex flex-col items-center gap-4"
           dir="ltr"
@@ -1757,7 +1853,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       )}
 
       {/* 2. Dual-Page Book Spread Mode */}
-      {!isLoadingDoc && !failed && pdfDoc && viewMode === 'two-column' && (
+      {!isLoadingDoc && !failed && !passwordPrompt && pdfDoc && viewMode === 'two-column' && (
         <div
           className="pdf-viewer-viewport flex items-center justify-center gap-6 min-w-full w-max min-h-full"
           dir={direction}
@@ -1819,7 +1915,7 @@ const PdfNativeViewerComponent: React.FC<PdfNativeViewerProps> = ({
       )}
 
       {/* 3. Single Page Mode */}
-      {!isLoadingDoc && !failed && pdfDoc && viewMode === 'single' && (
+      {!isLoadingDoc && !failed && !passwordPrompt && pdfDoc && viewMode === 'single' && (
         <div
           className="pdf-viewer-viewport flex flex-col items-center justify-center min-w-full w-max min-h-full"
           dir="ltr"

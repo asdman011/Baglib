@@ -85,6 +85,9 @@ export async function inspectPdfFile(pdfPath: string, checkTextPage?: number): P
       pageHasText = text.length > 0;
     }
     return { totalPages, ...(pageHasText !== undefined ? { pageHasText } : {}) };
+  } catch (error) {
+    if ((error as { name?: string })?.name === 'PasswordException') throw new Error('encrypted');
+    throw error;
   } finally {
     await loading.destroy();
   }

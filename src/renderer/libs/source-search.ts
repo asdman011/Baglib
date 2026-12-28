@@ -3,6 +3,7 @@ import { parseQuranTarget, bookStudyTarget } from '../../shared/study-notes';
 import { poetryBayts } from '../../shared/poetry';
 import { normalizeArabicText } from '../../shared/utils/text-normalizer';
 import { extractPassages } from '../../shared/passage-extract';
+import { getPdfPassword } from '../../shared/pdf-password';
 import type { BookItem } from '../../shared/types/work';
 import type { LibraryFtsResult, IndexedBookPage } from '../../shared/types/full-text-search';
 
@@ -157,7 +158,7 @@ export function createResearchSourceSearch(api: Window['electronAPI'], books: ()
           }
           for (const book of candidates) {
             if (stale()) return [];
-            const extracted = await api.extractPdfText(book.filePath!);
+            const extracted = await api.extractPdfText(book.filePath!, getPdfPassword(book.filePath));
             if (stale()) return [];
             if (!extracted?.text || extracted.isScannedImagePdf) continue;
             const pages: string[] = extracted.text.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n|\f/u);

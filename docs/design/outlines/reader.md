@@ -6,7 +6,7 @@ Reading and marking PDF, EPUB and plain text.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-28, version 1798438149-232f
-- **The app has changed since; not shown here yet:** RDR-01 to RDR-06 are repaired (28 December 2026); the pictures still show the app before it
+- **The app has changed since; not shown here yet:** RDR-01 to RDR-06 are repaired (28 December 2026); the pictures still show the app before it; A locked PDF asks for its password in the Reader; the chip says Locked (KEY-898)
 - **Pictures:** 198. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.

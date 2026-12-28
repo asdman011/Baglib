@@ -255,7 +255,7 @@ export const API = {
   readPdfBase64: (filePath: string) => ipcRenderer.invoke('system:read-pdf-base64', filePath),
   renderDocxViewPdf: (filePath: string) => ipcRenderer.invoke('system:render-docx-view-pdf', filePath) as Promise<{ pdfPath: string; cached: boolean } | null>,
   cancelSlashSearch: (requestId: string) => ipcRenderer.invoke('slash:cancel', requestId),
-  extractPdfText: (filePath: string) => ipcRenderer.invoke('system:extract-pdf-text', filePath),
+  extractPdfText: (filePath: string, password?: string) => ipcRenderer.invoke('system:extract-pdf-text', filePath, password),
 
   advanced: {
     exportCatalog: (format, language) => ipcRenderer.invoke('advanced:export', format, language),
@@ -1849,7 +1849,7 @@ export const API = {
     },
   } satisfies import('../shared/data-export').DataExportAPI,
   pdfCompare: {
-    run: (workA: string, workB: string, options?: { ignoreDiacritics?: boolean }) => ipcRenderer.invoke('pdf-compare:run', workA, workB, options) as Promise<{ ok: true; data: import('../shared/text-compare').CompareResult & { limited: boolean } } | { ok: false; error: string }>,
+    run: (workA: string, workB: string, options?: { ignoreDiacritics?: boolean; passwordA?: string; passwordB?: string }) => ipcRenderer.invoke('pdf-compare:run', workA, workB, options) as Promise<{ ok: true; data: import('../shared/text-compare').CompareResult & { limited: boolean } } | { ok: false; error: string }>,
   },
   appClose: {
     /** An active manuscript save must finish before the native window closes. */

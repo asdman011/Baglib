@@ -154,14 +154,21 @@ export class OcrService {
 
     const prefix = path.join(this.tempDir, `page-${process.pid}-${Date.now()}-${pageNumber}`);
     const page = String(pageNumber);
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       execFile(
         pdftoppm,
         ['-png', '-r', String(dpi), '-f', page, '-l', page, '-singlefile', pdfPath, prefix],
         { windowsHide: true, timeout: 120000 },
-        error => {
+        (error, _stdout, stderr) => {
           const output = `${prefix}.png`;
-          if (error) console.warn('[OcrService] pdftoppm failed:', error.message);
+          if (error) {
+            const text = `${error.message} ${stderr ?? ''}`;
+            if (/incorrect password|encrypted/iu.test(text)) {
+              reject(new Error('encrypted'));
+              return;
+            }
+            console.warn('[OcrService] pdftoppm failed:', error.message);
+          }
           resolve(!error && fs.existsSync(output) ? output : null);
         }
       );
@@ -898,6 +905,18 @@ try {
           status: 'running',
         });
       } catch (err: unknown) {
+        if (err instanceof Error && err.message === 'encrypted') {
+          onProgress?.({
+            bookId,
+            currentPage: current,
+            totalPages: endPage,
+            percentage: 0,
+            recognizedWords: 0,
+            status: 'failed',
+            error: 'encrypted',
+          });
+          throw err;
+        }
         console.warn(`[OcrService] Error recognizing page ${current}:`, err);
       }
     }

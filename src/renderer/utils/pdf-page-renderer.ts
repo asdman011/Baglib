@@ -19,6 +19,11 @@ export async function renderPdfPage(filePath: string, pageNumber = 1): Promise<R
 export async function renderPdfCoverChoices(filePath: string): Promise<RenderPdfPageResult[]> {
   if (!filePath || typeof window === 'undefined' || !window.electronAPI?.extractPdfCoverPages) return [];
   const result = await window.electronAPI.extractPdfCoverPages(filePath);
-  if (!result.success) return [];
+  if (!result.success) {
+    if (result.error === 'ENCRYPTED') {
+      return [{ success: false, currentPage: 1, totalPages: 0, error: 'ENCRYPTED' }];
+    }
+    return [];
+  }
   return result.pages.map((page: Omit<RenderPdfPageResult, 'success'>) => ({ ...page, success: true }));
 }

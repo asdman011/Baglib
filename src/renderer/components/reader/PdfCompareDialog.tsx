@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, GitCompare, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { CompareResult } from '../../../shared/text-compare';
 import { matchesKeyCode } from '../actions/shortcuts';
+import { getPdfPassword } from '../../../shared/pdf-password';
 
 /**
  * Compare two editions (Wave 13.1): this book against another PDF in the library, word by word, with previous and
@@ -47,7 +48,15 @@ export function PdfCompareDialog({ workId, onJump, onClose }: { workId: string; 
     const token = ++request.current;
     setBusy(true); setError(null); setResult(null); setCurrent(0);
     try {
-      const response = await window.electronAPI.pdfCompare.run(workId, other, { ignoreDiacritics });
+      const currentBook = books.find(book => book.id === workId);
+      const otherBook = books.find(book => book.id === other);
+      const passwordA = getPdfPassword(currentBook?.filePath);
+      const passwordB = getPdfPassword(otherBook?.filePath);
+      const response = await window.electronAPI.pdfCompare.run(workId, other, {
+        ignoreDiacritics,
+        ...(passwordA ? { passwordA } : {}),
+        ...(passwordB ? { passwordB } : {}),
+      });
       if (token !== request.current) return;
       if (response.ok) setResult(response.data); else setError(response.error);
     } catch { if (token === request.current) setError('engine-failed'); } finally { inFlight.current = false; if (mounted.current) setBusy(false); }
@@ -72,7 +81,7 @@ export function PdfCompareDialog({ workId, onJump, onClose }: { workId: string; 
         <button type="button" data-compare-run disabled={!other || busy} onClick={() => void run()} className="rounded-lg bg-amber-600 px-3 py-1.5 text-white disabled:opacity-40">{busy ? t('compareWorking') : t('compareRun')}</button>
       </div>
       {!others.length && <p className="px-4 py-3 text-sm text-muted">{t('compareNoOther')}</p>}
-      {error && <p role="alert" data-compare-error={error} className="px-4 py-3 text-sm text-red-600">{t(error === 'no-file' ? 'compareNoFile' : error === 'busy' ? 'assistantErrorBusy' : 'compareFailed')}</p>}
+      {error && <p role="alert" data-compare-error={error} className="px-4 py-3 text-sm text-danger">{t(error === 'no-file' ? 'compareNoFile' : error === 'encrypted' ? 'compareLocked' : error === 'busy' ? 'assistantErrorBusy' : 'compareFailed')}</p>}
       {result && <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-wrap items-center gap-2 border-b border-subtle px-4 py-2 text-xs" aria-live="polite">
           <span data-compare-summary>{result.tooDifferent ? t('compareTooDifferent') : t('compareSummary', { count: result.hunks.length, removed: result.removedWords, added: result.addedWords })}</span>

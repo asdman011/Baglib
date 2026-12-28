@@ -14,6 +14,7 @@ export interface PdfRasterOptions {
   timeoutMs?: number;
   renderTimeoutMs?: number;
   onSourceFailed?: () => void;
+  password?: string;
 }
 
 const MAX_PENDING_RENDERS = 24;
@@ -24,12 +25,16 @@ export class PdfRasterClient {
   private sequence = 0;
   private available = false;
   private closed = false;
+  private _passwordError: 1 | 2 | null = null;
   private initializationTimer: ReturnType<typeof setTimeout>;
   private settleReady!: (value: PdfRasterReady | null) => void;
   private timeoutMs: number;
   private renderTimeoutMs: number;
   /** Resolves once the worker has parsed the document, or with null when it cannot serve this book. */
   readonly whenReady = new Promise<PdfRasterReady | null>(resolve => { this.settleReady = resolve; });
+
+  /** When initialization failed because the PDF needs a password (1) or rejected a password (2). */
+  get passwordError(): 1 | 2 | null { return this._passwordError; }
 
   constructor(private port: Port, url: string, assets: string, options: number | PdfRasterOptions = {}) {
     const settings = typeof options === 'number' ? { timeoutMs: options } : options;
@@ -46,6 +51,9 @@ export class PdfRasterClient {
         const pending = this.pending.get(message.id);
         if (pending && !this.closed) pending.finish(message.bitmap);
         else message.bitmap?.close();
+      } else if (message.type === 'password-error') {
+        this._passwordError = message.code === 2 ? 2 : 1;
+        this.dispose();
       } else if (message.type === 'error') {
         if (message.id === undefined) this.dispose();
         else this.pending.get(message.id)?.finish(null);
@@ -59,7 +67,7 @@ export class PdfRasterClient {
       }
     };
     port.onerror = port.onmessageerror = () => this.dispose();
-    try { port.postMessage({ type: 'init', url, assets }); }
+    try { port.postMessage({ type: 'init', url, assets, ...(settings.password !== undefined ? { password: settings.password } : {}) }); }
     catch { this.dispose(); }
   }
 

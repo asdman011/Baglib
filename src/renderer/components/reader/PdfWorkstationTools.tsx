@@ -940,7 +940,7 @@ export function PdfWorkstationTools({
               {(user || owner) && (owner.length < 8 || !user || owner === user) && <p role="status" className="text-xs text-text-muted leading-relaxed">{t('pdfPasswordsNeeded')}</p>}
               <div className="flex flex-wrap gap-2">
                 {button('pdfSuiteEncrypt', () => apply('encrypt', { bits, ownerPassword: owner, userPassword: user, permissions }), owner.length < 8 || !user || owner === user, true)}
-                {button('pdfDecrypt', () => apply('encrypt', { mode: 'decrypt' }))}
+                {button('pdfDecrypt', () => apply('encrypt', { mode: 'decrypt', ...(owner ? { password: owner } : user ? { password: user } : {}) }))}
               </div>
             </div>
           )}

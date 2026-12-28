@@ -38,9 +38,11 @@ async function fileCacheKey(filename: string): Promise<string | null> {
  * KEY-684: in-flight deduplication and a small mtime+size LRU cache ensure `system:extract-pdf-text` and
  * `BookIndexer` never spawn duplicate utility processes to parse the same PDF back-to-back.
  */
-export async function extractPdfText(filename: string, options: { background?: boolean; signal?: AbortSignal } = {}): Promise<PdfText | null> {
+export async function extractPdfText(filename: string, options: { background?: boolean; signal?: AbortSignal; password?: string } = {}): Promise<PdfText | null> {
   if (options.signal?.aborted) throw new Error('cancelled');
-  const key = await fileCacheKey(filename);
+  const password = options.password;
+  // Never share or cache extracted text across callers when a password is supplied.
+  const key = password === undefined ? await fileCacheKey(filename) : null;
   if (options.signal?.aborted) throw new Error('cancelled');
   if (key) {
     if (textCache.has(key)) {
@@ -63,7 +65,7 @@ export async function extractPdfText(filename: string, options: { background?: b
     }
   }
   const start = () => {
-    const work = run(filename, options.signal).then(result => {
+    const work = run(filename, options.signal, password).then(result => {
       if (key) {
         textCache.set(key, result);
         if (textCache.size > CACHE_LIMIT) textCache.delete(textCache.keys().next().value as string);
@@ -81,7 +83,7 @@ export async function extractPdfText(filename: string, options: { background?: b
   return next;
 }
 
-function run(filename: string, signal?: AbortSignal): Promise<PdfText | null> {
+function run(filename: string, signal?: AbortSignal, password?: string): Promise<PdfText | null> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new Error('cancelled')); return; }
     const child = utilityProcess.fork(path.join(__dirname, 'pdf-text-worker.js'), [], { serviceName: 'Baglib PDF text', stdio: 'ignore', execArgv: ['--max-old-space-size=2048'] });
@@ -89,7 +91,7 @@ function run(filename: string, signal?: AbortSignal): Promise<PdfText | null> {
     const end = () => { child.kill(); };
     const timer = setTimeout(end, TIMEOUT_MS);
     signal?.addEventListener('abort', end, { once: true });
-    child.once('spawn', () => child.postMessage({ filename }));
+    child.once('spawn', () => child.postMessage(password !== undefined ? { filename, password } : { filename }));
     child.once('message', (message: { result?: PdfText | null; error?: string }) => { answer = message; end(); });
     child.once('exit', () => {
       clearTimeout(timer);

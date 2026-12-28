@@ -62,8 +62,10 @@ import {
   Puzzle,
   Brain,
   Lightbulb,
+  Lock,
   MessageSquareQuote,
 } from 'lucide-react';
+import { createPdfPasswordHolderId, getPdfPassword, releasePdfPassword } from '../../../shared/pdf-password';
 import { highlightItem, oneMenu } from '../actions/one-menu';
 import { Menu } from '../ui/Menu';
 import type { TranslationKey } from '../../translations';
@@ -450,6 +452,27 @@ const SourceBookReader: React.FC = () => {
   const [isExtractingText, setIsExtractingText] = useState<boolean>(false);
   const [extractionFailed, setExtractionFailed] = useState<boolean>(false);
   const [scannedInfo, setScannedInfo] = useState<{ numPages: number; totalChars: number } | null>(null);
+  const [passwordHolderId] = useState(() => createPdfPasswordHolderId('reader'));
+  const [pdfLockedForPath, setPdfLockedForPath] = useState<string | null>(null);
+  const pdfPasswordLocked = Boolean(activeBook?.filePath && pdfLockedForPath === activeBook.filePath);
+  const [pdfPasswordUnlockTick, setPdfPasswordUnlockTick] = useState<number>(0);
+
+  // Release any in-memory PDF passwords held by this reader tab when the book changes or the tab closes.
+  useEffect(() => () => {
+    releasePdfPassword(passwordHolderId);
+  }, [activeBook?.filePath, passwordHolderId]);
+
+  const handlePdfPasswordRequired = useCallback(() => {
+    setPdfLockedForPath(activeBook?.filePath ?? null);
+    setIsExtractingText(false);
+  }, [activeBook?.filePath]);
+
+  const handlePdfPasswordUnlocked = useCallback(() => {
+    setPdfLockedForPath(null);
+    setIsExtractingText(true);
+    setExtractionFailed(false);
+    setPdfPasswordUnlockTick(n => n + 1);
+  }, []);
 
   // Annotations & Freehand Ink State (KEY-137)
   const [annotations, setAnnotations] = useState<AnnotationDTO[]>([]);
@@ -1714,7 +1737,11 @@ const SourceBookReader: React.FC = () => {
     (async () => {
       try {
         // A PDF is read whole by the main process; here only the pages read so far would be known.
-        if (effectiveFormat.toUpperCase() === 'PDF') { await windowAPI.searchIndex?.request(activeBook.id); return; }
+        // KEY-898: the words of a PDF that needs a password never go into the index on disk; search inside the open book still finds them.
+        if (effectiveFormat.toUpperCase() === 'PDF') {
+          if (!getPdfPassword(activeBook.filePath)) await windowAPI.searchIndex?.request(activeBook.id);
+          return;
+        }
         const isIndexed = await windowAPI.isBookIndexed(activeBook.id);
         if (!isIndexed && isSubscribed) {
           const indexedPages = searchableSections.map((s) => ({
@@ -1917,7 +1944,7 @@ const SourceBookReader: React.FC = () => {
           // Search and read-aloud use this text; the page itself never waits for it.
           await new Promise(resolve => setTimeout(resolve, PDF_TEXT_DELAY_MS));
           if (isCancelled) return;
-          const result = await windowAPI.extractPdfText(pdfTextSourcePath);
+          const result = await windowAPI.extractPdfText(pdfTextSourcePath, getPdfPassword(pdfTextSourcePath));
           if (!isCancelled) {
             if (result && result.numpages) {
               setPdfTotalPages(result.numpages);
@@ -1976,6 +2003,57 @@ const SourceBookReader: React.FC = () => {
       loadedBook?.destroy?.();
     };
   }, [activeBook?.filePath, pdfSourceRevision, documentReloadTick]);
+
+  // Re-run PDF text extraction immediately once a locked PDF is unlocked in memory (KEY-898).
+  useEffect(() => {
+    if (pdfPasswordUnlockTick === 0 || effectiveFormat !== 'PDF' || !activeBook?.filePath) return;
+    const windowAPI = typeof window !== 'undefined' ? window.electronAPI : null;
+    if (!windowAPI?.extractPdfText) return;
+    const password = getPdfPassword(activeBook.filePath);
+    if (!password) return;
+    let isCancelled = false;
+    void (async () => {
+      try {
+        const result = await windowAPI.extractPdfText(activeBook.filePath!, password);
+        if (isCancelled) return;
+        if (result && result.numpages) {
+          setPdfTotalPages(result.numpages);
+        }
+        if (result && result.isScannedImagePdf) {
+          setExtractionFailed(true);
+          setScannedInfo({ numPages: result.numpages || 1, totalChars: result.totalChars || 0 });
+          setViewType('native_pdf');
+        } else if (result && result.text && result.text.trim().length > 20) {
+          const fullText = result.text;
+          setExtractedFullText(fullText);
+          const normalizedPages = splitExtractedPdfPages(fullText);
+          setNativePdfTextPages(new Set(normalizedPages.map((txt: string, idx: number) => (txt.length > 0 ? idx + 1 : 0)).filter(Boolean)));
+          let rawPages = normalizedPages.some((p: string) => p.length > 0) ? normalizedPages : [];
+          if (rawPages.length === 0) {
+            const chunkSize = 1500;
+            rawPages = [];
+            for (let i = 0; i < fullText.length; i += chunkSize) {
+              rawPages.push(fullText.substring(i, i + chunkSize));
+            }
+          }
+          setExtractedPages(rawPages);
+          if (result.numpages) {
+            setScannedInfo({ numPages: result.numpages, totalChars: fullText.length });
+          }
+        } else {
+          setExtractionFailed(true);
+          if (result && result.numpages) {
+            setScannedInfo({ numPages: result.numpages, totalChars: 0 });
+          }
+        }
+      } catch {
+        if (!isCancelled) setExtractionFailed(true);
+      } finally {
+        if (!isCancelled) setIsExtractingText(false);
+      }
+    })();
+    return () => { isCancelled = true; };
+  }, [pdfPasswordUnlockTick, activeBook?.filePath, effectiveFormat]);
 
   // Update Section Content when readingPage changes in reflowable / archive mode
   useEffect(() => {
@@ -4033,9 +4111,10 @@ const SourceBookReader: React.FC = () => {
     const hasOcrWords = !!currentPageOcr && ((currentPageOcr.words?.length ?? 0) > 0 || !!currentPageOcr.text);
     const hasText = Boolean(scannedInfo?.totalChars || extractedFullText?.trim());
     const ocrState: OcrStatusState = isOcrRunning ? 'running'
+      : pdfPasswordLocked ? 'locked'
       : hasOcrWords ? 'done'
       : hasText ? 'text-layer'
-      : scannedInfo ? 'no-text-layer' : 'checking';
+      : scannedInfo || (!isExtractingText && extractionFailed) ? 'no-text-layer' : 'checking';
     const words = currentPageOcr?.words || [];
     const scoredWords = words.filter(word => word.confidence !== undefined);
     const avgConfidence = scoredWords.length
@@ -4059,6 +4138,8 @@ const SourceBookReader: React.FC = () => {
             <span className="flex items-center gap-1.5 font-medium text-[11px]">
               {ocrChipInfo.state === 'running' ? (
                 <Loader2 className="size-3 animate-spin text-primary-text" />
+              ) : ocrChipInfo.state === 'locked' ? (
+                <Lock className="size-3 text-text-muted" />
               ) : ocrChipInfo.state === 'done' ? (
                 <CheckCircle2 className="size-3 text-success" />
               ) : ocrChipInfo.state === 'no-text-layer' ? (
@@ -5274,6 +5355,9 @@ const SourceBookReader: React.FC = () => {
                     onRelinked: handleRelinkedBook,
                     onRemoveFromLibrary: handleRemoveMissingBook,
                     onBackToLibrary: closeReaderToLibrary,
+                    passwordHolderId,
+                    onPasswordRequired: handlePdfPasswordRequired,
+                    onPasswordUnlocked: handlePdfPasswordUnlocked,
                   }}
                   ocrIntegration={isDocx ? undefined : {
                     pageResult: ocrPages.get(readingPage) || null,
@@ -5325,6 +5409,9 @@ const SourceBookReader: React.FC = () => {
                     onRelinked={handleRelinkedBook}
                     onRemoveFromLibrary={handleRemoveMissingBook}
                     onBackToLibrary={closeReaderToLibrary}
+                    passwordHolderId={passwordHolderId}
+                    onPasswordRequired={handlePdfPasswordRequired}
+                    onPasswordUnlocked={handlePdfPasswordUnlocked}
                     currentPage={readingPage}
                     totalPages={maxBookPages}
                     onPageChange={(p) => setReadingPage(p)}

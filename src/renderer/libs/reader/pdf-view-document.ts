@@ -4,6 +4,7 @@ import { PdfRasterClient, type PdfPageInfo } from '../../../shared/pdf-raster-cl
 import { pagePictures, type PagePicture } from '../../../shared/reader-picture';
 import { extractForeignMarkupAnnotations, renderWithoutOwned, type PdfEmbeddedMark, type RawPdfAnnotation } from '../../../shared/pdf-owned-annotations';
 import { isDocxViewPdfUrl, normalizeDocxPdfTextContent } from '../../../shared/utils/pdf-page-text';
+import { PdfPasswordError } from '../../../shared/pdf-password';
 
 export interface PdfOutlineEntry { title: string; page: number; items: PdfOutlineEntry[] }
 type TextContent = Awaited<ReturnType<pdfjsLib.PDFPageProxy['getTextContent']>>;
@@ -87,7 +88,7 @@ class LocalPdfRangeTransport extends pdfjsLib.PDFDataRangeTransport {
   abort(): void { this.cancel(); }
 }
 
-async function openRendererDocument(url: string, signal: AbortController, onSourceFailed: () => void): Promise<{ task: ReturnType<typeof pdfjsLib.getDocument>; document: pdfjsLib.PDFDocumentProxy }> {
+async function openRendererDocument(url: string, signal: AbortController, onSourceFailed: () => void, password?: string): Promise<{ task: ReturnType<typeof pdfjsLib.getDocument>; document: pdfjsLib.PDFDocumentProxy }> {
   const [, byteSource] = await Promise.all([
     ensurePdfWorker(),
     localScheme(url) ? openPdfByteSource(url, signal.signal).catch(() => undefined) : Promise.resolve(undefined),
@@ -106,6 +107,7 @@ async function openRendererDocument(url: string, signal: AbortController, onSour
     const chunkSize = byteSource && byteSource.length >= 16 * 1024 * 1024 ? 524288 : 262144;
     const task = pdfjsLib.getDocument({
       url,
+      ...(password !== undefined ? { password } : {}),
       ...(range ? { range, length: byteSource!.length } : {}),
       rangeChunkSize: chunkSize,
       disableAutoFetch: true,
@@ -159,9 +161,14 @@ export class PdfViewDocument {
   private pages = new Map<number, Promise<PdfPageInfo>>();
   private pageAnnotations = new Map<number, Promise<PdfEmbeddedMark[]>>();
   private destroyed = false;
+  private password?: string;
+  /** True when a password was supplied to open this document (never persist preview images for it). */
+  readonly requiredPassword: boolean;
 
-  private constructor(private url: string, readonly numPages: number, private client: PdfRasterClient | null, private onSourceFailed: () => void, firstPage?: PdfPageInfo) {
+  private constructor(private url: string, readonly numPages: number, private client: PdfRasterClient | null, private onSourceFailed: () => void, firstPage?: PdfPageInfo, password?: string) {
     if (firstPage) this.pages.set(1, Promise.resolve(firstPage));
+    this.password = password;
+    this.requiredPassword = Boolean(password);
   }
 
   /** Where the document comes from (KEY-638: the modesty filter remembers its pages by it). */
@@ -172,19 +179,23 @@ export class PdfViewDocument {
 
   get usesRasterHost(): boolean { return Boolean(this.client?.ready); }
 
-  static async open(url: string, signal: AbortSignal, onSourceFailed: () => void): Promise<PdfViewDocument> {
+  static async open(url: string, signal: AbortSignal, onSourceFailed: () => void, options?: { password?: string }): Promise<PdfViewDocument> {
     if (signal.aborted) throw new Error('cancelled');
+    const password = options?.password;
     if (rasterSupported() && localScheme(url)) {
       const assets = assetsUrl();
-      const client = new PdfRasterClient(takeHost(), url, assets.href, { timeoutMs: 45000, renderTimeoutMs: 90000, onSourceFailed });
+      const client = new PdfRasterClient(takeHost(), url, assets.href, { timeoutMs: 45000, renderTimeoutMs: 90000, onSourceFailed, ...(password !== undefined ? { password } : {}) });
       const abort = () => client.dispose();
       signal.addEventListener('abort', abort, { once: true });
       const ready = await client.whenReady;
       signal.removeEventListener('abort', abort);
       if (signal.aborted) throw new Error('cancelled');
-      if (ready) return new PdfViewDocument(url, ready.pages, client, onSourceFailed, ready.firstPage);
+      if (ready) return new PdfViewDocument(url, ready.pages, client, onSourceFailed, ready.firstPage, password);
+      if (client.passwordError !== null) {
+        throw new PdfPasswordError(client.passwordError === 2 ? 'incorrect' : 'needed');
+      }
     }
-    const created = new PdfViewDocument(url, 0, null, onSourceFailed);
+    const created = new PdfViewDocument(url, 0, null, onSourceFailed, undefined, password);
     const abort = () => { void created.destroy(); };
     signal.addEventListener('abort', abort, { once: true });
     try {
@@ -196,7 +207,7 @@ export class PdfViewDocument {
 
   private rendererDocument(): ReturnType<typeof openRendererDocument> {
     if (this.destroyed) return Promise.reject(new Error('cancelled'));
-    this.fallback ||= openRendererDocument(this.url, this.controller, this.onSourceFailed);
+    this.fallback ||= openRendererDocument(this.url, this.controller, this.onSourceFailed, this.password);
     return this.fallback;
   }
 
@@ -343,6 +354,7 @@ export class PdfViewDocument {
   async destroy(): Promise<void> {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.password = undefined;
     this.controller.abort();
     this.client?.dispose();
     this.pages.clear();

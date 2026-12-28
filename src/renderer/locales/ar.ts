@@ -9650,4 +9650,10 @@ export const arTranslations = {
     pathwaySourcesOrder: "الترتيب",
     pathwayLinkAdd: "اربط ملاحظة أو آية أو حديثًا",
     studyLinkRemove: "أزل الرابط",
+    pdfLockedTitle: "هذا الكتاب مقفل",
+    pdfLockedBody: "أدخل كلمة المرور لفتحه.",
+    pdfLockOverwriteWarning: "ستحتاج إلى كلمة المرور هذه كلما فتحت الكتاب، ولن يتمكّن بغلب من استعادتها إن فُقدت.",
+    pdfCoverLocked: "هذا الملف مقفل بكلمة مرور، لذلك لا يمكن معاينة صفحاته هنا.",
+    compareLocked: "أحد الكتابين مقفل بكلمة مرور ولا يمكن مقارنته وهو مقفل.",
+    ocrChipLocked: "مقفل",
 };

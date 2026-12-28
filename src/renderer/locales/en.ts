@@ -9650,4 +9650,10 @@ export const enTranslations = {
     pathwaySourcesOrder: "Order",
     pathwayLinkAdd: "Link a note, an ayah or a hadith",
     studyLinkRemove: "Remove the link",
+    pdfLockedTitle: "This book is locked",
+    pdfLockedBody: "Enter the password to open it.",
+    pdfLockOverwriteWarning: "You will need this password every time you open the book, and BagLib cannot recover it if it is lost.",
+    pdfCoverLocked: "This file is locked with a password, so its pages cannot be previewed here.",
+    compareLocked: "One of these books is locked with a password and cannot be compared while locked.",
+    ocrChipLocked: "Locked",
 };
