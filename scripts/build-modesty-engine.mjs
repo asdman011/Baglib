@@ -15,3 +15,6 @@ for (const f of fs.readdirSync(wasm)) {
   if (unused.test(f)) { fs.rmSync(path.join(out, 'wasm', f), { force: true }); continue; }
   fs.copyFileSync(path.join(wasm, f), path.join(out, 'wasm', f));
 }
+
+// Every main build runs this file last, `npm run dev` too, which does not run the other steps of tsup.config.ts (KEY-908).
+await import('./build-pdf-text-reader.js');

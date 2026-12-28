@@ -32,7 +32,7 @@ export default defineConfig({
   target: 'es2022',
   external: ['electron', 'better-sqlite3'],
   noExternal: ['electron-serve', 'defuddle', 'electron-chrome-extensions'],
-  onSuccess: 'node scripts/copy-extension-assets.js && node scripts/build-pdf-text-reader.js && node scripts/build-modesty-engine.mjs',
+  onSuccess: 'node scripts/copy-extension-assets.js && node scripts/build-modesty-engine.mjs',
   // Keep the extension preload that scripts/copy-extension-assets.js copies in just before the build:
   // deleting a file Windows is still scanning fails with EBUSY and stops `npm run dev`.
   clean: ['!**/chrome-extension-api.preload.js'],

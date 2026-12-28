@@ -76,3 +76,10 @@ test('the reader\'s own copy of pdf.js is made this way, and a pdf.js that has c
   assert.match(script, /startsWith\(MARK\)/, 'a copy made earlier is made again');
   assert.ok(MARK.startsWith('/*'));
 });
+
+test('KEY-908: the reader for the search is made by every main build, that of npm run dev too', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync('scripts/build-modesty-engine.mjs', 'utf8'), /import\('\.\/build-pdf-text-reader\.js'\)/);
+  assert.match(readFileSync('tsup.config.ts', 'utf8'), /onSuccess: '[^']*build-modesty-engine\.mjs/);
+  assert.match(JSON.parse(readFileSync('package.json', 'utf8')).scripts['dev:electron'], /build-modesty-engine\.mjs/);
+});
