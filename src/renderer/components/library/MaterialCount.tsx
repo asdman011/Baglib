@@ -2,7 +2,7 @@
 
 import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AudioLines, BookOpen, Clapperboard, FileText, GraduationCap, Newspaper, Presentation, ScrollText, type LucideIcon } from 'lucide-react';
+import { AudioLines, BookOpen, Clapperboard, FileText, GraduationCap, Newspaper, Presentation, ScrollText, Layers, type LucideIcon } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { materialKinds, type MaterialKind } from '../../../shared/material-kinds';
 import { formatLibraryNumber, materialCountLabel } from '../../utils/book-count';
@@ -21,7 +21,7 @@ const LOOK: Record<MaterialKind, { icon: LucideIcon; name: TranslationKey }> = {
 };
 
 /** KEY-808: how much is in the library. Resting on the number, or reaching it with Tab, shows how many there are of each kind. */
-export function MaterialCount({ items, className = '' }: { items: readonly { workType?: string; workTypeId?: string }[]; className?: string }) {
+export function MaterialCount({ items, series = 0, className = '' }: { items: readonly { workType?: string; workTypeId?: string }[]; /** How many series and playlists hold them. */ series?: number; className?: string }) {
   const { t, lang, dir } = useThemeLanguage();
   const id = useId();
   const mark = useRef<HTMLButtonElement>(null);
@@ -50,6 +50,11 @@ export function MaterialCount({ items, className = '' }: { items: readonly { wor
               <span className="font-bold tabular-nums">{formatLibraryNumber(count, lang)}</span>
             </li>;
           })}
+          {series > 0 && <li data-material-series className="mt-1 flex items-center gap-2.5 border-t border-border px-2 pb-1.5 pt-2.5 leading-relaxed">
+            <Layers className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
+            <span className="flex-1">{t('seriesWords')}</span>
+            <span className="font-bold tabular-nums">{formatLibraryNumber(series, lang)}</span>
+          </li>}
         </ul>
       </div>, document.body)}
   </>;

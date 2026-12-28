@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-197 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+210 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (102)
+## Confusing (110)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -108,8 +108,16 @@
 - **LEC-09** · Small · In a small window two good things are gone. [Lectures](outlines/lectures.md)
 - **LEC-10** · Small · A PDF by mistake gives a list of ten formats. [Lectures](outlines/lectures.md)
 - **LEC-11** · Small · A lecture cannot get another name. [Lectures](outlines/lectures.md)
+- **PTH-01** · Small · A pathway cannot get another name. [Pathways](outlines/path.md)
+- **PTH-02** · Small · Without internet there is only a white page. [Pathways](outlines/path.md)
+- **PTH-03** · Medium · Two windows for the same exam. [Pathways](outlines/path.md)
+- **PTH-04** · Medium · Deleting has no way back. [Pathways](outlines/path.md)
+- **PTH-05** · Small · Changing a stage or a step is hidden behind the right button. [Pathways](outlines/path.md)
+- **PTH-09** · Small · After the exam nothing changes. [Pathways](outlines/path.md)
+- **PTH-12** · Small · What you search for appears below the edge. [Pathways](outlines/path.md)
+- **PTH-13** · Small · What you search for is cut off in the small window. [Pathways](outlines/path.md)
 
-## Untidy (85)
+## Untidy (89)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -196,8 +204,12 @@
 - **LEC-06** · Small · A section cannot be changed. [Lectures](outlines/lectures.md)
 - **LEC-08** · Medium · Sound recordings all look the same. [Lectures](outlines/lectures.md)
 - **LEC-12** · Small · It opens at its last second. [Lectures](outlines/lectures.md)
+- **PTH-06** · Medium · “Account and import” opens a grey block below the edge. [Pathways](outlines/path.md)
+- **PTH-07** · Small · “Create pathway” slips out of sight. [Pathways](outlines/path.md)
+- **PTH-08** · Small · The name of an Arabic book stands far from its step. [Pathways](outlines/path.md)
+- **PTH-11** · Small · Fourteen things in one bar. [Pathways](outlines/path.md)
 
-## Idea (10)
+## Idea (11)
 
 - **LIB-22** · Medium · Books without a cover get a drawn one. [Library](outlines/library.md)
 - **LIB-26** · Small · When nothing is found, offer the search inside books and notes. [Library](outlines/library.md)
@@ -209,6 +221,7 @@
 - **REV-09** · Medium · The screen does not say what to do today. [Review](outlines/review.md)
 - **REV-18** · Small · The end does not say how it went. [Review](outlines/review.md)
 - **REV-20** · Small · The exercises are hidden. [Review](outlines/review.md)
+- **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 
 ## Answered, repaired or recorded as a bug (34)
 

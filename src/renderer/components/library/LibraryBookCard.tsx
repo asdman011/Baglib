@@ -3,7 +3,9 @@
 import React, { useState } from 'react';
 import {
   BookOpen,
+  Info,
   MoreHorizontal,
+  Play,
 } from 'lucide-react';
 import { BookItem, ReadingStatus } from '../../types/library';
 import { useThemeLanguage } from '../context/WorkspaceContext';
@@ -11,7 +13,9 @@ import { LibraryBookCover } from './LibraryBookCover';
 import { Badge } from '../ui/Badge';
 import { Chip } from '../ui/Chip';
 import { isRecentBook, getBookSourceBadgeType } from './library-filter-model';
-import { getCardActions, composeBookMenu } from './library-card-actions';
+import { canOpen, FORM_NAME, getCardActions, composeBookMenu, openAction } from './library-card-actions';
+import { materialForm } from '../../../shared/material-form';
+import type { TranslationKey } from '../../translations';
 
 import { ContextMenu } from '../ui/ContextMenu';
 import { Menu, type MenuItemProps } from '../ui/Menu';
@@ -33,6 +37,8 @@ export interface LibraryBookCardProps {
   cardDensity?: CardDensity;
   /** KEY-386: star, add-to-list and list chips. */
   listControls?: React.ReactNode;
+  /** The series it stands in, when it is shown alone. */
+  series?: { title: string; open: () => void };
 }
 
 export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
@@ -47,8 +53,12 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
   onDelete,
   cardDensity = 'comfortable',
   listControls,
+  series,
 }) => {
   const { t, lang } = useThemeLanguage();
+  const form = materialForm(book), open = canOpen(book) ? openAction(form) : null;
+  const main: { label: TranslationKey; run: (item: BookItem) => void } = open ? { label: open.label, run: onOpenBook } : { label: 'materialDetails', run: onOpenDetails };
+  const MainIcon = !open ? Info : open.icon === 'Play' ? Play : BookOpen;
   // Centralized Card Actions (reusable by KEY-316 context menu)
   const actions = getCardActions(
     book,
@@ -79,7 +89,7 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
     const badgeType = getBookSourceBadgeType(book);
     if (badgeType === 'physical') return t('badgePhysical');
     if (badgeType === 'wishlist') return t('badgeWishlist');
-    return t('badgeDigital');
+    return t(FORM_NAME[form] ?? 'badgeDigital');
   })();
 
   const isCompact = cardDensity === 'compact';
@@ -144,14 +154,14 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onOpenBook(book);
+              main.run(book);
             }}
             className="px-3 py-1.5 rounded-xl bg-primary text-primary-contrast hover:opacity-95 text-xs font-bold font-sans shadow-md flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95"
-            title={t('readBook')}
+            title={t(main.label)}
             data-card-read-button
-           aria-label={t('readBook')}>
-            <BookOpen className="size-3.5" aria-hidden="true" />
-            <span>{t('readBook')}</span>
+           aria-label={t(main.label)}>
+            <MainIcon className="size-3.5" aria-hidden="true" />
+            <span>{t(main.label)}</span>
           </button>
 
           {/* Card ⋯ Actions Menu */}
@@ -172,6 +182,7 @@ export const LibraryBookCard: React.FC<LibraryBookCardProps> = ({
           <p className="text-[11px] text-text-muted font-serif truncate mt-0.5">
             <bdi>{book.author || t('unknownAuthor')}</bdi>
           </p>
+          {series && <button type="button" data-card-series onClick={event => { event.stopPropagation(); series.open(); }} title={t('ctxOpenSeries', { name: series.title })} className="mt-0.5 block max-w-full truncate text-start text-[11px] leading-relaxed text-text-muted hover:text-primary-text hover:underline"><bdi>{t('seriesPartOf', { name: series.title })}</bdi></button>}
           {listControls && <div className="mt-1" onClick={event => event.stopPropagation()}>{listControls}</div>}
         </div>
 

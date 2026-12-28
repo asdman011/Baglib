@@ -1,5 +1,6 @@
 import { volumeOrdinal } from './book-volumes';
 import type { BookItem } from './types/work';
+import { isOnlineLecture } from './online-lectures';
 
 /** The parts of one work, read from their titles ("… المجلد الثاني", "… Volume II", "… (Ep 3)"). KEY-529. */
 
@@ -136,21 +137,31 @@ export function suggestedSeries(books: readonly BookItem[], taken: ReadonlySet<s
 }
 
 /**
- * The parts that are not there: every number from 1 to the last one known, or to `total` when the reader has said how many
- * there are. Items without a number only count towards the total.
+ * The volumes of a book that are not there: every number from 1 to the last one known, from their details or their titles.
+ * Volumes without a number stand for the first ones that are not there. Only books have gaps that mean something.
  */
-export function missingParts(items: readonly BookItem[], total?: number): number[] {
+export function missingParts(items: readonly BookItem[]): number[] {
+  if (items.some(item => kind(item) !== 'wt-book')) return [];
   const numbers = new Set(items.map(partNumber).filter((value): value is number => value !== undefined));
-  const last = Math.min(500, total ?? Math.max(0, ...numbers, ...items.map(item => item.totalVolumes ?? 0)));
+  if (!numbers.size) return [];
+  const last = Math.min(500, Math.max(...numbers, ...items.map(item => item.totalVolumes ?? 0)));
   const loose = items.filter(item => partNumber(item) === undefined).length;
-  const missing = Array.from({ length: last }, (_, i) => i + 1).filter(number => !numbers.has(number));
-  // Nothing says which part an item without a number is: it stands for the first one that is not there.
-  return missing.slice(loose);
+  return Array.from({ length: last }, (_, i) => i + 1).filter(number => !numbers.has(number)).slice(loose);
 }
 
-export const SERIES_TOTALS_SETTING = 'library.seriesParts.v1';
-/** How many parts each series has, as the reader said. */
-export function readSeriesTotals(value: unknown): Record<string, number> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => /^[0-9a-f-]{36}$/u.test(entry[0]) && Number.isInteger(entry[1]) && entry[1] > 0 && entry[1] <= 500));
+/** Videos of one channel that were added one by one (KEY-927): from this many on they are offered as a series. */
+const CHANNEL_SERIES = 3;
+export function sameChannel(book: BookItem, books: readonly BookItem[], taken: ReadonlySet<string>): BookItem[] {
+  const channel = isOnlineLecture(book) && foldTitle(book.author ?? '');
+  if (!channel) return [];
+  return books.filter(other => other.id !== book.id && !other.deletedAt && !taken.has(other.id) && isOnlineLecture(other) && foldTitle(other.author ?? '') === channel);
+}
+export function channelSeries(books: readonly BookItem[], taken: ReadonlySet<string>): PartsGroup[] {
+  const channels = new Map<string, BookItem[]>();
+  for (const book of books) {
+    if (book.deletedAt || taken.has(book.id) || !isOnlineLecture(book)) continue;
+    const channel = foldTitle(book.author ?? '');
+    if (channel) channels.set(channel, [...(channels.get(channel) ?? []), book]);
+  }
+  return [...channels.values()].filter(items => items.length >= CHANNEL_SERIES).map(items => ({ name: items[0].author.trim(), items: [...items].sort(byPart) }));
 }

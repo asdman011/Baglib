@@ -127,10 +127,11 @@ test('the extended library action list binds callbacks without running them or c
         onAction: id => { calls.push(id); },
     }, key => key);
     assert.deepEqual(calls, []);
-    for (const id of ['last', 'details', 'metadata', 'folder', 'add-to-series', 'classification', 'revise-deck', 'add-to-ai', 'export']) {
+    for (const id of ['details', 'metadata', 'add-to-series', 'classification', 'revise-deck', 'add-to-ai', 'export']) {
         assert.ok(items.some(item => item.id === id), id);
     }
-    assert.ok(items.find(item => item.id === 'folder')!.disabledReason);
+    // KEY-927: a paper book has no page to go back to and no file to show.
+    assert.ok(!items.some(item => item.id === 'folder' || item.id === 'last'));
     await items.find(item => item.id === 'metadata')!.onSelect();
     assert.deepEqual(calls, ['metadata']);
     assert.equal(book.title, 'العِلْم Knowledge');

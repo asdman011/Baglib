@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { LibrarySeries, LibrarySeriesAPI } from '../../shared/library-series';
-import { SERIES_TOTALS_SETTING, readSeriesTotals } from '../../shared/series-parts';
+import type { LectureSeries } from '../../shared/lecture-series';
 
 /** The library's series (KEY-529), in step in every tab after any change. */
 export const LIBRARY_SERIES_CHANGED = 'baglib:library-series-changed';
@@ -20,26 +20,23 @@ export const librarySeries: LibrarySeriesAPI = {
   reorder: (id, workIds) => after(api().reorder(id, workIds)),
 };
 
-export async function setSeriesTotal(id: string, total: number | undefined): Promise<void> {
-  const totals = readSeriesTotals(await window.electronAPI.settings.get(SERIES_TOTALS_SETTING));
-  if (total) totals[id] = total; else delete totals[id];
-  await after(window.electronAPI.settings.set(SERIES_TOTALS_SETTING, totals));
-}
-
-/** `refresh` is read anew whenever it changes, such as the books. */
-export function useLibrarySeries(refresh?: unknown): { series: LibrarySeries[]; totals: Record<string, number> } {
+/**
+ * `refresh` is read anew whenever it changes, such as the books. `lectures` are the series as Lectures knows them:
+ * their playlist, and which of their lectures were heard.
+ */
+export function useLibrarySeries(refresh?: unknown): { series: LibrarySeries[]; lectures: Map<string, LectureSeries> } {
   const [series, setSeries] = useState<LibrarySeries[]>([]);
-  const [totals, setTotals] = useState<Record<string, number>>({});
+  const [lectures, setLectures] = useState<Map<string, LectureSeries>>(new Map());
   const load = useCallback(() => {
     void window.electronAPI?.librarySeries?.list().then(setSeries, () => {});
-    void window.electronAPI?.settings?.get(SERIES_TOTALS_SETTING).then((value: unknown) => setTotals(readSeriesTotals(value)), () => {});
+    void window.electronAPI?.lectures?.series?.list().then(rows => setLectures(new Map(rows.map(row => [row.id, row]))), () => {});
   }, []);
   useEffect(() => {
     load();
     window.addEventListener(LIBRARY_SERIES_CHANGED, load);
     return () => window.removeEventListener(LIBRARY_SERIES_CHANGED, load);
   }, [load, refresh]);
-  return { series, totals };
+  return { series, lectures };
 }
 
 /** Opening a series from a list or a link. */

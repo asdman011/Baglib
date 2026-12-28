@@ -6,12 +6,15 @@ import { bookStudyTarget } from '../../../shared/study-notes';
 import React, { createElement, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import { ContextMenu } from '../ui/ContextMenu';
 import { Menu } from '../ui/Menu';
-import { getCardActions, composeBookMenu, type CardActionIcon } from './library-card-actions';
+import { canOpen, FORM_NAME, getCardActions, composeBookMenu, openAction, webAddress, type CardActionIcon } from './library-card-actions';
 import type { MenuItemProps } from '../ui/Menu';
-import { librarySeriesEntries, seriesListRef, type LibraryEntry, type LibrarySeriesEntry } from '../../../shared/library-series';
-import { missingParts } from '../../../shared/series-parts';
+import { librarySeriesEntries, seriesListRef, seriesOfWorks, type LibraryEntry, type LibrarySeriesEntry } from '../../../shared/library-series';
+import { missingParts, sameChannel } from '../../../shared/series-parts';
+import { isMediaForm, materialForm } from '../../../shared/material-form';
+import { playlistAddress } from '../../../shared/online-lectures';
+import { countedItems } from '../add-material/words';
 import { NO_GROUP, groupBooks, isGrouped, pageGroups } from '../../../shared/library-groups';
-import { LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySeries } from '../../libs/library-series';
+import { LIBRARY_SERIES_CHANGED, LIBRARY_SERIES_OPEN, consumeLibrarySeries, librarySeries, useLibrarySeries } from '../../libs/library-series';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { SEARCH_DEBOUNCE_MS, useDebouncedSearchQuery } from '../../hooks/useDebouncedValue';
@@ -48,6 +51,12 @@ import {
   ChevronDown,
   Pencil,
   Plus,
+  Play,
+  ExternalLink,
+  Handshake,
+  CircleCheck,
+  Layers2,
+  Circle,
 } from 'lucide-react';
 import { lastOpened } from '../../../shared/recent-books';
 import { isTextEntry } from '../actions/context-actions';
@@ -58,7 +67,7 @@ import { BookItem } from '../../types/library';
 
 /** One icon per card action, so the right-click and ⋯ menus are scannable (KEY-308, KEY-744). */
 const CARD_ACTION_ICONS: Record<CardActionIcon, LucideIcon> = {
-  History, Info, FilePenLine, FolderOpen, Layers, FolderTree, Bookmark, BookOpenCheck, Sparkles, Download, Trash2, ScanLine,
+  History, Info, FilePenLine, FolderOpen, Layers, FolderTree, Bookmark, BookOpenCheck, Sparkles, Download, Trash2, ScanLine, Play, BookOpen, ExternalLink, Handshake, CircleCheck, Circle, Layers2,
 };
 import { BookVolumeBadge } from './BookVolumesPanel';
 import { PaginationBar } from './PaginationBar';
@@ -66,6 +75,7 @@ import { BulkActionsToolbar } from './BulkActionsToolbar';
 
 // KEY-762: heavy Library dialogs load on first open instead of bloating the initial Library bundle.
 const LibrarySeriesSheet = React.lazy(() => import('./LibrarySeriesSheet').then(m => ({ default: m.LibrarySeriesSheet })));
+const OnlineLecturesDialog = React.lazy(() => import('../lectures/OnlineLecturesDialog').then(m => ({ default: m.OnlineLecturesDialog })));
 const NewSeriesDialog = React.lazy(() => import('./NewSeriesDialog').then(m => ({ default: m.NewSeriesDialog })));
 const BookDetailModal = React.lazy(() => import('./BookDetailModal').then(m => ({ default: m.BookDetailModal })));
 const StorageManagerModal = React.lazy(() => import('./StorageManagerModal').then(m => ({ default: m.StorageManagerModal })));
@@ -100,6 +110,7 @@ import {
   type LibraryFilterState,
   type LibrarySortState,
   formatLocalizedNumber,
+  matchesSearchQuery,
   booksWithoutTopic,
 } from './library-filter-model';
 import type { TranslationKey } from '../../translations';
@@ -141,9 +152,12 @@ export const LibraryGridView: React.FC = () => {
     activeLibraryCategory,
     setActiveLibraryCategory,
   } = useWorkspaceLibrary();
-  const { series: storedSeries, totals: seriesTotals } = useLibrarySeries(books);
+  const { series: storedSeries, lectures: lectureSeries } = useLibrarySeries(books);
   const [openedSeries, setOpenedSeries] = useState<{ id: string; adding?: boolean } | null>(null);
   const [newSeriesFrom, setNewSeriesFrom] = useState<BookItem[] | null>(null);
+  /** The playlist whose new videos are looked for. */
+  const [lookingAgain, setLookingAgain] = useState<string | null>(null);
+  const [seriesOnly, setSeriesOnly] = useState(false);
   const openSeries = (id: string | null, adding = false) => setOpenedSeries(id ? { id, adding } : null);
   const tab = useOptionalTab();
   const tabRef = useRef(tab);
@@ -152,7 +166,7 @@ export const LibraryGridView: React.FC = () => {
     const open = (event?: Event) => {
       if (event && !isTabEventTarget(tabRef.current, event)) return;
       const id = consumeLibrarySeries(tabRef.current);
-      if (id) setOpenedSeries({ id: 'lecture-series-' + id });
+      if (id) setOpenedSeries({ id: id.includes('-series-') ? id : 'lecture-series-' + id });
     };
     const timer = setTimeout(open, 0);
     window.addEventListener(LIBRARY_SERIES_OPEN, open);
@@ -513,12 +527,14 @@ export const LibraryGridView: React.FC = () => {
   const { lists: personalListsAll } = usePersonalLists();
   const bookListFilter = useListFilter('book');
   const seriesOfWork = useMemo(() => new Map(storedSeries.flatMap(item => item.workIds.map(id => [id, item.id] as const))), [storedSeries]);
+  const seriesNameOfWork = useMemo(() => new Map(storedSeries.flatMap(item => item.workIds.map(id => [id, item.name] as const))), [storedSeries]);
+  const inSeries = useMemo(() => seriesOfWorks(storedSeries, books), [storedSeries, books]);
   const filteredAndSortedBooks = useMemo(() => {
-    const filtered = filterAndSortBooks(books, filterState, sortState, openedAt);
+    const filtered = filterAndSortBooks(books, filterState, sortState, openedAt, id => seriesNameOfWork.get(id));
     const refs = bookListFilter.refs;
     // A list that holds a series holds its parts.
     return refs ? filtered.filter(book => refs.has(bookListRef(book.id)) || (seriesOfWork.has(book.id) && refs.has(seriesListRef(seriesOfWork.get(book.id)!)))) : filtered;
-  }, [books, filterState, sortState, openedAt, bookListFilter.refs, seriesOfWork]);
+  }, [books, filterState, sortState, openedAt, bookListFilter.refs, seriesOfWork, seriesNameOfWork]);
   const booksToAudit = useMemo(() => {
     if (selectedBookIds.size > 0) return books.filter(book => selectedBookIds.has(book.id));
     return books;
@@ -607,14 +623,20 @@ export const LibraryGridView: React.FC = () => {
     setSelectedTag('ALL');
     setLendingStatus('ALL');
     setSelectedLocation('ALL');
+    setSeriesOnly(false);
     setCurrentPage(1);
   };
 
   const searching = !!debouncedSearchQuery.trim();
   const narrowed = searching || countActiveAdvancedFilters(filterState) > 0 || bookListFilter.refs !== null;
   const grouped = isGrouped(sortField);
-  const libraryEntries = useMemo(() => librarySeriesEntries(filteredAndSortedBooks, storedSeries, books, searching, { empty: !narrowed }), [filteredAndSortedBooks, storedSeries, books, searching, narrowed]);
-  const openedEntry = useMemo(() => openedSeries ? librarySeriesEntries(books, storedSeries, books, false, { empty: true }).find(entry => entry.series?.id === openedSeries.id)?.series : undefined, [openedSeries, books, storedSeries]);
+  const libraryEntries = useMemo(() => {
+    const others = countActiveAdvancedFilters(filterState) > 0 || bookListFilter.refs !== null;
+    const entries = librarySeriesEntries(filteredAndSortedBooks, storedSeries, books, searching, { empty: searching && !others ? title => matchesSearchQuery(title, debouncedSearchQuery) : !narrowed });
+    return seriesOnly ? entries.filter(entry => entry.series) : entries;
+  }, [filteredAndSortedBooks, storedSeries, books, searching, narrowed, seriesOnly, filterState, bookListFilter.refs, debouncedSearchQuery]);
+  const seriesCount = useMemo(() => new Set(filteredAndSortedBooks.flatMap(book => inSeries.of.get(book.id)?.id ?? [])).size, [filteredAndSortedBooks, inSeries]);
+  const openedEntry = useMemo(() => openedSeries ? [...inSeries.empty, ...inSeries.of.values()].find(entry => entry.id === openedSeries.id) : undefined, [openedSeries, inSeries]);
   const openLibraryEntry = (entry: LibraryEntry) => {
     if (entry.series) openSeries(entry.series.id);
     else void handleSafeOpenBook(entry.book);
@@ -629,9 +651,9 @@ export const LibraryGridView: React.FC = () => {
     if (!grouped) return [{ key: '*', label: '', entries: libraryEntries }];
     const empty = narrowed ? [] : librarySeriesEntries([], storedSeries, books, false, { empty: true });
     const groups = groupBooks(filteredAndSortedBooks, sortField, sortDirection, lang, allCategories)
-      .map(group => ({ key: sortField + ':' + group.key, label: group.label, entries: librarySeriesEntries(group.books, storedSeries, books, searching) }));
+      .map(group => ({ key: sortField + ':' + group.key, label: group.label, entries: librarySeriesEntries(group.books, storedSeries, books, searching).filter(entry => !seriesOnly || entry.series) })).filter(group => group.entries.length > 0);
     return empty.length ? [{ key: sortField + ':*', label: t('seriesEmpty'), entries: empty }, ...groups] : groups;
-  }, [grouped, libraryEntries, narrowed, storedSeries, books, filteredAndSortedBooks, sortField, sortDirection, lang, allCategories, searching, t]);
+  }, [grouped, libraryEntries, narrowed, storedSeries, books, filteredAndSortedBooks, sortField, sortDirection, lang, allCategories, searching, seriesOnly, t]);
   const paged = useMemo(() => pageGroups(entryGroups, closedGroups, currentPage, pageSize), [entryGroups, closedGroups, currentPage, pageSize]);
   const toggleGroup = (key: string) => setClosedGroups(current => { const next = new Set(current); if (!next.delete(key)) next.add(key); return next; });
 
@@ -659,14 +681,42 @@ export const LibraryGridView: React.FC = () => {
     openSeries(null);
     setUndoToast({ id, message: t('seriesRemoved', { name: entry.title }), onUndo: async () => { await librarySeries.create(entry.title, ids, id); } });
   };
-  const seriesMenu = (entry: LibrarySeriesEntry): MenuItemProps[] => [
-    { id: 'series-edit', label: t('seriesEdit'), icon: createElement(Pencil, { size: 14 }), onClick: () => openSeries(entry.id) },
-    { id: 'series-add', label: t('seriesAddParts'), icon: createElement(Plus, { size: 14 }), onClick: () => openSeries(entry.id, true) },
-    ...(entry.seriesId ? listMenuItems(seriesListItem(entry.seriesId, entry.title), personalListsAll, bookMembership[seriesListRef(entry.seriesId)] ?? [], t) : [{ id: 'series-store', label: t('seriesStore'), icon: createElement(Layers, { size: 14 }), onClick: () => void storeSeries(entry).catch(feedbackError) }]),
-    ...(entry.seriesId ? [{ id: 'series-remove', label: t('seriesDelete'), icon: createElement(Trash2, { size: 14 }), danger: true, onClick: () => void removeSeries(entry) }] : []),
-  ];
-  const missingOf = (entry: LibrarySeriesEntry) => missingParts(entry.items, entry.seriesId ? seriesTotals[entry.seriesId] : undefined).length;
-  const seriesCard = (entry: LibrarySeriesEntry, key: string, row = false) => <LibrarySeriesCard key={key} series={entry} row={row} missing={missingOf(entry)} menu={() => seriesMenu(entry)} listControls={seriesControls(entry)} onOpen={() => openSeries(entry.id)} />;
+  const playlistOf = (entry: LibrarySeriesEntry) => entry.seriesId ? lectureSeries.get(entry.seriesId)?.playlist : undefined;
+  const heard = useMemo(() => new Set([...lectureSeries.values()].flatMap(item => item.items.filter(lecture => lecture.completed).map(lecture => lecture.workId))), [lectureSeries]);
+  const isFinished = (book: BookItem) => heard.has(book.id) || book.readingStatus === 'completed';
+  /** Goes on where the series was left: the first item that is not finished. */
+  const continueSeries = (entry: LibrarySeriesEntry) => {
+    const next = entry.items.find(item => !isFinished(item) && canOpen(item)) ?? entry.items.find(canOpen);
+    if (next) { openSeries(null); handleSafeOpenBook(next); } else openSeries(entry.id);
+  };
+  const deleteSeriesWithItems = async (entry: LibrarySeriesEntry) => {
+    if (!window.confirm(t('seriesDeleteAllConfirm', { name: entry.title, what: countedItems(t, lang, entry.items) }))) return;
+    const ids = entry.items.map(item => item.id);
+    try {
+      for (const id of ids) await deleteBook(id);
+      if (entry.seriesId) await librarySeries.remove(entry.seriesId);
+    } catch { feedbackError(); return; }
+    openSeries(null);
+    void refreshTrashCount();
+    setSaveToast(t('seriesDeletedAll', { name: entry.title }));
+  };
+  const seriesMenu = (entry: LibrarySeriesEntry): MenuItemProps[] => {
+    const playlist = playlistOf(entry), media = entry.items.length > 0 && entry.items.every(item => isMediaForm(materialForm(item)));
+    const icon = (mark: LucideIcon) => createElement(mark, { size: 14 });
+    return [
+      ...(entry.items.some(canOpen) ? [{ id: 'series-continue', label: t('seriesContinue'), icon: icon(media ? Play : BookOpen), onClick: () => continueSeries(entry) }] : []),
+      { id: 'series-edit', label: t('seriesEdit'), icon: icon(Pencil), onClick: () => openSeries(entry.id) },
+      ...(playlist ? [
+        { id: 'series-refresh', label: t('lectureOnlineRefresh'), icon: icon(RefreshCw), onClick: () => setLookingAgain(entry.seriesId!) },
+        { id: 'series-on-youtube', label: t('ctxOnYouTube'), icon: icon(ExternalLink), onClick: () => void window.electronAPI.openExternal(playlistAddress(playlist.playlistId)) },
+      ] : []),
+      { id: 'series-add', label: t('seriesAddParts'), icon: icon(Plus), onClick: () => openSeries(entry.id, true) },
+      ...(entry.seriesId ? listMenuItems(seriesListItem(entry.seriesId, entry.title), personalListsAll, bookMembership[seriesListRef(entry.seriesId)] ?? [], t) : [{ id: 'series-store', label: t('seriesStore'), icon: icon(Layers), onClick: () => void storeSeries(entry).catch(feedbackError) }]),
+      ...(entry.seriesId ? [{ id: 'series-remove', label: t('seriesDelete'), icon: icon(Trash2), danger: true, separator: true, onClick: () => void removeSeries(entry) }] : []),
+      ...(entry.items.length ? [{ id: 'series-remove-all', label: t('seriesDeleteAll'), icon: icon(Trash2), danger: true, separator: !entry.seriesId, onClick: () => void deleteSeriesWithItems(entry) }] : []),
+    ];
+  };
+  const seriesCard = (entry: LibrarySeriesEntry, key: string, row = false) => <LibrarySeriesCard key={key} series={entry} row={row} missing={missingParts(entry.items).length} playlist={!!playlistOf(entry)} finished={entry.items.filter(isFinished).length} menu={() => seriesMenu(entry)} listControls={seriesControls(entry)} onOpen={() => openSeries(entry.id)} />;
   const groupsButton = grouped && <button type="button" data-groups-all onClick={() => setClosedGroups(current => entryGroups.some(group => !current.has(group.key)) ? new Set(entryGroups.map(group => group.key)) : new Set())} className="text-xs text-primary-text hover:underline">{t(entryGroups.some(group => !closedGroups.has(group.key)) ? 'groupsClose' : 'groupsOpen')}</button>;
   const groupHeading = (group: (typeof paged.groups)[number]) => <button type="button" data-group-toggle={group.key} aria-expanded={group.open} onClick={() => toggleGroup(group.key)} className="flex w-full items-center gap-2 rounded-lg px-1 py-1.5 text-start text-sm font-bold leading-relaxed text-text hover:bg-surface">
     <ChevronDown className={'size-4 shrink-0 text-text-muted transition-transform motion-reduce:transition-none ' + (group.open ? '' : '-rotate-90 rtl:rotate-90')} aria-hidden="true" />
@@ -730,8 +780,22 @@ export const LibraryGridView: React.FC = () => {
     setSelectedBookIds(new Set());
   };
 
+  const showDetails = (book: BookItem, tab: typeof detailTab = 'info', edit = false) => { setDetailTab(tab); setDetailEditing(edit); setSelectedBook(book); setIsNewBook(false); setIsDetailModalOpen(true); };
+  /** A lecture is finished in Lectures too, where its place is kept. */
+  const setStatus = async (book: BookItem, status: NonNullable<BookItem['readingStatus']>) => {
+    await updateBookReadingStatus(book.id, status);
+    if (!isMediaForm(materialForm(book)) || status === 'reading') return;
+    try {
+      const kept = await window.electronAPI.lectures.progress(book.id);
+      await window.electronAPI.lectures.saveProgress(book.id, { position: kept?.position ?? 0, rate: kept?.rate ?? 1, completed: status === 'completed' });
+      window.dispatchEvent(new Event(LIBRARY_SERIES_CHANGED));
+    } catch { /* its file is not among the lectures: the library's own mark is enough */ }
+  };
+
   // Safe book opener that intercepts missing, unmounted, or corrupted files
   const handleSafeOpenBook = (book: BookItem) => {
+    // A paper book, or a mere record, has nothing to open: its details are what there is.
+    if (!canOpen(book) && (!book.storageState || book.storageState === 'available')) { showDetails(book); return; }
     if (
       book.bookType === 'digital' &&
       (book.storageState === 'missing' ||
@@ -1016,21 +1080,25 @@ export const LibraryGridView: React.FC = () => {
     }
     const actions = getCardActions(book, {
       onContinueLastPage: handleSafeOpenBook,
-      onOpenDetails: item => { setDetailTab('info'); setDetailEditing(false); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
-      onEditMetadata: item => { setDetailTab('info'); setDetailEditing(true); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
+      onOpenDetails: item => showDetails(item),
+      onEditMetadata: item => showDetails(item, 'info', true),
+      onOpenWeb: item => { const url = webAddress(item); if (url) void window.electronAPI.openExternal(url); },
+      onLend: item => { if ((item.lendingHistory ?? []).some(loan => !loan.isReturned)) setQuickReturnBook(item); else setQuickLendBook(item); },
+      onOpenSeries: item => openSeries(inSeries.of.get(item.id)?.id ?? null),
+      onChannelSeries: item => setNewSeriesFrom([item]),
       onShowInFolder: async item => { if (item.filePath) await window.electronAPI.showItemInFolder(item.filePath); },
       onScanPages: item => openAddMaterial({ view: 'scan', forWork: { id: item.id, title: item.title } }),
       onAddToSeries: item => {
         if (storedSeries.length > 0) setSeriesWorkBook(item);
         else setNewSeriesFrom([item]);
       },
-      onOpenClassification: item => { setDetailTab('classification'); setDetailEditing(true); setSelectedBook(item); setIsNewBook(false); setIsDetailModalOpen(true); },
-      onUpdateReadingStatus: updateBookReadingStatus,
+      onOpenClassification: item => showDetails(item, 'classification', true),
+      onUpdateReadingStatus: (_id, status) => void setStatus(book, status),
       onMakeRevisionDeck: item => requestBookRevision({ mode: 'deck', workId: item.id }),
-      onAddToAi: item => requestAssistant({ sources: [{ target: bookStudyTarget({ id: item.id, sourceId: item.sourceId }), label: item.title }] }),
+      onAddToAi: item => requestAssistant({ sources: [{ target: isMediaForm(materialForm(item)) ? `media:${item.id}` : bookStudyTarget({ id: item.id, sourceId: item.sourceId }), label: item.title }] }),
       onExport: item => exportBooks([item]),
       onDelete: handleDeleteBook,
-    }, t);
+    }, t, { series: inSeries.of.get(book.id)?.title, channel: sameChannel(book, books, new Set(inSeries.of.keys())).length, finished: isFinished(book) });
     const listItems = listMenuItems(bookListItem(book), personalListsAll, bookMembership[bookListRef(book.id)] ?? [], t);
     return composeBookMenu(actions, listItems, icon => createElement(CARD_ACTION_ICONS[icon] ?? Info, { size: 14 }));
   };
@@ -1092,7 +1160,7 @@ export const LibraryGridView: React.FC = () => {
     >
       {openedEntry && (
         <React.Suspense fallback={null}>
-          <LibrarySeriesSheet key={openedEntry.id} entry={openedEntry} total={openedEntry.seriesId ? seriesTotals[openedEntry.seriesId] : undefined} series={storedSeries} books={books} startAdding={openedSeries?.adding}
+          <LibrarySeriesSheet key={openedEntry.id} entry={openedEntry} playlist={!!playlistOf(openedEntry)} isFinished={isFinished} itemMenu={book => bookMenu(book).filter(item => item.id !== 'open-series')} query={searching ? debouncedSearchQuery : ''} onLookAgain={() => setLookingAgain(openedEntry.seriesId!)} series={storedSeries} books={books} startAdding={openedSeries?.adding}
             listControls={seriesControls(openedEntry)} onClose={() => openSeries(null)} onOpenBook={book => { openSeries(null); void handleSafeOpenBook(book); }}
             onStored={id => openSeries('lecture-series-' + id)} onRemoved={() => void removeSeries(openedEntry)} />
         </React.Suspense>
@@ -1100,6 +1168,11 @@ export const LibraryGridView: React.FC = () => {
       {newSeriesFrom && (
         <React.Suspense fallback={null}>
           <NewSeriesDialog from={newSeriesFrom} books={books} series={storedSeries} onClose={() => setNewSeriesFrom(null)} onMade={id => { setNewSeriesFrom(null); handleClearSelection(); openSeries('lecture-series-' + id); }} />
+        </React.Suspense>
+      )}
+      {lookingAgain && lectureSeries.get(lookingAgain)?.playlist && (
+        <React.Suspense fallback={null}>
+          <OnlineLecturesDialog series={lectureSeries.get(lookingAgain)} onAdded={async () => { await refreshBooks(); window.dispatchEvent(new Event(LIBRARY_SERIES_CHANGED)); }} onClose={() => setLookingAgain(null)} />
         </React.Suspense>
       )}
       <LectureSeriesPicker
@@ -1154,8 +1227,8 @@ export const LibraryGridView: React.FC = () => {
         }}
         className="sticky top-0 z-30 shrink-0 border-b border-border bg-surface"
       >
-        <ScreenBar className="!border-b-0" name={<div className="flex min-w-0 items-baseline gap-2" data-collection-header><BarName title={collectionTitle}><bdi>{collectionTitle}</bdi></BarName><MaterialCount items={filteredAndSortedBooks} className="!border-0 !bg-transparent text-[13px] @max-3xl:hidden" /></div>}
-          end={<FilterMenu mark="library" count={advancedFilterCount} onClear={resetAllFilters} choices={[
+        <ScreenBar className="!border-b-0" name={<div className="flex min-w-0 items-baseline gap-2" data-collection-header><BarName title={collectionTitle}><bdi>{collectionTitle}</bdi></BarName><MaterialCount items={seriesOnly ? filteredAndSortedBooks.filter(book => inSeries.of.has(book.id)) : filteredAndSortedBooks} series={seriesCount} className="!border-0 !bg-transparent text-[13px] @max-3xl:hidden" /></div>}
+          end={<FilterMenu mark="library" count={advancedFilterCount + (seriesOnly ? 1 : 0)} onClear={resetAllFilters} toggle={{ label: t('seriesOnly'), checked: seriesOnly, onChange: value => { setSeriesOnly(value); setCurrentPage(1); } }} choices={[
             { id: 'view', label: t('notesShowAs'), value: viewMode, onChange: value => { setViewMode(value as typeof viewMode); persistPreferences({ viewMode: value as typeof viewMode }); }, options: [{ value: 'grid', label: t('viewGrid') }, { value: 'list', label: t('viewList') }] },
             librarySortChoice(sortState, handleSortChange, t),
           ]}>{close => <button type="button" data-advanced-filter-button aria-pressed={isAdvancedFiltersOpen} onClick={() => { close(); if (window.innerWidth < 768) setIsFilterSheetOpen(true); else setIsAdvancedFiltersOpen(prev => !prev); }}
@@ -1182,7 +1255,8 @@ export const LibraryGridView: React.FC = () => {
           <BarSearch value={searchQuery} onChange={value => handleFilterChange({ searchQuery: value })} placeholder={t('librarySearchHere')} label={t('simpleSearchPlaceholder')} inputProps={{ 'data-simple-search-input': true }} />
         </ScreenBar>
         <div hidden={isHeaderCollapsed} data-library-shelf-row className="flex flex-wrap items-center gap-1.5 px-3 sm:px-5 [&:has(>*:not(:empty))]:pb-2">
-          {activeChips.length > 0 && <div className="contents" data-active-filter-chips>
+          {(activeChips.length > 0 || seriesOnly) && <div className="contents" data-active-filter-chips>
+            {seriesOnly && <FilterWord mark="library" id="series-only" onRemove={() => setSeriesOnly(false)}>{t('seriesOnlyWord')}</FilterWord>}
             {activeChips.map(chip => <FilterWord key={chip.id} mark="library" id={chip.id} onRemove={() => handleFilterChange(chip.onClear)}>{chip.label}</FilterWord>)}
             <button type="button" onClick={resetAllFilters} className="rounded-md px-2 py-1 text-[13px] text-text-muted hover:bg-text/6 hover:text-text">{t('clearAllFilters')}</button>
           </div>}
@@ -1331,23 +1405,13 @@ export const LibraryGridView: React.FC = () => {
                     key={book.id}
                     book={book}
                     onOpenMenu={() => bookMenu(book)}
+                    series={inSeries.of.has(book.id) ? { title: inSeries.of.get(book.id)!.title, open: () => openSeries(inSeries.of.get(book.id)!.id) } : undefined}
                     listControls={<ListItemControls item={bookListItem(book)} heldBy={bookMembership[bookListRef(book.id)] ?? []} lists={personalListsAll} onFilter={bookListFilter.only} />}
                     isSelected={selectedBookIds.has(book.id)}
                     onToggleSelect={handleToggleSelectBook}
                     onOpenBook={handleSafeOpenBook}
-                    onOpenDetails={(b) => {
-                      setDetailTab('info');
-                      setDetailEditing(false);
-                      setSelectedBook(b);
-                      setIsNewBook(false);
-                      setIsDetailModalOpen(true);
-                    }}
-                    onUpdateReadingStatus={(bookId, status) => {
-                      void updateBookReadingStatus(bookId, status);
-                    }}
-                    onLend={(b) => {
-                      setQuickLendBook(b);
-                    }}
+                    onOpenDetails={b => showDetails(b)}
+                    onUpdateReadingStatus={(_id, status) => void setStatus(book, status)}
                     onDelete={(bookId) => {
                       void handleDeleteBook(bookId);
                     }}
@@ -1527,7 +1591,8 @@ export const LibraryGridView: React.FC = () => {
                             </td>
                           </tr>
                         );
-                        const readingStatus = book.readingStatus || 'unread';
+                        const form = materialForm(book), isReading = form === 'book' || form === 'paper', open = canOpen(book) ? openAction(form) : null;
+                        const readingStatus = heard.has(book.id) ? 'completed' : book.readingStatus || 'unread';
                         const isSelected = selectedBookIds.has(book.id);
                         const cellPad = `${listDensity === 'compact' ? 'py-1.5 px-3' : 'py-3 px-4'} max-sm:px-2`;
                         // Phones show the reading state under the author instead of in its own column.
@@ -1535,7 +1600,8 @@ export const LibraryGridView: React.FC = () => {
                           <div className="space-y-1 max-w-[140px]">
                             <select
                               value={readingStatus}
-                              onChange={(e) => updateBookReadingStatus(book.id, e.target.value as NonNullable<BookItem['readingStatus']>)}
+                              onChange={(e) => void setStatus(book, e.target.value as NonNullable<BookItem['readingStatus']>)}
+                              aria-label={t('readingStatus')}
                               className={`text-[10px] font-bold rounded-full px-2 py-0.5 border cursor-pointer outline-none transition-all ${
                                 readingStatus === 'completed'
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
@@ -1544,9 +1610,9 @@ export const LibraryGridView: React.FC = () => {
                                   : 'bg-canvas text-muted border-subtle'
                               }`}
                             >
-                              <option value="unread">{t('statusUnread') || 'لم يُقرأ'}</option>
-                              <option value="reading">{t('statusReading') || 'قيد القراءة'}</option>
-                              <option value="completed">{t('statusCompleted') || 'مكتمل'}</option>
+                              <option value="unread">{t(isReading ? 'statusUnread' : 'materialNotStarted')}</option>
+                              <option value="reading">{t(isReading ? 'statusReading' : 'materialStarted')}</option>
+                              <option value="completed">{t(isReading ? 'statusCompleted' : 'materialFinished')}</option>
                             </select>
                             {readingStatus === 'reading' && typeof book.readingProgress === 'number' && (
                               <div className="w-full bg-canvas rounded-full h-1 overflow-hidden border border-subtle" role="progressbar" aria-label={book.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, book.readingProgress))}>
@@ -1601,6 +1667,7 @@ export const LibraryGridView: React.FC = () => {
                                   <bdi>{book.title}</bdi>
                                 </div>
                                 <BookVolumeBadge book={book} t={t} />
+                                {inSeries.of.has(book.id) && <button type="button" data-card-series onClick={() => openSeries(inSeries.of.get(book.id)!.id)} className="block max-w-full truncate text-start text-[11px] text-text-muted hover:text-primary-text hover:underline"><bdi>{t('seriesPartOf', { name: inSeries.of.get(book.id)!.title })}</bdi></button>}
                                 <div className="text-text-muted text-[11px] truncate font-serif"><bdi>{book.author}</bdi></div>
                                 {visibleColumns.includes('status') && <div className="sm:hidden mt-1" data-library-row-status>{statusControl}</div>}
                               </div>
@@ -1641,11 +1708,11 @@ export const LibraryGridView: React.FC = () => {
                                     }
                                     return (
                                       <Badge variant="primary" className="text-[10px] px-2 py-0.5">
-                                        {t('badgeDigital')}
+                                        {t(FORM_NAME[form] ?? 'badgeDigital')}
                                       </Badge>
                                     );
                                   })()}
-                                  {book.digitalFormat && (
+                                  {book.digitalFormat && (book.filePath || !isMediaForm(form)) && (
                                     <span className="font-mono text-text-muted text-[10px]">
                                       {book.digitalFormat}
                                     </span>
@@ -1753,11 +1820,11 @@ export const LibraryGridView: React.FC = () => {
 
                                   <button
                                     onClick={() => handleSafeOpenBook(book)}
-                                    title={t('readBook')}
+                                    title={t(open?.label ?? 'materialDetails')}
                                     className="px-2.5 py-1 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer"
-                                   aria-label={t('readBook')}>
-                                    <BookOpen className="w-3.5 h-3.5" />
-                                    <span className="max-sm:hidden">{t('readBook')}</span>
+                                   aria-label={t(open?.label ?? 'materialDetails')}>
+                                    {createElement(!open ? Info : open.icon === 'Play' ? Play : BookOpen, { className: 'w-3.5 h-3.5' })}
+                                    <span className="max-sm:hidden">{t(open?.label ?? 'materialDetails')}</span>
                                   </button>
 
                                   <Menu portal items={[]} onOpenMenu={() => bookMenu(book)} trigger={properties => <button {...properties} type="button" data-row-menu-button aria-label={t('ribbonMoreActions')} title={t('ribbonMoreActions')} className="rounded-lg border border-border bg-surface px-2 py-1 text-primary-text">⋯</button>} />

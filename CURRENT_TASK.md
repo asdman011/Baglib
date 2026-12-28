@@ -1,3 +1,20 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-927: playlists and series as one thing, menus by kind of material
+
+**Request (user, 28 December):** a YouTube playlist lay in the Library as loose videos; videos, articles and documents had the menu of a book; series of books were not shown; "number of parts" said nothing true.
+
+**Done**
+- `src/shared/material-form.ts` (new): book, paper, article, document, video, audio. Card button, three-dot menu, details page, table row and status words follow it. No lending, reading log, export or "last page" for what is not a book; "Open on YouTube", "Open its web page" and "Mark as finished" are new.
+- `src/shared/library-series.ts`: every stored series, and every group of at least two works with one series name, is one card, also without volume numbers and with several authors. A search shows the series ("Found 25 of 200") or, for a single hit, the item with the name of its series.
+- The series card and window say "Playlist · 200 videos" / "Series · 3 books". Long series can be searched; every part has its own menu; "Look for new videos", "Continue", "Delete with everything in it" (asks, then trash).
+- "Number of parts" is gone (setting `library-series-totals` is no longer read; no database change). BagLib counts the parts itself; gaps between part numbers are still named for books.
+- "New series…" offers loose videos of one channel; the menu of one video can gather its channel. Filter menu: "Show only series". ADR-015 has a note.
+- Design: Library (02) has eight pages about series and menus in both languages; the artifact is sent (1798490171-673c). The other pictures of 02 stay marked late.
+
+**Files:** `src/shared/{material-form,library-series,series-parts}.ts`, `src/renderer/libs/library-series.ts`, `src/renderer/components/library/{LibraryGridView,LibraryBookCard,LibrarySeriesCard,LibrarySeriesSheet,NewSeriesDialog,BookDetailOverview,MaterialCount}.tsx`, `library-card-actions.ts`, `library-filter-model.ts`, `add-material/words.ts`, `locales/{en,ar}.ts`, `docs/adr/ADR-015-lecture-series.md`, `docs/design/**`, tests `library-series`, `series-parts`, `library-card-actions`, `context-menu`, `settings-directory-coverage`.
+
+**Checked:** both type checks, main and renderer build. Full suite of 651 test files: three failed under load or for a word nobody used; `pdf-password` and `slash-search-library-measure` pass alone, the unused word was removed and the word tests pass. Live in a throwaway profile, English light and Arabic dark: a real playlist of 200 videos, four loose videos of one channel, three books of one series, an article, a document; every menu, search, new series, details, finished marks, table, "Look for new videos", deleting with everything.
+
+**Limits:** why the user's own playlist was loose is not known (their data was not opened). Adding the same playlist again gathers its loose videos. `StirlingToolsHub.tsx` in the working tree is Antigravity's unfinished KEY-896/922 and is not in this commit. Old live scripts for series were not run again.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-898: locked PDFs open with their password
 
 - **Implemented by Antigravity** (Gemini 4 Neon, high; report `docs/agent-ops/reports/KEY-898.md`), reviewed and corrected here. Commit a6efbf3b.

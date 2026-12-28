@@ -2,6 +2,8 @@ import type React from 'react';
 import type { BookItem, ReadingStatus } from '../../types/library';
 import type { TranslationKey } from '../../translations';
 import type { MenuItemProps } from '../ui/Menu';
+import { isMediaForm, materialForm, type MaterialForm } from '../../../shared/material-form';
+import { isOnlineLecture } from '../../../shared/online-lectures';
 
 /** Icon names for card actions; the menu maps each to its lucide icon. */
 export type CardActionIcon =
@@ -10,12 +12,19 @@ export type CardActionIcon =
   | 'FilePenLine'
   | 'FolderOpen'
   | 'Layers'
+  | 'Layers2'
   | 'FolderTree'
   | 'Bookmark'
   | 'BookOpenCheck'
   | 'Sparkles'
   | 'Download'
   | 'ScanLine'
+  | 'Play'
+  | 'BookOpen'
+  | 'ExternalLink'
+  | 'Handshake'
+  | 'CircleCheck'
+  | 'Circle'
   | 'Trash2';
 
 export type CardActionGroup = 'open' | 'organize' | 'study' | 'export' | 'danger';
@@ -31,12 +40,37 @@ export interface CardAction {
   onSelect: () => void | Promise<unknown>;
 }
 
+/** The main thing to do with it, as the card, the list, the menu and the details page say it. A paper book has nothing to open. */
+export function openAction(form: MaterialForm): { label: TranslationKey; icon: 'Play' | 'BookOpen' } | null {
+  if (form === 'paper') return null;
+  if (isMediaForm(form)) return { label: 'lecturePlay', icon: 'Play' };
+  return { label: form === 'document' ? 'ctxOpen' : 'readBook', icon: 'BookOpen' };
+}
+/** What it is, in a word. Books need none. */
+export const FORM_NAME: Partial<Record<MaterialForm, TranslationKey>> = { video: 'materialVideo', audio: 'materialAudio', article: 'materialArticle', document: 'materialDocument' };
+/** Something opens when it is pressed: a file, or a video that plays from YouTube. */
+export const canOpen = (book: BookItem): boolean => !!book.filePath || isOnlineLecture(book);
+/** Its page on the web: where a video plays from, or where an article was taken from. */
+export const webAddress = (book: BookItem): string | undefined => [isOnlineLecture(book) ? book.recordingUrl : undefined, book.sourceUrl].find(url => /^https?:\/\//iu.test(url ?? ''));
+export const hasLending = (book: BookItem): boolean => book.bookType !== 'digital';
+
+/** What the library knows of the item besides its details. */
+export interface CardContext {
+  /** The series it stands in. */ series?: string;
+  /** Other videos of its channel that stand in no series. */ channel?: number;
+  /** A lecture that Lectures knows as heard. */ finished?: boolean;
+}
+
 export interface CardActionHandlers {
   onContinueLastPage?: (book: BookItem) => void;
   onOpenDetails: (book: BookItem) => void;
   onEditMetadata?: (book: BookItem) => void;
   onShowInFolder?: (book: BookItem) => void | Promise<unknown>;
   /** A paper book: its pages are photographed and kept with it. */ onScanPages?: (book: BookItem) => void;
+  onOpenWeb?: (book: BookItem) => void | Promise<unknown>;
+  /** Lends a paper book, or takes back one that is lent. */ onLend?: (book: BookItem) => void;
+  onOpenSeries?: (book: BookItem) => void;
+  onChannelSeries?: (book: BookItem) => void;
   onAddToSeries?: (book: BookItem) => void;
   onOpenClassification?: (book: BookItem) => void;
   onUpdateReadingStatus?: (bookId: string, status: ReadingStatus) => void;
@@ -50,20 +84,24 @@ export interface CardActionHandlers {
 const GROUP_ORDER: readonly CardActionGroup[] = ['open', 'organize', 'study', 'export', 'danger'];
 
 /**
- * Builds the centralized, grouped list of actions available in a book card's More / context menu (KEY-744).
+ * Builds the centralized, grouped list of actions available in a card's More / context menu (KEY-744).
+ * It fits what the item is (KEY-927): a video plays, an article has its web page, a paper book is lent and its pages are
+ * photographed. What the item cannot do is not in the menu.
  * Order:
- *   open:     Continue from last page, Book details, Edit metadata, Show in folder
- *   organize: (Star, Add to list inserted by composeBookMenu), Add to series…, Tags, categories & collections, Reading status
+ *   open:     Continue / Play / Read / Open, Details, Edit metadata, Web page, Show in folder, Photograph pages, Lend
+ *   organize: (Star, Add to list inserted by composeBookMenu), its series, Tags, categories & collections, status
  *   study:    Make a revision deck, Add to AI
- *   export:   Export
+ *   export:   Export (books)
  *   danger:   Delete (alone, last, danger style)
  */
 export function getCardActions(
   book: BookItem,
   handlers: CardActionHandlers,
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+  context: CardContext = {},
 ): CardAction[] {
   const actions: CardAction[] = [];
+  const form = materialForm(book), isBook = form === 'book' || form === 'paper', open = openAction(form);
 
   const push = (action: Omit<CardAction, 'separator'>) => {
     const prev = actions[actions.length - 1];
@@ -74,12 +112,12 @@ export function getCardActions(
   };
 
   // Group 1: Open / inspect
-  if (handlers.onContinueLastPage || handlers.onAction) {
+  if (open && canOpen(book) && (handlers.onContinueLastPage || handlers.onAction)) {
     push({
       id: 'last',
       group: 'open',
-      label: t('ctxLastPage'),
-      icon: 'History',
+      label: t(form === 'book' ? 'ctxLastPage' : open.label),
+      icon: form === 'book' ? 'History' : open.icon,
       onSelect: () => (handlers.onContinueLastPage ? handlers.onContinueLastPage(book) : handlers.onAction!('last', book)),
     });
   }
@@ -87,7 +125,7 @@ export function getCardActions(
   push({
     id: 'details',
     group: 'open',
-    label: t('bookDetailsBtn'),
+    label: t(isBook ? 'bookDetailsBtn' : 'materialDetails'),
     icon: 'Info',
     onSelect: () => handlers.onOpenDetails(book),
   });
@@ -102,27 +140,42 @@ export function getCardActions(
     });
   }
 
-  if (handlers.onShowInFolder || handlers.onAction) {
+  if (handlers.onOpenWeb && webAddress(book)) {
+    push({ id: 'web', group: 'open', label: t(isOnlineLecture(book) ? 'ctxOnYouTube' : 'ctxWebPage'), icon: 'ExternalLink', onSelect: () => handlers.onOpenWeb!(book) });
+  }
+
+  if (book.filePath && (handlers.onShowInFolder || handlers.onAction)) {
     push({
       id: 'folder',
       group: 'open',
       label: t('ctxShowFolder'),
       icon: 'FolderOpen',
-      disabledReason: !book.filePath ? t('ctxUnavailable') : undefined,
       onSelect: () => (handlers.onShowInFolder ? handlers.onShowInFolder(book) : handlers.onAction!('folder', book)),
     });
   }
 
-  if (handlers.onScanPages && book.bookType === 'physical' && !book.filePath) {
+  if (handlers.onScanPages && form === 'paper') {
     push({ id: 'scan-pages', group: 'open', label: t('ctxScanPages'), icon: 'ScanLine', onSelect: () => handlers.onScanPages!(book) });
   }
 
+  if (handlers.onLend && hasLending(book)) {
+    push({ id: 'lend', group: 'open', label: t((book.lendingHistory ?? []).some(loan => !loan.isReturned) ? 'returnBookBtn' : 'lendBookBtn'), icon: 'Handshake', onSelect: () => handlers.onLend!(book) });
+  }
+
   // Group 2: Organize (Star & Add to list are placed before these by composeBookMenu)
+  if (handlers.onOpenSeries && context.series) {
+    push({ id: 'open-series', group: 'organize', label: t('ctxOpenSeries', { name: context.series }), icon: 'Layers2', onSelect: () => handlers.onOpenSeries!(book) });
+  }
+
+  if (handlers.onChannelSeries && !context.series && (context.channel ?? 0) >= 2) {
+    push({ id: 'channel-series', group: 'organize', label: t('ctxChannelSeries'), icon: 'Layers2', onSelect: () => handlers.onChannelSeries!(book) });
+  }
+
   if (handlers.onAddToSeries || handlers.onAction) {
     push({
       id: 'add-to-series',
       group: 'organize',
-      label: t('ctxAddToSeries'),
+      label: t(context.series ? 'ctxChangeSeries' : 'ctxAddToSeries'),
       icon: 'Layers',
       onSelect: () => (handlers.onAddToSeries ? handlers.onAddToSeries(book) : handlers.onAction!('add-to-series', book)),
     });
@@ -138,7 +191,10 @@ export function getCardActions(
     });
   }
 
-  if (handlers.onUpdateReadingStatus) {
+  if (handlers.onUpdateReadingStatus && !isBook) {
+    const finished = context.finished || book.readingStatus === 'completed';
+    push({ id: 'toggle-status', group: 'organize', label: t(finished ? 'ctxMarkUnfinished' : 'ctxMarkFinished'), icon: finished ? 'Circle' : 'CircleCheck', onSelect: () => handlers.onUpdateReadingStatus!(book.id, finished ? 'unread' : 'completed') });
+  } else if (handlers.onUpdateReadingStatus) {
     const currentStatus = book.readingStatus || 'unread';
     const nextStatus: ReadingStatus =
       currentStatus === 'unread' ? 'reading' : currentStatus === 'reading' ? 'completed' : 'unread';
@@ -154,11 +210,11 @@ export function getCardActions(
   }
 
   // Group 3: Study
-  if (handlers.onMakeRevisionDeck || handlers.onAction) {
+  if (!isMediaForm(form) && (handlers.onMakeRevisionDeck || handlers.onAction)) {
     push({
       id: 'revise-deck',
       group: 'study',
-      label: t('bookReviseDeck'),
+      label: t(isBook ? 'bookReviseDeck' : 'ctxReviseDeck'),
       icon: 'BookOpenCheck',
       onSelect: () => (handlers.onMakeRevisionDeck ? handlers.onMakeRevisionDeck(book) : handlers.onAction!('revise-deck', book)),
     });
@@ -175,7 +231,7 @@ export function getCardActions(
   }
 
   // Group 4: Export
-  if (handlers.onExport || handlers.onAction) {
+  if (isBook && (handlers.onExport || handlers.onAction)) {
     push({
       id: 'export',
       group: 'export',

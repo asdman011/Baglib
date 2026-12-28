@@ -80,6 +80,13 @@ export function matchesSearchQuery(content: string, query: string): boolean {
 }
 
 const bookSearchCache = new WeakMap<BookItem, string>();
+/** One name serves every item of its series. */
+const seriesNameCache = new Map<string, string>();
+function normalizeSeriesName(name: string): string {
+  let words = seriesNameCache.get(name);
+  if (words === undefined) { if (seriesNameCache.size > 2000) seriesNameCache.clear(); words = normalizeSearchText(name); seriesNameCache.set(name, words); }
+  return words;
+}
 
 /**
  * Builds and caches the pre-cleaned, diacritic-stripped search string for a book.
@@ -92,6 +99,7 @@ export function getNormalizedBookSearchText(book: BookItem): string {
   const searchableContent = [
     book.title,
     book.author,
+    book.seriesTitle,
     book.publisher,
     book.edition,
     book.publicationYear,
@@ -367,7 +375,9 @@ export function filterAndSortBooks(
   books: BookItem[],
   filters: LibraryFilterState,
   sort: LibrarySortState,
-  openedAt?: ReadonlyMap<string, number>
+  openedAt?: ReadonlyMap<string, number>,
+  /** The name of the series a work stands in: a series is found by its name, with everything in it (KEY-927). */
+  seriesNameOf?: (workId: string) => string | undefined
 ): BookItem[] {
   const seenIds = new Set<string>();
   const todayStr = new Date().toISOString().split('T')[0];
@@ -382,7 +392,8 @@ export function filterAndSortBooks(
 
     // 1. Full text search (uses cached pre-cleaned Arabic/Latin search string per book)
     if (queryTokens && queryTokens.length > 0) {
-      const normalizedContent = getNormalizedBookSearchText(b);
+      const series = seriesNameOf?.(b.id);
+      const normalizedContent = getNormalizedBookSearchText(b) + (series ? ' ' + normalizeSeriesName(series) : '');
       for (let i = 0; i < queryTokens.length; i++) {
         if (!normalizedContent.includes(queryTokens[i])) {
           return false;

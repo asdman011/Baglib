@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { byPart, missingParts, otherParts, readSeriesTotals, seriesName, suggestedSeries, titlePart } from '../../src/shared/series-parts';
+import { byPart, channelSeries, missingParts, otherParts, sameChannel, seriesName, suggestedSeries, titlePart } from '../../src/shared/series-parts';
 import type { BookItem } from '../../src/shared/types/work';
 
 const book = (id: string, title: string, more: Partial<BookItem> = {}): BookItem => ({ id, title, author: '', bookType: 'digital', categories: [], tags: [], lendingHistory: [], ...more });
@@ -28,14 +28,20 @@ test('KEY-529: other parts, their name, their order and what is missing', () => 
   assert.deepEqual(suggestedSeries(books, new Set(['b0', 'b1', 'b2'])), []);
   assert.deepEqual(missingParts([books[0], books[3]]), [2, 3]);
   assert.deepEqual(missingParts([books[0]]), []);
-  assert.deepEqual(missingParts([books[0]], 4), [2, 3, 4]);
-  assert.deepEqual(missingParts([books[0], book('n', 'بلا رقم')], 4), [3, 4]);
-  assert.deepEqual(missingParts([book('n', 'One'), book('m', 'Two')], 3), [3]);
-  assert.deepEqual(missingParts([], 2), [1, 2]);
+  assert.deepEqual(missingParts([books[0], books[3], book('n', 'بلا رقم')]), [3], 'one without a number stands for the first gap');
+  assert.deepEqual(missingParts([book('n', 'One'), book('m', 'Two')]), []);
+  assert.deepEqual(missingParts([]), []);
+  assert.deepEqual(missingParts([book('x1', 'Lesson 1', { workTypeId: 'wt-lecture' }), book('x9', 'Lesson 9', { workTypeId: 'wt-lecture' })]), [], 'only books have gaps');
   assert.deepEqual(missingParts([book('t', 'x', { volumeNumber: '٢', totalVolumes: 3 })]), [1, 3]);
   assert.ok(byPart(book('a', 'Item 2'), book('b', 'Item 10')) < 0);
   assert.deepEqual(otherParts(book('s', 'ab'), [book('t', 'ab part 2')]), [], 'a name too short says nothing');
-  const id = '0a0a0a0a-0000-4000-8000-000000000000';
-  assert.deepEqual(readSeriesTotals({ [id]: 4, x: 3, ['1' + id.slice(1)]: 0 }), { [id]: 4 });
-  assert.deepEqual(readSeriesTotals([1]), {});
+});
+
+test('KEY-927: videos of one channel that were added one by one are offered as a series', () => {
+  const video = (id: string, author: string, more: Partial<BookItem> = {}) => book(id, 'Video ' + id, { author, workType: 'lecture', workTypeId: 'wt-lecture', onlineSource: 'YouTube', ...more });
+  const books = [video('1', 'قناة العلم'), video('2', 'قناة العلم '), video('3', 'قناة العلم'), video('4', 'Other'), video('5', 'Other'), book('6', 'Book', { author: 'قناة العلم' }), video('7', 'قناة العلم', { deletedAt: 'today' })];
+  assert.deepEqual(channelSeries(books, new Set()).map(group => [group.name, group.items.length]), [['قناة العلم', 3]]);
+  assert.deepEqual(channelSeries(books, new Set(['1'])), [], 'two are too few');
+  assert.deepEqual(sameChannel(books[0], books, new Set(['3'])).map(item => item.id), ['2']);
+  assert.deepEqual(sameChannel(books[5], books, new Set()), [], 'a book has no channel');
 });

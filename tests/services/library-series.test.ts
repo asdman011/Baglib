@@ -7,6 +7,7 @@ import { SqliteWorkRepository } from '../../src/main/database/repositories/work.
 import { LectureSeriesRepository } from '../../src/main/database/repositories/lecture-series.repository';
 import { LibrarySeriesRepository } from '../../src/main/database/repositories/library-series.repository';
 import { librarySeriesEntries } from '../../src/shared/library-series';
+import { filterAndSortBooks } from '../../src/renderer/components/library/library-filter-model';
 
 function fixture(run: (works: SqliteWorkRepository, series: LectureSeriesRepository, library: LibrarySeriesRepository) => void) {
   const db = new Database(':memory:');
@@ -92,11 +93,41 @@ test('KEY-529: a series holds any material, a work is in one, and lectures go on
 test('KEY-529: empty series are entries when asked, and the volumes of a set are put together', () => fixture((works, series, library) => {
   library.create('Empty');
   for (const number of [2, 1]) works.addBook({ id: 'v' + number, title: 'Volume ' + number, author: 'A', seriesTitle: 'Set', volumeNumber: String(number), workType: 'book', bookType: 'digital' });
-  works.addBook({ id: 'other', title: 'Other', author: 'B', seriesTitle: 'Set', volumeNumber: '3', workType: 'book', bookType: 'digital' });
+  works.addBook({ id: 'other', title: 'Other', author: 'B', seriesTitle: 'Set', volumeNumber: '2', workType: 'book', bookType: 'digital' });
   const entries = librarySeriesEntries(works.getAllWorks(), library.list(), works.getAllWorks(), false, { empty: true });
   assert.equal(entries[0].series!.title, 'Empty'); assert.equal(entries[0].book, undefined);
   const set = entries.find(entry => entry.series?.title === 'Set')!.series!;
   assert.deepEqual(set.items.map(item => item.id), ['v1', 'v2']); assert.equal(set.seriesId, undefined);
-  assert.ok(entries.some(entry => !entry.series && entry.book.id === 'other'), 'another author');
+  assert.ok(entries.some(entry => !entry.series && entry.book.id === 'other'), 'another author with the same volume');
   assert.equal(series.list().length, 1);
+}));
+
+test('KEY-927: a search keeps a series together and finds it by its name; one hit is shown itself', () => fixture((works, series, library) => {
+  for (const id of ['v1', 'v2', 'v3']) add(works, id, 'مجلس ' + id, { author: 'قناة العلم' });
+  add(works, 'loose', 'Loose'); library.create('مجالس فارغة');
+  const group = library.create('مجالس القرآن', ['v1', 'v2', 'v3']);
+  const books = works.getAllWorks(), names = new Map(library.list().flatMap(item => item.workIds.map(id => [id, item.name] as const)));
+  const search = (searchQuery: string) => librarySeriesEntries(filterAndSortBooks(books, { searchQuery }, { field: 'title', direction: 'asc' }, undefined, id => names.get(id)), library.list(), books, true, { empty: title => title.includes(searchQuery) });
+  const byName = search('مجالس');
+  assert.deepEqual(byName.map(entry => entry.series?.title), ['مجالس فارغة', 'مجالس القرآن']);
+  assert.equal(byName[1].series!.found, undefined, 'all of it');
+  assert.deepEqual(search('قناة العلم').map(entry => entry.series?.seriesId), [group.id], 'the channel, not every video');
+  assert.deepEqual(search('v2').map(entry => entry.series ? 'series' : entry.book.id), ['v2']);
+  assert.deepEqual(search('القرآن v2').map(entry => entry.series ? 'series' : entry.book.id), ['v2'], 'words of the series and of the item together');
+  const some = librarySeriesEntries(books.filter(book => ['v1', 'v3'].includes(book.id)), library.list(), books, true);
+  assert.deepEqual([some.length, some[0].series!.found!.length, some[0].series!.items.length], [1, 2, 3]);
+}));
+
+test('KEY-927: one series title is one series without volume numbers, whatever the kind; one item alone is none', () => fixture((works, _series, library) => {
+  const book = (id: string, extra = {}) => works.addBook({ id, title: id, workType: 'book', bookType: 'digital', seriesTitle: 'عالم المعرفة', ...extra });
+  book('b1', { author: 'A' }); book('b2', { author: 'B', seriesTitle: ' عالم  المعرفة' });
+  for (const id of ['a1', 'a2']) works.addBook({ id, title: id, workType: 'article', bookType: 'digital', seriesTitle: 'Essays' });
+  add(works, 'alone', 'Alone', { seriesTitle: 'Only one' });
+  const entries = librarySeriesEntries(works.getAllWorks(), library.list());
+  assert.deepEqual(entries.map(entry => entry.series?.items.length ?? 0).sort(), [0, 2, 2]);
+  // Two sets of one name: each author has a set of their own.
+  for (const [id, author] of [['m1', 'X'], ['m2', 'X'], ['n1', 'Y'], ['n2', 'Y']]) book(id, { author, seriesTitle: 'Tafsir', volumeNumber: id[1] });
+  const sets = librarySeriesEntries(works.getAllWorks(), library.list()).filter(entry => entry.series?.title === 'Tafsir').map(entry => entry.series!);
+  assert.deepEqual(sets.map(set => set.items.map(item => item.id).join()).sort(), ['m1,m2', 'n1,n2']);
+  assert.equal(new Set(sets.map(set => set.id)).size, 2);
 }));

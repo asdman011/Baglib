@@ -5,9 +5,9 @@
 All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
-- **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-28, version 1798438155-e1c3
-- **The app has changed since; not shown here yet:** LIB-01 and LIB-02 are repaired (28 December 2026); the pictures still show the app before it
-- **Pictures:** 125. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-28, version 1798490171-673c
+- **The app has changed since; not shown here yet:** LIB-01 and LIB-02 are repaired, cards name what they are (28 December 2026); the pages about series and menus are new, the other pictures still show the app before it
+- **Pictures:** 138. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
 
@@ -269,10 +269,22 @@ Idea · Small work · **Waiting for the user** · `lib-find-04-now` `lib-find-04
 
 ### Series, lists and categories
 
-- **Open a series** · `lib-group-02-now` `ar-lib-group-02-now`
-  - The parts in order, moved up and down, taken out, and the number of parts the series has in all.
-- **The menu of a series** · `ar-lib-group-01-now`
-  - The series’ own actions stand first, those of a book after them.
+- **Playlists and series on the shelves** · `lib-group-05-now` `ar-lib-group-05-now`
+  - Changed on 28 December (KEY-927): a playlist is one card, “Playlist · 200 videos”. Books of one series stand together too, also without numbers of parts. A document, an article and a video say what they are.
+- **The menu of a playlist** · `lib-group-06-now` `ar-lib-group-06-now`
+  - Changed on 28 December (KEY-927): go on where you stopped, look for new videos, open it on YouTube, add parts. “Delete series” keeps the videos; “Delete with everything in it” asks first and puts them into the trash.
+- **Inside a playlist, and the menu of one video** · `lib-group-10-now` `ar-lib-group-10-now`
+  - Changed on 28 December (KEY-927): a long playlist can be searched, and the words of your search stay. The menu of a video says Play, Open on YouTube and Mark as finished, and nothing that belongs to books.
+- **The menu of an article** · `lib-group-08-now` `ar-lib-group-08-now`
+  - Changed on 28 December (KEY-927): Read, Open its web page, Mark as finished. Lending, scanning pages and “last page” are gone, because they belong to books.
+- **The menu of a document** · `lib-group-07-now` `ar-lib-group-07-now`
+  - Changed on 28 December (KEY-927): the same short menu, with “Open” first.
+- **Show only series** · `lib-group-09-now` `ar-lib-group-09-now`
+  - New on 28 December (KEY-927): one tick in the filter menu shows all your series and playlists.
+- **Open a series of books** · `lib-group-02-now` `ar-lib-group-02-now`
+  - Changed on 28 December (KEY-927): the parts in order, moved up and down, taken out, each with its own menu. BagLib counts the parts itself; the field “Number of parts” is gone.
+- **The menu of a series of books** · `lib-group-01-now` `ar-lib-group-01-now`
+  - Changed on 28 December (KEY-927): only what makes sense for a whole series.
 - **Add a book to a list** · `lib-group-03-now`
   - Your lists with a tick each, and “New list…” at the end.
 - **Make a new list** · `ar-lib-group-04-now` · FND-04

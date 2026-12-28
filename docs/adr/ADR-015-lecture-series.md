@@ -18,7 +18,7 @@ At playback end a next-lecture offer follows series order. With autoplay on a fi
 
 ## Amendment, 2026-11-30 (KEY-529): any material
 
-The user asked for series of books. The same two tables now hold any Work; their columns, keys and constraints are unchanged, and a Work is still in one series at most. `LibrarySeriesRepository` serves the library; `LectureSeriesRepository` still shows lectures only, and leaves out a series that holds other material only. An empty series is shown in both. The number of parts a reader states is the setting `library.seriesParts.v1`. Personal lists hold a series as a book item, `book:series-<id>`, so no item kind was added.
+The user asked for series of books. The same two tables now hold any Work; their columns, keys and constraints are unchanged, and a Work is still in one series at most. `LibrarySeriesRepository` serves the library; `LectureSeriesRepository` still shows lectures only, and leaves out a series that holds other material only. An empty series is shown in both. The number of parts a reader states was the setting `library.seriesParts.v1`; it was taken out on 2026-12-28 (KEY-927), and gaps come only from the volume numbers of books. Personal lists hold a series as a book item, `book:series-<id>`, so no item kind was added.
 
 ## Evidence and verification
 

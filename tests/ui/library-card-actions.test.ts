@@ -154,15 +154,13 @@ test('Library Card Actions (KEY-744)', async (tSub) => {
     assert.equal(composed[composed.length - 1].danger, true);
   });
 
-  await tSub.test('disables Show in folder when book has no filePath', () => {
+  await tSub.test('leaves out Show in folder when book has no filePath', () => {
     const physicalBook: BookItem = { ...mockBook, bookType: 'physical', filePath: undefined };
     const actions = getCardActions(physicalBook, {
       onOpenDetails: () => {},
       onShowInFolder: () => {},
     }, t);
-    const folder = actions.find((a) => a.id === 'folder');
-    assert.ok(folder);
-    assert.equal(folder.disabledReason, 'غير متاح');
+    assert.equal(actions.some((a) => a.id === 'folder'), false);
   });
 
   await tSub.test('cycles reading status from reading to completed', () => {
@@ -191,4 +189,28 @@ test('only a paper book without a file offers to scan its pages (KEY-787)', () =
   assert.ok(ids({ bookType: 'physical', filePath: undefined }).includes('scan-pages'));
   assert.ok(!ids({}).includes('scan-pages'));
   assert.ok(!ids({ bookType: 'hybrid' }).includes('scan-pages'));
+});
+
+test('KEY-927: the menu fits what the item is', () => {
+  const noop = () => {};
+  const all: CardActionHandlers = { onContinueLastPage: noop, onOpenDetails: noop, onEditMetadata: noop, onOpenWeb: noop, onShowInFolder: noop, onScanPages: noop, onLend: noop, onOpenSeries: noop, onChannelSeries: noop, onAddToSeries: noop, onOpenClassification: noop, onUpdateReadingStatus: noop, onMakeRevisionDeck: noop, onAddToAi: noop, onExport: noop, onDelete: noop };
+  const say = (key: TranslationKey) => key;
+  const menu = (item: Partial<BookItem>, context = {}) => getCardActions({ ...mockBook, filePath: undefined, ...item }, all, say, context);
+  const ids = (item: Partial<BookItem>, context = {}) => menu(item, context).map(action => action.id);
+  const label = (item: Partial<BookItem>, id: string, context = {}) => menu(item, context).find(action => action.id === id)?.label;
+  const video: Partial<BookItem> = { workType: 'lecture', onlineSource: 'YouTube', recordingUrl: 'https://www.youtube.com/watch?v=x' };
+  assert.deepEqual(ids(video), ['last', 'details', 'metadata', 'web', 'add-to-series', 'classification', 'toggle-status', 'add-to-ai', 'delete']);
+  assert.deepEqual([label(video, 'last'), label(video, 'details'), label(video, 'web'), label(video, 'toggle-status')], ['lecturePlay', 'materialDetails', 'ctxOnYouTube', 'ctxMarkFinished']);
+  assert.equal(label(video, 'toggle-status', { finished: true }), 'ctxMarkUnfinished');
+  assert.ok(ids(video, { channel: 2 }).includes('channel-series'));
+  const held = ids(video, { channel: 2, series: 'S' });
+  assert.ok(held.includes('open-series') && !held.includes('channel-series'));
+  assert.equal(label(video, 'add-to-series', { series: 'S' }), 'ctxChangeSeries');
+  const article: Partial<BookItem> = { workType: 'article', filePath: 'C:/a.html', digitalFormat: 'HTML', sourceUrl: 'https://example.org/a' };
+  assert.deepEqual(ids(article), ['last', 'details', 'metadata', 'web', 'folder', 'add-to-series', 'classification', 'toggle-status', 'revise-deck', 'add-to-ai', 'delete']);
+  assert.deepEqual([label(article, 'last'), label(article, 'web'), label(article, 'revise-deck')], ['readBook', 'ctxWebPage', 'ctxReviseDeck']);
+  assert.equal(label({ filePath: 'C:/a.docx', digitalFormat: 'DOCX', workType: 'book' }, 'last'), 'ctxOpen');
+  const paper = ids({ bookType: 'physical', workType: 'book' });
+  assert.ok(!paper.includes('last') && !paper.includes('folder') && paper.includes('lend') && paper.includes('scan-pages'));
+  assert.ok(!ids({ sourceUrl: 'javascript:alert(1)' }).includes('web'));
 });
