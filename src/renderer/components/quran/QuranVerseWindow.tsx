@@ -8,7 +8,8 @@ import type { SunnahSearchHit } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { createQuranAyahPayload, writeSourceDrag } from '../../../shared/manuscript-transfer';
-import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
+import { ayahOpening, standsInRow, type AyahOpening } from '../../../shared/ayah-in-hadith';
+import { excerpt } from '../../../shared/phrase-search';
 import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { QuranOnlineTab } from './QuranOnline';
@@ -74,34 +75,36 @@ function TranslationsTab({ script, sources, profile, reference, t }: { script: s
   })}</div>;
 }
 
-/** Hadiths whose text contains the verse's opening words: a text match, and labelled as one. */
+/** The hadith around the words of the ayah, with those words marked. */
+function QuotedWords({ text, spellings }: { text: string; spellings: string[] }) {
+  const at = standsInRow(text, spellings);
+  if (!at) return <>{text.slice(0, 260)}</>;
+  const shown = excerpt(text, at.from, at.to);
+  return <>{shown.text.slice(0, shown.from)}<mark data-ayah-words className="rounded bg-primary/15 px-0.5 text-inherit">{shown.text.slice(shown.from, shown.to)}</mark>{shown.text.slice(shown.to)}</>;
+}
+
+/** Hadiths whose text has the verse's opening words one after another: a text match, and labelled as one. */
 function HadithTab({ script, layout, reference, t }: { script: string; layout?: string; reference: VerseReference; t: Translate }) {
   const { linkHandlers } = useOpenStudyLink();
   const query = JSON.stringify([script, layout, reference.surah, reference.ayah]);
-  const [result, setResult] = useState<{ query: string; hits: SunnahSearchHit[] | null } | null>(null);
+  const [result, setResult] = useState<{ query: string; hits: SunnahSearchHit[] | null; opening: AyahOpening | null } | null>(null);
   useEffect(() => {
     let alive = true;
     void (async () => {
       // Hadith books use ordinary spelling, so search with the imla'i text, not the Uthmani one.
       const details = await window.electronAPI.quran.inspectAyah({ script, layout, surah: reference.surah, ayah: reference.ayah }).catch(() => null);
-      // A reading without it (Warsh) is tried both ways, since a small alef is sometimes written in ordinary spelling and sometimes not.
-      const spellings = !details?.ok ? [] : details.data.imlaey ? [details.data.imlaey] : [details.data.canonical.replace(/ٰ/gu, 'ا'), details.data.canonical.replace(/ٰ/gu, '')];
-      let hits: SunnahSearchHit[] | null = null;
-      for (const words of spellings) {
-        const text = normalizeArabicText(words, { normalizeTaaMarbuta: false }).replace(/[^\p{L}\s]/gu, ' ').split(/\s+/u).filter(Boolean).slice(0, 5).join(' ');
-        const found = text ? await window.electronAPI.sunnah?.search?.({ text, limit: 20 }).catch(() => null) : null;
-        if (found?.ok) hits = found.data;
-        if (hits?.length) break;
-      }
-      if (alive) setResult({ query, hits });
+      // A reading without it (Warsh) is looked for in the ordinary spellings its own spelling can stand for.
+      const opening = details?.ok ? ayahOpening(details.data.imlaey || details.data.canonical) : null;
+      const found = opening ? await window.electronAPI.sunnah?.search?.({ inRow: opening.spellings, limit: 20 }).catch(() => null) : null;
+      if (alive) setResult({ query, hits: found?.ok ? found.data : null, opening });
     })();
     return () => { alive = false; };
   }, [query, script, layout, reference.surah, reference.ayah]);
   if (result?.query !== query) return <p role="status" className="text-sm">{t('quranLoading')}</p>;
   if (!result.hits) return <p role="alert" className="text-sm">{t('sunnahResearchError')}</p>;
   return <>
-    <p className="mb-3 text-xs leading-relaxed text-muted">{t('quranVerseHadithNote')}</p>
-    {result.hits.length ? <ul>{result.hits.map(hit => <li key={`${hit.chapter.collection}:${hit.hadith.id}`}><button type="button" className="block w-full border-b border-subtle py-2 text-start hover:bg-canvas" {...linkHandlers(`sunnah:${hit.chapter.collection}:${hit.chapter.number}:${hit.hadith.id}`)}><span className="block text-xs text-muted">{t(collectionKeys[hit.chapter.collection])} · {t('sunnahHadithNumber', { number: hit.hadith.number })}</span><span dir="rtl" lang="ar" className="block font-reading text-lg leading-loose">{(hit.hadith.text.ar.matn || hit.hadith.text.ar.full).slice(0, 260)}</span></button></li>)}</ul> : <p className="text-sm">{t('sunnahNoResults')}</p>}
+    {result.hits.length > 0 && <p data-ayah-hadith-note className="mb-3 text-xs leading-relaxed text-muted">{t(result.opening?.words === 1 ? 'quranVerseHadithNoteWord' : result.opening?.whole ? 'quranVerseHadithNoteWhole' : 'quranVerseHadithNote')}</p>}
+    {result.hits.length ? <ul>{result.hits.map(hit => <li key={`${hit.chapter.collection}:${hit.hadith.id}`}><button type="button" className="block w-full border-b border-subtle py-2 text-start hover:bg-canvas" {...linkHandlers(`sunnah:${hit.chapter.collection}:${hit.chapter.number}:${hit.hadith.id}`)}><span className="block text-xs text-muted">{t(collectionKeys[hit.chapter.collection])} · {t('sunnahHadithNumber', { number: hit.hadith.number })}</span><span dir="rtl" lang="ar" className="block font-reading text-lg leading-loose"><QuotedWords text={hit.hadith.text.ar.matn || hit.hadith.text.ar.full} spellings={result.opening?.spellings ?? []} /></span></button></li>)}</ul> : <p role="status" data-ayah-hadith-none className="text-sm leading-relaxed">{t(result.opening?.whole ? 'quranVerseHadithNoneWhole' : 'quranVerseHadithNone')}</p>}
   </>;
 }
 
