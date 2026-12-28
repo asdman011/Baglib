@@ -1,3 +1,9 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-924, KEY-925: two open points of KEY-900 and KEY-911 recorded as bugs
+
+- **Request:** the user asked to record them and hand them to the main session, to be done through Antigravity. No code changed.
+- **KEY-924** (Medium, `Sunnah`): with a list filter on, the page of the chapter goes blank without a message when the chapter holds none of the list, and only the hadiths drawn so far are looked at. **Correction** to the entry on KEY-902, 900, 910, 911: the row above the page does name the hadiths of the list from every book, so it is milder than the fault in Poetry was. Found in the code, not tried in the app.
+- **KEY-925** (Medium, `Quran`): the tab Hadith of an ayah stops at 20 without saying there are more.
+- Both: epic KEY-867, To Do, suggested agent Antigravity (Gemini 4 Neon, medium).
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-921, KEY-916: every change also changes its design; the design of Review
 
 - **New rule, set by the user:** any change to how BagLib looks or behaves changes its design in the same task, both the copy in `docs/design/` and the artifact online, so that the designs never show an outdated app. It stands in `AGENTS.md` ("Designs live in one place", and in the Definition of Done). How to do it: `docs/design/README.md`, "When the app changes".
