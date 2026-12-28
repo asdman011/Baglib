@@ -18,6 +18,7 @@ import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-sea
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
 import { ListItemControls, listName } from '../lists/PersonalListControls';
 import { poemListRef } from '../../../shared/personal-lists';
+import { parsePoetryTarget } from '../../../shared/study-notes';
 
 /** KEY-910: what went wrong. Only `missing` speaks of the installation. */
 export type PoetryFault = 'slow' | 'failed' | 'missing';
@@ -55,6 +56,9 @@ export function BayanView() {
   const failed = fault === 'missing', setFailed = (value: boolean) => setFault(value ? 'missing' : null);
   const [listed, setListed] = useState(false);
   const [waited, setWaited] = useState(false);
+  // KEY-911: the poems of the chosen list; null while no list is chosen or it is still being read.
+  const listIds = listFilter.refs ? [...listFilter.refs].flatMap(ref => parsePoetryTarget(ref)?.poem ?? []).sort((a, b) => a - b).join(',') : null;
+  const listChosen = listFilter.chosen.join(','), listPending = !!listChosen && listIds === null;
   const [provision, setProvision] = useState<PoetryProvisionStatus | null>(null);
   const [revision, setRevision] = useState(0);
   const installing = provision?.phase === 'downloading' || provision?.phase === 'importing' || provision?.phase === 'unpacking';
@@ -174,12 +178,13 @@ export function BayanView() {
     return () => window.removeEventListener(POETRY_OPEN_EVENT, open);
   }, [openPoem]);
   useEffect(() => {
+    if (listPending) return;
     let alive = true;
     const timer = setTimeout(() => {
       setLoading(true);
       const api = window.electronAPI?.poetry;
       if (!api) { setFailed(true); setLoading(false); return; }
-      void api.search({ query, after, limit: 40, language, poetId, era: era || undefined, meter: meter || undefined, theme: theme || undefined, variant: variant || undefined, location: location || undefined, collection: collection || undefined }).then(result => {
+      void api.search({ query, after, limit: 40, language, poetId, era: era || undefined, meter: meter || undefined, theme: theme || undefined, variant: variant || undefined, location: location || undefined, collection: collection || undefined, ids: listChosen && listIds !== null ? listIds.split(',').filter(Boolean).map(Number) : undefined }).then(result => {
         if (!alive) return;
         setLoading(false); setListed(true);
         if (!result.ok) { setFault(poetryFault(result.error)); return; }
@@ -190,33 +195,33 @@ export function BayanView() {
       }).catch(() => { if (alive) { setFault('failed'); setLoading(false); } });
     }, 250);
     return () => { alive = false; clearTimeout(timer); };
-  }, [query, after, language, era, meter, theme, variant, location, poetId, collection, revision]);
+  }, [query, after, language, era, meter, theme, variant, location, poetId, collection, revision, listPending, listChosen, listIds]);
   useEffect(() => {
     if (!loading) return;
     const timer = setTimeout(() => setWaited(true), LONG_WAIT);
     return () => { clearTimeout(timer); setWaited(false); };
   }, [loading]);
-  const cursorKey = JSON.stringify([query, language, era, meter, theme, variant, location, poetId, collection]);
+  const cursorKey = JSON.stringify([query, language, era, meter, theme, variant, location, poetId, collection, listChosen]);
   const retry = () => { setFault(null); setLoading(true); setRevision(value => value + 1); };
   // KEY-707: before the collection is set up, say so instead of showing an error.
   const notSetUp = !!provision && provision.phase !== 'error' && provision.phase !== 'ready';
   const card = (item: PoetrySummary) => <article key={item.id} dir={item.language === 'ar' ? 'rtl' : 'ltr'} className="rounded-2xl border border-border bg-surface p-4 text-start leading-loose shadow-xs transition-colors hover:bg-surface-raised focus-within:border-primary sm:p-5">
-        <h2 className="font-semibold text-lg leading-loose"><button type="button" data-bayan-poem className="w-full text-start rounded focus-visible:outline-2 focus-visible:outline-pale-sky-500" onClick={() => void openPoem(item.id)}>{item.title || item.poetName}</button></h2><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-primary-text">{item.poetName}</p><ListItemControls item={{ kind: 'poem', itemRef: poemListRef(item.id), label: [item.title, item.poetName].filter(Boolean).join(' — ') }} heldBy={poemMembership[poemListRef(item.id)] ?? []} lists={lists} onFilter={listFilter.only} /></div><p className="mt-1 text-xs text-muted leading-loose">{[item.meter, item.theme, t('bayanVerseCountShort', { count: item.verseCount.toLocaleString(lang) })].filter(Boolean).join(' · ')}</p>
+        <h2 className="font-semibold text-lg leading-loose"><button type="button" data-bayan-poem className="w-full text-start rounded focus-visible:outline-2 focus-visible:outline-pale-sky-500" onClick={() => void openPoem(item.id)}>{item.title || item.poetName}</button></h2><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-primary-text">{item.poetName}</p><ListItemControls item={{ kind: 'poem', itemRef: poemListRef(item.id), label: [item.title, item.poetName].filter(Boolean).join(' — ') }} heldBy={poemMembership[poemListRef(item.id)] ?? []} lists={lists} onFilter={id => { listFilter.only(id); setAfter(0); }} /></div><p className="mt-1 text-xs text-muted leading-loose">{[item.meter, item.theme, t('bayanVerseCountShort', { count: item.verseCount.toLocaleString(lang) })].filter(Boolean).join(' · ')}</p>
         {item.match && <PoetryExcerpt lines={item.match.lines} query={matchedQuery} onOpen={() => void openPoem(item.id, item.match!.from, item.match!.from + item.match!.lines.length - 1)} />}
       </article>;
-  const untouched = language === 'ar' && !query.trim() && !collection && !after && poetId === undefined && !era && !meter && !theme && !variant && !location && !listFilter.refs;
+  const untouched = language === 'ar' && !query.trim() && !collection && !after && poetId === undefined && !era && !meter && !theme && !variant && !location && !listChosen;
   if (poem) return <PoetryReader key={`${poem.id}:${initialVerse}:${initialTo}`} initialVerse={initialVerse} initialTo={initialTo} poem={poem} onBack={() => setPoem(null)} onPoet={id => { setPoetName(poem.poet_name ?? ''); setView('poems'); setPoem(null); setPoetId(id); setQuery(''); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setAfter(0); }} />;
   const anew = (change: () => void) => { change(); setAfter(0); };
   const clear = () => anew(() => { setPoetId(undefined); setEra(''); setMeter(''); setTheme(''); setVariant(''); setLocation(''); setCollection(''); listFilter.clear(); });
   const facet = (id: string, key: 'bayanEra' | 'bayanMeter' | 'bayanTheme' | 'bayanLanguageType' | 'bayanLocation', value: string, update: (value: string) => void, options?: readonly string[] | null): FilterChoice[] => options?.length ? [{ id, label: t(key), value, none: '', onChange: next => anew(() => update(next)), options: [{ value: '', label: t('bayanAll') }, ...options.map(option => ({ value: option, label: option }))] }] : [];
-  const held = lists.filter(list => list.counts.poem > 0);
+  const held = lists.filter(list => list.counts.poem > 0 || listFilter.chosen.includes(list.id));
   const choices: FilterChoice[] = [
     { id: 'language', label: t('bayanLanguage'), value: language, onChange: value => { clear(); setLanguage(value as 'ar' | 'en'); }, options: (['ar', 'en'] as const).map(value => { const count = facets?.languages.find(item => item.language === value)?.count ?? 0; return { value, label: `${t(value === 'ar' ? 'bayanArabic' : 'bayanEnglish')} · ${count ? count.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : t('bayanComingSoon')}` }; }) },
     ...(view === 'poems' && language === 'ar' && featured.length > 0 ? [{ id: 'collection', label: t('bayanCollection'), value: collection, none: '', onChange: (value: string) => anew(() => setCollection(value as '' | 'muallaqat')), options: [{ value: '', label: t('bayanAll') }, { value: 'muallaqat', label: t('bayanMuallaqat') }] }] : []),
     ...facet('era', 'bayanEra', era, setEra, facets?.eras),
     ...facet('location', 'bayanLocation', location, setLocation, facets?.locations),
     ...(view === 'poems' ? [...facet('meter', 'bayanMeter', meter, setMeter, facets?.meters), ...facet('theme', 'bayanTheme', theme, setTheme, facets?.themes), ...facet('variant', 'bayanLanguageType', variant, setVariant, variants)] : []),
-    ...(view === 'poems' && held.length ? [{ id: 'list', label: t('bayanInList'), value: listFilter.chosen[0] ?? '', none: '', onChange: (value: string) => { if (value) listFilter.only(value); else listFilter.clear(); }, options: [{ value: '', label: t('bayanAll') }, ...held.map(list => ({ value: list.id, label: `${listName(list, t)} · ${list.counts.poem.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` }))] }] : []),
+    ...(view === 'poems' && held.length ? [{ id: 'list', label: t('bayanInList'), value: listFilter.chosen[0] ?? '', none: '', onChange: (value: string) => anew(() => { if (value) listFilter.only(value); else listFilter.clear(); }), options: [{ value: '', label: t('bayanAll') }, ...held.map(list => ({ value: list.id, label: `${listName(list, t)} · ${list.counts.poem.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` }))] }] : []),
   ];
   const narrowed = choices.filter(choice => choice.none !== undefined && choice.value !== choice.none);
   const openOne = () => { if (last) { void openPoem(last.id, last.from, last.to); return; } const from = featured.length ? featured : items; if (from.length) void openPoem(from[Math.floor(Math.random() * from.length)].id); };
@@ -254,7 +259,7 @@ export function BayanView() {
         <h2 className="mt-8 font-display text-xl font-bold leading-loose">{t('bayanAllPoems')}</h2>
       </section>}
       <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 xl:grid-cols-2">
-      {failed ? (notSetUp ? <p role="status" data-bayan-not-set-up>{t('bayanNotSetUp')}</p> : <div role="alert"><p>{t('bayanUnavailable')}</p><button type="button" data-bayan-retry onClick={retry} className="mt-2 rounded border border-subtle p-3">{t('addTryAgain')}</button></div>) : !items.length ? !loading && <p role="status">{t('bayanEmpty')}</p> : items.filter(item => !listFilter.refs || listFilter.refs.has(poemListRef(item.id))).map(card)}
+      {failed ? (notSetUp ? <p role="status" data-bayan-not-set-up>{t('bayanNotSetUp')}</p> : <div role="alert"><p>{t('bayanUnavailable')}</p><button type="button" data-bayan-retry onClick={retry} className="mt-2 rounded border border-subtle p-3">{t('addTryAgain')}</button></div>) : !items.length ? !loading && !listPending && <p role="status">{t('bayanEmpty')}</p> : items.map(card)}
       </div>
       {!failed && <div className="flex justify-between gap-3"><button type="button" disabled={loading || !after || history.key !== cursorKey || !history.cursors.length} onClick={() => { setLoading(true); setAfter(history.cursors.at(-1)!); setHistory(value => ({ ...value, cursors: value.cursors.slice(0, -1) })); }}>{t('bayanPrevious')}</button><button type="button" disabled={loading || next === null} onClick={() => { if (next === null) return; setLoading(true); setHistory(value => ({ key: cursorKey, cursors: [...(value.key === cursorKey ? value.cursors : []), after] })); setAfter(next); }}>{t('bayanNext')}</button></div>}
     </div>

@@ -8,6 +8,7 @@ import type { PoetryQuery, PoetQuery, PoetrySummary, PoetryDetail } from '../../
 import { MUALLAQAT } from '../../../shared/muallaqat';
 export type { PoetryQuery } from '../../../shared/types/poetry';
 
+const MAX_IDS = 300_000;
 
 export function searchPoetry(database: Database.Database, input: PoetryQuery) {
   const limit = input.limit ?? 40, after = input.requestId ? 0 : input.after ?? 0, offset = input.offset ?? 0;
@@ -31,6 +32,10 @@ export function searchPoetry(database: Database.Database, input: PoetryQuery) {
     if (value === undefined) continue;
     if (typeof value !== 'string' || value.length > 300) throw new Error('invalid-poetry-query');
     conditions.push(`p.id IN (SELECT id FROM poems WHERE poet_id IN (SELECT id FROM poets WHERE ${column} = ?))`); values.push(value);
+  }
+  if (input.ids !== undefined) {
+    if (!Array.isArray(input.ids) || input.ids.length > MAX_IDS || !input.ids.every(id => Number.isSafeInteger(id) && id > 0)) throw new Error('invalid-poetry-query');
+    conditions.push('p.id IN (SELECT value FROM json_each(?))'); values.push(JSON.stringify(input.ids));
   }
   if (input.collection !== undefined) {
     if (input.collection !== 'muallaqat') throw new Error('invalid-poetry-query');

@@ -1,4 +1,4 @@
-// KEY-910: the first poems come without sorting the library, and a slow question is not a missing library.
+// KEY-910, KEY-911: the first poems come without sorting the library, a list is part of the question, and a slow question is not a missing library.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -60,6 +60,27 @@ test('no list of poems, with or without filters, is sorted, and the order stays 
       assert.doesNotMatch(plan, /TEMP B-TREE FOR ORDER BY/u, `${JSON.stringify(input)}: ${plan}`);
     }
   } finally { db.close(); fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the poems of a list are found wherever they stand, page by page, with the other filters and the search', () => {
+  const directory = folder(), db = library(directory);
+  try {
+    const list = Array.from({ length: 70 }, (_, at) => 3000 - at * 40);
+    const sorted = [...list].sort((a, b) => a - b);
+    assert.equal(searchPoetry(db, { ids: list, limit: 40 }).items.length, 40);
+    assert.deepEqual(all(db, { ids: list, limit: 40 }), sorted);
+    assert.deepEqual(all(db, { ids: list, meter: meters[0] }), sorted.filter(id => id % 3 === 0));
+    assert.deepEqual(all(db, { ids: list, query: 'نادر' }), sorted.filter(id => id % 100 === 0));
+    assert.deepEqual(searchPoetry(db, { ids: [2999, 2998] }).items.map(item => item.id), [2998, 2999]);
+    assert.deepEqual(searchPoetry(db, { ids: [] }), { items: [], next: null }, 'an empty list has no poems');
+    for (const ids of ['1', [0], [1.5], ['1']]) assert.throws(() => searchPoetry(db, { ids } as never), /invalid-poetry-query/);
+  } finally { db.close(); fs.rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the screen gives the list to the question instead of hiding poems of a page', () => {
+  const source = fs.readFileSync('src/renderer/components/poetry/BayanView.tsx', 'utf8');
+  assert.match(source, /ids: listChosen/u);
+  assert.doesNotMatch(source, /items\.filter\(item => !listFilter/u);
 });
 
 /** A worker that waits as long as it is told, one question after another, as the real one does. */
