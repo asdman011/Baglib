@@ -386,7 +386,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({ occl
         svgRef.current?.focus();
       }}
       className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
-        tool === value ? 'border-primary bg-primary/10 text-primary font-semibold' : 'border-subtle bg-surface text-muted hover:text-main'
+        tool === value ? 'border-primary bg-primary/10 text-primary-text font-semibold' : 'border-subtle bg-surface text-muted hover:text-main'
       }`}
     >
       {icon}
@@ -401,7 +401,7 @@ export const ImageOcclusionEditor: React.FC<ImageOcclusionEditorProps> = ({ occl
           type="button"
           data-io-pick-image
           onClick={() => void pickImage()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary-text"
         >
           <ImagePlus className="size-4" />
           {dataUrl ? t('ioChangeImage') : t('ioChooseImage')}

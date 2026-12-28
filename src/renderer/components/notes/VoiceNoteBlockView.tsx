@@ -411,7 +411,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
               type="button"
               data-voice-improve-suggest-btn
               onClick={() => void openCleanupSetup()}
-              className="inline-flex items-center gap-1 rounded px-2 py-0.5 bg-primary text-primary-fg hover:opacity-90 font-medium"
+              className="inline-flex items-center gap-1 rounded px-2 py-0.5 bg-primary text-primary-contrast hover:opacity-90 font-medium"
             >
               <Sparkles className="size-3" />
               <span>{t('voiceImproveButton')}</span>
@@ -443,7 +443,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
                   type="button"
                   data-voice-improve-open-settings
                   onClick={() => setAiSettingsOpen(true)}
-                  className="rounded px-2.5 py-1 bg-primary text-primary-fg font-medium"
+                  className="rounded px-2.5 py-1 bg-primary text-primary-contrast font-medium"
                 >
                   {t('voiceImproveOpenSettings')}
                 </button>
@@ -504,7 +504,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
                   type="button"
                   data-voice-improve-run
                   onClick={() => void handleRunCleanup()}
-                  className="inline-flex items-center gap-1 rounded px-2.5 py-1 bg-primary text-primary-fg font-medium"
+                  className="inline-flex items-center gap-1 rounded px-2.5 py-1 bg-primary text-primary-contrast font-medium"
                 >
                   <Sparkles className="size-3" />
                   <span>{t('voiceImproveRun')}</span>
@@ -673,7 +673,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
               type="button"
               data-voice-improve-accept
               onClick={() => void handleAcceptCleanup()}
-              className="inline-flex items-center gap-1 rounded px-2.5 py-1 bg-primary text-primary-fg font-medium"
+              className="inline-flex items-center gap-1 rounded px-2.5 py-1 bg-primary text-primary-contrast font-medium"
             >
               <Check className="size-3.5" />
               <span>{t('voiceImproveAccept')}</span>

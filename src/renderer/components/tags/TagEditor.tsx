@@ -138,7 +138,7 @@ export const TagEditor: React.FC<TagEditorProps> = ({
               ? 'opacity-60 cursor-not-allowed bg-subtle/30 border-subtle'
               : isFocused
               ? 'bg-surface border-pale-sky-500 shadow-sm ring-1 ring-pale-sky-500/20'
-              : 'bg-surface border-subtle hover:border-subtle-accent'
+              : 'bg-surface border-subtle hover:border-border-hover'
           }`}
       >
         {/* Render Existing Tag Chips */}

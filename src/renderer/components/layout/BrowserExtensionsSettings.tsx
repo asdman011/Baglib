@@ -287,7 +287,7 @@ export function BrowserExtensionsSettings() {
         <p className="text-xs leading-loose text-muted">{t('browserExtensionsIntro')}</p>
 
         <div className="flex items-start gap-2.5 rounded-xl border border-subtle bg-surface px-3.5 py-2.5 text-xs leading-loose text-main">
-          <Info size={15} aria-hidden="true" className="mt-1 shrink-0 text-primary" />
+          <Info size={15} aria-hidden="true" className="mt-1 shrink-0 text-primary-text" />
           <p>{t('browserExtensionsPolicyBanner')}</p>
         </div>
 

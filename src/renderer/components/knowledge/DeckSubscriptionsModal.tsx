@@ -88,7 +88,7 @@ export function DeckSubscriptionsModal({ deck, onClose, onChanged }: { deck: Dec
       <div dir={dir} data-deck-subscriptions-modal className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-5 shadow-2xl space-y-4">
         <header className="flex items-center justify-between gap-3">
           <h3 id="deck-sync-title" className="flex items-center gap-2 font-bold text-main">
-            <Link2 className="size-4 text-primary" />
+            <Link2 className="size-4 text-primary-text" />
             {t('deckSyncTitle', { deck: deck.name })}
           </h3>
           <button type="button" onClick={onClose} aria-label={t('close')} data-close-deck-subscriptions className="rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main">

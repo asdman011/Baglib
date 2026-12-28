@@ -103,7 +103,7 @@ export function QuranSimilarAyahsDrawer({
             <CopyCheck className="size-4" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-foreground">{t('quranSimilarAyahs')}</h2>
+            <h2 className="text-sm font-semibold text-text">{t('quranSimilarAyahs')}</h2>
             <p className="text-xs text-muted">
               {surahName ? `${surahName} · ` : ''}
               <bdi>{new Intl.NumberFormat(lang).format(surah)}:{new Intl.NumberFormat(lang).format(ayah)}</bdi>
@@ -122,10 +122,10 @@ export function QuranSimilarAyahsDrawer({
       </div>
 
       {/* Subheader / Info Banner */}
-      <div className="px-4 py-2.5 border-b border-subtle bg-surface-subtle/40 flex items-center justify-between text-xs text-muted">
+      <div className="px-4 py-2.5 border-b border-subtle bg-canvas/40 flex items-center justify-between text-xs text-muted">
         <span>{t('quranSimilarAyahsDesc')}</span>
         {!loading && !error && similarAyahs.length > 0 && (
-          <span className="font-medium text-foreground bg-surface px-2 py-0.5 rounded-md border border-subtle">
+          <span className="font-medium text-text bg-surface px-2 py-0.5 rounded-md border border-subtle">
             {t('quranSimilarAyahsCount', { count: similarAyahs.length })}
           </span>
         )}
@@ -167,9 +167,9 @@ export function QuranSimilarAyahsDrawer({
             >
               {/* Header of Item: Reference and Similarity Badge */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <div className="flex items-center gap-1.5 text-sm font-semibold text-text">
                   <span>{matchedSurahTitle}</span>
-                  <span dir="ltr" className="text-xs text-muted px-1.5 py-0.5 rounded-md bg-surface-subtle border border-subtle">
+                  <span dir="ltr" className="text-xs text-muted px-1.5 py-0.5 rounded-md bg-canvas border border-subtle">
                     {item.surah}:{item.ayah}
                   </span>
                 </div>
@@ -186,14 +186,14 @@ export function QuranSimilarAyahsDrawer({
 
               {/* Metrics pills: Coverage, Matched Words, Ranges */}
               <div className="flex flex-wrap gap-1.5 text-[11px] text-muted">
-                <span className="px-2 py-0.5 rounded-md bg-surface-subtle border border-subtle">
+                <span className="px-2 py-0.5 rounded-md bg-canvas border border-subtle">
                   {t('quranCoverage', { coverage: item.coverage })}
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-surface-subtle border border-subtle">
+                <span className="px-2 py-0.5 rounded-md bg-canvas border border-subtle">
                   {t('quranMatchedWords', { count: item.matchedWordsCount })}
                 </span>
                 {item.matchWordsRange && item.matchWordsRange.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-md bg-surface-subtle border border-subtle">
+                  <span className="px-2 py-0.5 rounded-md bg-canvas border border-subtle">
                     {t('quranMatchedWordRange', {
                       range: item.matchWordsRange.map(range => `${range[0]}–${range[1]}`).join(', ')
                     })}
@@ -206,7 +206,7 @@ export function QuranSimilarAyahsDrawer({
                 <div
                   dir="rtl"
                   lang="ar"
-                  className="font-reading text-lg leading-[2.2] text-foreground/95 bg-surface-subtle/30 p-3 rounded-lg border border-subtle/60 select-text"
+                  className="font-reading text-lg leading-[2.2] text-text/95 bg-canvas/30 p-3 rounded-lg border border-subtle/60 select-text"
                 >
                   {verseText}
                 </div>
@@ -231,7 +231,7 @@ export function QuranSimilarAyahsDrawer({
                       const copyText = quranCopyText(verseText || '', { surah: item.surah, ayah: item.ayah }, lang);
                       onCopy(copyText);
                     }}
-                    className="p-1.5 rounded-md text-muted hover:text-foreground hover:bg-pale-sky-500/10 transition-colors"
+                    className="p-1.5 rounded-md text-muted hover:text-text hover:bg-pale-sky-500/10 transition-colors"
                     title={t('quranCopyAyah')}
                     aria-label={t('quranCopyAyah')}
                   >

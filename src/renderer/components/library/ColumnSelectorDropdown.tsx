@@ -83,7 +83,7 @@ export const ColumnSelectorDropdown: React.FC<ColumnSelectorDropdownProps> = ({
         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium transition-all ${
           isOpen
             ? 'bg-pale-sky-500/10 border-pale-sky-500/40 text-pale-sky-500'
-            : 'bg-surface/70 border-border/60 text-foreground/80 hover:bg-surface-raised hover:text-foreground'
+            : 'bg-surface/70 border-border/60 text-text/80 hover:bg-surface-raised hover:text-text'
         }`}
         title={t('columnsCustomizer')}
       >
@@ -100,7 +100,7 @@ export const ColumnSelectorDropdown: React.FC<ColumnSelectorDropdownProps> = ({
           style={{ top: anchor.top, left: anchor.left }}
           className="fixed w-56 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-1rem)] overflow-y-auto bg-surface border border-subtle rounded-2xl shadow-xl p-2 z-50 text-xs text-main"
         >
-          <div className="px-2 py-1.5 border-b border-border/40 font-semibold text-foreground/90 flex items-center justify-between">
+          <div className="px-2 py-1.5 border-b border-border/40 font-semibold text-text/90 flex items-center justify-between">
             <span>{t('columnsCustomizer')}</span>
             <button
               onClick={onResetColumns}
@@ -124,10 +124,10 @@ export const ColumnSelectorDropdown: React.FC<ColumnSelectorDropdownProps> = ({
                   className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-start transition-colors ${
                     isMandatory
                       ? 'opacity-60 cursor-not-allowed'
-                      : 'hover:bg-surface text-foreground/80 hover:text-foreground cursor-pointer'
+                      : 'hover:bg-surface text-text/80 hover:text-text cursor-pointer'
                   }`}
                 >
-                  <span className={isVisible ? 'font-medium text-foreground' : 'text-muted'}>
+                  <span className={isVisible ? 'font-medium text-text' : 'text-muted'}>
                     {t(col.labelKey as import('../../translations').TranslationKey)}
                   </span>
                   <div

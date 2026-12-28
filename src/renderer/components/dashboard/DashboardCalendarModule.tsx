@@ -617,7 +617,7 @@ export const DashboardCalendarModule: React.FC = () => {
                       className="w-full text-start p-2.5 rounded-lg bg-surface border border-border flex items-center justify-between gap-2 text-xs text-text hover:border-primary/60 hover:bg-surface-raised cursor-pointer focus-visible:outline-2 focus-visible:outline-focus"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <ListTodo className="w-4 h-4 text-primary shrink-0" />
+                        <ListTodo className="w-4 h-4 text-primary-text shrink-0" />
                         <span className="font-medium truncate" dir="auto">
                           {task.title}
                         </span>

@@ -251,7 +251,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {/* Category */}
             <button
               onClick={() => setActiveModal('category')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-foreground font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
              aria-label={t('bulkAssignCategory')}>
               <FolderPlus className="w-4 h-4 text-amber-500 shrink-0" />
               <span className="hidden sm:inline">{t('bulkAssignCategory')}</span>
@@ -260,7 +260,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {/* Shelf (physical copies) */}
             <button
               onClick={() => setActiveModal('shelf')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-foreground font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
               data-bulk-shelf
              aria-label={t('bulkAssignShelf')}>
               <LibraryIcon className="w-4 h-4 text-pale-sky-600 dark:text-pale-sky-300 shrink-0" />
@@ -270,7 +270,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {/* Tags */}
             <button
               onClick={() => setActiveModal('tags')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-foreground font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
              aria-label={t('bulkAddTagsBtn')}>
               <Tag className="w-4 h-4 text-emerald-500 shrink-0" />
               <span className="hidden sm:inline">{t('bulkAddTagsBtn')}</span>
@@ -279,7 +279,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {/* Status */}
             <button
               onClick={() => setActiveModal('status')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-foreground font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
              aria-label={t('bulkChangeStatus')}>
               <CheckCircle className="w-4 h-4 text-blue-500 shrink-0" />
               <span className="hidden sm:inline">{t('bulkChangeStatus')}</span>
@@ -321,7 +321,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {/* Export */}
             <button
               onClick={handleBulkExport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-foreground font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
               title={t('bulkExportData')}
              aria-label={t('bulkExportData')}>
               <Download className="w-4 h-4 text-purple-500 shrink-0" />
@@ -344,7 +344,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
           {/* Dismiss / Deselect */}
           <button
             onClick={onClearSelection}
-            className="p-1.5 rounded-xl hover:bg-surface text-muted hover:text-foreground transition-colors"
+            className="p-1.5 rounded-xl hover:bg-surface text-muted hover:text-text transition-colors"
             title={t('batchDeselectAll')}
            aria-label={t('batchDeselectAll')}>
             <X className="w-4 h-4" />
@@ -356,7 +356,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       {activeModal === 'category' && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkCategoryModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <h3 className="text-base font-semibold text-text flex items-center gap-2">
               <FolderPlus className="w-5 h-5 text-amber-500" />
               <span>{t('bulkCategoryModalTitle', { count })}</span>
             </h3>
@@ -399,7 +399,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       {activeModal === 'shelf' && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkShelfModalTitle', { count })}><div data-bulk-shelf-dialog className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <h3 className="text-base font-semibold text-text flex items-center gap-2">
               <LibraryIcon className="w-5 h-5 text-pale-sky-600 dark:text-pale-sky-300" />
               <span>{t('bulkShelfModalTitle', { count })}</span>
             </h3>
@@ -423,7 +423,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       {activeModal === 'tags' && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkTagsModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <h3 className="text-base font-semibold text-text flex items-center gap-2">
               <Tag className="w-5 h-5 text-emerald-500" />
               <span>{t('bulkTagsModalTitle', { count })}</span>
             </h3>
@@ -465,7 +465,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       {activeModal === 'status' && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkStatusModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <h3 className="text-base font-semibold text-text flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-blue-500" />
               <span>{t('bulkStatusModalTitle', { count })}</span>
             </h3>
@@ -477,7 +477,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
               <select
                 value={targetStatus}
                 onChange={(e) => setTargetStatus(e.target.value as ReadingStatus)}
-                className="w-full bg-surface border border-border/80 text-foreground rounded-xl px-3 py-2 text-sm outline-none"
+                className="w-full bg-surface border border-border/80 text-text rounded-xl px-3 py-2 text-sm outline-none"
               >
                 <option value="unread">{t('statusUnread')}</option>
                 <option value="reading">{t('statusReading')}</option>
@@ -524,7 +524,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
 
             <div className="max-h-36 overflow-y-auto bg-surface/60 border border-border/60 rounded-xl p-2.5 text-xs space-y-1">
               {selectedBooks.slice(0, 10).map((b) => (
-                <div key={b.id} className="text-foreground/80 truncate">
+                <div key={b.id} className="text-text/80 truncate">
                   • {b.title}
                 </div>
               ))}
@@ -561,7 +561,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       {activeModal === 'enrich' && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkEnrichModalTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-border rounded-2xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+            <h3 className="text-base font-semibold text-text flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-sky-400" />
               <span>{t('bulkEnrichModalTitle', { count })}</span>
             </h3>
@@ -573,7 +573,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {enrichProgress && (
               <div className="space-y-2 bg-surface/70 border border-border/60 rounded-xl p-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-foreground font-medium">
+                  <span className="text-text font-medium">
                     {t('bulkEnrichProgress', {
                       current: enrichProgress.current,
                       total: enrichProgress.total,

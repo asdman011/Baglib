@@ -608,7 +608,7 @@ export const CategoriesOverviewView: React.FC = () => {
                   return (
                     <div
                       key={tag.id}
-                      className="flex items-center justify-between p-3 rounded-2xl bg-surface border border-subtle shadow-sm hover:border-subtle-accent transition-all group"
+                      className="flex items-center justify-between p-3 rounded-2xl bg-surface border border-subtle shadow-sm hover:border-border-hover transition-all group"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span
@@ -704,7 +704,7 @@ export const CategoriesOverviewView: React.FC = () => {
                   value={categoryFormNameAr}
                   onChange={(e) => setCategoryFormNameAr(e.target.value)}
                   placeholder="مثال: الفقه وأصوله"
-                  className="w-full bg-background border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
                 />
               </div>
 
@@ -717,7 +717,7 @@ export const CategoriesOverviewView: React.FC = () => {
                   value={categoryFormNameEn}
                   onChange={(e) => setCategoryFormNameEn(e.target.value)}
                   placeholder={t('uiCategoryEnExample')}
-                  className="w-full bg-background border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
                 />
               </div>
 
@@ -875,7 +875,7 @@ export const CategoriesOverviewView: React.FC = () => {
                   required
                   value={newTagName}
                   onChange={(e) => setNewTagName(e.target.value)}
-                  className="w-full bg-background border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
                 />
               </div>
 
@@ -923,7 +923,7 @@ export const CategoriesOverviewView: React.FC = () => {
                   required
                   value={mergeTargetTagId || ''}
                   onChange={(e) => setMergeTargetTagId(e.target.value || null)}
-                  className="w-full bg-background border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
                 >
                   <option value="">{t('selectCategory')}</option>
                   {allTags

@@ -34,7 +34,7 @@ export function QuranSurahIntroCard({
             <BookOpen className="size-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-text flex items-center gap-2">
               <span>{t('quranSurahIntro')}</span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-pale-sky-500/10 text-muted font-normal">
                 {intro.surahName}
@@ -63,7 +63,7 @@ export function QuranSurahIntroCard({
       )}
 
       {intro.shortText && (
-        <div className="mt-3 text-sm text-foreground/90 leading-relaxed font-sans bg-pale-sky-500/5 dark:bg-pale-sky-900/10 p-3 rounded-xl border border-subtle">
+        <div className="mt-3 text-sm text-text/90 leading-relaxed font-sans bg-pale-sky-500/5 dark:bg-pale-sky-900/10 p-3 rounded-xl border border-subtle">
           <p className="text-xs font-semibold text-muted uppercase tracking-wider mb-1">
             {t('quranSurahIntroSummary')}
           </p>
@@ -72,7 +72,7 @@ export function QuranSurahIntroCard({
       )}
 
       {expanded && intro.text && (
-        <div dir="auto" className="mt-3 pt-3 border-t border-subtle text-sm text-foreground/85 leading-relaxed font-sans space-y-3">
+        <div dir="auto" className="mt-3 pt-3 border-t border-subtle text-sm text-text/85 leading-relaxed font-sans space-y-3">
           {intro.nodes ? <QuranRichText nodes={intro.nodes} /> : <p className="whitespace-pre-line">{intro.text}</p>}
         </div>
       )}

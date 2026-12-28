@@ -202,7 +202,7 @@ export const CategoryCascader: React.FC<CategoryCascaderProps> = ({
               ? 'opacity-50 cursor-not-allowed bg-subtle/30 border-subtle'
               : isOpen
               ? 'bg-surface border-pale-sky-500 shadow-sm ring-1 ring-pale-sky-500/20'
-              : 'bg-surface border-subtle hover:border-subtle-accent hover:bg-subtle/20'
+              : 'bg-surface border-subtle hover:border-border-hover hover:bg-subtle/20'
           }`}
       >
         <div className="flex items-center gap-2 overflow-hidden flex-1">

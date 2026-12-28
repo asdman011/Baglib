@@ -533,7 +533,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setGroupDialog(null)} className="rounded-lg px-3 py-1.5 text-xs text-muted hover:bg-canvas">{t('cancel')}</button>
-              <button type="submit" data-group-submit className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-text">{t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupSave')}</button>
+              <button type="submit" data-group-submit className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-contrast">{t(groupDialog.mode === 'create' ? 'workspaceGroupCreate' : 'workspaceGroupSave')}</button>
             </div>
           </form>
         </div></Layer>
@@ -552,7 +552,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setNewListTargets(null)} className="rounded-lg px-3 py-1.5 text-xs text-muted hover:bg-canvas">{t('cancel')}</button>
-              <button type="submit" disabled={!newListName.trim()} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-text disabled:opacity-50">{t('listsCreate')}</button>
+              <button type="submit" disabled={!newListName.trim()} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-contrast disabled:opacity-50">{t('listsCreate')}</button>
             </div>
           </form>
         </div></Layer>

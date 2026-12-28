@@ -221,7 +221,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
         {/* Header */}
         <header className="flex items-center justify-between px-6 py-4 border-b border-subtle bg-surface">
           <div className="flex items-center gap-3">
-            <Layers className="size-5 text-primary" />
+            <Layers className="size-5 text-primary-text" />
             <h2 className="text-lg font-bold text-main">
               {note ? t('editNote') : t('newNote')}
             </h2>
@@ -324,7 +324,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                           </span>
                         )}
                         {f.sourceText && (
-                          <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono">
+                          <span className="text-[10px] bg-primary/10 text-primary-text px-1.5 py-0.5 rounded font-mono">
                             {t('sourceTextProtected')}
                           </span>
                         )}
@@ -340,7 +340,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setCompareField(f.name)}
-                            className="text-xs text-primary hover:underline flex items-center gap-1"
+                            className="text-xs text-primary-text hover:underline flex items-center gap-1"
                           >
                             <Split className="size-3" />
                             {t('compareOriginal')}
@@ -414,7 +414,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
                     onClick={() => setPreviewOrd(card.ord)}
                     className={`px-2.5 py-1 text-xs rounded-lg border transition-colors ${
                       previewOrd === card.ord
-                        ? 'border-primary bg-primary/10 text-primary font-semibold'
+                        ? 'border-primary bg-primary/10 text-primary-text font-semibold'
                         : 'border-subtle bg-surface text-muted hover:text-main'
                     }`}
                   >
@@ -457,7 +457,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
             disabled={saving}
             onClick={handleSaveClick}
             data-save-note-btn
-            className="px-5 py-2 text-sm font-semibold text-primary-contrast bg-primary hover:bg-primary-hover rounded-xl shadow-xs transition-colors flex items-center gap-2 disabled:opacity-50"
+            className="px-5 py-2 text-sm font-semibold text-primary-contrast bg-primary hover:bg-primary/90 rounded-xl shadow-xs transition-colors flex items-center gap-2 disabled:opacity-50"
           >
             <Check className="size-4" />
             <span>{t('saveNote')}</span>
@@ -517,7 +517,7 @@ export const NoteEditorModal: React.FC<NoteEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => doSave('deck-only')}
-                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-primary text-primary-contrast hover:bg-primary-hover transition-colors"
+                className="w-full py-2.5 px-4 rounded-xl text-sm font-semibold bg-primary text-primary-contrast hover:bg-primary/90 transition-colors"
               >
                 {t('changeInThisDeckOnly')} ({t('builtinNoteType')})
               </button>

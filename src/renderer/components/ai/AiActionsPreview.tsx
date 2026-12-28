@@ -86,7 +86,7 @@ function CandidatePicker({
             data-ai-action-candidate={candidate.workId}
             className={`flex cursor-pointer items-start gap-2 rounded border px-2 py-1 text-[11px] transition-colors ${
               isSelected
-                ? 'border-primary bg-primary/10 text-ink'
+                ? 'border-primary bg-primary/10 text-text'
                 : 'border-subtle/70 bg-canvas hover:border-primary/40'
             }`}
           >
@@ -104,7 +104,7 @@ function CandidatePicker({
               className="mt-0.5 shrink-0 accent-primary"
             />
             <span className="min-w-0 flex-1 text-start">
-              <span dir="auto" className="block font-medium text-ink">
+              <span dir="auto" className="block font-medium text-text">
                 {candidate.title}
               </span>
               {(candidate.author || candidate.subtitle) && (
@@ -266,7 +266,7 @@ export function AiActionsPreviewCard({
 
             {step.details.outputPaths && step.details.outputPaths.length > 0 && (
               <div className="mt-1.5 space-y-0.5 rounded border border-subtle/60 bg-canvas px-2 py-1 text-[10px] text-muted">
-                <p className="font-medium text-ink">{t('aiActionOutputFiles')}</p>
+                <p className="font-medium text-text">{t('aiActionOutputFiles')}</p>
                 {step.details.outputPaths.map(outPath => {
                   const filename = outPath.split(/[\\/]/u).pop() || outPath;
                   return (
@@ -338,7 +338,7 @@ export function AiActionsPreviewCard({
                     data-ai-output-card={outPath}
                     className="space-y-1 rounded-lg border border-emerald-500/30 bg-surface p-2 text-[11px]"
                   >
-                    <p dir="ltr" className="truncate font-mono font-medium text-ink">
+                    <p dir="ltr" className="truncate font-mono font-medium text-text">
                       {filename}
                     </p>
                     {folder && (

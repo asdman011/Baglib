@@ -382,7 +382,7 @@ export const RevisionBrowserPanel: React.FC<RevisionBrowserPanelProps> = ({ init
                     onClick={() => void handleCreateFilteredDeck(saved)}
                     title={t('revisionCreateFilteredDeck')}
                     aria-label={t('revisionCreateFilteredDeck')}
-                    className="text-muted hover:text-primary"
+                    className="text-muted hover:text-primary-text"
                   >
                     <Filter className="size-3" />
                   </button>

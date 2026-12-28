@@ -103,7 +103,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         <button
           onClick={() => onPageChange(1)}
           disabled={currentPage <= 1}
-          className="p-1.5 rounded-lg border border-border/50 bg-surface/50 text-foreground hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+          className="p-1.5 rounded-lg border border-border/50 bg-surface/50 text-text hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all"
           title={t('firstPage')}
          aria-label={t('firstPage')}>
           {isRtl ? <ChevronsRight className="w-4 h-4" /> : <ChevronsLeft className="w-4 h-4" />}
@@ -113,7 +113,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         <button
           onClick={handlePrev}
           disabled={currentPage <= 1}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-surface/50 text-foreground hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all font-medium"
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-surface/50 text-text hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all font-medium"
          aria-label={t('paginationPrevious')}>
           {isRtl ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           <span className="hidden sm:inline">{t('paginationPrevious')}</span>
@@ -137,7 +137,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
                 className={`min-w-[32px] h-8 rounded-lg font-medium transition-all ${
                   isActive
                     ? 'bg-pale-sky-600 text-white shadow-sm shadow-pale-sky-500/20 font-semibold'
-                    : 'bg-surface/50 text-foreground/80 hover:bg-surface-raised border border-border/40'
+                    : 'bg-surface/50 text-text/80 hover:bg-surface-raised border border-border/40'
                 }`}
                aria-label={t('paginationPage', { page: p })}>
                 {p}
@@ -150,7 +150,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         <button
           onClick={handleNext}
           disabled={currentPage >= safeTotalPages}
-          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-surface/50 text-foreground hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all font-medium"
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/50 bg-surface/50 text-text hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all font-medium"
          aria-label={t('paginationNext')}>
           <span className="hidden sm:inline">{t('paginationNext')}</span>
           {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -160,7 +160,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
         <button
           onClick={() => onPageChange(safeTotalPages)}
           disabled={currentPage >= safeTotalPages}
-          className="p-1.5 rounded-lg border border-border/50 bg-surface/50 text-foreground hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+          className="p-1.5 rounded-lg border border-border/50 bg-surface/50 text-text hover:bg-surface-raised disabled:opacity-30 disabled:cursor-not-allowed transition-all"
           title={t('lastPage')}
          aria-label={t('lastPage')}>
           {isRtl ? <ChevronsLeft className="w-4 h-4" /> : <ChevronsRight className="w-4 h-4" />}
@@ -175,7 +175,7 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
           <select
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="bg-surface/80 border border-border/60 text-foreground rounded-lg px-2 py-1 text-xs font-medium outline-none"
+            className="bg-surface/80 border border-border/60 text-text rounded-lg px-2 py-1 text-xs font-medium outline-none"
           >
             {pageSizeOptions.map((opt) => (
               <option key={opt} value={opt}>
@@ -194,12 +194,12 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
             placeholder={String(currentPage)}
             value={jumpInput}
             onChange={(e) => setJumpInput(e.target.value)}
-            className="w-14 bg-surface/80 border border-border/60 text-foreground rounded-lg px-2 py-1 text-xs text-center outline-none"
+            className="w-14 bg-surface/80 border border-border/60 text-text rounded-lg px-2 py-1 text-xs text-center outline-none"
             title={t('paginationJumpTo')}
           />
           <button
             type="submit"
-            className="px-2 py-1 bg-surface-raised hover:bg-surface border border-border/50 text-foreground/80 hover:text-foreground text-xs rounded-lg font-medium transition-colors"
+            className="px-2 py-1 bg-surface-raised hover:bg-surface border border-border/50 text-text/80 hover:text-text text-xs rounded-lg font-medium transition-colors"
           >
             {t('paginationGo')}
           </button>

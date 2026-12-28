@@ -458,7 +458,7 @@ export function GlobalAssistant() {
       {/* Conversation */}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
         {messages.length === 0 && !busy && <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-xs text-muted">
-          <Bot className="size-8 text-primary opacity-70" />
+          <Bot className="size-8 text-primary-text opacity-70" />
           <p className="max-w-[260px] leading-relaxed">{openNote ? t('researchAiSelectionHint') : t('assistantChatEmpty')}</p>
         </div>}
         {messages.map(message => {

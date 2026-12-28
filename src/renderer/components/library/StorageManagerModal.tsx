@@ -313,17 +313,17 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         aria-modal="true"
         aria-label={t('storageManagerTitle')}
         tabIndex={-1}
-        className="relative flex flex-col w-full max-w-5xl h-[88dvh] max-h-[calc(100dvh-2rem)] bg-surface-base dark:bg-zinc-900 border border-border-base dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden"
+        className="relative flex flex-col w-full max-w-5xl h-[88dvh] max-h-[calc(100dvh-2rem)] bg-surface-base dark:bg-zinc-900 border border-border dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden"
         style={{ textAlign: 'start' }}
       >
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-900/90 [&>div:first-child]:basis-full sm:[&>div:first-child]:basis-auto [&_p]:hidden sm:[&_p]:block">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-900/90 [&>div:first-child]:basis-full sm:[&>div:first-child]:basis-auto [&_p]:hidden sm:[&_p]:block">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400">
+            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary/10 text-primary-text">
               <HardDrive className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-text-primary dark:text-zinc-100">
+              <h2 className="text-lg font-bold text-text dark:text-zinc-100">
                 {t('storageManagerTitle')}
               </h2>
               <p className="text-xs text-text-muted dark:text-zinc-400">
@@ -336,16 +336,16 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             <button
               onClick={() => loadData(true)}
               disabled={isAuditing}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border-base dark:border-zinc-700 bg-surface-base dark:bg-zinc-800 text-text-secondary dark:text-zinc-200 hover:bg-surface-raised dark:hover:bg-zinc-700 transition disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-border dark:border-zinc-700 bg-surface-base dark:bg-zinc-800 text-text-secondary dark:text-zinc-200 hover:bg-surface-raised dark:hover:bg-zinc-700 transition disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isAuditing ? 'animate-spin text-primary-500' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isAuditing ? 'animate-spin text-primary-text' : ''}`} />
               <span>{isAuditing ? t('storageAuditing') : t('storageAuditBtn')}</span>
             </button>
 
             <button
               onClick={handleStartBatchRebind}
               disabled={isBatchScanning}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 hover:bg-primary-700 text-white shadow-sm transition disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary hover:bg-primary/90 text-white shadow-sm transition disabled:opacity-50"
             >
               <FolderSearch className="w-3.5 h-3.5" />
               <span>{t('storageAutoRebindBtn')}</span>
@@ -355,7 +355,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               onClick={closeSafely}
               disabled={isRepairing || isAuditing || isBatchScanning}
               aria-label={t('close')}
-              className="flex items-center justify-center w-8 h-8 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-base dark:hover:bg-zinc-800 transition"
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-text-muted hover:text-text hover:bg-surface-base dark:hover:bg-zinc-800 transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -363,13 +363,13 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         </div>
 
         {/* Storage Metrics Banner */}
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-3 sm:p-6 max-h-[20%] sm:max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-border-base dark:border-zinc-800 bg-surface-base dark:bg-zinc-900/50">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-3 sm:p-6 max-h-[20%] sm:max-h-[28%] shrink-0 overflow-y-auto overscroll-contain border-b border-border dark:border-zinc-800 bg-surface-base dark:bg-zinc-900/50">
           {/* Total Used Footprint */}
-          <div className="p-3 rounded-xl border border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40">
+          <div className="p-3 rounded-xl border border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40">
             <span className="text-[11px] font-medium text-text-muted dark:text-zinc-400">
               {t('storageTotalFootprint')}
             </span>
-            <div className="mt-1 text-lg font-bold text-text-primary dark:text-zinc-100">
+            <div className="mt-1 text-lg font-bold text-text dark:text-zinc-100">
               {formatBytes(summary?.totalSizeBytes)}
             </div>
             <span className="text-[10px] text-text-muted dark:text-zinc-500">
@@ -383,7 +383,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             className={`p-3 rounded-xl border cursor-pointer transition ${
               activeTab === 'healthy'
                 ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30'
-                : 'border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-emerald-300'
+                : 'border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-emerald-300'
             }`}
           >
             <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
@@ -404,7 +404,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             className={`p-3 rounded-xl border cursor-pointer transition ${
               activeTab === 'missing'
                 ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30'
-                : 'border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-rose-300'
+                : 'border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-rose-300'
             }`}
           >
             <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
@@ -422,7 +422,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
           {/* Unmounted Drives */}
           <div
             onClick={() => setActiveTab('missing')}
-            className="p-3 rounded-xl border border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 cursor-pointer hover:border-amber-300 transition"
+            className="p-3 rounded-xl border border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 cursor-pointer hover:border-amber-300 transition"
           >
             <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
               <span className="text-[11px] font-medium">{t('storageStatusUnmounted')}</span>
@@ -439,7 +439,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
           {/* Corrupted Files */}
           <div
             onClick={() => setActiveTab('missing')}
-            className="p-3 rounded-xl border border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 cursor-pointer hover:border-orange-300 transition"
+            className="p-3 rounded-xl border border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 cursor-pointer hover:border-orange-300 transition"
           >
             <div className="flex items-center justify-between text-orange-600 dark:text-orange-400">
               <span className="text-[11px] font-medium">{t('storageStatusCorrupted')}</span>
@@ -459,7 +459,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             className={`p-3 rounded-xl border cursor-pointer transition ${
               activeTab === 'duplicates'
                 ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/30'
-                : 'border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-purple-300'
+                : 'border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-purple-300'
             }`}
           >
             <div className="flex items-center justify-between text-purple-600 dark:text-purple-400">
@@ -476,15 +476,15 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         </div>
 
         {/* Toolbar & Filter Tabs */}
-        <div className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 px-3 sm:px-6 py-2 border-b border-border-base dark:border-zinc-800 bg-surface-raised/40 dark:bg-zinc-900/30">
+        <div className="flex shrink-0 flex-col sm:flex-row items-center justify-between gap-2 px-3 sm:px-6 py-2 border-b border-border dark:border-zinc-800 bg-surface-raised/40 dark:bg-zinc-900/30">
           {/* Tabs */}
-          <div className="flex max-w-full overflow-x-auto overscroll-x-contain items-center gap-1.5 p-1 rounded-xl bg-surface-base dark:bg-zinc-800/80 border border-border-base dark:border-zinc-700/60 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+          <div className="flex max-w-full overflow-x-auto overscroll-x-contain items-center gap-1.5 p-1 rounded-xl bg-surface-base dark:bg-zinc-800/80 border border-border dark:border-zinc-700/60 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
             <button
               onClick={() => setActiveTab('all')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                 activeTab === 'all'
-                  ? 'bg-primary-600 text-white shadow-sm'
-                  : 'text-text-muted hover:text-text-primary dark:text-zinc-400 dark:hover:text-zinc-200'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               {t('storageTabAll')} ({summary?.items?.length ?? 0})
@@ -495,7 +495,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                 activeTab === 'missing'
                   ? 'bg-rose-600 text-white shadow-sm'
-                  : 'text-text-muted hover:text-text-primary dark:text-zinc-400 dark:hover:text-zinc-200'
+                  : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               {t('storageTabMissing')} ({(summary?.missingFiles ?? 0) + (summary?.unmountedFiles ?? 0) + (summary?.corruptedFiles ?? 0)})
@@ -506,7 +506,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                 activeTab === 'duplicates'
                   ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-text-muted hover:text-text-primary dark:text-zinc-400 dark:hover:text-zinc-200'
+                  : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               {t('storageTabDuplicates')} ({summary?.duplicateFiles ?? 0})
@@ -517,7 +517,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                 activeTab === 'healthy'
                   ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-text-muted hover:text-text-primary dark:text-zinc-400 dark:hover:text-zinc-200'
+                  : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
               {t('storageTabHealthy')} ({summary?.availableFiles ?? 0})
@@ -533,13 +533,13 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('storageSearchPaths')}
               aria-label={t('storageSearchPaths')}
-              className="w-full py-1.5 ps-9 pe-3 text-xs rounded-xl border border-border-base dark:border-zinc-700 bg-surface-base dark:bg-zinc-800 text-text-primary dark:text-zinc-100 placeholder:text-text-muted focus:outline-none"
+              className="w-full py-1.5 ps-9 pe-3 text-xs rounded-xl border border-border dark:border-zinc-700 bg-surface-base dark:bg-zinc-800 text-text dark:text-zinc-100 placeholder:text-text-muted focus:outline-none"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
                 aria-label={t('searchClearQuery')}
-                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -562,7 +562,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Copy className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                      <span className="text-xs font-bold text-text-primary dark:text-zinc-200">
+                      <span className="text-xs font-bold text-text dark:text-zinc-200">
                         {t(`storageDuplicateCluster_${new Intl.PluralRules(isRtl ? 'ar' : 'en').select(group.count)}` as TranslationKey, { count: new Intl.NumberFormat(isRtl ? 'ar-EG' : 'en-US').format(group.count) })}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-mono">
@@ -581,12 +581,12 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                         className={`flex items-center justify-between p-2.5 rounded-lg border text-xs ${
                           it.isPrimary
                             ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800/40'
-                            : 'bg-surface-base dark:bg-zinc-800/60 border-border-base dark:border-zinc-700/60'
+                            : 'bg-surface-base dark:bg-zinc-800/60 border-border dark:border-zinc-700/60'
                         }`}
                       >
                         <div className="flex-1 min-w-0 me-3">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-text-primary dark:text-zinc-200 truncate">
+                            <span className="font-semibold text-text dark:text-zinc-200 truncate">
                               {it.title}
                             </span>
                             {it.isPrimary && (
@@ -603,7 +603,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                         <div className="flex items-center gap-2">
                           <button
                             onClick={() => handleReveal(it.filePath)}
-                            className="p-1.5 rounded-lg border border-border-base dark:border-zinc-700 text-text-muted hover:text-text-primary hover:bg-surface-raised"
+                            className="p-1.5 rounded-lg border border-border dark:border-zinc-700 text-text-muted hover:text-text hover:bg-surface-raised"
                             aria-label={t('storageActionReveal')} title={t('storageActionReveal')}
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -636,7 +636,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
           ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 text-center">
               <CheckCircle2 className="w-12 h-12 text-emerald-500 mb-3 opacity-80" />
-              <h3 className="text-sm font-semibold text-text-primary dark:text-zinc-200">
+              <h3 className="text-sm font-semibold text-text dark:text-zinc-200">
                 {t('storageNoCategoryItems')}
               </h3>
               <p className="text-xs text-text-muted dark:text-zinc-400 max-w-sm mt-1">
@@ -646,9 +646,9 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               </p>
             </div>
           ) : (
-            <div className="border border-border-base dark:border-zinc-800 rounded-xl overflow-hidden bg-surface-base dark:bg-zinc-900">
+            <div className="border border-border dark:border-zinc-800 rounded-xl overflow-hidden bg-surface-base dark:bg-zinc-900">
               <table className="w-full text-xs text-start">
-                <thead className="bg-surface-raised dark:bg-zinc-800/80 border-b border-border-base dark:border-zinc-800 text-text-muted dark:text-zinc-400">
+                <thead className="bg-surface-raised dark:bg-zinc-800/80 border-b border-border dark:border-zinc-800 text-text-muted dark:text-zinc-400">
                   <tr>
                     <th className="py-2.5 px-4 font-semibold">{t('storageColTitle')}</th>
                     <th className="py-2.5 px-3 font-semibold">{t('storageColFormat')}</th>
@@ -658,7 +658,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                     <th className="py-2.5 px-4 font-semibold text-end">{t('storageColActions')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border-base dark:divide-zinc-800/60">
+                <tbody className="divide-y divide-border dark:divide-zinc-800/60">
                   {filteredItems.map((item) => {
                     const isMissing = item.status === 'missing';
                     const isUnmounted = item.status === 'unmounted';
@@ -673,7 +673,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                       >
                         {/* Title & Author */}
                         <td className="py-3 px-4 min-w-[200px]">
-                          <div className="font-semibold text-text-primary dark:text-zinc-100">
+                          <div className="font-semibold text-text dark:text-zinc-100">
                             {item.title}
                           </div>
                           {item.author && (
@@ -685,7 +685,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
 
                         {/* Format */}
                         <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-surface-raised dark:bg-zinc-800 border border-border-base dark:border-zinc-700 text-text-secondary dark:text-zinc-300">
+                          <span className="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-surface-raised dark:bg-zinc-800 border border-border dark:border-zinc-700 text-text-secondary dark:text-zinc-300">
                             {item.format || 'FILE'}
                           </span>
                         </td>
@@ -747,7 +747,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                             {(isMissing || isUnmounted || isCorrupted) ? (
                               <button
                                 onClick={() => handleLocateFile(item.workId)}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-primary-600 hover:bg-primary-700 text-white shadow-sm transition"
+                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-white shadow-sm transition"
                               >
                                 <Link2 className="w-3.5 h-3.5" />
                                 <span>{t('storageActionLocate')}</span>
@@ -755,7 +755,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                             ) : (
                               <button
                                 onClick={() => handleReveal(item.filePath)}
-                                className="p-1.5 rounded-lg border border-border-base dark:border-zinc-700 text-text-muted hover:text-text-primary hover:bg-surface-raised transition"
+                                className="p-1.5 rounded-lg border border-border dark:border-zinc-700 text-text-muted hover:text-text hover:bg-surface-raised transition"
                                 aria-label={t('storageActionReveal')} title={t('storageActionReveal')}
                               >
                                 <ExternalLink className="w-3.5 h-3.5" />
@@ -764,7 +764,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
 
                             <button
                               onClick={() => handleVerifySingle(item.workId)}
-                              className="p-1.5 rounded-lg border border-border-base dark:border-zinc-700 text-text-muted hover:text-text-primary hover:bg-surface-raised transition"
+                              className="p-1.5 rounded-lg border border-border dark:border-zinc-700 text-text-muted hover:text-text hover:bg-surface-raised transition"
                               aria-label={t('storageActionVerify')} title={t('storageActionVerify')}
                             >
                               <RefreshCw className="w-3.5 h-3.5" />
@@ -781,14 +781,14 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-3 border-t border-border-base dark:border-zinc-800 bg-surface-raised dark:bg-zinc-900/90 text-xs text-text-muted dark:text-zinc-400">
+        <div className="flex items-center justify-between px-6 py-3 border-t border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-900/90 text-xs text-text-muted dark:text-zinc-400">
           <div>
-            {t('metricTotal')}: <strong className="text-text-primary dark:text-zinc-200">{summary?.totalFiles ?? 0}</strong>
+            {t('metricTotal')}: <strong className="text-text dark:text-zinc-200">{summary?.totalFiles ?? 0}</strong>
           </div>
           <button
             onClick={closeSafely}
             disabled={isRepairing || isAuditing || isBatchScanning}
-            className="px-4 py-1.5 rounded-lg border border-border-base dark:border-zinc-700 font-medium hover:bg-surface-base dark:hover:bg-zinc-800 text-text-primary dark:text-zinc-200 transition"
+            className="px-4 py-1.5 rounded-lg border border-border dark:border-zinc-700 font-medium hover:bg-surface-base dark:hover:bg-zinc-800 text-text dark:text-zinc-200 transition"
           >
             {t('close')}
           </button>
@@ -797,23 +797,23 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         {/* Batch Re-bind Results Dialog */}
         {batchResult && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in">
-            <Modal open={isOpen && !!batchResult} onClose={() => { if (!repairActive.current) setBatchResult(null); }} asChild focusRef={resultRef} returnFocus={batchOpenerRef} label={t('storageBatchScanTitle')}><div ref={resultRef} role="dialog" aria-modal="true" aria-label={t('storageBatchScanTitle')} tabIndex={-1} className="w-full max-w-lg p-6 rounded-2xl bg-surface-base dark:bg-zinc-900 border border-border-base dark:border-zinc-800 shadow-2xl space-y-4">
+            <Modal open={isOpen && !!batchResult} onClose={() => { if (!repairActive.current) setBatchResult(null); }} asChild focusRef={resultRef} returnFocus={batchOpenerRef} label={t('storageBatchScanTitle')}><div ref={resultRef} role="dialog" aria-modal="true" aria-label={t('storageBatchScanTitle')} tabIndex={-1} className="w-full max-w-lg p-6 rounded-2xl bg-surface-base dark:bg-zinc-900 border border-border dark:border-zinc-800 shadow-2xl space-y-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-primary-600 dark:text-primary-400">
+                <div className="flex items-center gap-2 text-primary-text">
                   <FolderSearch className="w-5 h-5" />
-                  <h3 className="font-bold text-sm text-text-primary dark:text-zinc-100">
+                  <h3 className="font-bold text-sm text-text dark:text-zinc-100">
                     {t('storageBatchScanTitle')}
                   </h3>
                 </div>
                 <button aria-label={t('close')}
                   onClick={() => setBatchResult(null)}
-                  className="p-1 rounded-lg text-text-muted hover:text-text-primary"
+                  className="p-1 rounded-lg text-text-muted hover:text-text"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="p-3 rounded-xl bg-surface-raised dark:bg-zinc-800/60 border border-border-base dark:border-zinc-700 text-xs space-y-1">
+              <div className="p-3 rounded-xl bg-surface-raised dark:bg-zinc-800/60 border border-border dark:border-zinc-700 text-xs space-y-1">
                 <div>
                   {t('storageFilesScanned')} <strong>{batchResult.scannedFilesCount}</strong>
                 </div>
@@ -827,13 +827,13 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
 
               {batchResult.matches.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs font-semibold text-text-primary dark:text-zinc-300">
+                  <span className="text-xs font-semibold text-text dark:text-zinc-300">
                     {t('storageBatchScanMatchedList')}
                   </span>
-                  <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-lg bg-surface-raised/40 dark:bg-zinc-800/40 border border-border-base dark:border-zinc-800">
+                  <div className="max-h-48 overflow-y-auto space-y-1.5 p-2 rounded-lg bg-surface-raised/40 dark:bg-zinc-800/40 border border-border dark:border-zinc-800">
                     {batchResult.matches.map((m) => (
                       <div key={m.workId} className="flex items-center justify-between text-[11px] p-1.5 rounded bg-surface-base dark:bg-zinc-800">
-                        <span className="font-medium text-text-primary dark:text-zinc-200 truncate me-2">
+                        <span className="font-medium text-text dark:text-zinc-200 truncate me-2">
                           {m.title}
                         </span>
                         <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
@@ -847,7 +847,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
 
               <button aria-label={t('close')}
                 onClick={() => setBatchResult(null)}
-                className="w-full py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold transition"
+                className="w-full py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-semibold transition"
               >
                 {t('storageAcceptContinue')}
               </button>
@@ -858,10 +858,10 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         {/* Prune Confirmation Dialog */}
         {pruneTarget && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in">
-            <Modal open={isOpen && !!pruneTarget} onClose={() => { if (!repairActive.current) setPruneTarget(null); }} asChild focusRef={pruneRef} label={t('storageActionPrune')}><div ref={pruneRef} role="dialog" aria-modal="true" aria-label={t('storageActionPrune')} tabIndex={-1} className="w-full max-w-md p-6 rounded-2xl bg-surface-base dark:bg-zinc-900 border border-border-base dark:border-zinc-800 shadow-2xl space-y-4">
+            <Modal open={isOpen && !!pruneTarget} onClose={() => { if (!repairActive.current) setPruneTarget(null); }} asChild focusRef={pruneRef} label={t('storageActionPrune')}><div ref={pruneRef} role="dialog" aria-modal="true" aria-label={t('storageActionPrune')} tabIndex={-1} className="w-full max-w-md p-6 rounded-2xl bg-surface-base dark:bg-zinc-900 border border-border dark:border-zinc-800 shadow-2xl space-y-4">
               <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
                 <Trash2 className="w-5 h-5" />
-                <h3 className="font-bold text-sm text-text-primary dark:text-zinc-100">
+                <h3 className="font-bold text-sm text-text dark:text-zinc-100">
                   {t('storageActionPrune')}
                 </h3>
               </div>
@@ -870,19 +870,19 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                 {t('storagePruneConfirm')}
               </p>
 
-              <div className="p-3 rounded-xl bg-surface-raised dark:bg-zinc-800/60 border border-border-base dark:border-zinc-700 text-xs font-mono truncate">
+              <div className="p-3 rounded-xl bg-surface-raised dark:bg-zinc-800/60 border border-border dark:border-zinc-700 text-xs font-mono truncate">
                 {pruneTarget.duplicateTitle}
                 <div className="text-[10px] text-text-muted mt-0.5 truncate">
                   {pruneTarget.duplicatePath}
                 </div>
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-text-primary dark:text-zinc-200 select-none">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-text dark:text-zinc-200 select-none">
                 <input
                   type="checkbox"
                   checked={deletePhysicalFile}
                   onChange={(e) => setDeletePhysicalFile(e.target.checked)}
-                  className="rounded border-border-base text-rose-600 focus:ring-rose-500"
+                  className="rounded border-border text-rose-600 focus:ring-rose-500"
                 />
                 <span>{t('storagePruneAlsoDeleteFile')}</span>
               </label>
@@ -891,7 +891,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                 <button
                   onClick={() => setPruneTarget(null)}
                   disabled={isRepairing}
-                  className="px-4 py-1.5 rounded-lg border border-border-base dark:border-zinc-700 text-xs font-medium hover:bg-surface-raised text-text-primary dark:text-zinc-200 transition"
+                  className="px-4 py-1.5 rounded-lg border border-border dark:border-zinc-700 text-xs font-medium hover:bg-surface-raised text-text dark:text-zinc-200 transition"
                 >
                   {t('cancel')}
                 </button>

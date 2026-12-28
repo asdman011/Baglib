@@ -844,7 +844,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                             },
                           });
                         }}
-                        className="w-16 text-center rounded-lg border border-subtle bg-background px-1 py-1 text-xs text-main font-mono"
+                        className="w-16 text-center rounded-lg border border-subtle bg-canvas px-1 py-1 text-xs text-main font-mono"
                       />
                       <span className="text-[10px] text-muted">{tr.athanAdjustmentsMinute}</span>
                     </div>

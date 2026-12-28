@@ -144,7 +144,7 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
       >
         <header className="flex items-center justify-between px-6 py-4 border-b border-subtle">
           <div className="flex items-center gap-2.5">
-            <Layers className="size-5 text-primary" />
+            <Layers className="size-5 text-primary-text" />
             <h2 className="text-lg font-bold text-main">{t('noteTypeManagerTitle')}</h2>
             {loading && <span className="text-xs text-muted animate-pulse">{t('loading')}</span>}
           </div>
@@ -200,7 +200,7 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
                         onSelectType(nt);
                         onClose();
                       }}
-                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium"
+                      className="p-2 text-primary-text hover:bg-primary/10 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium"
                     >
                       <Check className="size-4" />
                       <span>{t('selectNoteType')}</span>
@@ -221,7 +221,7 @@ export const NoteTypeManagerModal: React.FC<NoteTypeManagerModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingType(JSON.parse(JSON.stringify(nt)))}
-                        className="p-2 text-muted hover:text-primary rounded-lg hover:bg-canvas transition-colors"
+                        className="p-2 text-muted hover:text-primary-text rounded-lg hover:bg-canvas transition-colors"
                         title={t('editNote')}
                         aria-label={t('editNote')}
                       >

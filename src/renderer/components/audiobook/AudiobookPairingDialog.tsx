@@ -380,7 +380,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
   if (!isOpen) return null;
 
   return (
-    <Layer><div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-md flex items-center justify-center p-4">
+    <Layer><div className="fixed inset-0 z-50 bg-canvas/80 backdrop-blur-md flex items-center justify-center p-4">
       <Modal asChild open={true} onClose={onClose} label={t('audiobookPairingWizard')}><div className="bg-surface border border-subtle rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] animate-in fade-in zoom-in-95 duration-150">
         {/* Dialog Header */}
         <div className="px-3 sm:px-6 py-4 border-b border-subtle flex items-center justify-between gap-2 shrink-0">

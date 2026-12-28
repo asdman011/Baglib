@@ -275,7 +275,7 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
         <section className="flex min-h-0 min-w-0 flex-col">
           <div ref={thread} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
             {turns.length === 0 && <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Bot size={24} aria-hidden="true" /></span>
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-text"><Bot size={24} aria-hidden="true" /></span>
               <p className="max-w-md text-sm leading-relaxed text-muted">{t('assistantEmpty')}</p>
               <div className="flex max-w-lg flex-wrap justify-center gap-2">
                 {ASSISTANT_TASKS.filter(name => name !== 'qa').map(name => <button key={name} type="button" data-assistant-task-option={name} disabled={!canSuggest} onClick={() => void send(name)} className="rounded-full border border-subtle px-3 py-1.5 text-xs transition-colors hover:border-primary/50 hover:text-primary-text disabled:opacity-40">{t(taskKeys[name])}</button>)}
@@ -299,7 +299,7 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
               </div>}
 
               {turn.answer && <article className="max-w-[92%] space-y-3 rounded-2xl rounded-es-md border border-subtle bg-surface px-4 py-3 shadow-sm">
-                <div className="flex items-center gap-2 text-[11px] font-semibold text-muted"><Sparkles size={12} className="text-primary" aria-hidden="true" />{t('researchAiAssistant')} · {t('aiGeneratedMarker')}</div>
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-muted"><Sparkles size={12} className="text-primary-text" aria-hidden="true" />{t('researchAiAssistant')} · {t('aiGeneratedMarker')}</div>
                 <p data-ai-principles-notice className="text-xs leading-loose text-muted">{t('aiPrinciplesNotice')}</p>
                 {turn.answer.abstained && <p data-assistant-abstained className="rounded-lg bg-amber-500/10 p-2 text-sm">{t('assistantAbstained')}</p>}
                 {turn.answer.limited && <p className="text-xs text-muted">{t('assistantLimited')}</p>}
