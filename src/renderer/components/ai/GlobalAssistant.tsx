@@ -412,7 +412,7 @@ export function GlobalAssistant() {
   return <>
     {buttonShown && <button type="button" onClick={() => setOpen(!open)} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setButtonMenu({ x: event.clientX, y: event.clientY }); }} data-assistant-fab data-in-reader={viewMode === 'reader' || undefined} data-research-ai-fab aria-expanded={open} aria-label={t('researchAiButton')} title={t('researchAiButton')}
       style={{ insetInlineEnd: '1.25rem' }}
-      className="fixed bottom-12 z-[58] flex size-12 items-center justify-center rounded-full border border-primary-contrast/20 bg-primary text-primary-contrast shadow-lg transition-transform hover:scale-105 active:scale-95">
+      className="fixed bottom-[var(--assistant-bottom,3rem)] z-[58] flex size-12 items-center justify-center rounded-full border border-primary-contrast/20 bg-primary text-primary-contrast shadow-lg transition-transform hover:scale-105 active:scale-95">
       {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
     </button>}
     <Menu portal anchor={buttonMenu} onClose={() => setButtonMenu(null)} items={[{ id: 'assistant-hide-button', label: t('assistantHideButton'), icon: <EyeOff className="size-4" />, onClick: hideButton }]} />
@@ -420,7 +420,7 @@ export function GlobalAssistant() {
     {open && <aside role="dialog" aria-label={t('researchAiTitle')} data-assistant-panel={expanded ? 'expanded' : 'compact'} data-research-ai-panel dir={dir}
       onPointerEnter={() => setBook(assistant.reader())}
       style={{ insetInlineEnd: expanded ? 0 : '1.25rem' }}
-      className={`fixed z-[70] flex flex-col overflow-hidden border border-subtle bg-surface text-main shadow-2xl ${expanded ? 'bottom-0 top-[var(--workspace-reader-top,3rem)] w-[min(34rem,100vw)] border-y-0 border-e-0' : `${buttonShown ? 'bottom-28' : 'bottom-12'} h-[min(74vh,660px)] w-[min(27rem,calc(100vw-2rem))] rounded-2xl`}`}>
+      className={`fixed z-[70] flex flex-col overflow-hidden border border-subtle bg-surface text-main shadow-2xl ${expanded ? 'bottom-0 top-[var(--workspace-reader-top,3rem)] w-[min(34rem,100vw)] border-y-0 border-e-0' : `${buttonShown ? 'bottom-[calc(var(--assistant-bottom,3rem)+4rem)]' : 'bottom-[var(--assistant-bottom,3rem)]'} h-[min(74vh,660px)] max-h-[calc(100dvh-var(--assistant-bottom,3rem)-6rem)] w-[min(27rem,calc(100vw-2rem))] rounded-2xl`}`}>
       <header className="flex items-center gap-2.5 border-b border-subtle px-4 py-3">
         <span className="flex size-8 items-center justify-center rounded-full bg-primary text-primary-contrast"><Sparkles className="size-4" /></span>
         <div className="min-w-0">

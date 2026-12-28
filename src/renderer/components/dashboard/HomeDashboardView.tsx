@@ -356,7 +356,8 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
     <div
       data-dashboard-view
       aria-label={t('dashboardTitle')}
-      className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-canvas/40 p-3 sm:p-5 space-y-4"
+      // KEY-871: the space at the end lets the last buttons scroll clear of the assistant's round button.
+      className="flex-1 flex flex-col min-h-0 overflow-y-auto bg-canvas/40 p-3 pb-28 sm:p-5 sm:pb-28 space-y-4"
       dir={dir}
     >
       <span className="sr-only">{t('dashboardSubtitle')}</span>

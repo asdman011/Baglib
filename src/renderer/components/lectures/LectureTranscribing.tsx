@@ -28,8 +28,8 @@ export function LectureTranscribing() {
     {asked.length > 0 && <TranscribeQuestion key={asked.map(item => item.id).join()} lectures={asked} />}
     {/* It may take an hour: folded, it leaves the page free. It stands over the assistant's button. */}
     {now && folded && <button type="button" data-lecture-transcribing="working" data-lecture-transcribing-folded onClick={() => setFolded(false)} aria-label={`${t('lectureTranscribingLabel')}: ${now.title}`} title={now.title}
-      className="fixed bottom-28 end-5 z-[70] inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-raised px-3 py-1.5 text-sm text-text shadow-lg"><Captions className="size-4 text-text-muted" aria-hidden="true" /><bdi>{now.percent}%</bdi></button>}
-    {queue.length > 0 && !(stopped && well) && !(now && folded) && <aside dir={dir} data-lecture-transcribing={now ? 'working' : 'ended'} aria-label={t('lectureTranscribingLabel')} className="fixed bottom-28 end-5 z-[70] w-[min(330px,calc(100vw-32px))] space-y-2 rounded-xl border border-border bg-surface-raised p-3 text-start leading-relaxed text-text shadow-lg">
+      className="fixed bottom-[calc(var(--assistant-bottom,3rem)+4rem)] end-5 z-[70] inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-raised px-3 py-1.5 text-sm text-text shadow-lg"><Captions className="size-4 text-text-muted" aria-hidden="true" /><bdi>{now.percent}%</bdi></button>}
+    {queue.length > 0 && !(stopped && well) && !(now && folded) && <aside dir={dir} data-lecture-transcribing={now ? 'working' : 'ended'} aria-label={t('lectureTranscribingLabel')} className="fixed bottom-[calc(var(--assistant-bottom,3rem)+4rem)] end-5 z-[70] w-[min(330px,calc(100vw-32px))] space-y-2 rounded-xl border border-border bg-surface-raised p-3 text-start leading-relaxed text-text shadow-lg">
       <div className="flex items-start gap-2">
         <Captions className="mt-1 size-4 shrink-0 text-text-muted" aria-hidden="true" />
         <div className="min-w-0 flex-1" role="status">

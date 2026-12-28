@@ -18,6 +18,7 @@ import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { BOOK_REVISION_EVENT, requestBookRevision, type BookRevisionRequest } from '../../libs/revision-intent';
 import { BookQuestionsDialog } from './BookQuestionsDialog';
 import type { Category } from '../../../shared/types/category';
+import { keepAssistantAbove } from '../../utils/assistant-button-place';
 
 export { BOOK_REVISION_EVENT, requestBookRevision, type BookRevisionRequest };
 
@@ -155,7 +156,7 @@ export function BookRevisionHost({
   return (
     <>
       {finished && (
-        <div dir={dir} role="status" data-book-finished-prompt className="fixed bottom-14 end-4 z-40 w-[22rem] max-w-[calc(100vw-2rem)] space-y-2 rounded-2xl border border-subtle bg-surface-raised p-4 text-sm shadow-xl">
+        <div ref={keepAssistantAbove} dir={dir} role="status" data-book-finished-prompt className="fixed bottom-14 end-4 z-40 w-[22rem] max-w-[calc(100vw-2rem)] space-y-2 rounded-2xl border border-subtle bg-surface-raised p-4 text-sm shadow-xl">
           <div className="flex items-start justify-between gap-2">
             <p className="flex items-start gap-2 font-semibold text-main"><BookOpenCheck className="mt-0.5 size-4 shrink-0 text-primary-text" /><span dir="auto">{t('bookFinishedPrompt', { title: finished.title })}</span></p>
             <button type="button" aria-label={t('close')} data-book-finished-close onClick={() => setFinished(null)} className="rounded p-1 text-muted hover:text-main"><X className="size-3.5" /></button>

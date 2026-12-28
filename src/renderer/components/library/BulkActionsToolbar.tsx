@@ -20,6 +20,7 @@ import type { BookItem, ReadingStatus } from '../../types/library';
 import { CategoryCascader } from '../categories/CategoryCascader';
 import { TagEditor } from '../tags/TagEditor';
 import { Modal } from '../ui/Modal';
+import { keepAssistantAbove } from '../../utils/assistant-button-place';
 
 
 interface BulkActionsToolbarProps {
@@ -238,7 +239,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
     <>
       {/* Floating Bottom Toolbar */}
       <div className="fixed bottom-6 inset-x-0 z-40 flex justify-center px-4 pointer-events-none animate-in fade-in slide-in-from-bottom-5 duration-200">
-        <div className="pointer-events-auto flex items-center gap-2 sm:gap-3 py-2.5 px-4 bg-surface-raised/95 backdrop-blur-xl border border-border/80 shadow-2xl shadow-black/40 rounded-2xl text-xs sm:text-sm">
+        <div ref={keepAssistantAbove} data-bulk-actions className="pointer-events-auto flex items-center gap-2 sm:gap-3 py-2.5 px-4 bg-surface-raised/95 backdrop-blur-xl border border-border/80 shadow-2xl shadow-black/40 rounded-2xl text-xs sm:text-sm">
           {/* Selected Count Badge */}
           <div className="flex items-center gap-2 px-2.5 py-1 bg-pale-sky-500/10 border border-pale-sky-500/30 rounded-xl text-pale-sky-500 font-semibold shrink-0">
             <span>{t('batchSelectedCount', { count })}</span>

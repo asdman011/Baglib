@@ -26,7 +26,7 @@ export function PoetBiography({ poem, onClose, onPoet }: { poem: PoetryDetail; o
   }, [poem.id, poem.poet_id, poem.language, after]);
   return <aside role="dialog" aria-modal="false" aria-label={t('bayanBiography')} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } }} className="absolute bottom-4 end-4 top-20 z-30 flex w-[min(28rem,calc(100%-2rem))] flex-col rounded-xl border border-subtle bg-surface p-4 shadow-xl">
     <header className="mb-3 flex items-start justify-between gap-3"><h2 dir="auto" className="font-semibold leading-loose">{poem.poet_name}</h2><button ref={closeButton} type="button" onClick={onClose}>{t('bayanClose')}</button></header>
-    <div className="min-h-0 flex-1 overflow-y-auto leading-loose">
+    <div className="min-h-0 flex-1 overflow-y-auto pb-20 leading-loose">
       <p dir="auto">{[poem.poet_era, poem.poet_location].filter(Boolean).join(' · ')}</p><p dir="auto" className="whitespace-pre-wrap break-words">{poem.poet_bio}</p>
       <h3 className="mt-5 font-semibold">{t('bayanOtherPoems')}</h3>
       {loading && <p role="status">{t('bayanLoading')}</p>}{failed && <p role="alert">{t('bayanUnavailable')}</p>}

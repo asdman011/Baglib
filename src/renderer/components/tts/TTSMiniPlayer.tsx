@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { TTSVoice, TTSPlaybackState, AudiobookPairingData } from '../../../shared/types/audio';
 import { useThemeLanguage } from '../../components/context/WorkspaceContext';
+import { keepAssistantAbove } from '../../utils/assistant-button-place';
 
 interface TTSMiniPlayerProps {
   aboveWorkstation?: boolean;
@@ -157,6 +158,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
 
   return (
     <div
+      ref={keepAssistantAbove}
       onMouseEnter={() => {
         setIsHovered(true);
         }}
