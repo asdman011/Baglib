@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-133 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+148 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (70)
+## Confusing (78)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -76,8 +76,16 @@
 - **SUN-16** · Medium · Long plain lists to choose from. [Sunnah](outlines/sunnah.md)
 - **SUN-17** · Small · Without the collections it asks for “the LK-Hadith-Corpus ZIP”. [Sunnah](outlines/sunnah.md)
 - **SUN-21** · Medium · The panel covers the hadith it explains. [Sunnah](outlines/sunnah.md)
+- **BYN-03** · Small · Five buttons cover the rhyme. [Poetry](outlines/poetry.md)
+- **BYN-04** · Medium · An old bar covers the title. [Poetry](outlines/poetry.md)
+- **BYN-05** · Medium · Looking for al-Mutanabbi brings poems of others first. [Poetry](outlines/poetry.md)
+- **BYN-06** · Medium · The first part of the panel says “Unavailable”. [Poetry](outlines/poetry.md)
+- **BYN-07** · Small · Your saved verse shows «[[poetry:ashaar:12271:10:11|». [Poetry](outlines/poetry.md)
+- **BYN-08** · Medium · The first poet is called “dataset collectors”. [Poetry](outlines/poetry.md)
+- **BYN-11** · Small · An empty page and no word. [Poetry](outlines/poetry.md)
+- **BYN-16** · Medium · The panel covers the poem. [Poetry](outlines/poetry.md)
 
-## Untidy (57)
+## Untidy (64)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -136,6 +144,13 @@
 - **SUN-18** · Small · “Hadiths in this book: 0” while it loads. [Sunnah](outlines/sunnah.md)
 - **SUN-19** · Small · Five rulings fill two screens. [Sunnah](outlines/sunnah.md)
 - **SUN-20** · Small · Chapter, Kitab and book mean the same thing here. [Sunnah](outlines/sunnah.md)
+- **BYN-09** · Small · Five labels and two web addresses before the first verse. [Poetry](outlines/poetry.md)
+- **BYN-10** · Small · “Previous verses” and “Next verses” turn pages of poems. [Poetry](outlines/poetry.md)
+- **BYN-12** · Medium · The filters show how the data was made. [Poetry](outlines/poetry.md)
+- **BYN-13** · Small · Buttons that look like words. [Poetry](outlines/poetry.md)
+- **BYN-14** · Small · The first screen looks unfinished. [Poetry](outlines/poetry.md)
+- **BYN-15** · Small · Three large buttons for copying between the letters. [Poetry](outlines/poetry.md)
+- **BYN-17** · Small · Leads to the storage of the whole app. [Poetry](outlines/poetry.md)
 
 ## Idea (6)
 
@@ -146,7 +161,7 @@
 - **HOM-15** · Small · After saving a quick note nothing leads to it. [Home](outlines/home.md)
 - **RDR-25** · Small · Three finished reading aids have no button. [Reader](outlines/reader.md)
 
-## Answered, repaired or recorded as a bug (28)
+## Answered, repaired or recorded as a bug (30)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -176,3 +191,5 @@
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Recorded as a bug: KEY-898 [PDF tools](outlines/pdf.md)
 - **QRN-01** · The hadiths listed do not hold the words of the ayah. Recorded as a bug: KEY-900 [Quran](outlines/quran.md)
 - **SUN-01** · What you write here is in no backup. Recorded as a bug: KEY-902, high [Sunnah](outlines/sunnah.md)
+- **BYN-01** · Says the poems are not installed, although they are. Recorded as a bug: KEY-910, high [Poetry](outlines/poetry.md)
+- **BYN-02** · Your starred poems do not show. Recorded as a bug: KEY-911, high [Poetry](outlines/poetry.md)

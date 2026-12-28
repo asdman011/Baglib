@@ -57,7 +57,7 @@ function lists(all) {
   put(at('suggestions.md'), ['# Suggestions', '', '<!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->', '', `${w.length} suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.`, '',
     ...LEVEL.flatMap(lv => { const x = w.filter(i => i.level === lv); return x.length ? [`## ${cap(lv)} (${x.length})`, '', ...x.map(line), ''] : []; }), `## Answered, repaired or recorded as a bug (${s.length - w.length})`, '', ...s.filter(x => !open(x)).map(x => `- **${x.code}** · ${stop(x.short)} ${x.state} [${x.area}](outlines/${x.key}.md)`)].join('\n') + '\n');
   const table = ['| No. | Design | What it shows | State | Numbers | Outline | Artifact |', '| --- | --- | --- | --- | --- | --- | --- |', ...designs.map(d => { const l = all.find(l => l.d === d), n = l?.sugg.filter(open).length; return `| ${d.no} | ${d.name} | ${d.about} | ${d.state} | ${d.prefix ? `${d.prefix}-… (${n} wait)` : ''} | [${d.key}](outlines/${d.key}.md) | [open](${d.url}) |`; })].join('\n');
-  const r = read(at('README.md')), m = /(<!-- designs -->\n)[\s\S]*?(\n<!-- \/designs -->)/; put(at('README.md'), r.replace(m, (_, a, b) => a + table + b));
+  const r = read(at('README.md')), m = /(<!-- designs -->\n)[\s\S]*?(<!-- \/designs -->)/; if (!m.test(r)) throw new Error('README.md has lost the two marks around its table of designs'); put(at('README.md'), r.replace(m, (_, a, b) => a + table + '\n' + b));
 }
 /** A page for the browser: every picture with its name. Lies beside the pictures, outside Git. */
 function gallery(all) {
