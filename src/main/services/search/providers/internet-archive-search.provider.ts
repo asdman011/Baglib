@@ -71,7 +71,10 @@ export class InternetArchiveSearchProvider implements ISearchProvider {
         output: 'json',
       });
 
-      const data = await internetArchiveClient.getJson<ArchiveSearch>(`/advancedsearch.php?${params.toString()}`);
+      const data = await internetArchiveClient.getJson<ArchiveSearch>(
+        `/advancedsearch.php?${params.toString()}`,
+        signal ? { signal } : {}
+      );
 
       if (signal?.aborted || !data?.response?.docs || !Array.isArray(data.response.docs)) {
         return [];
@@ -158,7 +161,7 @@ export class InternetArchiveSearchProvider implements ISearchProvider {
     } catch (err: unknown) {
       if (signal?.aborted) return [];
       console.warn('[baglib:internetarchive-search] Provider search error:', errorMessage(err) || err);
-      return [];
+      throw err instanceof Error ? err : new Error(String(err));
     }
   }
 }

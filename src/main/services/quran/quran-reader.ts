@@ -11,7 +11,7 @@ import { parseHTML } from '../../lazy-libs';
 import type { QuranAudioSegment, QuranAyah, QuranAyahAudio, QuranAyahTheme, QuranCommentary, QuranDivision, QuranMushafPage, QuranMushafWord, QuranPack, QuranPassage, QuranReadQuery, QuranReaderCatalog, QuranRichNode, QuranSearchQuery, QuranSearchHit, QuranSimilarAyah, QuranStructure, QuranSurahIntro, QuranTopic, QuranTopicList, QuranTopicListQuery } from '../../../shared/types/quran';
 import { RENDERING_EXAMPLES, RENDERING_GROUPS, arabicForms, englishForms, renderingLabel, type QuranRenderings, type RenderingQuery } from '../../../shared/renderings';
 import { alignWords } from '../../../shared/quran-word-align';
-import { ayahWords, joinVocative, normalizeQuranSearch, quranSearchForms, quranSearchText } from './qul-catalog';
+import { ayahWords, joinVocative, normalizeQuranSearch, quranSearchForms, quranSearchTermForms, quranSearchText } from './qul-catalog';
 import { PhraseCounter, parsePhrase, phraseIndexQuery, textWords, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
 import type { QuranFrequency, QuranFrequencyFamily, QuranFrequencyPlace, QuranFrequencyQuery, QuranRootWordStat, QuranRootWordsResult } from '../../../shared/types/quran';
 import { HAFS_SURAH_AYAH_COUNTS } from '../../../shared/quran-wird';
@@ -526,34 +526,74 @@ export class QuranReader {
     });
     const terms = normalizeQuranSearch(text).trim().split(/\s+/).filter(Boolean);
     if (!terms.length) return [];
-    const match = terms.map(term => {
-      const clean = term.replaceAll('"', '""');
-      if (clean.length > 3) {
-        if (clean.startsWith('و')) {
-          return `("${clean}" OR "${clean.slice(1)}")`;
-        }
-        return `("${clean}" OR "و${clean}")`;
-      }
-      return `"${clean}"`;
+    const quoteFts = (token: string) => `"${token.replaceAll('"', '""')}"`;
+    const exactMatch = terms.map(quoteFts).join(' AND ');
+    const expandedMatch = terms.map(term => {
+      const forms = quranSearchTermForms(term);
+      return forms.length > 1 ? `(${forms.map(quoteFts).join(' OR ')})` : quoteFts(term);
     }).join(' AND ');
+    const hasExpanded = expandedMatch !== exactMatch;
+
     const sources = [...(options.includeScript === false ? [] : [{ id: script, kind: 'script' as const }]), ...translations.map(id => ({ id, kind: 'translation' as const }))];
-    const hits: QuranSearchHit[] = [];
+    const rankedHits: Array<QuranSearchHit & { _exact: boolean }> = [];
     // Bound both the source count and result count, giving every selected source a turn.
     const limit = options.limit ?? Math.max(1, Math.floor(100 / Math.max(sources.length, 1)));
     let skip = options.offset ?? 0;
     for (const source of sources) {
       const { pack, preset } = this.source(source.id, source.kind);
       const database = await this.database(source.id, source.kind);
-      const rows = database.prepare('SELECT surah, ayah, original AS text FROM baglib_search WHERE baglib_search MATCH ? ORDER BY rank LIMIT ? OFFSET ?').all(match, options.limit === undefined ? Math.min(30, limit) : limit - hits.length, skip) as QuranSearchHit[];
-      if (skip) skip = Math.max(0, skip - (database.prepare('SELECT count(*) AS n FROM baglib_search WHERE baglib_search MATCH ?').get(match) as { n: number }).n);
-      hits.push(...rows.map(hit => ({ ...hit, source: { ...source, resourceId: pack.resource.id, title: pack.resource.title, language: preset.language } })));
-      if (options.limit !== undefined && hits.length >= limit) break;
+      const sourceLimit = options.limit === undefined ? Math.min(30, limit) : limit - rankedHits.length;
+      if (sourceLimit <= 0) break;
+
+      const sourceMeta = { ...source, resourceId: pack.resource.id, title: pack.resource.title, language: preset.language };
+
+      if (!hasExpanded) {
+        const rows = database.prepare(
+          'SELECT surah, ayah, original AS text FROM baglib_search WHERE baglib_search MATCH ? ORDER BY rank, CAST(surah AS INTEGER), CAST(ayah AS INTEGER) LIMIT ? OFFSET ?'
+        ).all(exactMatch, sourceLimit, skip) as QuranSearchHit[];
+        if (skip) {
+          const total = (database.prepare('SELECT count(*) AS n FROM baglib_search WHERE baglib_search MATCH ?').get(exactMatch) as { n: number }).n;
+          skip = Math.max(0, skip - total);
+        }
+        rankedHits.push(...rows.map(hit => ({ ...hit, source: sourceMeta, _exact: true })));
+      } else {
+        const exactCount = (database.prepare('SELECT count(*) AS n FROM baglib_search WHERE baglib_search MATCH ?').get(exactMatch) as { n: number }).n;
+        const sourceRows: Array<QuranSearchHit & { _exact: boolean }> = [];
+
+        if (skip < exactCount) {
+          const takeExact = Math.min(sourceLimit, exactCount - skip);
+          const exactRows = database.prepare(
+            'SELECT surah, ayah, original AS text FROM baglib_search WHERE baglib_search MATCH ? ORDER BY rank, CAST(surah AS INTEGER), CAST(ayah AS INTEGER) LIMIT ? OFFSET ?'
+          ).all(exactMatch, takeExact, skip) as QuranSearchHit[];
+          sourceRows.push(...exactRows.map(hit => ({ ...hit, source: sourceMeta, _exact: true })));
+        }
+
+        const remaining = sourceLimit - sourceRows.length;
+        if (remaining > 0) {
+          const extraSkip = Math.max(0, skip - exactCount);
+          const extraRows = database.prepare(
+            'SELECT surah, ayah, original AS text FROM baglib_search WHERE baglib_search MATCH ? AND rowid NOT IN (SELECT rowid FROM baglib_search WHERE baglib_search MATCH ?) ORDER BY rank, CAST(surah AS INTEGER), CAST(ayah AS INTEGER) LIMIT ? OFFSET ?'
+          ).all(expandedMatch, exactMatch, remaining, extraSkip) as QuranSearchHit[];
+          sourceRows.push(...extraRows.map(hit => ({ ...hit, source: sourceMeta, _exact: false })));
+        }
+
+        if (skip) {
+          const total = (database.prepare('SELECT count(*) AS n FROM baglib_search WHERE baglib_search MATCH ?').get(expandedMatch) as { n: number }).n;
+          skip = Math.max(0, skip - total);
+        }
+        rankedHits.push(...sourceRows);
+      }
+
+      if (options.limit !== undefined && rankedHits.length >= limit) break;
     }
     const normText = normalizeQuranSearch(text).trim();
     if (terms.length > 1 && normText.length >= 3) {
-      hits.sort((a, b) => Number(normalizeQuranSearch(b.text).includes(normText)) - Number(normalizeQuranSearch(a.text).includes(normText)));
+      rankedHits.sort((a, b) =>
+        (Number(b._exact) - Number(a._exact)) ||
+        (Number(normalizeQuranSearch(b.text).includes(normText)) - Number(normalizeQuranSearch(a.text).includes(normText)))
+      );
     }
-    return hits;
+    return rankedHits.map(({ _exact: _ignored, ...hit }) => hit);
   }
   private english = new Map<string, boolean>();
   /** Packs do not say their language, so it is told by a word no other language has so often. */

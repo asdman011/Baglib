@@ -37,6 +37,46 @@ export function quranSearchText(text: string): string {
   return text.split(/\s+/u).filter(Boolean).flatMap(quranSearchForms).join(' ');
 }
 
+const ARABIC_SEARCH_WORD = /^[\u0621-\u064A]+$/u;
+const QURAN_SINGLE_PROCLITICS = ['و', 'ف', 'ب', 'ل', 'ك'] as const;
+const QURAN_DOUBLE_PROCLITICS = ['وب', 'فب', 'ول', 'فل', 'وك', 'فك'] as const;
+
+/**
+ * Search forms for one normalized Quran query term (KEY-936): the exact word plus forms with
+ * attached Arabic proclitics (و ف ب ل ك, and و/ف + ب ل ك; ل + ال is written لل, and ل + الل as لل/ل).
+ * Terms of 3 letters or fewer stay exact unless they begin with ال, preventing short root words
+ * (such as رب → كرب) from matching unrelated roots.
+ */
+export function quranSearchTermForms(term: string): string[] {
+  const clean = normalizeQuranSearch(term).trim();
+  if (!clean) return [];
+  if (!ARABIC_SEARCH_WORD.test(clean)) return [clean];
+  const hasArticle = clean.startsWith('ال') && clean.length >= 3;
+  if (clean.length <= 3 && !hasArticle) return [clean];
+
+  const forms = new Set<string>([clean]);
+  if (hasArticle) {
+    const rest = clean.slice(2);
+    for (const prefix of ['و', 'ف', 'ب', 'ك', 'وب', 'فب', 'وك', 'فك']) {
+      forms.add(prefix + clean);
+    }
+    forms.add('لل' + rest);
+    forms.add('ولل' + rest);
+    forms.add('فلل' + rest);
+    if (rest.startsWith('ل')) {
+      forms.add('ل' + rest);
+      forms.add('ول' + rest);
+      forms.add('فل' + rest);
+    }
+  } else {
+    for (const prefix of QURAN_SINGLE_PROCLITICS) forms.add(prefix + clean);
+    for (const prefix of QURAN_DOUBLE_PROCLITICS) forms.add(prefix + clean);
+  }
+  // A query copied with its conjunction still finds the bare word, as before KEY-936 (وتواصوا → تواصوا).
+  if (clean.startsWith('و') && clean.length > 3) forms.add(clean.slice(1));
+  return [...forms];
+}
+
 export function category(value: unknown): QuranCategory {
   if (!QURAN_CATEGORIES.includes(value as QuranCategory)) throw new Error('invalid-resource');
   return value as QuranCategory;

@@ -6,7 +6,7 @@ import { Modal } from '../ui/Modal';
 import { Button, Skeleton } from '../ui';
 
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Search,
@@ -30,7 +30,10 @@ import {
   SearchProviderInfo,
   SearchProgressUpdate,
 } from '../../../shared/types/search';
+import type { BookItem } from '../../../shared/types/work';
+import type { CategoryNode } from '../../../shared/types/category';
 import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
+import type { TranslationKey } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { SearchResultCard } from './SearchResultCard';
 import { PhraseSearch } from './PhraseSearch';
@@ -39,11 +42,77 @@ import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from './GlobalSearchActionBridge';
 
+const LazyBookDetailModal = React.lazy(() =>
+  import('../library/BookDetailModal').then((m) => ({ default: m.BookDetailModal }))
+);
+
+const PROVIDER_LABEL_KEYS: Record<SearchProviderId, TranslationKey> = {
+  local: 'providerLocal',
+  openlibrary: 'providerOpenLibrary',
+  googlebooks: 'providerGoogleBooks',
+  internetarchive: 'providerInternetArchive',
+  gutenberg: 'providerGutenberg',
+  unpaywall: 'providerUnpaywall',
+};
+
+export interface SearchProviderOutcome {
+  askedCount: number;
+  answeredCount: number;
+  failedIds: SearchProviderId[];
+  allFailed: boolean;
+  someFailed: boolean;
+  showNoResults: boolean;
+}
+
+/**
+ * Summarizes per-provider search results (KEY-937):
+ * - `allFailed`: every asked source failed (or the request failed outright) -> show offline/unreachable message + Try again.
+ * - `someFailed`: some sources failed while at least one answered -> show one-line notice naming failed sources.
+ * - `showNoResults`: only true when at least one asked source actually answered.
+ */
+export function summarizeProviderStatuses(
+  providerStatuses: Readonly<Record<string, { status: string; count: number }>>,
+  requestFailed = false
+): SearchProviderOutcome {
+  const entries = Object.entries(providerStatuses);
+  const failedIds = entries
+    .filter(([, info]) => info.status === 'failed')
+    .map(([id]) => id as SearchProviderId);
+  const answeredCount = entries.filter(([, info]) => info.status === 'completed').length;
+  const allFailed = requestFailed || (entries.length > 0 && answeredCount === 0 && failedIds.length > 0);
+  const someFailed = !allFailed && failedIds.length > 0;
+  const showNoResults = !allFailed && answeredCount > 0;
+  return {
+    askedCount: entries.length,
+    answeredCount,
+    failedIds,
+    allFailed,
+    someFailed,
+    showNoResults,
+  };
+}
+
+function flattenCategories(nodes: CategoryNode[]): { id: string; nameAr: string; nameEn: string }[] {
+  const flat: { id: string; nameAr: string; nameEn: string }[] = [];
+  const walk = (list: CategoryNode[]) => {
+    for (const node of list) {
+      flat.push({ id: node.id, nameAr: node.nameAr, nameEn: node.nameEn });
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(nodes);
+  return flat;
+}
+
 export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: SearchScope } | null }> = ({ initialSearch = null }) => {
   const {
     isSearchHubOpen,
     setSearchHubOpen,
     refreshBooks,
+    addBook,
+    updateBook,
+    deleteBook,
+    categoryTree,
     setViewMode,
     books,
     openBookForReading,
@@ -53,6 +122,9 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     t,
   } = useWorkspace();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
+  const allCategories = useMemo(() => flattenCategories(categoryTree || []), [categoryTree]);
+  const [detailBook, setDetailBook] = useState<BookItem | null>(null);
+  const [detailBookIsNew, setDetailBookIsNew] = useState(false);
 
   const [query, setQuery] = useState(initialSearch?.query ?? '');
   const [scope, setScope] = useState<SearchScope>(initialSearch?.scope ?? 'all');
@@ -101,6 +173,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
   const [providerStatuses, setProviderStatuses] = useState<
     Record<string, { status: string; count: number }>
   >({});
+  const [requestFailed, setRequestFailed] = useState(false);
 
   // Result filter (all, only in-library, only downloadable)
   const [filterMode, setFilterMode] = useState<'all' | 'in_library' | 'downloadable'>('all');
@@ -182,6 +255,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
         setIsSearching(false);
         setSearchTimeMs(null);
         setProviderStatuses({});
+        setRequestFailed(false);
         return;
       }
 
@@ -190,6 +264,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
 
       setIsSearching(true);
       setProviderStatuses({});
+      setRequestFailed(false);
       const startTime = Date.now();
 
       // SQLite FTS5 Full-Text Search Branch (KEY-140)
@@ -231,12 +306,20 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
 
           if (activeSearchIdRef.current === searchId && res) {
             setResults(res.results || []);
+            if (res.providerStatuses) {
+              setProviderStatuses(res.providerStatuses);
+            }
+            if ((res as { error?: string }).error) {
+              setRequestFailed(true);
+            }
             setSearchTimeMs(Date.now() - startTime);
           }
         }
       } catch (err) {
         console.error('[baglib:search-hub] Search query error:', err);
-        if (activeSearchIdRef.current === searchId) notify({ message: t('feedbackActionFailed'), type: 'danger' });
+        if (activeSearchIdRef.current === searchId) {
+          setRequestFailed(true);
+        }
       } finally {
         if (activeSearchIdRef.current === searchId) {
           setIsSearching(false);
@@ -253,6 +336,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     setResults([]);
     setFtsResults([]);
     setProviderStatuses({});
+    setRequestFailed(false);
     setSearchTimeMs(null);
     setIsSearching(false);
     if (!val.trim()) return;
@@ -299,6 +383,13 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
       });
 
       if (res.success) {
+        if (res.workId) {
+          setResults((prev) =>
+            prev.map((item) =>
+              item.id === result.id ? { ...item, inLibrary: true, localWorkId: res.workId } : item
+            )
+          );
+        }
         if (res.alreadyInLibrary) {
           showToast(t('alreadyInLibraryToast'));
         } else {
@@ -317,9 +408,22 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     }
   };
 
-  const handleViewLocal = (workId: string) => {
+  const handleViewLocal = async (workId: string) => {
     setSearchHubOpen(false);
     setViewMode('library');
+    let target = books.find((b) => b.id === workId) ?? null;
+    if (!target && typeof window !== 'undefined' && window.electronAPI?.getAllBooks) {
+      try {
+        const fresh = await window.electronAPI.getAllBooks();
+        target = Array.isArray(fresh) ? fresh.find((b) => b.id === workId) ?? null : null;
+      } catch {
+        target = null;
+      }
+    }
+    if (target) {
+      setDetailBookIsNew(false);
+      setDetailBook(target);
+    }
   };
 
   // Filtered results
@@ -328,6 +432,18 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     if (filterMode === 'downloadable') return Boolean(item.downloadUrl);
     return true;
   });
+
+  const outcome = useMemo(
+    () => summarizeProviderStatuses(providerStatuses, requestFailed),
+    [providerStatuses, requestFailed]
+  );
+  const failedSourceNames = useMemo(
+    () =>
+      outcome.failedIds
+        .map((id) => t(PROVIDER_LABEL_KEYS[id]))
+        .join(lang === 'ar' ? '، ' : ', '),
+    [outcome.failedIds, lang, t]
+  );
 
   const handleOpenFtsResult = (r: LibraryFtsResult) => {
     const book = books.find((b) => b.id === r.bookId);
@@ -338,11 +454,54 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
     }
   };
 
-  if (!isSearchHubOpen) return null;
+  if (!isSearchHubOpen && !detailBook) return null;
+
+  const bookDetailSheet = detailBook ? (
+    <React.Suspense fallback={null}>
+      <LazyBookDetailModal
+        book={detailBook}
+        isOpen={true}
+        isNew={detailBookIsNew}
+        allCategories={allCategories}
+        onClose={() => {
+          setDetailBook(null);
+          setDetailBookIsNew(false);
+        }}
+        onSave={(updatedBook) => {
+          if (detailBookIsNew) {
+            addBook(updatedBook);
+          } else {
+            updateBook(updatedBook);
+          }
+          setDetailBook(updatedBook);
+          setDetailBookIsNew(false);
+          showToast(t('feedbackSaved'));
+        }}
+        onDelete={async (id) => {
+          try {
+            await deleteBook(id);
+            setDetailBook(null);
+            setDetailBookIsNew(false);
+            showToast(t('bookMovedToTrash'));
+          } catch {
+            notify({ message: t('feedbackActionFailed'), type: 'danger' });
+          }
+        }}
+        onOpenVolume={(volume, create) => {
+          setDetailBook(volume);
+          setDetailBookIsNew(create);
+        }}
+      />
+    </React.Suspense>
+  ) : null;
+
+  if (!isSearchHubOpen) return bookDetailSheet;
 
   // Over the whole window: inside the page the tab strip would cover the title and the close button.
-  return createPortal(
-    <Layer><div
+  return (
+    <>
+      {createPortal(
+        <Layer><div
       className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 transition-all"
       dir={dir}
     >
@@ -715,40 +874,83 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 <p className="text-xs text-muted max-w-md">{t('libraryFtsDesc')}</p>
               </div>
             )}</>
-          ) : displayedResults.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {displayedResults.map((item) => (
-                <SearchResultCard
-                  key={item.id}
-                  result={item}
-                  onImport={handleImportResult}
-                  onViewLocal={handleViewLocal}
-                />
-              ))}
-            </div>
-          ) : isSearching ? (
-            <div className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3">
-              <Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" />
-              <p className="text-sm font-medium">{t('searchingProviders', { active: selectedProviders.length })}</p>
-            </div>
-          ) : query.trim() ? (
-            <div className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3">
-              <AlertCircle className="w-10 h-10 text-muted/60" />
-              <h3 className="text-base font-bold text-main font-display">{t('noSearchResults')}</h3>
-              <Button onClick={() => { handleQueryChange(''); inputRef.current?.focus(); }}>{t('searchClearQuery')}</Button>
-            </div>
           ) : (
-            <div className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3">
-              <BookOpen className="w-12 h-12 text-pale-sky-500/40" />
-              <h3 className="text-base font-bold text-main font-display">{t('searchHubTitle')}</h3>
-              <p className="text-xs text-muted max-w-md">{t('searchHubSubtitle')}</p>
-            </div>
+            <>
+              {!isSearching && query.trim() && outcome.someFailed && (
+                <div
+                  role="status"
+                  data-search-partial-failure
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-main"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="size-4 shrink-0 text-warning" aria-hidden="true" />
+                    <span className="truncate">{t('searchSomeSourcesFailed', { sources: failedSourceNames })}</span>
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    data-search-retry-partial
+                    onClick={() => void executeSearch(query, scope, selectedProviders)}
+                  >
+                    {t('searchRetry')}
+                  </Button>
+                </div>
+              )}
+              {displayedResults.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {displayedResults.map((item) => (
+                    <SearchResultCard
+                      key={item.id}
+                      result={item}
+                      onImport={handleImportResult}
+                      onViewLocal={(workId) => { void handleViewLocal(workId); }}
+                    />
+                  ))}
+                </div>
+              ) : isSearching ? (
+                <div className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3">
+                  <Skeleton className="h-20 w-full" /><Skeleton className="h-20 w-full" />
+                  <p className="text-sm font-medium">{t('searchingProviders', { active: selectedProviders.length })}</p>
+                </div>
+              ) : query.trim() && outcome.allFailed ? (
+                <div
+                  role="alert"
+                  data-search-all-failed
+                  className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3"
+                >
+                  <AlertCircle className="w-10 h-10 text-warning" aria-hidden="true" />
+                  <h3 className="text-base font-bold text-main font-display">{t('searchSourcesUnreachable')}</h3>
+                  <Button
+                    variant="primary"
+                    data-search-retry-all
+                    onClick={() => void executeSearch(query, scope, selectedProviders)}
+                  >
+                    {t('searchRetry')}
+                  </Button>
+                </div>
+              ) : query.trim() && outcome.showNoResults ? (
+                <div className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3">
+                  <AlertCircle className="w-10 h-10 text-muted/60" aria-hidden="true" />
+                  <h3 className="text-base font-bold text-main font-display">{t('noSearchResults')}</h3>
+                  <Button onClick={() => { handleQueryChange(''); inputRef.current?.focus(); }}>{t('searchClearQuery')}</Button>
+                </div>
+              ) : (
+                <div className="h-full flex flex-col items-center justify-center p-12 text-center text-muted space-y-3">
+                  <BookOpen className="w-12 h-12 text-pale-sky-500/40" />
+                  <h3 className="text-base font-bold text-main font-display">{t('searchHubTitle')}</h3>
+                  <p className="text-xs text-muted max-w-md">{t('searchHubSubtitle')}</p>
+                </div>
+              )}
+            </>
           )}
         </div>
 
 
       </div></Modal>
     </div></Layer>,
-    document.body,
+        document.body,
+      )}
+      {bookDetailSheet}
+    </>
   );
 };

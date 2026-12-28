@@ -227,6 +227,11 @@ export class AraMorphAnalyzer {
     for (const rawLine of content.split(/\r?\n/u)) {
       if (!rawLine) continue;
       if (trackLemmas) {
+        if (rawLine.trim() === ';') {
+          currentRoot = '';
+          currentLemma = '';
+          continue;
+        }
         if (rawLine.startsWith(';--- ')) {
           currentRoot = rawLine.slice(5).replace(/\(.*$/u, '').trim();
           continue;

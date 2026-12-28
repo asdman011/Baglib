@@ -73,7 +73,7 @@ export class GoogleBooksSearchProvider implements ISearchProvider {
     // Quota check
     if (!this.quotaTracker.canRequest()) {
       console.warn('[baglib:googlebooks-search] Daily quota exhausted or reached safe ceiling.');
-      return [];
+      throw new Error('Daily quota exhausted');
     }
 
     try {
@@ -94,7 +94,7 @@ export class GoogleBooksSearchProvider implements ISearchProvider {
       const url = `/volumes?q=${encodeURIComponent(sanitized.queryString)}&maxResults=${limit}&startIndex=${startIndex}${this.apiKey ? `&key=${encodeURIComponent(this.apiKey)}` : ''}`;
       this.quotaTracker.recordRequest();
 
-      const data = await googleBooksClient.getJson<GoogleVolumes>(url);
+      const data = await googleBooksClient.getJson<GoogleVolumes>(url, signal ? { signal } : {});
 
       if (signal?.aborted || !data?.items || !Array.isArray(data.items)) {
         return [];
@@ -148,12 +148,8 @@ export class GoogleBooksSearchProvider implements ISearchProvider {
       return results;
     } catch (err: unknown) {
       if (signal?.aborted) return [];
-      if (String(errorMessage(err) || err).includes('503') || String(errorMessage(err) || err).includes('429')) {
-        console.warn('[baglib:googlebooks-search] Google Books is temporarily rate-limited or unavailable (503/429), failing over to other providers');
-        return [];
-      }
       console.warn('[baglib:googlebooks-search] Provider search error:', errorMessage(err) || err);
-      return [];
+      throw err instanceof Error ? err : new Error(String(err));
     }
   }
 }

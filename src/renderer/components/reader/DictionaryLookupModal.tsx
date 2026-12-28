@@ -27,6 +27,7 @@ import type { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
 import { WordHistory } from './WordHistory';
 import { TranslatedExamples } from './TranslatedExamples';
+import { definitionDirection, formatLtrBidiText, isolateArabicInLtrHtml } from './WordLookup';
 import {
   revisionMeaning,
   splitLookupWords,
@@ -122,12 +123,19 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
 
   // KEY-492: an empty lookup says when there is no dictionary to look in, and offers the import.
   const [noDictionaries, setNoDictionaries] = useState(false);
+  const [dictTargetLangs, setDictTargetLangs] = useState<Record<string, string | undefined>>({});
   const [importing, setImporting] = useState(false);
   const [importFailed, setImportFailed] = useState(false);
   useEffect(() => {
     if (!isOpen || !window.electronAPI?.dictionaryList) return;
     let alive = true;
-    void Promise.resolve(window.electronAPI.dictionaryList(uiLanguage())).then(items => { if (alive) setNoDictionaries(Array.isArray(items) && items.length === 0); }).catch(() => {});
+    void Promise.resolve(window.electronAPI.dictionaryList(uiLanguage())).then(items => {
+      if (!alive || !Array.isArray(items)) return;
+      setNoDictionaries(items.length === 0);
+      const langs: Record<string, string | undefined> = {};
+      for (const item of items) langs[item.id] = item.targetLang;
+      setDictTargetLangs(langs);
+    }).catch(() => {});
     return () => { alive = false; };
   }, [isOpen]);
   // KEY-494: BagLib may be installing the supplied lexicons by itself while this window is open.
@@ -139,6 +147,9 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
       void Promise.resolve(window.electronAPI.dictionaryList(uiLanguage())).then(items => {
         if (!items?.length) return;
         setNoDictionaries(false);
+        const langs: Record<string, string | undefined> = {};
+        for (const item of items) langs[item.id] = item.targetLang;
+        setDictTargetLangs(langs);
         setResults({});
       }).catch(() => {});
     });
@@ -157,13 +168,21 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
     {importFailed && <p role="alert" className="text-danger">{t('dictionaryImportFailed')}</p>}
   </div>;
 
-  const handleQuickAdd = async (key: string, targetWord: string, meaningText: string, sourceTitle: string) => {
+  const handleQuickAdd = async (
+    key: string,
+    targetWord: string,
+    meaningText: string,
+    sourceTitle: string,
+    meaningDir?: 'ltr' | 'rtl'
+  ) => {
     setQuickAddStatus(prev => ({ ...prev, [key]: { busy: true, message: null } }));
     const uiLang = typeof document !== 'undefined' && document.documentElement.lang === 'ar' ? 'ar' : 'en';
     try {
+      const rawMeaning = revisionMeaning(meaningText);
+      const meaning = meaningDir === 'ltr' ? formatLtrBidiText(rawMeaning) : rawMeaning;
       const r = await window.electronAPI.lexiconDecks.quickAdd({
         word: targetWord,
-        meaning: revisionMeaning(meaningText),
+        meaning,
         source: sourceTitle,
         kind: 'dictionary',
         deckId: selectedDeckId || null,
@@ -569,6 +588,13 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                     const fullSourceTitle = entry.attribution
                       ? `${entry.dictTitle}, ${entry.attribution}`
                       : entry.dictTitle;
+                    const defDir = definitionDirection(entry.definitionText, {
+                      dictId: entry.dictId,
+                      targetLang: dictTargetLangs[entry.dictId],
+                    });
+                    const defHtml = defDir === 'ltr'
+                      ? isolateArabicInLtrHtml(entry.definitionHtml)
+                      : entry.definitionHtml;
                     return (
                     <div
                       key={idx}
@@ -599,7 +625,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                             type="button"
                             data-dictionary-quick-add={idx}
                             disabled={qStatus?.busy}
-                            onClick={() => void handleQuickAdd(entryKey, entry.headword, entry.definitionText || entry.definitionHtml, entry.dictTitle)}
+                            onClick={() => void handleQuickAdd(entryKey, entry.headword, entry.definitionText || entry.definitionHtml, entry.dictTitle, defDir)}
                             className="inline-flex items-center gap-1 rounded-lg border border-subtle bg-surface px-2 py-1 text-xs font-semibold text-main hover:bg-canvas disabled:opacity-50 cursor-pointer"
                           >
                             <Layers className="w-3 h-3" />
@@ -631,10 +657,10 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
 
                       {/* Render formatted definition HTML */}
                       <div
-                        className="text-sm text-main leading-[2.1] font-reading prose prose-slate prose-sm dark:prose-invert max-w-none break-words"
+                        className="text-sm text-main leading-[2.1] font-reading prose prose-slate prose-sm dark:prose-invert max-w-none break-words text-start"
                         style={{ fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}
-                        dir={entry.dictId === 'arlex-direct' || entry.dictId === 'arlex-hanswehr' || entry.dictId === 'arlex-lane' ? 'auto' : /[\u0600-\u06FF]/.test(entry.definitionText) ? 'rtl' : 'ltr'}
-                        dangerouslySetInnerHTML={{ __html: entry.definitionHtml }}
+                        dir={defDir}
+                        dangerouslySetInnerHTML={{ __html: defHtml }}
                       />
 
                       {/* Root family ("Other words from this root") for Hans Wehr, Lane, and al-Ghani */}
@@ -742,7 +768,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                           type="button"
                           data-wikipedia-quick-add
                           disabled={quickAddStatus['wiki']?.busy}
-                          onClick={() => void handleQuickAdd('wiki', result.wikipedia!.title, result.wikipedia!.extract, `${t('dictionaryWikipediaCard')} (${result.wikipedia!.lang})`)}
+                          onClick={() => void handleQuickAdd('wiki', result.wikipedia!.title, result.wikipedia!.extract, `${t('dictionaryWikipediaCard')} (${result.wikipedia!.lang})`, result.wikipedia!.dir)}
                           className="inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs font-semibold text-main hover:bg-canvas disabled:opacity-50 cursor-pointer"
                         >
                           <Layers className="w-3 h-3" />

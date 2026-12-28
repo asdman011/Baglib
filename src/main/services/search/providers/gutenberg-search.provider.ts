@@ -61,7 +61,10 @@ export class GutenbergSearchProvider implements ISearchProvider {
     try {
       const pageParam = query.page && query.page > 1 ? `&page=${query.page}` : '';
       const url = `/books/?search=${encodeURIComponent(searchTerm)}${pageParam}`;
-      const data = await this.client.getJson<{ results?: { id: number; title: string; authors?: (string | { name?: string })[]; formats?: Record<string, string>; languages?: string[]; subjects?: string[] }[] }>(url);
+      const data = await this.client.getJson<{ results?: { id: number; title: string; authors?: (string | { name?: string })[]; formats?: Record<string, string>; languages?: string[]; subjects?: string[] }[] }>(
+        url,
+        signal ? { signal } : {}
+      );
 
       if (signal?.aborted || !data?.results || !Array.isArray(data.results)) {
         return [];
@@ -128,7 +131,7 @@ export class GutenbergSearchProvider implements ISearchProvider {
     } catch (err: unknown) {
       if (signal?.aborted) return [];
       console.warn('[baglib:gutenberg-search] Provider search error:', errorMessage(err) || err);
-      return [];
+      throw err instanceof Error ? err : new Error(String(err));
     }
   }
 }

@@ -150,6 +150,7 @@ export class SearchOrchestratorService {
 
       // Create isolated timeout abort controller
       const timeoutController = new AbortController();
+      let timedOut = false;
 
       const abortListener = () => timeoutController.abort();
       if (parentSignal) {
@@ -157,11 +158,18 @@ export class SearchOrchestratorService {
       }
 
       const timeoutHandle = setTimeout(() => {
+        timedOut = true;
         timeoutController.abort();
       }, timeoutMs);
 
       try {
         const rawResults = await provider.search(query, timeoutController.signal);
+        if (parentSignal?.aborted) {
+          throw new Error('Search was cancelled');
+        }
+        if (timedOut) {
+          throw new Error('Search timed out');
+        }
         const elapsedMs = Date.now() - startTime;
 
         providerStatuses[provider.id] = {
@@ -184,9 +192,13 @@ export class SearchOrchestratorService {
         return rawResults;
       } catch (err: unknown) {
         const elapsedMs = Date.now() - startTime;
-        const isCancelled = timeoutController.signal.aborted || parentSignal?.aborted;
+        const isCancelled = Boolean(parentSignal?.aborted);
         const status: ProviderSearchStatus = isCancelled ? 'cancelled' : 'failed';
-        const errorMsg = isCancelled ? 'Search timed out or was cancelled' : errorMessage(err) || String(err);
+        const errorMsg = isCancelled
+          ? 'Search was cancelled'
+          : timedOut
+            ? 'Search timed out'
+            : errorMessage(err) || String(err);
 
         providerStatuses[provider.id] = {
           status,

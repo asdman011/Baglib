@@ -20,10 +20,10 @@ import type {
 } from '../../../shared/types/dictionary';
 import { BIOGRAPHY_SCIENCE } from '../../../shared/types/dictionary';
 import {
-  buildLookupCandidates,
   stripArabicDiacritics,
   normalizeArabicLetters,
 } from '../../../shared/utils/lookup-candidates';
+import { buildDictionaryCandidates } from './arabic-candidates';
 import { StarDictReader } from './stardict-reader';
 import { BglReader } from './bgl-reader';
 import { SlobReader } from './slob-reader';
@@ -539,21 +539,78 @@ export class DictionaryService {
     options?: { lang?: string; uiLang?: 'ar' | 'en'; includeWikipedia?: boolean; maxCandidates?: number; science?: string; workId?: string }
   ): Promise<AggregateDictionaryLookupResult> {
     const startTime = performance.now();
-    const candidates = buildLookupCandidates(word, options?.lang);
     const entries: DictionaryEntryMatch[] = [];
     const seenEntries = new Set<string>();
 
     const uiLang: 'ar' | 'en' =
       options?.uiLang ?? (options?.lang === 'en' ? 'en' : 'ar');
-    const enabledDicts = this.listDictionaries(uiLang).filter((d) => d.isEnabled);
+    const allDicts = this.listDictionaries(uiLang);
+    const enabledDicts = allDicts.filter((d) => d.isEnabled);
+    const enabledIds = enabledDicts.map((d) => d.id);
+    const hasArabic = /[\u0600-\u06FF]/u.test(word);
+
+    const knownStmt = enabledIds.length > 0
+      ? this.db.prepare(
+          `SELECT 1 FROM headword_index
+           WHERE normalized_headword = ? AND dict_id IN (${enabledIds.map(() => '?').join(',')})
+           LIMIT 1`
+        )
+      : null;
+    const isKnownHeadword = knownStmt
+      ? (normalizedToken: string) => Boolean(knownStmt.get(normalizedToken, ...enabledIds))
+      : undefined;
+
+    const WORD_LEXICON_IDS = new Set([
+      'arlex-muhit',
+      'arlex-muasir',
+      'arlex-ghani',
+      'arlex-hanswehr',
+      'arlex-lane',
+      'arlex-direct',
+    ]);
+    const hasWordDictionary = enabledDicts.some(
+      (d) => d.format !== 'arabic-lexicons' || WORD_LEXICON_IDS.has(d.id)
+    );
+
+    const directDict = allDicts.find((d) => d.id === 'arlex-direct');
+    const araMorphSolutions = hasArabic
+      ? this.arabicLexicons.analyzeArabicWord(word, directDict?.sourcePath)
+      : null;
+
+    const candidates = buildDictionaryCandidates(word, {
+      lang: options?.lang,
+      isKnownHeadword,
+      hasWordDictionary,
+      araMorphSolutions,
+    });
 
     if (enabledDicts.length > 0 && candidates.length > 0) {
-      // Prepared statement for sub-10ms headword lookup using SQLite index
-      const queryStmt = this.db.prepare(
+      // Fast B-tree index query using idx_headword_normalized(normalized_headword, dict_id)
+      const queryByNormStmt = this.db.prepare(
         `SELECT headword, offset, size FROM headword_index
-         WHERE dict_id = ? AND (normalized_headword = ? OR headword = ?)
+         WHERE normalized_headword = ? AND dict_id = ?
+         ORDER BY (headword = ?) DESC, id ASC
          LIMIT 3`
       );
+      const queryByRawStmt = this.db.prepare(
+        `SELECT headword, offset, size FROM headword_index
+         WHERE headword = ? AND dict_id = ?
+         ORDER BY id ASC
+         LIMIT 3`
+      );
+      const findHeadwords = (dictId: string, normCandidate: string, rawCandidate: string) => {
+        const byNorm = queryByNormStmt.all(normCandidate, dictId, rawCandidate) as Array<{
+          headword: string;
+          offset: number | null;
+          size: number | null;
+        }>;
+        if (byNorm.length > 0 || rawCandidate === normCandidate) return byNorm;
+        return queryByRawStmt.all(rawCandidate, dictId) as Array<{
+          headword: string;
+          offset: number | null;
+          size: number | null;
+        }>;
+      };
 
       for (const dict of enabledDicts) {
         if (dict.format === 'arabic-lexicons') {
@@ -580,11 +637,7 @@ export class DictionaryService {
               const normCandidate = normalizeArabicLetters(
                 stripArabicDiacritics(candidate.token.trim().toLowerCase())
               );
-              const indexedMatches = queryStmt.all(dict.id, normCandidate, candidate.token) as Array<{
-                headword: string;
-                offset: number | null;
-                size: number | null;
-              }>;
+              const indexedMatches = findHeadwords(dict.id, normCandidate, candidate.token);
               if (!indexedMatches.length) continue;
 
               for (const idxRow of indexedMatches) {
@@ -654,11 +707,7 @@ export class DictionaryService {
           );
 
           // Fast SQLite B-tree query (< 0.5ms)
-          const indexedMatches = queryStmt.all(dict.id, normCandidate, candidate.token) as Array<{
-            headword: string;
-            offset: number | null;
-            size: number | null;
-          }>;
+          const indexedMatches = findHeadwords(dict.id, normCandidate, candidate.token);
 
           const wordsToLookup = indexedMatches.length > 0
             ? indexedMatches.map((m) => m.headword)

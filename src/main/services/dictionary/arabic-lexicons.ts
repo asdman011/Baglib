@@ -31,7 +31,7 @@ import {
   stripArabicDiacritics,
 } from '../../../shared/utils/lookup-candidates';
 import { translations, type TranslationKey } from '../../../renderer/translations';
-import { AraMorphAnalyzer, ARAMORPH_REQUIRED_FILES } from './aramorph';
+import { AraMorphAnalyzer, ARAMORPH_REQUIRED_FILES, type AraMorphSolution } from './aramorph';
 
 export type SqlLexiconId =
   | 'arlex-lisan'
@@ -457,6 +457,20 @@ export class ArabicLexiconsService {
     this.aramorph = analyzer;
     this.aramorphDir = dir;
     return analyzer;
+  }
+
+  /**
+   * Runs Buckwalter AraMorph morphological analysis when `ar_en` data is installed.
+   * Returns `null` when AraMorph data is absent so callers can fall back cleanly.
+   */
+  analyzeArabicWord(word: string, customDir?: string): AraMorphSolution[] | null {
+    const analyzer = this.getAraMorph(customDir);
+    if (!analyzer) return null;
+    try {
+      return analyzer.analyze(word);
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -949,9 +963,9 @@ export class ArabicLexiconsService {
       textLines.push(lineText);
 
       const htmlLine =
-        `<span class="aramorph-vocalized font-bold" dir="rtl" lang="ar">${escapeHtmlText(sol.vocalizedArabic)}</span>` +
+        `<bdi class="aramorph-vocalized font-bold" dir="rtl" lang="ar">${escapeHtmlText(sol.vocalizedArabic)}</bdi>` +
         (sol.lemmaArabic
-          ? ` <span class="aramorph-lemma text-muted" dir="rtl" lang="ar">[${escapeHtmlText(sol.lemmaArabic)}]</span>`
+          ? ` <bdi class="aramorph-lemma text-muted" dir="rtl" lang="ar">[${escapeHtmlText(sol.lemmaArabic)}]</bdi>`
           : '') +
         ` — <span class="aramorph-gloss" dir="ltr">${escapeHtmlText(sol.gloss)}</span>` +
         (sol.pos

@@ -248,6 +248,8 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
         <div className="flex items-center gap-1.5">
           {isInLibrary ? (
             <button
+              type="button"
+              data-search-view-local={result.localWorkId || ''}
               onClick={() => {
                 if (result.localWorkId) {
                   onViewLocal(result.localWorkId);

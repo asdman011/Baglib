@@ -75,7 +75,10 @@ export class OpenLibrarySearchProvider implements ISearchProvider {
       }
 
       const url = `/search.json?${params.toString()}`;
-      const data = await openLibraryClient.getJson<{ docs?: OpenLibrarySearchDoc[] }>(url);
+      const data = await openLibraryClient.getJson<{ docs?: OpenLibrarySearchDoc[] }>(
+        url,
+        signal ? { signal } : {}
+      );
 
       if (signal?.aborted || !data?.docs || !Array.isArray(data.docs)) {
         return [];
@@ -135,7 +138,7 @@ export class OpenLibrarySearchProvider implements ISearchProvider {
         return [];
       }
       console.warn('[baglib:openlibrary-search] Provider search error:', errorMessage(err) || err);
-      return [];
+      throw err instanceof Error ? err : new Error(String(err));
     }
   }
 }

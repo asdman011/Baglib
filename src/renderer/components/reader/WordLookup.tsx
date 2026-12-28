@@ -29,6 +29,74 @@ interface Card {
 const isArabic = (text: string) => /[؀-ۿ]/u.test(text);
 const CARD_WIDTH = 352;
 
+const ARABIC_LETTER_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/gu;
+const LATIN_LETTER_RE = /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/gu;
+const ARABIC_RUN_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+(?:[ \t]+[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*/gu;
+const ENGLISH_TARGET_DICT_IDS = new Set(['arlex-hanswehr', 'arlex-lane', 'arlex-direct']);
+const LRM = '\u200E';
+const RLI = '\u2067';
+const PDI = '\u2069';
+
+/**
+ * Determines the base reading direction of a dictionary definition (KEY-935).
+ * English-target dictionaries (explicit `targetLang === 'en'`, built-in bilingual lexicons,
+ * or clearly mostly Latin text) run LTR even when they begin with an Arabic headword.
+ */
+export function definitionDirection(
+  definitionText: string,
+  options?: { dictId?: string; targetLang?: string }
+): 'ltr' | 'rtl' {
+  const target = options?.targetLang?.trim().toLowerCase();
+  if (target === 'en' || target?.startsWith('en-')) return 'ltr';
+  if (target === 'ar' || target?.startsWith('ar-')) return 'rtl';
+  if (options?.dictId && ENGLISH_TARGET_DICT_IDS.has(options.dictId)) return 'ltr';
+
+  const arabicCount = (definitionText.match(ARABIC_LETTER_RE) ?? []).length;
+  const latinCount = (definitionText.match(LATIN_LETTER_RE) ?? []).length;
+  if (latinCount > 0 && latinCount >= arabicCount * 1.5) return 'ltr';
+  if (arabicCount > 0) return 'rtl';
+  return 'ltr';
+}
+
+/**
+ * Isolates Arabic runs inside plain LTR explanation text with Unicode RLI/PDI and marks
+ * each non-empty line with LRM so `dir="auto"` containers (such as revision cards) resolve LTR.
+ */
+export function formatLtrBidiText(text: string): string {
+  if (!text) return text;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (!line.trim()) return line;
+      const isolated = line.includes(RLI)
+        ? line
+        : line.replace(ARABIC_RUN_RE, (run) => `${RLI}${run}${PDI}`);
+      return isolated.startsWith(LRM) ? isolated : `${LRM}${isolated}`;
+    })
+    .join('\n');
+}
+
+/**
+ * Wraps contiguous Arabic runs inside LTR definition HTML in `<bdi dir="rtl" lang="ar">`
+ * without touching HTML tags or double-wrapping existing `<bdi>` elements.
+ */
+export function isolateArabicInLtrHtml(html: string): string {
+  if (!html) return html;
+  const parts = html.split(/(<[^>]+>)/gu);
+  let bdiDepth = 0;
+  return parts
+    .map((part) => {
+      if (part.startsWith('<')) {
+        if (/^<bdi\b/iu.test(part) && !part.endsWith('/>')) bdiDepth++;
+        else if (/^<\/bdi\s*>/iu.test(part) && bdiDepth > 0) bdiDepth--;
+        return part;
+      }
+      if (bdiDepth > 0 || !part) return part;
+      return part.replace(ARABIC_RUN_RE, (run) => `<bdi dir="rtl" lang="ar">${run}</bdi>`);
+    })
+    .join('');
+}
+
 /** The word in a PDF text layer under the pointer, judged by each box's and letter's real place on screen. */
 function pdfWordAtPoint(layer: Element, x: number, y: number, offsetX: number, offsetY: number): { words: string[]; x: number; y: number } | null {
   const doc = layer.ownerDocument;
@@ -85,6 +153,7 @@ function wordAtPoint(doc: Document, x: number, y: number, offsetX: number, offse
 export function WordLookup() {
   const { t, dir, lang } = useThemeLanguage();
   const [card, setCard] = useState<Card | null>(null);
+  const [dictTargetLangs, setDictTargetLangs] = useState<Record<string, string | undefined>>({});
   const cardRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
 
@@ -95,6 +164,16 @@ export function WordLookup() {
       setCard({ word, alternatives: words.slice(1), x, y, result: null, status: null, failed: false });
       const api = window.electronAPI;
       if (!api?.dictionaryLookup) return;
+      if (api.dictionaryList) {
+        void Promise.resolve(api.dictionaryList(lang === 'en' ? 'en' : 'ar'))
+          .then(items => {
+            if (!Array.isArray(items)) return;
+            const next: Record<string, string | undefined> = {};
+            for (const item of items) next[item.id] = item.targetLang;
+            setDictTargetLangs(next);
+          })
+          .catch(() => undefined);
+      }
       void (async () => {
         let result: AggregateDictionaryLookupResult | null = null;
         let shown = word;
@@ -174,7 +253,13 @@ export function WordLookup() {
     const entry = card?.result?.entries[0];
     if (!card || !entry) return;
     try {
-      const r = await window.electronAPI.lexiconDecks.quickAdd({ word: entry.headword || card.word, meaning: revisionMeaning(entry.definitionText || entry.definitionHtml), source: entry.dictTitle, kind: 'dictionary', deckId: null, reversed: true, language: lang === 'en' ? 'en' : 'ar' });
+      const defDir = definitionDirection(entry.definitionText || entry.definitionHtml, {
+        dictId: entry.dictId,
+        targetLang: dictTargetLangs[entry.dictId],
+      });
+      const rawMeaning = revisionMeaning(entry.definitionText || entry.definitionHtml);
+      const meaning = defDir === 'ltr' ? formatLtrBidiText(rawMeaning) : rawMeaning;
+      const r = await window.electronAPI.lexiconDecks.quickAdd({ word: entry.headword || card.word, meaning, source: entry.dictTitle, kind: 'dictionary', deckId: null, reversed: true, language: lang === 'en' ? 'en' : 'ar' });
       if (!r.ok) throw new Error(r.error);
       window.dispatchEvent(new CustomEvent('baglib:knowledge-card-saved'));
       setCard(current => (current ? { ...current, status: t(r.data.duplicate ? 'quickAddAlreadyInDeck' : 'quickAddSavedToDeck', { deck: r.data.deckName }), failed: false } : current));
@@ -222,12 +307,19 @@ export function WordLookup() {
       ) : (
         <>
           <ul className="space-y-2">
-            {card.result.entries.slice(0, 3).map((entry, index) => (
-              <li key={index} data-word-lookup-result={entry.dictId} className="rounded-xl border border-subtle bg-canvas/60 p-2">
-                <p className="mb-1 text-[11px] font-semibold text-muted" dir="auto">{entry.headword} · {entry.dictTitle}</p>
-                <p dir="auto" className="line-clamp-4 text-xs leading-relaxed">{entry.definitionText}</p>
-              </li>
-            ))}
+            {card.result.entries.slice(0, 3).map((entry, index) => {
+              const defDir = definitionDirection(entry.definitionText, {
+                dictId: entry.dictId,
+                targetLang: dictTargetLangs[entry.dictId],
+              });
+              const displayText = defDir === 'ltr' ? formatLtrBidiText(entry.definitionText) : entry.definitionText;
+              return (
+                <li key={index} data-word-lookup-result={entry.dictId} className="rounded-xl border border-subtle bg-canvas/60 p-2">
+                  <p className="mb-1 text-[11px] font-semibold text-muted" dir="auto">{entry.headword} · {entry.dictTitle}</p>
+                  <p dir={defDir} className="line-clamp-4 text-xs leading-relaxed text-start">{displayText}</p>
+                </li>
+              );
+            })}
           </ul>
           <button type="button" data-word-lookup-add onClick={() => void addToRevision()} className="mt-2 inline-flex items-center gap-1 rounded-lg border border-subtle px-2 py-1 text-xs font-semibold hover:bg-canvas">
             <Layers className="size-3" />

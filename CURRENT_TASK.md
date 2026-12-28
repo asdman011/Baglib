@@ -1,3 +1,13 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-938, KEY-935, KEY-936, KEY-937: the dictionary shows the right word, and search says the truth
+
+Implemented by Antigravity (Neon high), reviewed, corrected, tested and committed by Claude Code.
+
+- **KEY-938:** `buildDictionaryCandidates` (new `src/main/services/dictionary/arabic-candidates.ts`) no longer strips و ف ب ل ك from a word that is itself known (headword in an installed dictionary, or an unprefixed AraMorph analysis); a real root always ranks above a guessed stem. كريم→كرم (was ريم), فقير→فقر, كلام→كلم, كتاب→كتب. AraMorph no longer carries a root over a bare `;`. Lookups use the existing headword index.
+- **KEY-935:** English explanations run left to right with isolated Arabic words, in the dictionary window, the Alt+click card and on revision cards made from them.
+- **KEY-936:** a Quran search word with ال (or of four letters and more) also finds it behind و ف ب ل ك; exact hits come first; paging stays exact. Review fix: a query beginning with و still finds the bare word, as before.
+- **KEY-937:** failed online sources are reported as failed ("The sources could not be reached", Try again; a line naming the ones that failed), and "View in library" opens the book's details.
+- **Checks:** both type checks, renderer and main build, whole suite (4,083 tests; two failures were time limits under load and pass alone; the time limit in the new test is now a median), live in English/light and Arabic/dark with the real word lists. Not checked: a real online search that half fails.
+- No database change, no dependency. Designs: 18 Search, 08 Quran and 06 Reader (follow in the next commit).
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-930, KEY-931, KEY-932, KEY-933: four faults of the Feed
 
 Implemented by Antigravity (Gemini 4 Neon, high), reviewed, completed and tested by Claude Code.
