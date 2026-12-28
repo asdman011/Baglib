@@ -1,4 +1,4 @@
-// KEY-884..889 live check: auto-scroll and reading aloud keep the reading place, the two pages of an Arabic book stand in order,
+// KEY-884..889 and KEY-905..908 live check: auto-scroll and reading aloud keep the reading place, the two pages of an Arabic book stand in order,
 // and the words of Arabic PDFs are selected, found and shown with their letters in order. Off-screen, a profile of its own that is
 // deleted at the end. Run after build:main and build:renderer:   npx electron scripts/reader-place-live/main.cjs en   (and ar)
 // The real files are read from tests/real-files, or from the folder in BAGLIB_REAL_FILES; the check works on copies.
@@ -17,11 +17,14 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms)), failures = 
 const check = (name, ok, detail = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${lang}: ${name} ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`); if (!ok) failures.push(name); };
 const real = process.env.BAGLIB_REAL_FILES || path.join(root, 'tests/real-files');
 const find = (folder, part) => path.join(real, folder, fs.readdirSync(path.join(real, folder)).find(name => name.includes(part)));
-const TEXT = 'باب القياس. هذا كتاب القارئ يقرأ السطور في الصفحة كما هي في الأصل. رب العالمين وغيرهما من الكتب، لما جاء في السطور الأولى ثم على شيء من العلم.';
-/** An Arabic PDF as Chromium saves it, in a font that draws the last letters a little lower. */
-const savedPdf = async () => {
-  const page = path.join(profile, 'page.html'), file = path.join(profile, 'chromium.pdf'), win = new BrowserWindow({ show: false });
-  fs.writeFileSync(page, `<html lang=ar dir=rtl><meta charset=utf-8><body style="font:20px 'Sakkal Majalla';line-height:1.8">${[1, 2, 3].map(n => `<section style="page-break-after:always"><h1>باب القياس ${n}</h1><p>${TEXT}</p></section>`).join('')}</body></html>`);
+/** The entry of the menu that turns the way a book is read, as it stands while that is from the left. */
+const TURN = { en: 'Direction: English (LTR)', ar: 'اتجاه القراءة: إنجليزي (من اليسار لليمين)' };
+const PLAIN = 'باب القياس. هذا كتاب القارئ يقرأ السطور في الصفحة كما هي في الأصل. رب العالمين وغيرهما من الكتب، لما جاء في السطور الأولى ثم على شيء من العلم.';
+const VOWELLED = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ. الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ، وَالصَّلَاةُ وَالسَّلَامُ عَلَى نَبِيِّنَا مُحَمَّدٍ، وَعَلَى آلِهِ وَصَحْبِهِ أَجْمَعِينَ. إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى.';
+/** An Arabic PDF as Chromium saves it, in a font that draws the last letters a little lower, or in one that slopes. */
+const savedPdf = async (name = 'chromium', font = 'Sakkal Majalla', TEXT = PLAIN) => {
+  const page = path.join(profile, name + '.html'), file = path.join(profile, name + '.pdf'), win = new BrowserWindow({ show: false });
+  fs.writeFileSync(page, `<html lang=ar dir=rtl><meta charset=utf-8><body style="font:20px '${font}';line-height:1.8">${[1, 2, 3].map(n => `<section style="page-break-after:always"><h1>باب القياس ${n}</h1><p>${TEXT}</p></section>`).join('')}</body></html>`);
   await win.loadFile(page); fs.writeFileSync(file, await win.webContents.printToPDF({})); win.destroy();
   return file;
 };
@@ -32,8 +35,15 @@ const arabicEpub = () => {
     mimetype: [strToU8('application/epub+zip'), { level: 0 }],
     'META-INF/container.xml': strToU8('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="b.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'),
     'b.opf': strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="i"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="i">reader-place</dc:identifier><dc:title>كتاب</dc:title><dc:language>ar</dc:language></metadata><manifest>${chapters.map(item).join('')}</manifest><spine page-progression-direction="rtl">${chapters.map(n => `<itemref idref="c${n}"/>`).join('')}</spine></package>`),
-    ...Object.fromEntries(chapters.map(n => [`c${n}.xhtml`, strToU8(`<html xmlns="http://www.w3.org/1999/xhtml" lang="ar" dir="rtl"><head><title>الباب ${n}</title></head><body><h1>الباب ${n}</h1>${`<p>${TEXT}</p>`.repeat(12)}</body></html>`)])),
+    ...Object.fromEntries(chapters.map(n => [`c${n}.xhtml`, strToU8(`<html xmlns="http://www.w3.org/1999/xhtml" lang="ar" dir="rtl"><head><title>الباب ${n}</title></head><body><h1>الباب ${n}</h1>${`<p>${PLAIN}</p>`.repeat(12)}</body></html>`)])),
   }));
+  return file;
+};
+/** A comic of four pages, each of one colour. */
+const comic = () => {
+  const { nativeImage } = require('electron'), { zipSync } = require('fflate'), file = path.join(profile, 'comic.cbz'), [width, height] = [300, 450];
+  const picture = colour => nativeImage.createFromBitmap(Buffer.alloc(width * height * 4, Buffer.from([...colour, 255])), { width, height }).toPNG();
+  fs.writeFileSync(file, zipSync(Object.fromEntries([[40, 40, 220], [40, 170, 40], [220, 90, 40], [30, 190, 220]].map((colour, at) => [`page-${at + 1}.png`, picture(colour)]))));
   return file;
 };
 app.on('browser-window-created', (_event, win) => {
@@ -46,7 +56,7 @@ async function run(win) {
   const js = code => win.webContents.executeJavaScript(code, true).catch(error => { throw new Error(`${error.message}: ${code.slice(0, 200)}`); });
   const until = async (code, label, ms = 20_000) => { const end = Date.now() + ms; while (Date.now() < end) { const value = await js(code).catch(() => false); if (value) return value; await pause(100); } throw new Error(`timed out: ${label}`); };
   const shot = async name => { win.webContents.invalidate(); await pause(300); fs.writeFileSync(path.join(evidence, `${name}-${lang}.png`), (await win.webContents.capturePage()).toPNG()); };
-  const L = lang === 'ar' ? { read: 'قراءة', mode: 'نمط العرض', scroll: 'بدء القراءة التلقائية', aloud: 'القراءة بصوت عالٍ', settings: 'فتح إعدادات النطق' } : { read: 'Read', mode: 'View mode', scroll: 'Start Auto-Scroll', aloud: 'Read aloud', settings: 'Open speech settings' };
+  const L = lang === 'ar' ? { read: 'قراءة', mode: 'نمط العرض', scroll: 'بدء القراءة التلقائية', aloud: 'القراءة بصوت عالٍ', settings: 'فتح إعدادات النطق', turn: TURN.ar } : { read: 'Read', mode: 'View mode', scroll: 'Start Auto-Scroll', aloud: 'Read aloud', settings: 'Open speech settings', turn: TURN.en };
   const page = () => js("Number(document.querySelector('[data-reader-page]').dataset.readerPage)");
   const VIEW = "document.querySelector('.pdf-native-viewer-container')";
   const drag = async (from, to) => {
@@ -93,7 +103,7 @@ async function run(win) {
   await until('!!window.electronAPI?.addBook && !!document.querySelector("[data-app-shell]")', 'the app');
   const files = { arabic: find('pdf/ar/text-layer', 'الدفاع'), english: find('pdf/en/text-layer', 'lyrics'), epub: find('epub/en', 'Feminists') };
   for (const [id, file] of Object.entries(files)) { files[id] = path.join(profile, id + path.extname(file)); fs.copyFileSync(file, files[id]); }
-  files.saved = await savedPdf(); files.arabicepub = arabicEpub();
+  files.saved = await savedPdf(); files.savedsloping = await savedPdf('sloping', 'Urdu Typesetting'); files.savedvowels = await savedPdf('vowels', 'Aldhabi', VOWELLED); files.comic = comic(); files.arabicepub = arabicEpub();
   await js("window.electronAPI.settings.set('onboarding.v1', { seen: true })"); await js("window.electronAPI.settings.set('shell.navPinned.v1', true)");
   for (const [id, file] of Object.entries(files)) await js(`window.electronAPI.addBook(${JSON.stringify({ id: 'book-' + id, title: 'Book ' + id, author: 'x', workType: 'book', bookType: 'digital', digitalFormat: path.extname(file).slice(1).toUpperCase(), filePath: file, language: /arabic|saved/.test(id) ? 'ar' : 'en' })})`);
   await js(`localStorage.setItem('baglib-lang', '${lang}'); localStorage.setItem('baglib-theme', 'light')`);
@@ -159,25 +169,59 @@ async function run(win) {
     },
     // KEY-884
     search: async () => {
-      await open('saved');
+      for (const [id, words] of [['saved', ['القارئ', 'السطور', 'القياس']], ['savedsloping', ['القارئ', 'الصفحة']], ['savedvowels', ['العالمين', 'بالنيات']]]) {
+      await open(id); const opened0 = Date.now();
       await js("document.querySelector('[data-reader-search]').click()"); await until("!!document.querySelector('[data-reader-search-drawer] input')", 'the search');
-      for (const word of ['القارئ', 'السطور', 'القياس']) {
+      for (const word of words) {
         await js("(() => { const e = document.querySelector('[data-reader-search-drawer] input'); e.focus(); e.select(); })()"); await win.webContents.insertText(word);
-        const found = await until(`(() => { const t = document.querySelector('[data-reader-search-drawer]').innerText; return document.querySelector('[data-reader-search-drawer] input').value === ${JSON.stringify(word)} && t.split(${JSON.stringify(word)}).length - 1; })()`, 'found ' + word, 15_000).catch(() => 0);
-        check(`search: «${word}» is found`, found >= 3, found);
+        const found = await until(`(() => { const t = document.querySelector('[data-reader-search-drawer]').innerText; return document.querySelector('[data-reader-search-drawer] input').value === ${JSON.stringify(word)} && t.replace(/\\p{M}/gu, '').split(${JSON.stringify(word)}).length - 1; })()`, 'found ' + word, 15_000).catch(() => 0);
+        check(`search ${id}: «${word}» is found`, found >= 3, { found, after: Date.now() - opened0 });
       }
-      await shot('search');
+      await shot('search-' + id);
+      }
+    },
+    // KEY-906
+    comic: async () => {
+      await open('comic'); await mode('two-column'); await until("document.querySelectorAll('[data-comic-spread] img').length === 2", 'two pages'); await pause(600);
+      const first = () => js("(() => { const [a, b] = [...document.querySelectorAll('[data-comic-spread] img')].map(e => ({ x: e.getBoundingClientRect().left, page: Number(/\\d+/.exec(e.alt)[0]) })); return { pages: [a.page, b.page], right: a.x > b.x }; })()");
+      const left = await first(); check('comic read from the left: page 1 is on the left', left.pages.join() === '1,2' && !left.right, left); await shot('comic-from-left');
+      await menu(L.turn); await pause(500);
+      const right = await first(); check('comic read from the right: page 1 is on the right', right.pages.join() === '1,2' && right.right, right); await shot('comic-from-right');
+    },
+    // KEY-907
+    beside: async () => {
+      for (const [id, number] of [['arabic', 6], ['english', 24], ['savedvowels', 1]]) {
+        await open(id); if (number > 1) await goTo(number);
+        const rows = await js(`(() => { const view = ${VIEW}.getBoundingClientRect(), page = document.querySelector('.pdf-page-container').getBoundingClientRect(), rows = [];
+          for (const s of document.querySelectorAll('.pdf-page-container .textLayer span:not(.markedContent)')) { if (!s.textContent.trim()) continue; const r = s.getBoundingClientRect(), mid = r.top + r.height / 2; if (r.top < view.top + 60 || r.bottom > view.bottom - 60) continue; const row = rows.find(o => Math.abs(o.y - mid) < ${id === 'savedvowels' ? 16 : 7}); if (row) { row.left = Math.min(row.left, r.left); row.right = Math.max(row.right, r.right); } else rows.push({ y: mid, left: r.left, right: r.right }); }
+          return rows.sort((a, b) => a.y - b.y).filter(r => r.right - r.left > page.width * 0.4).map(r => ({ ...r, edge: [page.left, page.right] })); })()`);
+        // Three full lines, one under another.
+        const at = rows.findIndex((row, i) => rows[i + 2] && rows[i + 2].y - row.y < 130 && [1, 2].every(n => Math.abs(rows[i + n].left - row.left) < 60)), [one, , three] = rows.slice(at < 0 ? 0 : at), rtl = id !== 'english', middle = (one.left + one.right) / 2;
+        const chosen = () => js(`(() => { const all = [...getSelection().getRangeAt(0).getClientRects()].filter(r => r.width > 1 && r.height > 3), of = y => { const on = all.filter(r => r.top <= y && r.bottom >= y); return on.length ? [Math.min(...on.map(r => r.left)), Math.max(...on.map(r => r.right))].map(Math.round) : null; }; return { one: of(${one.y}), three: of(${three?.y ?? 0}), text: String(getSelection()).length }; })()`);
+        const near = (a, b, by = 14) => Math.abs(a - b) <= by, clear = async () => { await js("getSelection().removeAllRanges()"); win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await pause(300); };
+        const out = { left: Math.max(one.edge[0] + 6, one.left - 45), right: Math.min(one.edge[1] - 6, one.right + 45) };
+        await drag({ x: middle, y: one.y }, { x: out.left, y: one.y }); let got = await chosen();
+        check(`beside ${id}: past the left end, the line is chosen up to it`, near(got.one[0], one.left) && near(got.one[1], middle, 25), { got, one, middle }); if (rtl) await shot('beside-left-' + id); await clear();
+        await drag({ x: middle, y: one.y }, { x: out.right, y: one.y }); got = await chosen();
+        check(`beside ${id}: past the right end, the line is chosen up to it`, near(got.one[1], one.right) && near(got.one[0], middle, 25), { got, one, middle }); await clear();
+        if (!three || at < 0) { check(`beside ${id}: three lines are on the page`, id === 'savedvowels', rows.length); continue; }
+        // To the end of the third line, where its reading ends.
+        await drag({ x: middle, y: one.y }, { x: rtl ? out.left : out.right, y: three.y }); got = await chosen();
+        check(`beside ${id}: over three lines, from the word to the end of the third`, near(got.one[rtl ? 0 : 1], rtl ? one.left : one.right) && near(got.one[rtl ? 1 : 0], middle, 25) && near(got.three[0], three.left) && near(got.three[1], three.right), { got, one, three, middle }); await shot('beside-lines-' + id); await clear();
+        // A drag that ends on a word of the third line, not beside it.
+        const to = (three.left + three.right) / 2; await drag({ x: middle, y: one.y }, { x: to, y: three.y }); got = await chosen();
+        check(`beside ${id}: over three lines, to a word of the third`, near(got.one[rtl ? 0 : 1], rtl ? one.left : one.right) && near(got.three[rtl ? 1 : 0], rtl ? three.right : three.left) && near(got.three[rtl ? 0 : 1], to, 45), { got, three, to }); await clear();
+      }
     },
     // KEY-887
     easy: async () => {
-      for (const [id, number, words] of [['arabic', 6, ['الحمد لله رب العالمين', 'وغيرهما']], ['arabic', 2, []], ['saved', 1, ['رب العالمين', 'القارئ يقرأ السطور', 'كما هي في']], ['english', 24, ['the ']]]) {
+      for (const [id, number, words] of [['arabic', 6, ['الحمد لله رب العالمين', 'وغيرهما']], ['arabic', 2, []], ['saved', 1, ['رب العالمين', 'القارئ يقرأ السطور', 'كما هي في']], ['english', 24, ['the ']], ['savedsloping', 1, ['رب العالمين', 'القارئ يقرأ السطور', 'كما هي في']], ['savedvowels', 1, ['الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ', 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ']]]) {
         await open(id); if (number > 1) await goTo(number);
         await mode('reflow'); await until("!!document.querySelector('[data-reflow-paragraph]')", 'the easy reading view'); await pause(800);
         const text = await js("document.querySelector('[data-reflow-content]').innerText"), notice = await js("!!document.querySelector('[data-reflow-unmapped-notice]')");
         check(`easy reading ${id} ${number}: words, not scattered letters`, words.every(w => text.includes(w)) && text.split(/\s+/).filter(w => w.length > 2).length > text.split(/\s+/).length * 0.5, words.filter(w => !text.includes(w)));
-        if (id === 'saved' || number === 2) check(`easy reading ${id} ${number}: no message about lost letters`, !notice);
-        // An English paragraph takes the direction of the interface here; that is older than these fixes and is not checked.
-        const dir = await js("document.querySelector('[data-reflow-paragraph]').getAttribute('dir')"); if (id !== 'english' || lang === 'en') check(`easy reading ${id} ${number}: its direction`, dir === (id === 'english' ? 'ltr' : 'rtl'), dir);
+        if (id.startsWith('saved') || number === 2) check(`easy reading ${id} ${number}: no message about lost letters`, !notice);
+        const dir = await js("document.querySelector('[data-reflow-paragraph]').getAttribute('dir')"); check(`easy reading ${id} ${number}: its direction`, dir === (id === 'english' ? 'ltr' : 'rtl'), dir);
         await shot(`easy-reading-${id}-${number}`);
       }
     },

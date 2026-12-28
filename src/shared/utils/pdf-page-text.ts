@@ -6,6 +6,8 @@ interface Piece extends PlacedText { y: number; size: number }
 const ONLY_MARKS = /^\s*\p{M}+\s*$/u;
 const PRESENTATION = /[ﭐ-﷿ﹰ-ﻼ]+/gu;
 
+const JOINED = /[ؠ-يٮ-ۓݐ-ݿࢠ-ࣉﭐ-﷿ﹰ-ﻼ]/u;
+
 const NAME_AFTER_ALEF = /[\u0627\u0671\ufb50\ufb51\ufe8d\ufe8e]\p{M}*\ufdf2/u;
 
 /**
@@ -33,7 +35,24 @@ function standsIn(line: readonly Piece[], piece: Piece): boolean {
     if (apart <= 0.01) return true;
     if (apart <= size * 0.1 && Math.max(other.x, piece.x) - Math.min(other.x + other.width, piece.x + piece.width) <= size * 0.08) return true;
   }
-  return false;
+  return slopesOn(line, piece);
+}
+
+/**
+ * Whether a piece goes on where the line was left. In Nastaliq and other sloping fonts each letter of a word stands lower
+ * than the one before, and the next word begins high again (KEY-908). Such a piece follows the last one without a gap, in
+ * the same size, and is not far from the height of some letter of the line.
+ */
+function slopesOn(line: readonly Piece[], piece: Piece): boolean {
+  let last = line.length - 1;
+  while (last >= 0 && ONLY_MARKS.test(line[last].str)) last--;
+  const before = line[last];
+  if (!before || Math.abs(before.size - piece.size) > piece.size * 0.02) return false;
+  const letters = (text: string) => JOINED.test(text) || !text.trim();
+  if (!letters(piece.str) || !letters(before.str) || !line.some(other => JOINED.test(other.str)) && !JOINED.test(piece.str)) return false;
+  // It follows on either side: the reader puts the letters of a line in reading order, right to left.
+  const gap = Math.min(Math.abs(piece.x - before.x - before.width), Math.abs(before.x - piece.x - piece.width));
+  return gap <= piece.size * 0.35 && line.some(other => Math.abs(other.y - piece.y) <= piece.size * 0.5);
 }
 
 /** The lines of a page, each with its pieces in the order they are drawn. */
@@ -116,6 +135,9 @@ export function isArabicBackwards(pages: readonly string[]): boolean {
   return wrong > 20 && wrong > right * 3;
 }
 
+/** Whether a PDF was saved by Chrome, Edge or another Chromium browser, BagLib itself included. */
+export const isSavedFromBrowser = (info: unknown): boolean => /\bSkia\/PDF\b/u.test(String((info as { Producer?: unknown } | null)?.Producer ?? ''));
+
 /** Whether a page's text can be read at all: some fonts name their letters by numbers that mean nothing. */
 export function isReadableText(text: string): boolean {
   const letters = text.match(/\p{L}/gu)?.length ?? 0;
@@ -151,6 +173,24 @@ export function isDocxViewPdfUrl(url: string | null | undefined): boolean {
     // keep raw url if malformed percent-encoding
   }
   return /[\\/]docx-view-cache[\\/]/i.test(decoded);
+}
+
+/**
+ * The pieces of a page with those of each Arabic line in reading order, right to left; nothing else about them changes
+ * (KEY-907). The browser selects what lies between two places in this order: with a line kept as it is drawn, left to right, a
+ * choice that goes on to the next line took the wrong half of both.
+ */
+export function inReadingOrder<TContent extends { items: readonly unknown[] }>(content: TContent): TContent {
+  const pieces = content.items.flatMap((raw): RichPiece[] => {
+    const item = raw as PdfTextContentItem | null;
+    if (typeof item?.str !== 'string' || !item.str || !item.transform) return [];
+    return [{ str: ONLY_MARKS.test(item.str) ? item.str.trim() : item.str, x: item.transform[4], y: item.transform[5], width: item.width ?? 0, size: Math.hypot(item.transform[2], item.transform[3]) || item.height || 10, item }];
+  });
+  if (!pieces.some(piece => JOINED.test(piece.str))) return content;
+  const lines = drawnLines(pieces).map(line => ({ line, rtl: isRtlLine(line.map(piece => piece.str).join('')) }));
+  if (!lines.some(({ rtl }) => rtl)) return content;
+  const items = lines.flatMap(({ line, rtl }) => (rtl ? rtlReadingOrder(line) : line).map(({ item }, at) => ({ ...item, hasEOL: at === line.length - 1 })));
+  return { ...content, items } as TContent;
 }
 
 /**

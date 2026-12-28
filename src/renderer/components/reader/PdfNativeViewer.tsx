@@ -19,6 +19,7 @@ import type { ReaderTheme, TOCItem } from '../../libs/reader/types';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { getPdfThemeFilter } from '../../libs/reader/typography';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
+import { inReadingOrder } from '../../../shared/utils/pdf-page-text';
 import { nearbyPdfPages } from '../../../shared/pdf-visible-pages';
 import { PdfBitmapCache } from '../../../shared/pdf-bitmap-cache';
 import { waitForReaderIdle } from '../../../shared/reader-idle';
@@ -499,7 +500,7 @@ const PdfPageItem = React.memo(function PdfPageItem({
       const generation = textGeneration;
       try {
         const info = await pdfDoc.pageInfo(pageNumber);
-        const textContent = await pdfDoc.textContent(pageNumber);
+        const textContent = inReadingOrder(await pdfDoc.textContent(pageNumber));
         if (isCancelled || generation !== textGeneration || textReady) return;
         const letters = textContent.items.reduce((sum, item) => sum + ('str' in item ? item.str.replace(/\s+/gu, '').length : 0), 0);
         setWordlessPage(letters < 8 ? pageNumber : null);

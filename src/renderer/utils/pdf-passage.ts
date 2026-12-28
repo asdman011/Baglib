@@ -20,7 +20,8 @@ export function pdfPassage(range: Range, layer: Element): { text: string; before
     if (!box.height) return;
     const piece: Piece = { str, x: box.left, width: box.width, y: box.top + box.height / 2, size: box.height, part };
     const line = lines.at(-1);
-    if (line && Math.abs(line[0].y - piece.y) < Math.min(line[0].size, piece.size) * 0.4) line.push(piece); else lines.push([piece]);
+    // The letters of a sloping font stand at many heights, each near that of another (KEY-908).
+    if (line?.some(other => Math.abs(other.y - piece.y) < Math.min(other.size, piece.size) * 0.4)) line.push(piece); else lines.push([piece]);
   };
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const length = node.textContent?.length ?? 0;

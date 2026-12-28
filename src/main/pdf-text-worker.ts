@@ -1,7 +1,10 @@
 import { asNodeProcess } from './utility-node';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import pdfParse from 'pdf-parse';
-import { isArabicBackwards, isReadableText, pdfPageText, plainLetters } from '../shared/utils/pdf-page-text';
+import { isArabicBackwards, isReadableText, isSavedFromBrowser, pdfPageText, plainLetters } from '../shared/utils/pdf-page-text';
 import { unmirrorBrackets } from '../shared/utils/rtl-line-order';
 
 const PAGE_MARK = '\n---PAGE_SPLIT_MARKER---\n';
@@ -15,6 +18,9 @@ function renderPageText(pageData: import('pdf-parse').PdfParsePage) {
 async function newerPages(data: Uint8Array): Promise<string[]> {
   asNodeProcess();
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  // The reader made by scripts/build-pdf-text-reader.js, which knows how Arabic letters are drawn.
+  const reader = path.join(__dirname, 'pdf-text-reader.mjs');
+  if (existsSync(reader)) pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(reader).href;
   const loading = pdfjs.getDocument({ data, isEvalSupported: false, enableXfa: false, useSystemFonts: false, verbosity: 0 });
   try {
     const document = await loading.promise;
@@ -49,6 +55,11 @@ async function extract(filename: string) {
   if (isArabicBackwards(rawText.split(PAGE_MARK.trim()))) {
     const pages = await newerPages(new Uint8Array(data)).catch(() => null);
     if (pages && !isArabicBackwards(pages)) rawText = pages.map(page => PAGE_MARK + page).join('');
+  }
+  // KEY-908: a browser writes the letters of an Arabic page beside its signs, and only the newer reader takes them from there.
+  else if (isSavedFromBrowser(parsed.info) && /[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufefc]/u.test(rawText)) {
+    const pages = await newerPages(new Uint8Array(data)).catch(() => null);
+    if (pages?.some(page => page.trim())) rawText = pages.map(page => PAGE_MARK + page).join('');
   }
   const rawPages = unmirrorBrackets(rawText.split(/\r?\n---PAGE_SPLIT_MARKER---\r?\n/g).map(page => page.trim()));
   let unreadablePageCount = 0;

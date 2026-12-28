@@ -14,10 +14,10 @@ const folder = mkdtempSync(path.join(os.tmpdir(), 'baglib-letter-order-'));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 /** A page as Chromium and Word save it: the signs of each line from left to right, and what each sign stands for. */
-function pdf(lines: string[][]): Uint8Array {
+function pdf(lines: string[][], drawing?: (code: (sign: string) => string) => string): Uint8Array {
   const signs = [...new Set(lines.flat())], code = (sign: string) => (33 + signs.indexOf(sign)).toString(16).padStart(2, '0');
   const hex = (text: string) => [...text].map(letter => letter.codePointAt(0)!.toString(16).padStart(4, '0')).join('');
-  const drawn = `BT /F1 20 Tf ${lines.map((line, at) => `1 0 0 1 40 ${700 - at * 40} Tm <${line.map(code).join('')}> Tj`).join(' ')} ET`;
+  const drawn = drawing?.(code) ?? `BT /F1 20 Tf ${lines.map((line, at) => `1 0 0 1 40 ${700 - at * 40} Tm <${line.map(code).join('')}> Tj`).join(' ')} ET`;
   const map = `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <00> <ff> endcodespacerange ${signs.length} beginbfchar ${signs.map(sign => `<${code(sign)}> <${hex(sign)}>`).join(' ')} endbfchar endcmap end end`;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -33,24 +33,38 @@ function pdf(lines: string[][]): Uint8Array {
   return new Uint8Array(Buffer.from(file, 'latin1'));
 }
 
-test('the words of the page keep their letters: «العالمين», «وغيرهما», «كما هي في»', async () => {
+/** The text of the page as the reader takes it. */
+async function read(file: Uint8Array): Promise<string[]> {
   const worker = path.join(folder, 'worker.mjs');
   writeFileSync(worker, withLetterOrder(readFileSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs', 'utf8')));
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const before = pdfjs.GlobalWorkerOptions.workerSrc;
   pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(worker).href;
   try {
-    const loading = pdfjs.getDocument({ data: pdf([
-      ['ين', 'لم', 'ﺎ', 'ﻌ', 'ﻟ', 'ا', ' ', 'ب', 'ر'],
-      ['ﺎ', 'هم', 'ير', 'ﻏ', 'و'],
-      ['في', ' ', 'هي', ' ', 'ﺎ', 'ﻤ', 'ﻛ'],
-      ['س', 'ﺎ', 'ﻴ', 'ﻘ', 'ﻟ', 'ا', ' ', 'ب', 'با'],
-      ['fi', 'n', 'e', ' ', '1', '2'],
-    ]), verbosity: 0 });
+    const loading = pdfjs.getDocument({ data: file, verbosity: 0 });
     const content = await (await (await loading.promise).getPage(1)).getTextContent();
-    assert.deepEqual(pageContentText(content).split('\n'), ['رب العالمين', 'وغيرهما', 'كما هي في', 'باب القياس', 'fine 12']);
     await loading.destroy();
+    return pageContentText(content).split('\n');
   } finally { pdfjs.GlobalWorkerOptions.workerSrc = before; }
+}
+
+test('the words of the page keep their letters: «العالمين», «وغيرهما», «كما هي في»', async () => {
+  assert.deepEqual(await read(pdf([
+    ['ين', 'لم', 'ﺎ', 'ﻌ', 'ﻟ', 'ا', ' ', 'ب', 'ر'],
+    ['ﺎ', 'هم', 'ير', 'ﻏ', 'و'],
+    ['في', ' ', 'هي', ' ', 'ﺎ', 'ﻤ', 'ﻛ'],
+    ['س', 'ﺎ', 'ﻴ', 'ﻘ', 'ﻟ', 'ا', ' ', 'ب', 'با'],
+    ['fi', 'n', 'e', ' ', '1', '2'],
+  ])), ['رب العالمين', 'وغيرهما', 'كما هي في', 'باب القياس', 'fine 12']);
+});
+
+test('KEY-908: what a browser writes beside the signs of a letter is read, not the signs', async () => {
+  const said = (text: string) => `/Span <</ActualText <FEFF${[...text].map(letter => letter.codePointAt(0)!.toString(16).padStart(4, '0')).join('')}>>> BDC`;
+  // «قَالَ» and «بِهِ»: each mark is drawn first and at its own height, by a sign without a name (here «x»), then the letter.
+  const letter = (code: (sign: string) => string, at: number, mark: number, text: string) => `${said(text)} 1 0 0 1 ${at + 2} ${700 + mark} Tm <${code('x')}> Tj 1 0 0 1 ${at} 700 Tm <${code('y')}> Tj EMC`;
+  const page = pdf([['x', 'y', ' ', 'ﺎ', 'z']], code => `BT /F1 20 Tf ${letter(code, 40, -4, 'هِ')} ${letter(code, 50, -5, 'بِ')} <${code(' ')}> Tj ${letter(code, 70, 6, 'لَ')} 1 0 0 1 80 700 Tm <${code('ﺎ')}> Tj ${letter(code, 90, 7, 'قَ')} /Span <</ActualText <FEFF0041>>> BDC 1 0 0 1 40 600 Tm <${code('z')}> Tj EMC ET`);
+  // Only Arabic letters are taken so: «z», said to be «A», stays as it was.
+  assert.deepEqual(await read(page), ['قَالَ بِهِ', 'z']);
 });
 
 test('the reader\'s own copy of pdf.js is made this way, and a pdf.js that has changed stops the build', () => {

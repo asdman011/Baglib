@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isArabicBackwards, isReadableText, normalizeDocxPdfTextContent, pageContentText, pdfPageText, plainLetters } from '../../src/shared/utils/pdf-page-text';
+import { inReadingOrder, isArabicBackwards, isReadableText, isSavedFromBrowser, normalizeDocxPdfTextContent, pageContentText, pdfPageText, plainLetters } from '../../src/shared/utils/pdf-page-text';
 
 const at = (str: string, x: number, y: number, width: number, size = 12) => ({ str, transform: [size, 0, 0, size, x, y], width, height: size });
 
@@ -63,4 +63,31 @@ test('KEY-884: a raised number of a footnote, a lowered one and a line that lean
   assert.equal(pdfPageText([at('H', 20, 100, 8), at('2', 28, 98, 4, 7), at('O', 32, 100, 8)]), 'H O\n2');
   // Close in height but apart on the line: two columns that are set a little differently.
   assert.equal(pdfPageText([at('left column', 20, 100, 60), at('right column', 200, 99.4, 60)]), 'left column\nright column');
+});
+
+test('KEY-908: the letters of a sloping font stay in their line, at whatever height each is drawn', () => {
+  const piece = (str: string, x: number, y: number, width: number) => ({ str, transform: [15, 0, 0, 15, x, y], width });
+  const first = [piece('ة', 100, 664, 4), piece('ح', 104, 665, 3), piece('ف', 107, 669, 4), piece('الص', 111, 671, 10), piece(' ', 121, 673, 3), piece('ي', 124, 664, 4), piece('ف', 128, 667, 2)];
+  const next = [piece('ب', 100, 641, 4), piece('با', 104, 645, 6)];
+  assert.equal(pdfPageText([...first, ...next]), 'في الصفحة\nباب');
+  // A raised number of a footnote is no letter of the word.
+  assert.equal(pdfPageText([piece('word', 10, 600, 30), piece('12', 40, 606, 8)]).split('\n').length, 2);
+});
+
+test('KEY-907: an Arabic line is laid on the page in reading order, a Latin page as it is', () => {
+  const piece = (str: string, x: number, y: number, width: number) => ({ str, transform: [12, 0, 0, 12, x, y], width, hasEOL: false, fontName: 'f' });
+  const page = { items: [piece('ﻓﻴﻬﺎ', 10, 100, 20), piece(' ', 30, 100, 4), piece('ما', 34, 100, 15), piece('ثان', 10, 80, 15), piece('سطر ', 25, 80, 20), { ...piece('', 0, 80, 0), hasEOL: true }, piece('one ', 10, 60, 20), piece('two', 30, 60, 20)], styles: { f: {} } };
+  const laid = inReadingOrder(page);
+  assert.deepEqual(laid.items.map(item => item.str), ['ما', ' ', 'ﻓﻴﻬﺎ', 'سطر ', 'ثان', 'one ', 'two']);
+  assert.deepEqual(laid.items.map(item => item.transform[4]), [34, 30, 10, 25, 10, 10, 30], 'each piece at its own place');
+  assert.deepEqual(laid.items.map(item => item.hasEOL), [false, false, true, false, true, false, true]);
+  assert.equal(laid.styles, page.styles);
+  assert.equal(pageContentText(laid), pageContentText(page));
+  const latin = { items: page.items.slice(6) };
+  assert.equal(inReadingOrder(latin), latin);
+});
+
+test('KEY-908: a PDF saved from a browser is known by its maker', () => {
+  assert.ok(isSavedFromBrowser({ Producer: 'Skia/PDF m140' }));
+  for (const info of [{ Producer: 'Acrobat Distiller 8.1.0' }, {}, null, undefined]) assert.equal(isSavedFromBrowser(info), false);
 });

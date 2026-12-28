@@ -115,7 +115,9 @@ export function caretBeside(layer: HTMLElement, x: number, y: number): { node: T
   const { node } = best, range = node.ownerDocument.createRange(), text = node.data;
   const letter = (index: number) => { range.setStart(node, index); range.setEnd(node, index + 1); return range.getBoundingClientRect(); };
   const last = text.trimEnd().length;
-  const startsLeft = letter(0).left <= letter(last - 1).left;
+  // One letter, alone or with its marks, has no order to measure; there the script tells.
+  const first = letter(0).left, final = letter(last - 1).left;
+  const startsLeft = first === final ? !/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u.test(text) : first < final;
   let offset = 0;
   least = Infinity;
   for (let index = 0; index < last; index++) {
@@ -128,16 +130,51 @@ export function caretBeside(layer: HTMLElement, x: number, y: number): { node: T
   return { node, offset };
 }
 
+interface Place { layer: HTMLElement; x: number; y: number }
 /** Where a drag began, when it began beside the words and not on them. */
-let beside: { layer: HTMLElement; x: number; y: number } | null = null;
+let beside: Place | null = null;
+/** Where the pointer is during a drag, when it is beside the words; `pressed` is the page the drag began on. */
+let pointer: Place | null = null, pressed: HTMLElement | null = null, frame = 0;
 
-/** A drag that began and ended beside the words selects nothing by itself: the browser puts both ends in one place. */
-function selectFromBeside(event: PointerEvent) {
-  const from = beside, selection = document.getSelection();
-  beside = null;
-  if (!from || !selection || !selection.isCollapsed || Math.abs(event.clientX - from.x) < 8) return;
-  const start = caretBeside(from.layer, from.x, from.y), end = caretBeside(from.layer, event.clientX, event.clientY);
-  if (start && end) selection.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
+/** The page whose empty part an event is on: the page itself or its cover, or the margin beside the page of the drag. */
+function emptyPartAt(event: PointerEvent): Place | null {
+  const { target, clientX: x, clientY: y } = event;
+  let layer = [...layers].find(([element, end]) => target === element || target === end)?.[0] ?? null;
+  if (!layer && pressed && !(target instanceof Element && [...layers.keys()].some(element => element.contains(target)))) {
+    const box = pressed.getBoundingClientRect();
+    if (y >= box.top && y <= box.bottom) layer = pressed;
+  }
+  return layer && { layer, x, y };
+}
+
+/**
+ * KEY-907: beside the words the browser has no letter to go by, and puts an end of the selection where the page begins or
+ * ends, or leaves it at the last word the pointer touched. There the end is the nearest letter of the line pointed at.
+ */
+export function selectBeside(selection: Selection, start: Place | null, end: Place | null): void {
+  if (!start && !end) return;
+  const from = start ? caretBeside(start.layer, start.x, start.y) : selection.anchorNode && { node: selection.anchorNode, offset: selection.anchorOffset };
+  const to = end ? caretBeside(end.layer, end.x, end.y) : selection.focusNode && { node: selection.focusNode, offset: selection.focusOffset };
+  if (!from || !to) return;
+  if (from.node === selection.anchorNode && from.offset === selection.anchorOffset && to.node === selection.focusNode && to.offset === selection.focusOffset) return;
+  selection.setBaseAndExtent(from.node, from.offset, to.node, to.offset);
+}
+
+/**
+ * A drag that begins on the words but at the very edge of a line means its first letter. That is often an «ا», which is two
+ * pixels wide: pressed past its middle, the browser would begin after it.
+ */
+export function edgeBeside(layer: HTMLElement, x: number, y: number, reach = 5): Place | null {
+  const boxes = [...layer.querySelectorAll<HTMLElement>('span')].filter(span => !span.childElementCount && span.textContent).map(span => span.getBoundingClientRect()).filter(box => box.width && y >= box.top && y <= box.bottom);
+  if (!boxes.some(box => x >= box.left && x <= box.right)) return null;
+  const outside = [x + reach, x - reach].find(at => !boxes.some(box => at >= box.left && at <= box.right));
+  return outside === undefined ? null : { layer, x: outside, y };
+}
+
+let from: { x: number; y: number } | null = null, moved = false;
+function correct() {
+  const selection = document.getSelection();
+  if (moved && selection) selectBeside(selection, beside, pointer);
 }
 
 function listen() {
@@ -145,13 +182,29 @@ function listen() {
   listening = true;
   document.addEventListener('pointerdown', event => {
     pointerDown = true;
-    const layer = event.button === 0 ? [...layers].find(([element, end]) => event.target === element || event.target === end)?.[0] : undefined;
-    beside = layer ? { layer, x: event.clientX, y: event.clientY } : null;
+    pointer = null; pressed = null; moved = false;
+    beside = event.button === 0 ? emptyPartAt(event) : null;
+    pressed = event.button === 0 && event.target instanceof Node ? [...layers.keys()].find(layer => layer.contains(event.target as Node)) ?? null : null;
+    if (pressed && !beside) beside = edgeBeside(pressed, event.clientX, event.clientY);
+    from = { x: event.clientX, y: event.clientY };
   });
-  document.addEventListener('pointerup', event => { pointerDown = false; layers.forEach(reset); selectFromBeside(event); });
-  window.addEventListener('blur', () => { pointerDown = false; beside = null; layers.forEach(reset); });
+  document.addEventListener('pointermove', event => {
+    if (!pointerDown || !pressed || !from) return;
+    moved ||= Math.hypot(event.clientX - from.x, event.clientY - from.y) >= 8;
+    pointer = emptyPartAt(event);
+    // After the browser has moved its own end of the selection.
+    if ((pointer || beside) && !frame) frame = requestAnimationFrame(() => { frame = 0; if (pointerDown) correct(); });
+  });
+  document.addEventListener('pointerup', event => {
+    pointerDown = false;
+    layers.forEach(reset);
+    if (pressed && from) { moved ||= Math.hypot(event.clientX - from.x, event.clientY - from.y) >= 8; pointer = emptyPartAt(event); correct(); }
+    beside = pointer = pressed = from = null;
+  });
+  window.addEventListener('blur', () => { pointerDown = false; beside = pointer = pressed = from = null; layers.forEach(reset); });
   document.addEventListener('keyup', () => { if (!pointerDown) layers.forEach(reset); });
   document.addEventListener('selectionchange', () => {
+    if (pointerDown && (pointer || beside)) correct();
     const selection = document.getSelection();
     if (!selection || selection.rangeCount === 0) { layers.forEach(reset); previousRange = null; return; }
     const active = new Set<HTMLElement>();
