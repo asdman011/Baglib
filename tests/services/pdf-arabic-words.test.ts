@@ -39,12 +39,19 @@ describe('words of Arabic PDFs printed by Chromium (KEY-895)', { skip: missing }
 
   it('says so when the text of a page stands beside its signs', async () => {
     assert.deepEqual((await find(slipped, 'القياس')).unsure, [1]);
+    // KEY-922: when nothing is matched on an unsure page, standalone removal refuses and names the page rather than claiming the word is absent.
+    const data = await readFile(slipped), refused = async () => { throw new Error('engine-missing'); };
+    await assert.rejects(
+      autoRedact({ tools, signal }, { operation: '/api/v1/security/auto-redact', parameters: { listOfText: 'كلمةغيرموجودة', wholeWordSearch: 'true' } }, { name: 'slipped.pdf', data }, { alone: true, pictures: 'none' }, refused),
+      (error: Error & { pages?: number[] }) => error.message === 'redaction-unverified' && JSON.stringify(error.pages) === '[1]',
+    );
   });
 
   it('takes the words out of the file, for a second reader too', async () => {
     const data = await readFile(sound), refused = async () => { throw new Error('engine-missing'); };
-    for (const word of ['كتاب', 'الصفحة']) {
-      assert.deepEqual(await wordsStillRead(data, [word], whole, signal), [1]);
+    for (const word of ['كتاب', 'الصفحة', 'بسم الله', 'الله الرحمن']) {
+      if (!word.includes(' ')) assert.deepEqual(await wordsStillRead(data, [word], whole, signal), [1]);
+      else assert.ok((await find(sound, word)).marks.length > 0, `expected "${word}" before removal`);
       const result = await autoRedact({ tools, signal }, { operation: '/api/v1/security/auto-redact', parameters: { listOfText: word, wholeWordSearch: 'true' } }, { name: 'a.pdf', data }, { alone: true, pictures: 'none' }, refused);
       assert.deepEqual(await wordsStillRead(result.data, [word], whole, signal), []);
       const file = path.join(work, 'out.pdf');

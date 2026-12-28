@@ -1,3 +1,14 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-922, KEY-896: hidden Arabic words are really removed, and the buttons of Automations can be read
+
+- Implemented by Antigravity (gemini-4-neon-high), reviewed and completed by Claude Code. Report: `docs/agent-ops/reports/KEY-922.md`.
+- **Finding:** before this repair "Remove words" could answer that it was done while an Arabic phrase could still be read, in files printed with some fonts (Simplified Arabic and others, pages printed zoomed). In 6,230 searches over 35 printed files 473 places were missed, 164 of them without a warning. Now 12, all on pages the tool names as not sure.
+- `assets/pdf-editor/find_text.py`: hidden text (ActualText) is placed by the drawn letter, also on scaled pages; a widely justified line stays one line. When nothing is found, `stirling.ts` still asks the second reader and says which pages it cannot read safely instead of "no such words".
+- Added in the review: on pages with hidden text, words in a font without a list of widths or with an incomplete table of letters were passed over (`Eraser.pass_by`, `reads`, `as_drawn`); several lines under one hidden text get their true places; raised letters of a slanted hand stay in their own column (`placed`, "beside").
+- KEY-896: "Connect Folder Inbox", "New Custom Pipeline", "Save" and "Add step" use the ordinary main button.
+- Checked: 45 newly printed Arabic pages (9 fonts, 5 layouts) old against new, never fewer places than before; `tests/test_find_text.py` 13 (the new ones fail without the repair); whole test suite 0 failures; both type checks; both builds.
+- Limits: a phrase that is broken from one column into the next at the same height can still be missed when the columns stand very close. For truly private files, look through the pages.
+- Design: PDF-07 marked repaired; the PDF design waits for new pictures (`late`).
+
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-926: Pathways and Tasks in the design folder
 
 **Done (no app code changed)**

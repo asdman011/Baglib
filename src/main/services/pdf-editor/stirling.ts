@@ -1141,7 +1141,13 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
       const { marks, unsure: unread } = await find(file.data, Number(parameters.customPadding) || 0);
       unsure = unread;
       // Inside a sequence, a file without such words simply goes on to the next step.
-      if (!marks.length) { if (alone) throw new Error('words-not-found'); return file.data; }
+      if (!marks.length) {
+        if (!alone) return file.data;
+        const still = terms.useRegex ? [] : await wordsStillRead(file.data, words, { wholeWord: terms.wholeWordSearch, caseSensitive: terms.caseSensitive, password: context.password }, context.signal);
+        if (still.length) throw Object.assign(new Error('redaction-unverified'), { pages: still });
+        if (unsure.length) throw Object.assign(new Error('redaction-unverified'), { pages: unsure, noFallback: true });
+        throw new Error('words-not-found');
+      }
       const color = /^#[0-9a-f]{6}$/iu.test(String(parameters.redactColor)) ? String(parameters.redactColor) : '#000000';
       const items = marks.map(mark => ({ place: [mark.page, ...mark.rect] }));
       const pictured = new Set(pictures === 'pages' ? marks.map(mark => mark.page) : JSON.parse((await pageTool(context, 'cover', file.data, { items, find: true }))!.toString('utf8')) as number[]);
@@ -1164,7 +1170,7 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
     };
     let data: Buffer;
     try { data = await checked(await places()); } catch (error) {
-      if (context.signal.aborted || !['redaction-unverified', 'engine-stopped', 'engine-failed', 'unsupported'].includes((error as Error).message)) throw error;
+      if (context.signal.aborted || (error as { noFallback?: boolean }).noFallback || !['redaction-unverified', 'engine-stopped', 'engine-failed', 'unsupported'].includes((error as Error).message)) throw error;
       const second = await engine(step, [file]);
       // What it left behind is looked for as well: a word still there must never pass as removed.
       if (isPdfBytes(second.data) && (await find(second.data, 0)).marks.length) throw error;

@@ -1217,18 +1217,18 @@ export function StirlingToolsHub({
                   <Upload size={14} />
                   <span>{t('stirlingImportPipelineJson')}</span>
                 </Button>
-                <Button variant="secondary" size="sm"
+                <Button variant="primary" size="sm"
                   type="button"
                   onClick={() => setIsConnectingFolder(true)}
-                  className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="rounded-xl font-bold"
                 >
                   <FolderPlus size={14} />
                   <span>{t('pdfWatchedFolderConnect')}</span>
                 </Button>
-                <Button variant="secondary" size="sm"
+                <Button variant="primary" size="sm"
                   type="button"
                   onClick={() => setIsCreatingPipeline(true)}
-                  className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="rounded-xl font-bold"
                 >
                   <Plus size={14} />
                   <span>{t('pdfPipelineNew')}</span>
@@ -1408,9 +1408,9 @@ export function StirlingToolsHub({
                     >
                       {t('cancel')}
                     </Button>
-                    <Button variant="secondary" size="sm"
+                    <Button variant="primary" size="sm"
                       type="submit"
-                      className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary text-white text-xs font-bold cursor-pointer"
+                      className="px-4 font-bold"
                     >
                       {t('save')}
                     </Button>
@@ -1944,7 +1944,7 @@ export function StirlingToolsHub({
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveStep(idx, 'up')}
-                            className="p-1 text-text hover:text-white disabled:opacity-20 cursor-pointer"
+                            className="p-1 disabled:opacity-20"
                             title={t('hubStepMoveUp')}
                            aria-label={t('hubStepMoveUp')}>
                             <ArrowUp size={12} />
@@ -1953,7 +1953,7 @@ export function StirlingToolsHub({
                             type="button"
                             disabled={idx === pipelineSteps.length - 1}
                             onClick={() => handleMoveStep(idx, 'down')}
-                            className="p-1 text-text hover:text-white disabled:opacity-20 cursor-pointer"
+                            className="p-1 disabled:opacity-20"
                             title={t('hubStepMoveDown')}
                            aria-label={t('hubStepMoveDown')}>
                             <ArrowDown size={12} />
@@ -1996,10 +1996,10 @@ export function StirlingToolsHub({
                       ))}
                     </optgroup>
                   </select>
-                  <Button variant="secondary" size="sm"
+                  <Button variant="primary" size="sm"
                     type="button"
                     onClick={handleAddStep}
-                    className="px-3.5 py-2 rounded-lg bg-primary hover:bg-primary text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="font-bold shrink-0"
                   >
                     <Plus size={13} />
                     <span>{t('pdfPipelineAddStep')}</span>
@@ -2020,10 +2020,10 @@ export function StirlingToolsHub({
               >
                 {t('cancel')}
               </Button>
-              <Button variant="secondary" size="sm"
+              <Button variant="primary" size="sm"
                 type="submit"
                 disabled={!pipelineName.trim() || pipelineSteps.length === 0}
-                className="px-5 py-2 rounded-xl bg-primary hover:bg-primary disabled:opacity-40 text-white text-xs font-bold shadow-lg shadow-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                className="px-5 rounded-xl font-bold"
               >
                 <CheckCircle2 size={14} />
                 <span>{t('pdfPipelineSave')}</span>

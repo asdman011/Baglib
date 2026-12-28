@@ -563,6 +563,9 @@ class Eraser:
     def meet(self, kind, code, whole, words):
         """Every drawn sign on the way: its font and code, where it stands, and the spans that say what it reads as."""
 
+    def pass_by(self):
+        """Called for words that cannot be followed, because their font does not say how wide its letters are."""
+
     def type_of(self, resources, name):
         font = (resources.get("/Font") or Dictionary()).get(str(name)) if resources is not None else None
         if font is None:
@@ -588,6 +591,7 @@ class Eraser:
                     continue
                 data = bytes(piece)
                 if kind is None or not kind.known:
+                    self.pass_by()
                     return None
                 held = b""
                 for raw, code in kind.codes(data):

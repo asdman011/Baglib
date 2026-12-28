@@ -13,6 +13,7 @@ import sys
 import unicodedata
 
 import pikepdf
+from pikepdf import Name
 import pypdfium2
 import pypdfium2.raw as pdfium
 
@@ -20,7 +21,7 @@ from page_tools import WHOLE, Eraser
 from redact_pages import RedactionError, inherited, open_pdf, password, rotation_of, visible_box
 
 MAX_MARKS = 5000
-FOLD = str.maketrans({"آ": "ا", "أ": "ا", "إ": "ا", "ٱ": "ا", "ى": "ي", "ک": "ك", "ی": "ي"})
+FOLD = str.maketrans({"آ": "ا", "أ": "ا", "إ": "ا", "ٱ": "ا", "ى": "ي", "ک": "ك", "ی": "ي", "ھ": "ه", "ہ": "ه"})
 ARABIC = re.compile("[ء-يٮ-ۓݐ-ݿﭐ-﷿ﹰ-ﻼ]")
 LATIN = re.compile("[A-Za-z0-9٠-٩۰-۹]")
 
@@ -102,7 +103,10 @@ class Walker(Eraser):
 
     def __init__(self, document, resources):
         super().__init__(document, [])
-        self.resources, self.met, self.span = resources, [], None
+        self.resources, self.met, self.span, self.partly = resources, [], None, False
+
+    def pass_by(self):
+        self.partly = True
 
     def meet(self, kind, code, whole, words):
         said = one = None
@@ -197,38 +201,74 @@ def both_readings(document, page, signs):
     for index, sign in enumerate(signs):
         if sign["origin"] is not None and sign["box"] is not None:
             known.setdefault((round(sign["origin"][0]), round(sign["origin"][1])), []).append(index)
-    last, extra = -1, {}
-    for said, drawn in walker.met:
-        said = (said or "").replace("\ufeff", "")
-        letters, near = {item for char in said for item in folded(char)}, []
-        for _, _, whole in drawn:
-            x, y, size = whole[4], whole[5], math.hypot(whole[2], whole[3])
-            # pdfium rounds the widths of letters, so its places drift a little along a line.
-            reach = int(size * 0.3) + 1
-            around = [index for a in range(-reach, reach + 1) for b in (-1, 0, 1) for index in known.get((round(x) + a, round(y) + b), ())]
-            near += [index for index in around if (away := math.dist(signs[index]["origin"], (x, y))) < size * 0.02 or away < size * 0.3 and letters & set(folded(signs[index]["char"]))]
-        if near:
-            last = max(near)
-            continue
-        if not letters - {" "}:
-            continue
-        kind, code, whole = max(drawn, key=lambda item: item[0].width(item[1]))
-        extra.setdefault(last, []).extend(signs_at(said, whole, kind.width(code)))
-    names, drawn_signs = {}, []
-    for said, drawn in walker.met:
+
+    def pdfium_at(x, y, size):
+        reach = int(size * 0.3) + 1
+        around = [index for a in range(-reach, reach + 1) for b in (-1, 0, 1) for index in known.get((round(x) + a, round(y) + b), ())]
+        if not around:
+            return None
+        best = min(around, key=lambda index: math.dist(signs[index]["origin"], (x, y)))
+        return signs[best] if math.dist(signs[best]["origin"], (x, y)) < size * 0.35 else None
+
+    only_marks = lambda text: bool(text) and all(is_mark(ch) for ch in text)
+    names, actual_signs, drawn_signs = {}, [], []
+
+    def reads(kind, code):
+        """What a code reads as by its font: by its own table, or by the usual one of plain Latin letters."""
+        if id(kind) not in names:
+            names[id(kind)] = spelling(kind.font)
+        char = names[id(kind)].get(code, "")
+        plain = kind.font.get("/Subtype") in (Name.Type1, Name.TrueType, Name.MMType1) and kind.font.get("/Encoding", Name.WinAnsiEncoding) == Name.WinAnsiEncoding
+        return char or (bytes([code]).decode("cp1252", "ignore") if plain and 0x20 <= code <= 0xFF else "")
+
+    def as_drawn(drawn):
+        """Letters without a hidden text of their own. One its font does not name is asked of pdfium, never dropped."""
         for kind, code, whole in drawn:
-            if id(kind) not in names:
-                names[id(kind)] = spelling(kind.font)
-            char = names[id(kind)].get(code, "")
+            hit = None if names[id(kind)].get(code) else pdfium_at(whole[4], whole[5], math.hypot(whole[2], whole[3]) or 10.0)
+            if hit is not None and hit["char"].strip():
+                yield from signs_at(hit["char"], whole, kind.width(code), hit["unknown"])
+            elif char := reads(kind, code):
+                yield from signs_at(char, whole, kind.width(code))
+            else:
+                yield from signs_at("\ufffd", whole, kind.width(code), True)
+
+    for said, drawn in walker.met:
+        own = [(reads(kind, code), whole, kind.width(code)) for kind, code, whole in drawn]
+        for char, whole, width in own:
             if char:
-                drawn_signs.extend(signs_at(char, whole, kind.width(code)))
-    if not extra:
-        return [signs, drawn_signs]
-    whole_page = extra.get(-1, [])
-    for index, sign in enumerate(signs):
-        whole_page.append(sign)
-        whole_page.extend(extra.get(index, ()))
-    return [whole_page, drawn_signs]
+                drawn_signs.extend(signs_at(char, whole, width))
+        text = (said or "").replace("\ufeff", "")
+        if said is None:
+            actual_signs.extend(as_drawn(drawn))
+        elif text and len(own) > 1 and not ARABIC.search(text) and "".join("".join(char for char, _, _ in own).split()) == "".join(text.split()):
+            # A whole line, or more than one, under one text that says what the letters say: each stands where it is drawn.
+            left = list(text)
+            for char, whole, width in own:
+                while left and left[0].isspace() and not char.isspace():
+                    actual_signs.extend(signs_at(left.pop(0), whole, 0.0))
+                if char.isspace():
+                    while left and left[0].isspace():
+                        left.pop(0)
+                else:
+                    del left[:len(char)]
+                actual_signs.extend(signs_at(char, whole, width) if char else [])
+        elif text:
+            # Chromium emits vowel marks before the base glyph inside ActualText, and pdfium attaches ActualText
+            # to the mark or scrambles coordinates under a scale matrix. Pick the widest non-mark glyph on the line.
+            base = [item for item in drawn if not only_marks(names[id(item[0])].get(item[1], ""))] or drawn
+            kind, code, whole = max(base, key=lambda item: item[0].width(item[1]))
+            size = math.hypot(whole[2], whole[3]) or 1.0
+            same = [item for item in base if item[0].width(item[1]) > 0 and abs(item[2][5] - whole[5]) < size * 0.1 and abs(item[2][0] - whole[0]) < 1e-3 and abs(item[2][1] - whole[1]) < 1e-3]
+            if len(same) > 1 and whole[1] == 0 and whole[0] > 0:
+                left_x = min(item[2][4] for item in same)
+                right_x = max(item[2][4] + item[2][0] * item[0].width(item[1]) for item in same)
+                actual_signs.extend(signs_at(text, [whole[0], whole[1], whole[2], whole[3], left_x, whole[5]], (right_x - left_x) / whole[0]))
+            else:
+                actual_signs.extend(signs_at(text, whole, kind.width(code)))
+    if not actual_signs:
+        return [signs]
+    # Words in a font that lists no widths were passed by: only pdfium's own reading holds them.
+    return [actual_signs, drawn_signs, signs] if walker.partly else [actual_signs, drawn_signs]
 
 
 def lines_of(signs):
@@ -269,7 +309,8 @@ def placed(signs, words, gather=None):
     beginning and end along the line, its size, and the signs of it; two letters drawn as one share a beginning.
     With `gather`, letters that stand a little higher or lower and fill a hole in a line belong to it: a vowelled letter is
     often placed by its mark. Where two lines have room for it, "file" takes the one of its neighbours in the file and
-    "height" the nearer one."""
+    "height" the nearer one. "beside" keeps a raised letter of a slanted hand in the line of the letter before it, where the
+    line of the next column stands at its height."""
     lines = []
     for index, sign in enumerate(signs):
         box, origin, angle = sign["box"], sign["origin"], sign["angle"]
@@ -283,7 +324,8 @@ def placed(signs, words, gather=None):
         ends = min(along) - sign["slant"] * (min(across) - base), max(along) - sign["slant"] * (max(across) - base)
         size = sign["size"] if sign["size"] > 1 else max(1.0, max(across) - min(across))
         close = [item for item in lines[-60:] if item["angle"] == angle and abs(item["base"] - base) < max(1.0, min(size, item["size"]) * 0.25)]
-        line = min(close, key=lambda item: abs(item["base"] - base), default=None)
+        same = next((item for item in close if index - item["letters"][-1]["signs"][-1] <= 2), None) if gather == "beside" else None
+        line = same or min(close, key=lambda item: abs(item["base"] - base), default=None)
         if line is None:
             line = {"angle": angle, "base": base, "size": size, "letters": []}
             lines.append(line)
@@ -324,9 +366,10 @@ def placed(signs, words, gather=None):
             # Drawn twice to look bold: read once, and both are taken out since they lie on one place.
             if last is not None and letter["start"] - last["start"] < letter["size"] * 0.05 and signs[last["signs"][0]]["char"] == signs[letter["signs"][0]]["char"] and abs(last["to"] - letter["to"]) < letter["size"] * 0.08:
                 continue
-            # Two columns side by side are two lines.
+            # Two columns side by side are two lines; adjacent words on a justified line are not.
             gap = letter["from"] - last["to"] if last is not None else 0
-            if gap > letter["size"] * 1.5 or gap > letter["size"] * 0.6 and not letter["marked"] and not last["marked"] and abs(words[letter["signs"][0]] - words[last["signs"][0]]) > 3:
+            span = abs(words[letter["signs"][0]] - words[last["signs"][0]]) if last is not None else 0
+            if gap > letter["size"] * 1.5 and span > 2 or gap > letter["size"] * 0.6 and not letter["marked"] and not last["marked"] and span > 3:
                 apart.append(letters)
                 letters = []
             letters.append(letter)
@@ -394,14 +437,23 @@ def by_place(signs, lines, words, joined=True, rtl=None, middle=False):
 def place_readings(signs):
     if not any(ARABIC.match(sign["char"]) for sign in signs):
         return
-    # The words as pdfium parts them; it turns the letters of some round, but rarely misses a space.
-    words, word = [], 0
+    # The words as the stream parts them; a vertical jump also starts a new word when a stream omits line breaks.
+    words, word, prev = [], 0, None
     for sign in signs:
-        word += sign["char"].isspace()
+        if sign["char"].isspace():
+            word += 1
+        elif sign["origin"] is not None:
+            if prev is not None and abs(sign["origin"][1] - prev[0]) > max(2.0, min(sign["size"], prev[1]) * 0.5):
+                word += 1
+            prev = (sign["origin"][1], sign["size"])
         words.append(word)
     seen = set()
     # Only the letters under a vowel mark are set at heights of their own.
-    for gather in (None, "file", "height") if any(is_mark(sign["char"]) for sign in signs) else (None,):
+    ways = [None, "file", "height"] if any(is_mark(sign["char"]) for sign in signs) else [None]
+    heights = sorted({round(sign["origin"][1], 1): sign["size"] for sign in signs if sign["origin"] is not None and ARABIC.match(sign["char"])}.items())
+    if any(0.5 < after - before < size * 0.25 for (before, size), (after, _) in zip(heights, heights[1:])):
+        ways.append("beside")
+    for gather in ways:
         lines = placed(signs, words, gather)
         kinds = [[(any(ARABIC.match(signs[index]["char"]) for index in letter["signs"]), any(signs[index]["char"].isalnum() for index in letter["signs"])) for letter in line] for line in lines]
         mixed = any((True, True) in line and (False, True) in line for line in kinds)
@@ -628,13 +680,14 @@ def find(source, terms_file, report):
     try:
         for number, (visible, rotation, unit) in enumerate(geometry, 1):
             page = reader[number - 1]
-            sides = [one_alef(signs) for signs in both_readings(document, document.pages[number - 1], characters(page))]
+            raw = characters(page)
+            sides = [one_alef(signs) for signs in both_readings(document, document.pages[number - 1], raw)]
             largest, seen = pictured(page)
             page.close()
             written = any(sign["box"] is not None and not sign["char"].isspace() for signs in sides for sign in signs)
             # A scan, with or without the text a program guessed from it, letters the file gives no meaning for, or
             # letters it gives two meanings for.
-            if largest > (0.05 if not written else 0.5) and not seen or sum(sign["unknown"] for sign in sides[0]) > 2 or doubtful(sides):
+            if largest > (0.05 if not written else 0.5) and not seen or sum(sign["unknown"] for sign in raw) > 2 or sum(sign["unknown"] for sign in sides[0]) > 2 or doubtful(sides):
                 unsure.append(number)
             if not written:
                 no_text.append(number)
