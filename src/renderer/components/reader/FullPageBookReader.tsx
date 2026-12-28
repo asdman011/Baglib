@@ -203,6 +203,8 @@ import { blockOf, sentenceBeside, sentenceKept } from '../../utils/sentence-besi
 import { PdfNativeViewer, type PdfSelectionInfo, type NormalizedRect } from './PdfNativeViewer';
 import { BookFileMissingScreen, BookLoadErrorScreen } from './BookFileMissingScreen';
 import { useReadingSessions } from '../../hooks/useReadingSessions';
+import { reflowPageText } from '../../../shared/pdf-accessibility-utils';
+import { pageContentText } from '../../../shared/utils/pdf-page-text';
 import { SPEECH_SETTINGS_URL, segmentTextIntoSentences, sentenceOfSelection } from '../../../shared/utils/tts-text';
 import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 import { addPlaceToList } from '../lists/PersonalListControls';
@@ -587,6 +589,7 @@ const SourceBookReader: React.FC = () => {
   const [readingOrderItems, setReadingOrderItems] = useState<PdfAccessibilityReadingOrderItem[]>([]);
   const [isReadingOrderTagged, setIsReadingOrderTagged] = useState<boolean>(false);
   const [a11yReport, setA11yReport] = useState<PdfAccessibilityBaseReport | null>(null);
+  const loadPageText = useMemo(() => pdfDocProxy ? (page: number) => pdfDocProxy.textContent(page).then(pageContentText) : undefined, [pdfDocProxy]);
   const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number; words: number } | null>(null);
   useProgressFeedback(isOcrRunning, ocrProgress ? t('feedbackOcrProgress', { current: ocrProgress.current, total: ocrProgress.total }) : t('ocrRunningText'));
   const [activeOcrWordIndex, setActiveOcrWordIndex] = useState<number | null>(null);
@@ -4424,14 +4427,8 @@ const SourceBookReader: React.FC = () => {
               currentPage={readingPage}
               totalPages={maxBookPages}
               onPageChange={(p) => setReadingPage(p)}
-              pageText={
-                a11yReport?.pageTexts?.[String(readingPage)] ||
-                extractedPages[readingPage - 1] ||
-                ''
-              }
-              hasUnmappedGlyphs={
-                Boolean(a11yReport?.pageHasUnmapped?.[String(readingPage)])
-              }
+              {...reflowPageText(extractedPages[readingPage - 1], pdfDocProxy ? undefined : { text: a11yReport?.pageTexts?.[String(readingPage)], unmapped: a11yReport?.pageHasUnmapped?.[String(readingPage)] })}
+              loadPageText={loadPageText}
               docTitle={activeBook?.title}
               defaultDirection={readerDirection}
             />
@@ -5224,6 +5221,7 @@ const SourceBookReader: React.FC = () => {
                   fileUrl={pdfBlobUrl || undefined}
                   initialPage={readingPage}
                   onPageChange={setReadingPage}
+                  readPageText={page => extractedPages[page - 1]}
                   onClose={handleCloseReader}
                   fileSave={isDocx ? undefined : { state: fileSave.state, status: fileSave.status, notice: fileSave.notice, onSave: fileSave.saveNow, onClearNotice: fileSave.clearNotice, onExport: () => setExportOpen(true),
                     onRestore: () => { if (activeBook) void window.electronAPI.materialSave.restoreEmergency(activeBook.id).then(() => fileSave.refresh()); },

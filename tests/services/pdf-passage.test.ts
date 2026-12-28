@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
-import { ligaturesInOrder, pdfPageText, plainLetters, readLine } from '../../src/shared/utils/pdf-page-text';
+import { pdfPageText, plainLetters, readLine } from '../../src/shared/utils/pdf-page-text';
 import { pdfPassage } from '../../src/renderer/utils/pdf-passage';
 
 /** A page of placed pieces; a range that measures them the way a browser does. */
@@ -39,16 +39,26 @@ test('KEY-838: a well-made Arabic page and a Latin one keep their order', () => 
   assert.equal(pdfPassage(latin.range(0, 0, 0, 3), latin.layer), null);
 });
 
-test('KEY-838: signs of two letters that pdf.js turns round are put back, only where letters are named by shape', () => {
-  const line = 'ﺑﻌﺪ مس ﺎﻋ ﻲ هلﺬﻩ ﺍﻟﺮﺳﺎﻟ ﺔ';
-  assert.equal(plainLetters(ligaturesInOrder('هلﺬﻩ', line)), 'لهذه');
-  assert.equal(plainLetters(ligaturesInOrder('مس', line)), 'سم');
-  assert.equal(ligaturesInOrder('من هل قد', 'من هل قد ورد'), 'من هل قد');
+test('KEY-885: letters that stand together are taken as they are, between letters named by their shape too', () => {
+  // «رب العالمين» as the reader's pdf.js gives it, from left to right.
+  const { layer, range } = page([['ين', 10, 100, 10], ['لم', 20, 100, 8], ['ﺎ', 28, 100, 4], ['ﻌ', 32, 100, 6], ['ﻟ', 38, 100, 4], ['رب ا', 42, 100, 20]]);
+  assert.equal(pdfPassage(range(0, 0, 5, 4), layer)?.text, 'رب العالمين');
+});
+
+test('KEY-885: «لله» stays «لله» in a book whose sign of the name has no first letter of its own', () => {
+  const rows: Parameters<typeof page>[0] = [['ﷲ', 40, 100, 10], [' ', 50, 100, 3], ['الحمد', 53, 100, 25], ['قال', 53, 80, 15], [' ', 50, 80, 3], ['ﷲ', 40, 80, 10]];
+  const alone = page(rows);
+  assert.equal(pdfPassage(alone.range(0, 0, 2, 5), alone.layer)?.text, 'الحمد الله', 'nothing on the page tells how the sign is meant');
+  // The rest of the page writes «الله» with its first letter before the sign.
+  const book = page([...rows, ['ﺍ', 50, 60, 3], ['ﷲ', 40, 60, 10], ['رسول ', 53, 60, 25]]);
+  assert.equal(pdfPassage(book.range(0, 0, 2, 5), book.layer)?.text, 'الحمد لله');
+  assert.equal(pdfPassage(book.range(6, 0, 8, 5), book.layer)?.text, 'رسول الله');
 });
 
 test('KEY-838: the first letter of the name «الله» is not written twice', () => {
   assert.equal(plainLetters('ﻋﺒﺪ ﺍﷲ'), 'عبد الله');
   assert.equal(plainLetters('ﷲ'), 'الله');
+  assert.equal(plainLetters('نعوذ باالله ثم قال واالله، يا الله وياالله'), 'نعوذ بالله ثم قال والله، يا الله وياالله');
 });
 
 test('KEY-838: a line says which pieces stand apart by a gap only', () => {

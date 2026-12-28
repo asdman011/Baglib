@@ -10,7 +10,7 @@ import { SqliteSettingsRepository } from '../../database/repositories/settings.r
 import type { PdfText } from '../pdf-text';
 
 /** Raise it when PDF text is read better: books read the older way are read again. */
-export const PDF_TEXT_VERSION = 2;
+export const PDF_TEXT_VERSION = 3;
 const STATE_KEY = 'search.bookIndex.v1';
 const FOLD_KEY = 'search.foldVersion';
 const ALL_KEY = 'search.indexAll';

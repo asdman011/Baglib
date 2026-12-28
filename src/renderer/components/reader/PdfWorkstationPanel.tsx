@@ -91,6 +91,8 @@ import type {
   PdfAccessibilityReadingOrderItem,
   PdfAccessibilityBaseReport,
 } from '../../../shared/types/pdf-accessibility';
+import { reflowPageText } from '../../../shared/pdf-accessibility-utils';
+import { pageContentText } from '../../../shared/utils/pdf-page-text';
 import type { PdfCanvasUse, StirlingWorkstationMode } from './PdfWorkstationTools';
 import type { PdfPageEditorHandle } from './PdfPageEditor';
 import { PdfPageThumbnail } from './PdfPageThumbnail';
@@ -164,6 +166,7 @@ export function PdfWorkstationPanel({
   readOnly = false,
   initialPage = 1,
   onPageChange,
+  readPageText,
   fileUrl,
   readerIntegration,
   readingActions,
@@ -186,6 +189,8 @@ export function PdfWorkstationPanel({
   readOnly?: boolean;
   initialPage?: number;
   onPageChange?: (page: number) => void;
+  /** The words of a page as search and reading aloud use them, once the reader has prepared them. */
+  readPageText?: (page: number) => string | undefined;
   fileUrl?: string;
   readingActions?: { onReadAloud: () => void; onAutoScroll: () => void; autoScrolling: boolean; onBookmark: () => void; bookmarked: boolean; onSearch?: () => void; onCompare?: () => void };
   annotationPanel?: { open: boolean; content: React.ReactNode; onToggle: () => void; onClose: () => void; count: number };
@@ -330,6 +335,7 @@ export function PdfWorkstationPanel({
   const [redactionMarks, setRedactionMarks] = useState<{ page: number; rect: number[] }[]>([]);
   const showPagePreview = Boolean(preview) && preview?.page === page && (canvasUse !== 'none' || !displayFileUrl);
   const [pdfDocument, setPdfDocument] = useState<PdfViewDocument | null>(null);
+  const loadPageText = React.useMemo(() => pdfDocument ? (at: number) => pdfDocument.textContent(at).then(pageContentText) : undefined, [pdfDocument]);
   const handlePdfDocument = useCallback((document: PdfViewDocument) => {
     setPdfDocument(document);
     readerIntegration?.onPdfDocLoaded?.(document);
@@ -2764,20 +2770,11 @@ export function PdfWorkstationPanel({
               if (onPageChange) onPageChange(p);
               if (preview) setPreview({ ...preview, page: p });
             }}
-            pageText={
-              a11yReport?.pageTexts?.[String(preview?.page || initialPage || 1)] ||
-              inspection?.pages.find(p => p.page === (preview?.page || initialPage || 1))?.text ||
-              (typeof document !== 'undefined'
-                ? Array.from(document.querySelectorAll('.textLayer span'))
-                    .map(s => s.textContent || '')
-                    .join(' ')
-                    .trim()
-                : '') ||
-              ''
-            }
-            hasUnmappedGlyphs={
-              Boolean(a11yReport?.pageHasUnmapped?.[String(preview?.page || initialPage || 1)])
-            }
+            {...reflowPageText(readPageText?.(preview?.page || initialPage || 1), loadPageText ? undefined : {
+              text: a11yReport?.pageTexts?.[String(preview?.page || initialPage || 1)] || inspection?.pages.find(p => p.page === (preview?.page || initialPage || 1))?.text,
+              unmapped: a11yReport?.pageHasUnmapped?.[String(preview?.page || initialPage || 1)],
+            })}
+            loadPageText={loadPageText}
             docTitle={session?.filename}
             defaultDirection={lang === 'ar' ? 'rtl' : 'ltr'}
           />

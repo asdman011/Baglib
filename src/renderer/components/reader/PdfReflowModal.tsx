@@ -31,7 +31,10 @@ interface PdfReflowModalProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  /** The words of the page as they are read, when the reader has them already. */
   pageText: string;
+  /** Reads them from the page itself, while the reader is still preparing the book's text. */
+  loadPageText?: (page: number) => Promise<string>;
   docTitle?: string;
   defaultDirection?: 'rtl' | 'ltr';
   hasUnmappedGlyphs?: boolean;
@@ -44,6 +47,7 @@ export function PdfReflowModal({
   totalPages,
   onPageChange,
   pageText,
+  loadPageText,
   docTitle,
   defaultDirection = 'ltr',
   hasUnmappedGlyphs = false,
@@ -76,18 +80,18 @@ export function PdfReflowModal({
     window.speechSynthesis.onvoiceschanged = updateVoices;
   }, []);
 
+  // KEY-887: the pieces drawn on the page are not joined here; in Arabic they are single letters, from left to right.
+  const [loadedText, setLoadedText] = useState<{ page: number; text: string } | null>(null);
+  useEffect(() => {
+    if (pageText || !loadPageText) return;
+    let live = true;
+    loadPageText(currentPage).then(text => { if (live) setLoadedText({ page: currentPage, text }); }, () => undefined);
+    return () => { live = false; };
+  }, [pageText, loadPageText, currentPage]);
+  const shownText = pageText || (loadedText?.page === currentPage ? loadedText.text : '');
+
   // Sanitize the text (maps known PUA brackets like 0xF22B to ﴿, drops unmapped PUA characters)
-  const { cleanText, hasUnmappedGlyphs: textHasUnmapped } = useMemo(() => {
-    let text = pageText || '';
-    if (!text && typeof document !== 'undefined') {
-      const spans = Array.from(document.querySelectorAll('.textLayer span'))
-        .map(s => s.textContent || '')
-        .join(' ')
-        .trim();
-      if (spans) text = spans;
-    }
-    return sanitizePdfExtractedText(text);
-  }, [pageText]);
+  const { cleanText, hasUnmappedGlyphs: textHasUnmapped } = useMemo(() => sanitizePdfExtractedText(shownText), [shownText]);
 
   const showUnmappedNotice = Boolean(hasUnmappedGlyphs || textHasUnmapped);
 

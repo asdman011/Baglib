@@ -6,13 +6,52 @@ interface Piece extends PlacedText { y: number; size: number }
 const ONLY_MARKS = /^\s*\p{M}+\s*$/u;
 const PRESENTATION = /[ﭐ-﷿ﹰ-ﻼ]+/gu;
 
-/** Letters named by the shape they are drawn in, as the letters they are. */
-export const plainLetters = (text: string): string => text
+const NAME_AFTER_ALEF = /[\u0627\u0671\ufb50\ufb51\ufe8d\ufe8e]\p{M}*\ufdf2/u;
+
+/**
+ * Letters named by the shape they are drawn in, as the letters they are. `page` is all the text the words are taken from:
+ * where a book draws «ا» and then the sign of the name, its sign has no «ا» of its own, and alone it is «لله» (KEY-885).
+ */
+export const plainLetters = (text: string, page: string = text): string => (NAME_AFTER_ALEF.test(page) ? text.replace(/(?<![\u0627\u0671\ufb50\ufb51\ufe8d\ufe8e]\p{M}*)\ufdf2/gu, 'لله') : text)
   // The sign of the name «الله» holds its first letter, which many books draw once more before it.
   .replace(/[\u0627\ufe8d](?=\ufdf2)/gu, '')
+  // The same when the sign was already taken apart into its letters: «باالله».
+  .replace(/(?<=(?<![\p{L}\p{M}])[وف]?[بكت]?)\u0627(?=\u0627\u0644\u0644\u0647(?!\p{L}))/gu, '')
   .replace(PRESENTATION, shapes => shapes.normalize('NFKC'))
   // A sign that means nothing, which some Arabic fonts give for the last letter of «لدى».
   .replace(/(?<=[\u0621-\u064a]\p{M}*)\uffef/gu, 'ى');
+
+/**
+ * Whether a piece stands in a line: on the height of one of its letters, or touching one of them and drawn only a little
+ * lower or higher. Many Arabic fonts draw the last letter of a word («القارئ», «السطور») so (KEY-884). A raised number of
+ * a footnote stands much higher, and what does not touch the line may belong to another.
+ */
+function standsIn(line: readonly Piece[], piece: Piece): boolean {
+  for (let at = line.length - 1; at >= 0; at--) {
+    const other = line[at], apart = Math.abs(other.y - piece.y), size = Math.min(other.size, piece.size);
+    if (ONLY_MARKS.test(other.str)) continue;
+    if (apart <= 0.01) return true;
+    if (apart <= size * 0.1 && Math.max(other.x, piece.x) - Math.min(other.x + other.width, piece.x + piece.width) <= size * 0.08) return true;
+  }
+  return false;
+}
+
+/** The lines of a page, each with its pieces in the order they are drawn. */
+function drawnLines<T extends Piece>(pieces: Iterable<T>): T[][] {
+  const lines: T[][] = [];
+  for (const piece of pieces) {
+    const mark = ONLY_MARKS.test(piece.str), line = lines.at(-1), begunByMark = !!line && ONLY_MARKS.test(line[0].str);
+    if (line && (mark || begunByMark ? Math.abs(line[0].y - piece.y) <= piece.size * 0.45 : standsIn(line, piece))) {
+      // A line that began with a mark lies where its first letters lie.
+      if (begunByMark && !mark) line.unshift(piece); else line.push(piece);
+      continue;
+    }
+    // A mark may be drawn before or after its line, or between two others of the same line.
+    const earlier = mark ? lines.slice(-4).reverse().find(other => Math.abs(other[0].y - piece.y) <= piece.size * 0.45) : lines.slice(-3).reverse().find(other => other !== line && standsIn(other, piece));
+    if (earlier) earlier.push(piece); else lines.push([piece]);
+  }
+  return lines;
+}
 
 /**
  * The text of one page from its drawn pieces, line by line. Words drawn twice on the same place (a way to look bold)
@@ -20,22 +59,13 @@ export const plainLetters = (text: string): string => text
  * get their space.
  */
 export function pdfPageText(items: readonly PdfTextItem[]): string {
-  const lines: Piece[][] = [];
-  for (const item of items) {
-    if (!item.str) continue;
-    const mark = ONLY_MARKS.test(item.str);
-    const piece: Piece = { str: mark ? item.str.trim() : item.str, x: item.transform[4], y: item.transform[5], width: item.width ?? 0, size: Math.hypot(item.transform[2], item.transform[3]) || item.height || 10 };
-    const line = lines.at(-1);
-    if (line && Math.abs(line[0].y - piece.y) <= (mark || ONLY_MARKS.test(line[0].str) ? piece.size * 0.45 : 0.01)) {
-      // A line that began with a mark lies where its first letters lie.
-      if (ONLY_MARKS.test(line[0].str) && !mark) line.unshift(piece); else line.push(piece);
-      continue;
-    }
-    // A mark may be drawn before or after its line, or between two others of the same line.
-    const earlier = mark ? lines.slice(-4).reverse().find(other => Math.abs(other[0].y - piece.y) <= piece.size * 0.45) : lines.slice(-3).reverse().find(other => other !== line && Math.abs(other[0].y - piece.y) <= 0.01);
-    if (earlier) earlier.push(piece); else lines.push([piece]);
-  }
-  return lines.map(line => lineText(once(line))).join('\n');
+  const pieces = items.filter(item => item.str).map((item): Piece => ({ str: ONLY_MARKS.test(item.str) ? item.str.trim() : item.str, x: item.transform[4], y: item.transform[5], width: item.width ?? 0, size: Math.hypot(item.transform[2], item.transform[3]) || item.height || 10 }));
+  return drawnLines(pieces).map(line => lineText(once(line))).join('\n');
+}
+
+/** The words of a page as they are read, from what the page reader gives for it. */
+export function pageContentText(content: { items: readonly unknown[] } | null | undefined): string {
+  return plainLetters(pdfPageText((content?.items ?? []).filter((item): item is PdfTextItem => typeof (item as PdfTextItem | null)?.str === 'string' && Array.isArray((item as PdfTextItem).transform))));
 }
 
 /** Pieces that are drawn again on the same place. */
@@ -69,16 +99,6 @@ export function readLine<T extends PlacedText & { size: number }>(line: T[], rtl
     if (!ONLY_MARKS.test(piece.str) && piece.str) before = piece;
     return { piece, apart };
   });
-}
-
-const PLAIN_RUN = /(?<![\u0621-\u064a])(?:[\u0621-\u064a]{2}|[\u0621-\u064a]{3})(?![\u0621-\u064a])/gu;
-/**
- * In a line whose letters are named by their shape, two or three plain letters together are one drawn sign («سم»), which
- * pdf.js takes apart and then turns round with the rest of the line («مس»). They are put back.
- */
-export function ligaturesInOrder(text: string, line: string): string {
-  const shaped = line.match(/[\ufb50-\ufdff\ufe70-\ufefc]/gu)?.length ?? 0, plain = line.match(/[\u0621-\u064a]/gu)?.length ?? 0;
-  return shaped > plain ? text.replace(PLAIN_RUN, run => [...run].reverse().join('')) : text;
 }
 
 /**
@@ -146,33 +166,23 @@ export function normalizeDocxPdfTextContent<
 >(content: TContent): TContent {
   if (!content?.items?.length) return content;
 
-  const lines: RichPiece[][] = [];
+  const pieces: RichPiece[] = [];
   for (const rawItem of content.items) {
     const item = rawItem as PdfTextContentItem | null | undefined;
     if (!item || typeof item.str !== 'string' || !item.str || !Array.isArray(item.transform) || item.transform.length < 6) {
       continue;
     }
-    const mark = ONLY_MARKS.test(item.str);
-    const piece: RichPiece = {
-      str: mark ? item.str.trim() : item.str,
+    pieces.push({
+      str: ONLY_MARKS.test(item.str) ? item.str.trim() : item.str,
       x: item.transform[4],
       y: item.transform[5],
       width: item.width ?? 0,
       size: Math.hypot(item.transform[2], item.transform[3]) || item.height || 10,
       item,
-    };
-    const line = lines.at(-1);
-    if (line && Math.abs(line[0].y - piece.y) <= (mark || ONLY_MARKS.test(line[0].str) ? piece.size * 0.45 : 0.01)) {
-      if (ONLY_MARKS.test(line[0].str) && !mark) line.unshift(piece);
-      else line.push(piece);
-      continue;
-    }
-    const earlier = mark
-      ? lines.slice(-4).reverse().find(other => Math.abs(other[0].y - piece.y) <= piece.size * 0.45)
-      : lines.slice(-3).reverse().find(other => other !== line && Math.abs(other[0].y - piece.y) <= 0.01);
-    if (earlier) earlier.push(piece);
-    else lines.push([piece]);
+    });
   }
+  const lines = drawnLines(pieces);
+  const page = lines.map(lineText).join('\n');
 
   const out: PdfTextContentItem[] = [];
 
@@ -180,7 +190,7 @@ export function normalizeDocxPdfTextContent<
     const drawn = rawLine.map(p => p.str).join('');
     if (!isRtlLine(drawn)) {
       for (const piece of rawLine) {
-        const normalized = plainLetters(piece.item.str ?? '');
+        const normalized = plainLetters(piece.item.str ?? '', page);
         out.push(normalized === piece.item.str ? piece.item : { ...piece.item, str: normalized });
       }
       continue;
@@ -235,7 +245,7 @@ export function normalizeDocxPdfTextContent<
     };
 
     for (const piece of ordered) {
-      const normalized = plainLetters(piece.str);
+      const normalized = plainLetters(piece.str, page);
       if (!normalized) continue;
 
       if (normalized.trim() === '') {

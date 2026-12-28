@@ -1,6 +1,6 @@
 import { sentenceAround } from '../../shared/passage-words';
 import { isRtlLine, type PlacedText } from '../../shared/utils/rtl-line-order';
-import { ligaturesInOrder, plainLetters, readLine } from '../../shared/utils/pdf-page-text';
+import { plainLetters, readLine } from '../../shared/utils/pdf-page-text';
 
 interface Piece extends PlacedText { y: number; size: number; part: 'before' | 'chosen' | 'after' }
 
@@ -40,7 +40,7 @@ export function pdfPassage(range: Range, layer: Element): { text: string; before
     const chosen = read.flatMap(({ piece }, at) => piece.part === 'chosen' ? [at] : []);
     for (let at = chosen[0]; at < (chosen.at(-1) ?? 0); at++) read[at].piece.part = 'chosen';
     read.forEach(({ piece, apart }, at) => {
-      const letters = plainLetters(ligaturesInOrder(piece.str, drawn));
+      const letters = piece.str;
       const space = apart ? ' ' : '';
       if (piece.part === 'chosen') text += (at ? space : text && '\n') + letters;
       else if (text) after += (at ? space : ' ') + letters;
@@ -48,6 +48,9 @@ export function pdfPassage(range: Range, layer: Element): { text: string; before
     });
   }
   if (!text.trim()) return null;
+  // Of the words together, since a word can be drawn in pieces; the rest of the page shows how the book writes the name «الله».
+  const page = before + text + after;
+  [before, text, after] = [before, text, after].map(part => plainLetters(part, page));
   // The space beside the words belongs to the sentence, which is drawn in one piece with them.
   const around = sentenceAround(before + (/^\s/u.test(text) ? ' ' : ''), (/\s$/u.test(text) ? ' ' : '') + after);
   return {

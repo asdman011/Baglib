@@ -64,6 +64,15 @@ export function sanitizePdfExtractedText(text: string): SanitizedPdfTextResult {
   };
 }
 
+/**
+ * What the easy reading view shows of a page (KEY-887): the words the reader already has, which are in reading order in
+ * Arabic too; else what the accessibility check read. The message about signs without letters goes with the text shown.
+ */
+export function reflowPageText(readerText: string | undefined, checked?: { text?: string; unmapped?: boolean }): { pageText: string; hasUnmappedGlyphs: boolean } {
+  if (readerText?.trim()) return { pageText: readerText, hasUnmappedGlyphs: false };
+  return { pageText: checked?.text ?? '', hasUnmappedGlyphs: Boolean(checked?.unmapped) };
+}
+
 export function isArabicText(text: string): boolean {
   if (!text) return false;
   const arabicChars = text.match(new RegExp(ARABIC_CHAR_REGEX.source, 'gu')) || [];

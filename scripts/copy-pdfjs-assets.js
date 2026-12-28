@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
 const { buildSync } = require('esbuild');
+const { withLetterOrder, MARK } = require('./pdfjs-letter-order');
 
 const rootDir = path.resolve(__dirname, '..');
-const srcWorker = path.join(rootDir, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.min.mjs');
+const srcWorker = path.join(rootDir, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs');
 const srcCmaps = path.join(rootDir, 'node_modules', 'pdfjs-dist', 'cmaps');
 const srcFonts = path.join(rootDir, 'node_modules', 'pdfjs-dist', 'standard_fonts');
 
@@ -32,26 +33,20 @@ targets.forEach((targetDir) => {
     fs.copyFileSync(path.join(rootDir, 'assets', filename), path.join(targetDir, filename));
   }
 
-  const workerDest = path.join(targetDir, 'pdf.worker.min.mjs');
-  if (fs.existsSync(srcWorker) && !fs.existsSync(workerDest)) {
-    fs.copyFileSync(srcWorker, workerDest);
-  }
-
-  const workerBundleOut = path.join(targetDir, 'pdf.worker.bundle.js');
-  if (!fs.existsSync(workerBundleOut)) {
-    try {
-      buildSync({
-        entryPoints: [path.join(rootDir, 'node_modules', 'pdfjs-dist', 'build', 'pdf.worker.mjs')],
-        outfile: workerBundleOut,
-        bundle: true,
-        format: 'iife',
-        platform: 'browser',
-        target: 'chrome128',
-        minify: true,
-      });
-    } catch (bundleErr) {
-      console.warn('[copy-pdfjs-assets] Failed to bundle pdf.worker.bundle.js:', bundleErr);
-    }
+  // The parser reads the letters of Arabic signs in their order (KEY-885). A copy made before that is made again.
+  for (const [filename, format] of [['pdf.worker.min.mjs', 'esm'], ['pdf.worker.bundle.js', 'iife']]) {
+    const workerDest = path.join(targetDir, filename);
+    if (fs.existsSync(workerDest) && fs.readFileSync(workerDest, 'utf8').startsWith(MARK)) continue;
+    buildSync({
+      stdin: { contents: withLetterOrder(fs.readFileSync(srcWorker, 'utf8')), resolveDir: path.dirname(srcWorker), sourcefile: 'pdf.worker.mjs' },
+      banner: { js: MARK },
+      outfile: workerDest,
+      bundle: true,
+      format,
+      platform: 'browser',
+      target: 'chrome128',
+      minify: true,
+    });
   }
 
   const cmapsDest = path.join(targetDir, 'cmaps');
