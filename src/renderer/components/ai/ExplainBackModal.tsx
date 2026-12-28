@@ -21,7 +21,7 @@ import type { TranslationKey } from '../../translations';
 
 export { EXPLAIN_BACK_EVENT, openExplainBack, type ExplainBackTrigger };
 
-const ERROR_KEYS: Partial<Record<ExplainBackErrorCode, TranslationKey>> = {
+export const ERROR_KEYS: Partial<Record<ExplainBackErrorCode, TranslationKey>> = {
   'ai-disabled': 'assistantErrorDisabled',
   'not-configured': 'researchAiNotConfigured',
   'permission-denied': 'assistantErrorRemote',
@@ -32,7 +32,7 @@ const ERROR_KEYS: Partial<Record<ExplainBackErrorCode, TranslationKey>> = {
   'invalid-output': 'assistantErrorUnchecked',
   busy: 'assistantErrorBusy',
   'provider-quota': 'assistantErrorEngine',
-  'provider-busy': 'assistantErrorBusy',
+  'provider-busy': 'aiErrorBusy',
   'provider-auth': 'assistantErrorEngine',
   'provider-model': 'assistantErrorEngine',
   'provider-too-large': 'explainBackLong',

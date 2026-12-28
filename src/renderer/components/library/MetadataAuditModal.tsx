@@ -671,7 +671,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                 <h2 className="text-base sm:text-lg font-bold font-display leading-relaxed">
                   {t('auditMetadataTitle')}
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-pale-sky-500/10 text-pale-sky-600 dark:text-pale-sky-400 text-[11px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-pale-sky-500/10 text-pale-sky-700 dark:text-pale-sky-400 text-[11px] font-bold">
                   {booksToAudit.length < (auditedBooks.length || 1) || booksToAudit.length === 1
                     ? t('auditScopeSelected', { count: booksToAudit.length })
                     : t('auditScopeAll', { count: auditedBooks.length })}
@@ -703,13 +703,13 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     <strong className="text-main font-mono">{stats.total}</strong>
                   </div>
 
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400">
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-400">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     <span>{t('auditStatIssues')}:</span>
                     <strong className="font-mono">{stats.needsAttention}</strong>
                   </div>
 
-                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400">
+                  <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-emerald-400">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>{t('auditStatClean')}:</span>
                     <strong className="font-mono">{stats.clean}</strong>
@@ -724,7 +724,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     disabled={isRescanning || isEnrichingAll}
                     onClick={handleRescanFiles}
                     title={t('rescanFilesFirstDesc')}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold text-xs hover:bg-emerald-500/20 disabled:opacity-50 transition-all cursor-pointer shadow-sm"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold text-xs hover:bg-emerald-500/20 disabled:opacity-50 transition-all cursor-pointer shadow-sm"
                    aria-label={t('rescanFilesFirstDesc')}>
                     <RefreshCw className={`w-3.5 h-3.5 ${isRescanning ? 'animate-spin' : ''}`} />
                     <span>{t('rescanFilesFirst')}</span>
@@ -736,7 +736,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     disabled={isEnrichingAll || isRescanning || stats.needsAttention === 0}
                     onClick={handleAutoEnrichAll}
                     title={t('autoEnrichAllDesc')}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs hover:bg-amber-600 disabled:opacity-50 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-700 text-white font-bold text-xs hover:bg-amber-800 disabled:opacity-50 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                    aria-label={t('autoEnrichAllDesc')}>
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{t('autoEnrichAll')}</span>
@@ -748,7 +748,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     disabled={stats.needsAttention === 0 || isEnrichingAll || isRescanning}
                     onClick={() => handleStartReviewOneByOne(0)}
                     title={t('reviewOneByOneDesc')}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-pale-sky-500 text-white font-bold text-xs hover:bg-pale-sky-600 disabled:opacity-50 shadow-md shadow-pale-sky-500/20 transition-all cursor-pointer"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-pale-sky-600 text-white font-bold text-xs hover:bg-pale-sky-700 disabled:opacity-50 shadow-md shadow-pale-sky-500/20 transition-all cursor-pointer"
                    aria-label={t('reviewOneByOneDesc')}>
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>{t('reviewOneByOne')}</span>
@@ -765,7 +765,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('all')}
                     className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'all'
-                        ? 'bg-pale-sky-500 text-white shadow-sm'
+                        ? 'bg-pale-sky-600 text-white shadow-sm'
                         : 'bg-canvas border border-subtle text-muted hover:text-main'
                     }`}
                   >
@@ -777,8 +777,8 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('needs_attention')}
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'needs_attention'
-                        ? 'bg-amber-500 text-white shadow-sm'
-                        : 'bg-canvas border border-subtle text-amber-600 dark:text-amber-400 hover:text-main'
+                        ? 'bg-amber-700 text-white shadow-sm'
+                        : 'bg-canvas border border-subtle text-amber-700 dark:text-amber-400 hover:text-main'
                     }`}
                   >
                     <span>{t('auditFilterNeedsAttention', { count: stats.needsAttention })}</span>
@@ -789,7 +789,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('missing_author')}
                     className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'missing_author'
-                        ? 'bg-red-500 text-white shadow-sm'
+                        ? 'bg-red-700 text-white shadow-sm'
                         : 'bg-canvas border border-subtle text-muted hover:text-main'
                     }`}
                   >
@@ -918,7 +918,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                                 </span>
                               )}
                               {resolution && (
-                                <span className="px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] shrink-0 flex items-center gap-1">
+                                <span className="px-2 py-0.2 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-[10px] shrink-0 flex items-center gap-1">
                                   <Check className="w-3 h-3" />
                                   <span>
                                     {resolution === 'local'
@@ -931,13 +931,13 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
 
                             <p className="text-xs text-muted font-serif truncate">
                               {audit.author ? (
-                                <span className="text-red-500 font-semibold">{t('auditMissingAuthor')}</span>
+                                <span className="text-red-700 dark:text-red-300 font-semibold">{t('auditMissingAuthor')}</span>
                               ) : (
                                 book.author
                               )}
                               <span className="mx-2 text-muted/40">•</span>
                               {audit.year ? (
-                                <span className="text-amber-500 font-semibold">{t('auditMissingYear')}</span>
+                                <span className="text-amber-700 dark:text-amber-300 font-semibold">{t('auditMissingYear')}</span>
                               ) : (
                                 book.publicationYear
                               )}
@@ -946,22 +946,22 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                             {/* Missing Badges / Chips */}
                             <div className="flex flex-wrap items-center gap-1 pt-0.5">
                               {audit.author && (
-                                <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-600 dark:text-red-400 text-[10px] font-bold border border-red-500/20">
+                                <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-700 dark:text-red-300 text-[10px] font-bold border border-red-500/20">
                                   {t('auditMissingAuthor')}
                                 </span>
                               )}
                               {audit.year && (
-                                <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold border border-amber-500/20">
+                                <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold border border-amber-500/20">
                                   {t('auditMissingYear')}
                                 </span>
                               )}
                               {audit.cover && (
-                                <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px] font-bold border border-purple-500/20">
+                                <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-400 text-[10px] font-bold border border-purple-500/20">
                                   {t('auditMissingCover')}
                                 </span>
                               )}
                               {audit.description && (
-                                <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold border border-sky-500/20">
+                                <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-400 text-[10px] font-bold border border-sky-500/20">
                                   {t('auditMissingDescription')}
                                 </span>
                               )}
@@ -975,14 +975,14 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                                   {t('auditMissingCategory')}
                                 </span>
                               )}
-                              {audit.edition && <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold">{t('auditMissingEdition')}</span>}
+                              {audit.edition && <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold">{t('auditMissingEdition')}</span>}
                               {audit.language && (
                                 <span className="px-2 py-0.5 rounded-md bg-canvas text-muted text-[10px] border border-subtle">
                                   {t('auditMissingLanguage')}
                                 </span>
                               )}
                               {!audit.hasMissing && (
-                                <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1">
+                                <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold flex items-center gap-1">
                                   <Check className="w-3 h-3" />
                                   <span>{t('auditStatClean')}</span>
                                 </span>
@@ -1000,7 +1000,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                                 const idx = flaggedBooksForReview.findIndex((b) => b.id === book.id);
                                 if (idx >= 0) handleStartReviewOneByOne(idx);
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/25 text-pale-sky-600 dark:text-pale-sky-400 font-bold text-xs hover:bg-pale-sky-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/25 text-pale-sky-700 dark:text-pale-sky-400 font-bold text-xs hover:bg-pale-sky-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>{t('reviewOneByOne')}</span>
@@ -1022,7 +1022,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
             {/* Review Stepper Header */}
             <div className="p-4 sm:p-5 border-b border-subtle bg-surface flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="px-3 py-1 rounded-full bg-pale-sky-500/15 border border-pale-sky-500/30 text-pale-sky-600 dark:text-pale-sky-400 text-xs font-bold font-mono">
+                <span className="px-3 py-1 rounded-full bg-pale-sky-500/15 border border-pale-sky-500/30 text-pale-sky-700 dark:text-pale-sky-400 text-xs font-bold font-mono">
                   {t('reviewBookStep', {
                     current: currentReviewIndex + 1,
                     total: flaggedBooksForReview.length,
@@ -1074,7 +1074,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                       <h4 className="font-bold text-sm text-main line-clamp-2">{currentReviewBook?.title}</h4>
                       <p className="text-xs text-muted font-serif">
                         {currentReviewBook && auditBook(currentReviewBook).author ? (
-                          <span className="text-red-500 font-bold">{t('auditMissingAuthor')}</span>
+                          <span className="text-red-700 dark:text-red-300 font-bold">{t('auditMissingAuthor')}</span>
                         ) : (
                           currentReviewBook?.author
                         )}
@@ -1092,23 +1092,23 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     {currentReviewBook && (
                       <div className="flex flex-wrap gap-1.5">
                         {auditBook(currentReviewBook).author && (
-                          <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-600 dark:text-red-400 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-red-500/10 text-red-700 dark:text-red-300 text-[10px] font-bold">
                             {t('auditMissingAuthor')}
                           </span>
                         )}
                         {auditBook(currentReviewBook).year && (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold">
                             {t('auditMissingYear')}
                           </span>
                         )}
-                        {auditBook(currentReviewBook).edition && <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-bold">{t('auditMissingEdition')}</span>}
+                        {auditBook(currentReviewBook).edition && <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold">{t('auditMissingEdition')}</span>}
                         {auditBook(currentReviewBook).cover && (
-                          <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-400 text-[10px] font-bold">
                             {t('auditMissingCover')}
                           </span>
                         )}
                         {auditBook(currentReviewBook).description && (
-                          <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-400 text-[10px] font-bold">
                             {t('auditMissingDescription')}
                           </span>
                         )}
@@ -1127,7 +1127,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                   type="button"
                   disabled={!selectedCandidate}
                   onClick={handleApproveCandidate}
-                  className="w-full py-3 rounded-2xl bg-emerald-500 text-white font-bold text-xs hover:bg-emerald-600 disabled:opacity-50 shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 disabled:opacity-50 shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>{t('approveAndNext')}</span>
@@ -1141,7 +1141,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     {t('candidatesModalTitle')} ({reviewLookup.candidates.length})
                   </h4>
                   {reviewLookup.status === 'searching' && (
-                    <div className="flex items-center gap-1.5 text-xs text-pale-sky-500 font-semibold" role="status">
+                    <div className="flex items-center gap-1.5 text-xs text-pale-sky-700 dark:text-pale-sky-300 font-semibold" role="status">
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       <span>{t('candidateSearchingDeeper')}</span>
                     </div>
@@ -1150,7 +1150,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
 
                 {reviewLookup.status === 'searching' ? (
                   <div className="p-8 rounded-2xl bg-canvas border border-subtle flex flex-col items-center justify-center text-center space-y-3" role="status">
-                    <Loader2 className="w-8 h-8 animate-spin text-pale-sky-500" />
+                    <Loader2 className="w-8 h-8 animate-spin text-pale-sky-700 dark:text-pale-sky-300" />
                     <p className="text-xs text-muted">{t('candidateSearchingDeeper')}</p>
                   </div>
                 ) : reviewLookup.candidates.length === 0 ? (
@@ -1196,7 +1196,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                             <div className="flex items-center justify-between gap-2">
                               <h5 className="font-bold text-xs sm:text-sm text-main truncate">{cand.title}</h5>
                               {evalItem && (
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] shrink-0">
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 font-bold text-[10px] shrink-0">
                                   {evalItem.matchType === 'exact'
                                     ? t('candidateMatchExact')
                                     : evalItem.matchType === 'high'
@@ -1233,7 +1233,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                             <div
                               className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
                                 isSelected
-                                  ? 'bg-pale-sky-500 border-pale-sky-500 text-white'
+                                  ? 'bg-pale-sky-600 border-pale-sky-500 text-white'
                                   : 'border-subtle'
                               }`}
                             >

@@ -1,5 +1,5 @@
 import { Layer } from '../ui/Layer';
-import { errorMessage } from '../../../shared/errors';
+import { errorMessage, isUnreachable } from '../../../shared/errors';
 import React, { useState } from 'react';
 import {
   Scissors,
@@ -58,7 +58,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
   if (!isOpen) return null;
 
   const clipErrorText = (error: string | undefined, fallback: string) =>
-    error === 'engine-missing' ? t('clipPdfEngineMissing') : error || fallback;
+    error === 'engine-missing' ? t('clipPdfEngineMissing') : error && isUnreachable(error) ? t('clipErrorUnreachable') : error || fallback;
 
   const formatOptions: { id: ClipFormat; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'epub', label: t('clipFormatEpub'), icon: BookOpen },
@@ -81,7 +81,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
             className={`p-3 rounded-xl border text-xs font-medium leading-relaxed flex flex-col items-center justify-center gap-1.5 text-center transition-all ${
               targetFormat === id
                 ? 'border-primary bg-primary/10 text-primary-text'
-                : 'border-white/10 bg-surface-raised text-text-secondary hover:text-text'
+                : 'border-border bg-surface-raised text-text-secondary hover:text-text'
             }`}
           >
             <Icon className="w-4 h-4" />
@@ -117,11 +117,11 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
           images: [],
         });
       } else {
-        setStatusMessage({ type: 'error', text: res?.error || 'Failed to extract article' });
+        setStatusMessage({ type: 'error', text: clipErrorText(res?.error, 'Failed to extract article') });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      setStatusMessage({ type: 'error', text: clipErrorText(msg, msg) });
     } finally {
       setIsLoadingPreview(false);
     }
@@ -154,7 +154,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      setStatusMessage({ type: 'error', text: clipErrorText(msg, msg) });
     } finally {
       setIsClipping(false);
       setProgressMsg('');
@@ -166,7 +166,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
       await window.electronAPI?.clipper?.openBrowser(url.trim() || 'https://google.com');
     } catch (err: unknown) {
       const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      setStatusMessage({ type: 'error', text: clipErrorText(msg, msg) });
     }
   };
 
@@ -183,7 +183,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      setStatusMessage({ type: 'error', text: clipErrorText(msg, msg) });
     } finally {
       setIsClipping(false);
     }
@@ -218,7 +218,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      setStatusMessage({ type: 'error', text: clipErrorText(msg, msg) });
     } finally {
       setIsScrapingNovel(false);
       setProgressMsg('');
@@ -228,11 +228,11 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
   return (
     <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <Modal asChild open={true} onClose={onClose} label={t('webClipperTitle')}><div
-        className="relative flex flex-col w-full max-w-3xl max-h-[calc(100dvh-2rem)] bg-surface rounded-2xl shadow-2xl border border-white/10 overflow-hidden"
+        className="relative flex flex-col w-full max-w-3xl max-h-[calc(100dvh-2rem)] bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden"
         dir={isRtl ? 'rtl' : 'ltr'}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-surface-raised">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-surface-raised">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary-text">
               <Scissors className="w-6 h-6" />
@@ -245,14 +245,14 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
           <button
             onClick={onClose}
             aria-label={t('close')}
-            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-white/5 transition-colors"
+            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-text/5 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-white/10 bg-surface-raised/50 px-3 sm:px-6 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+        <div className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-border bg-surface-raised/50 px-3 sm:px-6 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button
             onClick={() => setActiveTab('single')}
             className={`flex items-center gap-2 py-3 px-4 border-b-2 font-medium text-sm transition-all ${
@@ -295,8 +295,8 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
             <div
               className={`p-4 rounded-xl flex items-center gap-3 border ${
                 statusMessage.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                  : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                  ? 'bg-success/10 border-success/30 text-success'
+                  : 'bg-danger/10 border-danger/30 text-danger'
               }`}
             >
               {statusMessage.type === 'success' ? (
@@ -321,12 +321,12 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                     placeholder="https://example.com/article"
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    className="flex-1 bg-surface-raised border border-white/10 rounded-xl px-4 py-2.5 text-sm text-text focus:outline-none focus:border-primary"
+                    className="flex-1 bg-surface-raised border border-border rounded-xl px-4 py-2.5 text-sm text-text focus:outline-none focus:border-primary"
                   />
                   <button
                     onClick={handleFetchPreview}
                     disabled={isLoadingPreview || !url.trim()}
-                    className="px-4 py-2.5 bg-surface-raised hover:bg-white/10 disabled:opacity-50 text-text-secondary hover:text-text border border-white/10 rounded-xl text-sm font-semibold transition-colors flex items-center gap-2"
+                    className="px-4 py-2.5 bg-surface-raised hover:bg-text/10 disabled:opacity-50 text-text-secondary hover:text-text border border-border rounded-xl text-sm font-semibold transition-colors flex items-center gap-2"
                   >
                     {isLoadingPreview ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
@@ -340,7 +340,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
 
               {/* Preview Card */}
               {previewArticle && (
-                <div className="p-4 rounded-xl bg-surface-raised border border-white/10 space-y-2">
+                <div className="p-4 rounded-xl bg-surface-raised border border-border space-y-2">
                   <div className="flex items-center gap-2 text-xs text-primary-text font-semibold">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{t('clipExtracted')}</span>
@@ -353,7 +353,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
               )}
 
               {/* Configuration Options */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-border">
                 {formatPicker}
 
                 <div className="space-y-3 pt-6">
@@ -362,7 +362,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                       type="checkbox"
                       checked={downloadImages}
                       onChange={(e) => setDownloadImages(e.target.checked)}
-                      className="rounded border-white/20 text-primary-text focus:ring-0"
+                      className="rounded border-border text-primary-text focus:ring-0"
                     />
                     <span className="text-xs font-medium text-text flex items-center gap-1.5">
                       <ImageIcon className="w-3.5 h-3.5 text-text-secondary" />
@@ -375,7 +375,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                       type="checkbox"
                       checked={importToLibrary}
                       onChange={(e) => setImportToLibrary(e.target.checked)}
-                      className="rounded border-white/20 text-primary-text focus:ring-0"
+                      className="rounded border-border text-primary-text focus:ring-0"
                     />
                     <span className="text-xs font-medium text-text">
                       {t('clipImportToLibrary')}
@@ -385,7 +385,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
               </div>
 
               {/* Action Button */}
-              <div className="pt-4 border-t border-white/10">
+              <div className="pt-4 border-t border-border">
                 <button
                   onClick={handleClipSingle}
                   disabled={isClipping || !url.trim()}
@@ -408,7 +408,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
           )}
 
           {activeTab === 'browser' && (
-            <div className="p-6 rounded-2xl bg-surface-raised border border-white/10 space-y-6 text-center">
+            <div className="p-6 rounded-2xl bg-surface-raised border border-border space-y-6 text-center">
               <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary-text flex items-center justify-center mx-auto">
                 <Compass className="w-8 h-8" />
               </div>
@@ -426,7 +426,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
               <div className="flex flex-col sm:flex-row gap-3 justify-center max-w-md mx-auto pt-4">
                 <button
                   onClick={handleOpenBrowser}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-surface hover:bg-white/10 border border-white/10 text-text text-sm font-semibold transition-colors"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-surface hover:bg-text/10 border border-border text-text text-sm font-semibold transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
                   <span>{t('clipOpenBrowserBtn')}</span>
@@ -459,7 +459,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                   placeholder="https://example.com/novel-toc"
                   value={novelUrl}
                   onChange={(e) => setNovelUrl(e.target.value)}
-                  className="w-full bg-surface-raised border border-white/10 rounded-xl px-4 py-2.5 text-sm text-text focus:outline-none focus:border-primary"
+                  className="w-full bg-surface-raised border border-border rounded-xl px-4 py-2.5 text-sm text-text focus:outline-none focus:border-primary"
                 />
               </div>
 
@@ -473,7 +473,7 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                     placeholder={t('clipperNovelTitlePlaceholder')}
                     value={novelTitle}
                     onChange={(e) => setNovelTitle(e.target.value)}
-                    className="w-full bg-surface-raised border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
+                    className="w-full bg-surface-raised border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -485,14 +485,14 @@ export const WebClipperModal: React.FC<WebClipperModalProps> = ({
                     placeholder={t('clipperAuthorPlaceholder')}
                     value={novelAuthor}
                     onChange={(e) => setNovelAuthor(e.target.value)}
-                    className="w-full bg-surface-raised border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
+                    className="w-full bg-surface-raised border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
 
               {formatPicker}
 
-              <div className="pt-4 border-t border-white/10">
+              <div className="pt-4 border-t border-border">
                 <button
                   onClick={handleScrapeNovel}
                   disabled={isScrapingNovel || !novelUrl.trim()}

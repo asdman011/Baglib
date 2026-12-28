@@ -80,7 +80,7 @@ const CategoryRow: React.FC<{
             disabled={!hasChildren}
             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
               depth === 0
-                ? 'bg-pale-sky-500/10 text-pale-sky-500 hover:bg-pale-sky-500/20'
+                ? 'bg-pale-sky-500/10 text-pale-sky-700 dark:text-pale-sky-300 hover:bg-pale-sky-500/20'
                 : 'bg-subtle/50 text-muted hover:bg-pale-sky-500/15 hover:text-pale-sky-500'
             }`}
           >
@@ -100,7 +100,7 @@ const CategoryRow: React.FC<{
               {name}
             </span>
             {secondaryName && secondaryName !== name && (
-              <span className="text-[11px] text-muted truncate hidden sm:inline opacity-70">
+              <span className="text-[11px] text-muted truncate hidden sm:inline">
                 ({secondaryName})
               </span>
             )}
@@ -111,7 +111,7 @@ const CategoryRow: React.FC<{
             {(node.totalWorkCount !== undefined ? node.totalWorkCount : 0) > 0 && (
               <span
                 title={t('categoryTotalCount', { count: node.totalWorkCount ?? 0 })}
-                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pale-sky-500/15 text-pale-sky-500"
+                className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pale-sky-500/15 text-pale-sky-700 dark:text-pale-sky-300"
               >
                 {node.totalWorkCount}
               </span>
@@ -500,7 +500,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 onClick={() => setActiveTab('categories')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activeTab === 'categories'
-                    ? 'bg-surface text-pale-sky-500 shadow-sm'
+                    ? 'bg-surface text-pale-sky-700 dark:text-pale-sky-300 shadow-sm'
                     : 'text-muted hover:text-main'
                 }`}
               >
@@ -512,13 +512,13 @@ export const CategoriesOverviewView: React.FC = () => {
                 onClick={() => setActiveTab('tags')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   activeTab === 'tags'
-                    ? 'bg-surface text-pale-sky-500 shadow-sm'
+                    ? 'bg-surface text-pale-sky-700 dark:text-pale-sky-300 shadow-sm'
                     : 'text-muted hover:text-main'
                 }`}
               >
                 <TagIcon className="w-3.5 h-3.5" />
                 <span>{t('tagsTab')}</span>
-                <span className="ms-1 px-1.5 py-0.2 rounded-full bg-subtle text-[10px]">
+                <span className="ms-1 px-1.5 py-0.2 rounded-full bg-subtle text-main text-[10px]">
                   {allTags.length}
                 </span>
               </button>
@@ -528,7 +528,7 @@ export const CategoriesOverviewView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openCreateChildModal()}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pale-sky-500 text-white hover:bg-pale-sky-600 shadow-sm font-semibold text-xs transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pale-sky-600 text-white hover:bg-pale-sky-700 shadow-sm font-semibold text-xs transition-all active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('addCategory')}</span>
@@ -571,7 +571,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openCreateChildModal()}
-                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pale-sky-500 text-white font-medium text-xs hover:bg-pale-sky-600 transition-colors"
+                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pale-sky-600 text-white font-medium text-xs hover:bg-pale-sky-700 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t('addCategory')}</span>
@@ -688,7 +688,7 @@ export const CategoriesOverviewView: React.FC = () => {
 
             <form onSubmit={handleSaveCategory} className="mt-4 space-y-4">
               {categoryFormError && (
-                <div className="p-3 bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs rounded-xl flex items-center gap-2">
+                <div className="p-3 bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs rounded-xl flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
                   <span>{categoryFormError}</span>
                 </div>
@@ -743,7 +743,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-pale-sky-500 text-white hover:bg-pale-sky-600 transition-colors shadow-sm"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-pale-sky-600 text-white hover:bg-pale-sky-700 transition-colors shadow-sm"
                 >
                   {t('saveCategory')}
                 </button>
@@ -757,7 +757,7 @@ export const CategoriesOverviewView: React.FC = () => {
       {deletingCategory && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setDeletingCategory(null)} label={t('deleteCategory')}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-lg p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="flex items-center gap-3 text-rose-500 pb-3 border-b border-subtle">
+            <div className="flex items-center gap-3 text-rose-700 dark:text-rose-300 pb-3 border-b border-subtle">
               <AlertTriangle className="w-6 h-6" />
               <h2 className="text-base font-bold">
                 {t('deleteCategoryModalTitle', {
@@ -841,7 +841,7 @@ export const CategoriesOverviewView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleConfirmDeleteCategory}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 transition-colors shadow-sm"
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800 transition-colors shadow-sm"
               >
                 {t('confirmDeleteCategory')}
               </button>
@@ -861,7 +861,7 @@ export const CategoriesOverviewView: React.FC = () => {
 
             <form onSubmit={handleRenameTag} className="mt-4 space-y-4">
               {tagActionError && (
-                <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs rounded-xl">
+                <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs rounded-xl">
                   {tagActionError}
                 </div>
               )}
@@ -889,7 +889,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-pale-sky-500 text-white hover:bg-pale-sky-600 shadow-sm"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-pale-sky-600 text-white hover:bg-pale-sky-700 shadow-sm"
                 >
                   {t('renameTag')}
                 </button>
@@ -910,7 +910,7 @@ export const CategoriesOverviewView: React.FC = () => {
 
             <form onSubmit={handleMergeTag} className="mt-4 space-y-4">
               {tagActionError && (
-                <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs rounded-xl">
+                <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs rounded-xl">
                   {tagActionError}
                 </div>
               )}
@@ -947,7 +947,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!mergeTargetTagId}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-500 text-white hover:bg-indigo-600 disabled:opacity-50 shadow-sm"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-50 shadow-sm"
                 >
                   {t('mergeConfirm')}
                 </button>
@@ -961,7 +961,7 @@ export const CategoriesOverviewView: React.FC = () => {
       {deletingTag && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <Modal asChild open={true} onClose={() => setDeletingTag(null)} label={t('delete')}><div className="bg-surface border border-subtle rounded-3xl w-full max-w-sm p-6 shadow-2xl animate-in zoom-in-95 duration-200">
-            <h3 className="text-base font-bold text-rose-500 flex items-center gap-2 pb-3 border-b border-subtle">
+            <h3 className="text-base font-bold text-rose-700 dark:text-rose-300 flex items-center gap-2 pb-3 border-b border-subtle">
               <Trash2 className="w-4 h-4" />
               <span>{t('confirmDeleteTagTitle', { name: deletingTag.name })}</span>
             </h3>
@@ -981,7 +981,7 @@ export const CategoriesOverviewView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDeleteTag}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-500 text-white hover:bg-rose-600 shadow-sm"
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800 shadow-sm"
               >
                 {t('deleteTag')}
               </button>

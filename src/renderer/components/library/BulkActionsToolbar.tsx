@@ -241,7 +241,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       <div className="fixed bottom-6 inset-x-0 z-40 flex justify-center px-4 pointer-events-none animate-in fade-in slide-in-from-bottom-5 duration-200">
         <div ref={keepAssistantAbove} data-bulk-actions className="pointer-events-auto flex items-center gap-2 sm:gap-3 py-2.5 px-4 bg-surface-raised/95 backdrop-blur-xl border border-border/80 shadow-2xl shadow-black/40 rounded-2xl text-xs sm:text-sm">
           {/* Selected Count Badge */}
-          <div className="flex items-center gap-2 px-2.5 py-1 bg-pale-sky-500/10 border border-pale-sky-500/30 rounded-xl text-pale-sky-500 font-semibold shrink-0">
+          <div className="flex items-center gap-2 px-2.5 py-1 bg-pale-sky-500/10 border border-pale-sky-500/30 rounded-xl text-pale-sky-700 dark:text-pale-sky-300 font-semibold shrink-0">
             <span>{t('batchSelectedCount', { count })}</span>
           </div>
 
@@ -297,7 +297,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {onOpenAudit && (
               <button
                 onClick={onOpenAudit}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-500 dark:text-amber-400 font-semibold transition-all shadow-sm cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 font-semibold transition-all shadow-sm cursor-pointer"
                 title={t('auditAndRefreshMetadata')}
                aria-label={t('auditAndRefreshMetadata')}>
                 <Sparkles className="w-4 h-4 shrink-0" />
@@ -312,7 +312,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 setEnrichProgress(null);
                 setActiveModal('enrich');
               }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-medium transition-all"
               title={t('bulkDownloadMetadata')}
              aria-label={t('bulkDownloadMetadata')}>
               <Sparkles className="w-4 h-4 shrink-0" />
@@ -332,7 +332,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             {/* Delete */}
             <button
               onClick={() => setActiveModal('delete')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-500 font-medium transition-all"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 font-medium transition-all"
               title={t('bulkDeleteBtn')}
              aria-label={t('bulkDeleteBtn')}>
               <Trash2 className="w-4 h-4 shrink-0" />
@@ -386,7 +386,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={!selectedCategoryId || isLoading}
                 onClick={handleApplyCategory}
-                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-500 hover:bg-pale-sky-600 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>
@@ -452,7 +452,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={bulkTags.length === 0 || isLoading}
                 onClick={handleApplyTags}
-                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-500 hover:bg-pale-sky-600 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>
@@ -500,7 +500,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={handleApplyStatus}
-                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-500 hover:bg-pale-sky-600 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>
@@ -514,7 +514,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
       {activeModal === 'delete' && (
         <Layer><div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
           <Modal asChild open={true} onClose={() => { if (!isLoading) setActiveModal(null); }} label={t('bulkDeleteConfirmTitle', { count })}><div className="w-full max-w-md bg-surface-raised border border-red-500/40 rounded-2xl p-6 shadow-2xl space-y-4">
-            <h3 className="text-base font-semibold text-red-500 flex items-center gap-2">
+            <h3 className="text-base font-semibold text-red-700 dark:text-red-300 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5" />
               <span>{t('bulkDeleteConfirmTitle', { count })}</span>
             </h3>
@@ -601,7 +601,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             )}
 
             {enrichResult && (
-              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-400 space-y-1">
+              <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-700 dark:text-emerald-300 space-y-1">
                 <div className="font-semibold flex items-center gap-1.5">
                   <CheckCircle className="w-4 h-4" />
                   <span>
@@ -629,7 +629,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                   type="button"
                   disabled={isLoading}
                   onClick={handleBulkEnrich}
-                  className="flex items-center gap-2 px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                  className="flex items-center gap-2 px-4 py-2 bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
                 >
                   {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{t('bulkStartDownload')}</span>

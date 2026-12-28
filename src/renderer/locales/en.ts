@@ -6616,6 +6616,12 @@ export const enTranslations = {
     opdsServerPassword: "Password",
     opdsCopyUrl: "Copy URL",
     opdsCopied: "Copied!",
+    opdsErrorUnreachable: "The catalogue can’t be reached. Check your internet connection and the address, then try again.",
+    opdsErrorSignIn: "This catalogue needs a username and password, or the ones entered are not right.",
+    opdsErrorCatalogue: "The catalogue didn’t send a list that can be read. Check the address, or choose another catalogue.",
+    opdsErrorDownload: "The book couldn’t be downloaded and added. Try again, or choose another book.",
+    opdsErrorPort: "Another program already uses this port. Choose another port number and start again.",
+    opdsErrorServer: "The server couldn’t be started or stopped. Try again.",
 
     // Web Clipper & Serialized Novel Ingestion (KEY-148)
     webClipperTitle: "Web Article & Novel Clipper",
@@ -6728,6 +6734,7 @@ export const enTranslations = {
     uiPaletteHint: "/workspaces · /books · /notes",
     clipSuccessToast: "Article clipped and added to library!",
     clipNovelSuccessToast: "Serialized book assembled and added to library!",
+    clipErrorUnreachable: "The page can’t be reached. Check your internet connection and the address, then try again.",
 
     // Reading Statistics Dashboard (KEY-149)
     statsDashboardTitle: "Reading Statistics Dashboard",

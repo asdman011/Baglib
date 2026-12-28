@@ -1,5 +1,6 @@
 import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
+import { opdsErrorKey, type OpdsAction } from '../../../shared/opds-errors';
 import React, { useState, useEffect } from 'react';
 import {
   Globe,
@@ -89,6 +90,13 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
     }
   }
 
+  /** The window says what happened in its own words; the technical reason goes to the log. */
+  function showError(error: unknown, action: OpdsAction) {
+    const reason = errorMessage(error);
+    console.warn(`OPDS ${action}:`, reason);
+    setStatusMessage({ type: 'error', text: t(opdsErrorKey(reason, action)) });
+  }
+
   async function loadFeed(url: string, pushHistory = true) {
     setIsLoadingFeed(true);
     setStatusMessage(null);
@@ -102,8 +110,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
         setFeedHistory((prev) => [...prev, url]);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      showError(err, 'catalogue');
     } finally {
       setIsLoadingFeed(false);
     }
@@ -127,8 +134,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
       setActiveFeed(feed);
       setFeedHistory((prev) => [...prev, activeFeed.searchLink!.href]);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      showError(err, 'catalogue');
     } finally {
       setIsLoadingFeed(false);
     }
@@ -166,14 +172,10 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
         });
         onBookImported?.();
       } else {
-        setStatusMessage({
-          type: 'error',
-          text: result?.error || 'Download failed',
-        });
+        showError(result?.error, 'download');
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      showError(err, 'download');
     } finally {
       setDownloadingEntryId(null);
     }
@@ -196,8 +198,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
         setServerStatus(res);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? errorMessage(err) : String(err);
-      setStatusMessage({ type: 'error', text: msg });
+      showError(err, 'server');
     } finally {
       setIsStartingServer(false);
     }
@@ -214,11 +215,11 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
   return (
     <Layer><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
       <Modal asChild open={true} onClose={onClose} label={t('opdsHubTitle')}><div
-        className="relative flex flex-col w-full max-w-5xl h-[85dvh] max-h-[calc(100dvh-2rem)] bg-surface rounded-2xl shadow-2xl border border-white/10 overflow-hidden"
+        className="relative flex flex-col w-full max-w-5xl h-[85dvh] max-h-[calc(100dvh-2rem)] bg-surface rounded-2xl shadow-2xl border border-border overflow-hidden"
         dir={isRtl ? 'rtl' : 'ltr'}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-surface-raised">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-surface-raised">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary/10 text-primary-text">
               <Globe className="w-6 h-6" />
@@ -231,14 +232,14 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
           <button
             onClick={onClose}
             aria-label={t('close')}
-            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-white/5 transition-colors"
+            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-text/5 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-white/10 bg-surface-raised/50 px-3 sm:px-6 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
+        <div className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-border bg-surface-raised/50 px-3 sm:px-6 [&>button]:shrink-0 [&>button]:whitespace-nowrap">
           <button
             onClick={() => setActiveTab('catalogs')}
             className={`flex items-center gap-2 py-3 px-4 border-b-2 font-medium text-sm transition-all ${
@@ -273,8 +274,8 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
             <div
               className={`p-4 rounded-xl flex items-center gap-3 border ${
                 statusMessage.type === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                  : 'bg-rose-500/10 border-rose-500/30 text-rose-400'
+                  ? 'bg-success/10 border-success/30 text-success'
+                  : 'bg-danger/10 border-danger/30 text-danger'
               }`}
             >
               {statusMessage.type === 'success' ? (
@@ -302,7 +303,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                         loadFeed(e.target.value);
                       }
                     }}
-                    className="w-full bg-surface-raised border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
+                    className="w-full bg-surface-raised border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
                   >
                     {presets.map((cat) => (
                       <option key={cat.id} value={cat.url}>
@@ -324,7 +325,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                         placeholder="https://example.com/opds"
                         value={customCatalogUrl}
                         onChange={(e) => setCustomCatalogUrl(e.target.value)}
-                        className="flex-1 bg-surface-raised border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
+                        className="flex-1 bg-surface-raised border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
                       />
                       <button
                         onClick={() => loadFeed(customCatalogUrl)}
@@ -348,7 +349,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                           placeholder={t('opdsSearchCatalogPlaceholder')}
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full bg-surface-raised border border-white/10 rounded-xl px-4 py-2 text-sm text-text focus:outline-none focus:border-primary ps-10"
+                          className="w-full bg-surface-raised border border-border rounded-xl px-4 py-2 text-sm text-text focus:outline-none focus:border-primary ps-10"
                         />
                         <Search className="w-4 h-4 text-text-muted absolute start-3 top-3" />
                       </div>
@@ -364,12 +365,12 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
               </div>
 
               {/* Feed Navigation Bar */}
-              <div className="flex items-center justify-between pt-2 border-t border-white/5">
+              <div className="flex items-center justify-between pt-2 border-t border-border">
                 <div className="flex items-center gap-2">
                   {feedHistory.length > 1 && (
                     <button
                       onClick={handleBackFeed}
-                      className="px-3 py-1.5 rounded-lg bg-surface-raised hover:bg-white/10 text-xs font-medium text-text-secondary hover:text-text transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-surface-raised hover:bg-text/10 text-xs font-medium text-text-secondary hover:text-text transition-colors"
                     >
                       ← {t('cancel')}
                     </button>
@@ -397,7 +398,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                     return (
                       <div
                         key={entry.id}
-                        className="flex gap-4 p-4 rounded-xl bg-surface-raised border border-white/5 hover:border-primary/30 transition-all group"
+                        className="flex gap-4 p-4 rounded-xl bg-surface-raised border border-border hover:border-primary/30 transition-all group"
                       >
                         {/* Cover / Icon */}
                         {entry.coverUrl ? (
@@ -407,7 +408,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                             className="w-20 h-28 object-cover rounded-lg bg-black/20 flex-shrink-0 shadow"
                           />
                         ) : (
-                          <div className="w-20 h-28 rounded-lg bg-white/5 flex items-center justify-center flex-shrink-0 text-text-muted">
+                          <div className="w-20 h-28 rounded-lg bg-text/5 flex items-center justify-center flex-shrink-0 text-text-muted">
                             <BookOpen className="w-8 h-8" />
                           </div>
                         )}
@@ -430,7 +431,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 mt-3 pt-2 border-t border-white/5">
+                          <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border">
                             {hasDownload && (
                               <button
                                 onClick={() => handleDownloadBook(entry)}
@@ -454,7 +455,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                             {hasNav && (
                               <button
                                 onClick={() => loadFeed(entry.navigationLinks[0].href)}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-raised hover:bg-white/10 text-text-secondary hover:text-text text-xs font-medium transition-colors"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-raised hover:bg-text/10 text-text-secondary hover:text-text text-xs font-medium transition-colors"
                               >
                                 <FolderOpen className="w-3.5 h-3.5" />
                                 <span>{entry.title}</span>
@@ -480,14 +481,14 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
           {activeTab === 'server' && (
             <div className="space-y-6">
               {/* Server Control Card */}
-              <div className="p-6 rounded-2xl bg-surface-raised border border-white/10 space-y-6">
+              <div className="p-6 rounded-2xl bg-surface-raised border border-border space-y-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div
                       className={`p-3 rounded-xl ${
                         serverStatus?.running
-                          ? 'bg-emerald-500/10 text-emerald-400'
-                          : 'bg-white/5 text-text-muted'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-text/5 text-text-muted'
                       }`}
                     >
                       <Radio className="w-6 h-6" />
@@ -509,7 +510,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                     disabled={isStartingServer}
                     className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all shadow-lg ${
                       serverStatus?.running
-                        ? 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30'
+                        ? 'bg-danger/10 hover:bg-danger/20 text-danger border border-danger/30'
                         : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                     }`}
                   >
@@ -525,7 +526,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
 
                 {/* Network Addresses */}
                 {serverStatus?.running && (
-                  <div className="space-y-4 pt-4 border-t border-white/5">
+                  <div className="space-y-4 pt-4 border-t border-border">
                     <div>
                       <label className="text-xs font-semibold text-text-secondary mb-2 block">
                         {t('opdsServerLanUrls')}
@@ -534,17 +535,17 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                         {serverStatus.lanUrls.map((url) => (
                           <div
                             key={url}
-                            className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-black/20 border border-white/5 font-mono text-sm text-text"
+                            className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-black/20 border border-border font-mono text-sm text-text"
                           >
                             <span>{url}</span>
                             <button
                               onClick={() => handleCopyUrl(url)}
-                              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-sans text-text-secondary hover:text-text transition-colors"
+                              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-text/5 hover:bg-text/10 text-xs font-sans text-text-secondary hover:text-text transition-colors"
                             >
                               {copiedUrl === url ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                  <span className="text-emerald-400">{t('opdsCopied')}</span>
+                                  <Check className="w-3.5 h-3.5 text-success" />
+                                  <span className="text-success">{t('opdsCopied')}</span>
                                 </>
                               ) : (
                                 <>
@@ -564,7 +565,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                 )}
 
                 {/* Configuration Fields */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-white/5">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-border">
                   <div className="space-y-1.5">
                     <label className="text-xs font-medium text-text-secondary">
                       {t('opdsServerPort')}
@@ -574,7 +575,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                       value={serverPort}
                       disabled={serverStatus?.running}
                       onChange={(e) => setServerPort(Number(e.target.value))}
-                      className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-50"
+                      className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-50"
                     />
                   </div>
 
@@ -585,7 +586,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                         checked={requireAuth}
                         disabled={serverStatus?.running}
                         onChange={(e) => setRequireAuth(e.target.checked)}
-                        className="rounded border-white/20 text-primary-text focus:ring-0"
+                        className="rounded border-border text-primary-text focus:ring-0"
                       />
                       <span className="text-xs font-medium text-text">
                         {t('opdsServerRequireAuth')}
@@ -604,7 +605,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                           value={serverUsername}
                           disabled={serverStatus?.running}
                           onChange={(e) => setServerUsername(e.target.value)}
-                          className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-50"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-50"
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -616,7 +617,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                           value={serverPassword}
                           disabled={serverStatus?.running}
                           onChange={(e) => setServerPassword(e.target.value)}
-                          className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-50"
+                          className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary disabled:opacity-50"
                         />
                       </div>
                     </>

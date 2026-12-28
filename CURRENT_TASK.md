@@ -1,3 +1,15 @@
+### 2026-12-28 — Claude Code (Opus 5.6) — KEY-909: faint words, raw errors, and the places the nine-bug task had not seen
+
+- **Request:** the user quoted "not checked" and "seen, not changed" of the entry on KEY-869 to 880 and wrote "fix those".
+- **Storage:** the status cards use `text-success/danger/warning`; orange, purple and "4 books" are darker or lighter as the theme needs. **Catalogues and clipper:** lines are `border-border`, error and success boxes use the theme's danger and success colours.
+- **Raw errors:** `src/shared/opds-errors.ts` picks the words for a failed catalogue, download or server; the technical reason goes to the console. The clipper had the same bare "fetch failed" and now says that the page can't be reached (`isUnreachable` in `src/shared/errors.ts`). Its other messages are unchanged.
+- **"Explain it back":** `provider-busy` shows `aiErrorBusy`, no longer "Another question is still running".
+- **Found while looking at the smaller colour changes, fixed too:** pale words and buttons in the metadata check window, the bulk windows ("Apply Changes", "Start Download") and Categories. Same colours, darker steps (`BulkActionsToolbar`, `MetadataAuditModal`, `CategoriesOverviewView`).
+- **Test:** `tests/ui/window-messages.test.ts`.
+- **Checked live**, hidden windows, throwaway profiles, English and Arabic: the round button is clear of the finished-revision card (light, wide; dark, narrow), the minimised import, and the listening player at five widths; the return window of loans that hold the old stored words says "No date" / "بلا موعد"; a service answering 503 gives the busy message; Storage, catalogues, clipper, the bulk windows, the metadata check, Categories and Review measured in both themes: least contrast of words 4.7, except a decorative dot in the metadata check.
+- **Tests:** full suite, no failures: three parts in a separate copy (3,938 tests, 6 skipped) and the files that need this folder's material here. The dictionary speed test failed once beside other work and passed twice alone. Types, `build:main`, `build:renderer` clean, built in the copy.
+- **Not opened live:** the note editor, picture cards, note types and shared decks windows, and the browser extensions settings, whose colour names changed in KEY-870; the colour-name test covers them.
+- **Jira:** KEY-909 gets a comment with the commit and moves to Done after the push.
 ### 2026-12-28 — Claude Code (Opus 5.6) — KEY-903, KEY-901: one place for all designs
 
 The user asked for one known place for every design artifact, recorded in the agents' rules, so that other agents see the same outline and preview. No app code changed.

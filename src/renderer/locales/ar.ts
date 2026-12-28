@@ -6616,6 +6616,12 @@ export const arTranslations = {
     opdsServerPassword: "كلمة المرور",
     opdsCopyUrl: "نسخ الرابط",
     opdsCopied: "تم النسخ!",
+    opdsErrorUnreachable: "تعذّر الوصول إلى الفهرس. تحقّق من اتصال الإنترنت ومن العنوان، ثم أعد المحاولة.",
+    opdsErrorSignIn: "يحتاج هذا الفهرس إلى اسم مستخدم وكلمة مرور، أو أن المُدخل منهما غير صحيح.",
+    opdsErrorCatalogue: "لم يرسل الفهرس قائمة يمكن قراءتها. تحقّق من العنوان، أو اختر فهرسًا آخر.",
+    opdsErrorDownload: "تعذّر تنزيل الكتاب وإضافته. أعد المحاولة، أو اختر كتابًا آخر.",
+    opdsErrorPort: "يستخدم برنامج آخر هذا المنفذ. اختر رقم منفذ آخر ثم أعد التشغيل.",
+    opdsErrorServer: "تعذّر تشغيل الخادم أو إيقافه. أعد المحاولة.",
 
     // Web Clipper & Serialized Novel Ingestion (KEY-148)
     webClipperTitle: "قص المقالات وصفحات الويب (Web Clipper)",
@@ -6728,6 +6734,7 @@ export const arTranslations = {
     uiPaletteHint: "/workspaces (المساحات) · /books (الكتب) · /notes (الملاحظات)",
     clipSuccessToast: "تم قص المقال وإضافته للمكتبة بنجاح!",
     clipNovelSuccessToast: "تم تجميع الرواية وإضافتها للمكتبة بنجاح!",
+    clipErrorUnreachable: "تعذّر الوصول إلى الصفحة. تحقّق من اتصال الإنترنت ومن العنوان، ثم أعد المحاولة.",
 
     // Reading Statistics Dashboard (KEY-149)
     statsDashboardTitle: "لوحة إحصائيات القراءة",

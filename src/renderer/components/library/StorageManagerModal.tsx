@@ -372,7 +372,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             <div className="mt-1 text-lg font-bold text-text dark:text-zinc-100">
               {formatBytes(summary?.totalSizeBytes)}
             </div>
-            <span className="text-[10px] text-text-muted dark:text-zinc-500">
+            <span className="text-[10px] text-text-muted dark:text-zinc-400">
               {bookCountLabel(summary?.totalDigitalWorks ?? 0, lang, t)}
             </span>
           </div>
@@ -386,14 +386,14 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                 : 'border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-emerald-300'
             }`}
           >
-            <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
+            <div className="flex items-center justify-between text-success">
               <span className="text-[11px] font-medium">{t('storageStatusHealthy')}</span>
               <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
-            <div className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-300">
+            <div className="mt-1 text-lg font-bold text-success">
               {summary?.availableFiles ?? 0}
             </div>
-            <span className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">
+            <span className="text-[10px] text-success">
               {summary?.totalFiles ? Math.round(((summary.availableFiles || 0) / summary.totalFiles) * 100) : 0}%
             </span>
           </div>
@@ -407,14 +407,14 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                 : 'border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 hover:border-rose-300'
             }`}
           >
-            <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
+            <div className="flex items-center justify-between text-danger">
               <span className="text-[11px] font-medium">{t('storageStatusMissing')}</span>
               <AlertTriangle className="w-3.5 h-3.5" />
             </div>
-            <div className="mt-1 text-lg font-bold text-rose-700 dark:text-rose-300">
+            <div className="mt-1 text-lg font-bold text-danger">
               {summary?.missingFiles ?? 0}
             </div>
-            <span className="text-[10px] text-rose-600/80 dark:text-rose-400/80">
+            <span className="text-[10px] text-danger">
               {t('storageNeedsRelink')}
             </span>
           </div>
@@ -424,14 +424,14 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             onClick={() => setActiveTab('missing')}
             className="p-3 rounded-xl border border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 cursor-pointer hover:border-amber-300 transition"
           >
-            <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
+            <div className="flex items-center justify-between text-warning">
               <span className="text-[11px] font-medium">{t('storageStatusUnmounted')}</span>
               <Unplug className="w-3.5 h-3.5" />
             </div>
-            <div className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-300">
+            <div className="mt-1 text-lg font-bold text-warning">
               {summary?.unmountedFiles ?? 0}
             </div>
-            <span className="text-[10px] text-amber-600/80 dark:text-amber-400/80">
+            <span className="text-[10px] text-warning">
               {t('storageDriveDetached')}
             </span>
           </div>
@@ -441,14 +441,14 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             onClick={() => setActiveTab('missing')}
             className="p-3 rounded-xl border border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-800/40 cursor-pointer hover:border-orange-300 transition"
           >
-            <div className="flex items-center justify-between text-orange-600 dark:text-orange-400">
+            <div className="flex items-center justify-between text-orange-800 dark:text-orange-300">
               <span className="text-[11px] font-medium">{t('storageStatusCorrupted')}</span>
               <XCircle className="w-3.5 h-3.5" />
             </div>
-            <div className="mt-1 text-lg font-bold text-orange-700 dark:text-orange-300">
+            <div className="mt-1 text-lg font-bold text-orange-800 dark:text-orange-300">
               {summary?.corruptedFiles ?? 0}
             </div>
-            <span className="text-[10px] text-orange-600/80 dark:text-orange-400/80">
+            <span className="text-[10px] text-orange-800 dark:text-orange-300">
               {t('storageBadHash')}
             </span>
           </div>
@@ -469,7 +469,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
             <div className="mt-1 text-lg font-bold text-purple-700 dark:text-purple-300">
               {summary?.duplicateFiles ?? 0}
             </div>
-            <span className="text-[10px] text-purple-600/80 dark:text-purple-400/80">
+            <span className="text-[10px] text-purple-700 dark:text-purple-300">
               {t('storageWasted', { size: formatBytes(summary?.reclaimableSizeBytes) })}
             </span>
           </div>
@@ -620,7 +620,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                                   duplicatePath: it.filePath,
                                 });
                               }}
-                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800 transition"
+                              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-danger hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800 transition"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                               <span>{t('storageActionPrune')}</span>
@@ -735,7 +735,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                             {item.filePath || '—'}
                           </div>
                           {item.errorReason && (
-                            <div className="text-[10px] text-rose-600 dark:text-rose-400 mt-0.5 truncate">
+                            <div className="text-[10px] text-danger mt-0.5 truncate">
                               {item.errorReason}
                             </div>
                           )}
@@ -817,7 +817,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                 <div>
                   {t('storageFilesScanned')} <strong>{batchResult.scannedFilesCount}</strong>
                 </div>
-                <div className="text-emerald-600 dark:text-emerald-400">
+                <div className="text-success">
                   {t('storageRelinked')} <strong>{batchResult.resolvedCount}</strong>
                 </div>
                 <div className="text-text-muted">
@@ -859,7 +859,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         {pruneTarget && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in">
             <Modal open={isOpen && !!pruneTarget} onClose={() => { if (!repairActive.current) setPruneTarget(null); }} asChild focusRef={pruneRef} label={t('storageActionPrune')}><div ref={pruneRef} role="dialog" aria-modal="true" aria-label={t('storageActionPrune')} tabIndex={-1} className="w-full max-w-md p-6 rounded-2xl bg-surface-base dark:bg-zinc-900 border border-border dark:border-zinc-800 shadow-2xl space-y-4">
-              <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+              <div className="flex items-center gap-2 text-danger">
                 <Trash2 className="w-5 h-5" />
                 <h3 className="font-bold text-sm text-text dark:text-zinc-100">
                   {t('storageActionPrune')}
