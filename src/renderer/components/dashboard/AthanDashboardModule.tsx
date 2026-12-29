@@ -728,15 +728,16 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                 <input
                   type="number"
                   step="0.1"
-                  min={10}
-                  max={25}
+                  min={9}
+                  max={21}
                   data-athan-custom-fajr-angle
                   value={settings.customFajrAngle}
-                  onChange={(e) =>
-                    void onUpdateSettings({
-                      customFajrAngle: parseFloat(e.target.value) || 18,
-                    })
-                  }
+                  onChange={(e) => {
+                    const num = parseFloat(e.target.value);
+                    if (Number.isFinite(num) && num >= 9 && num <= 21) {
+                      void onUpdateSettings({ customFajrAngle: num });
+                    }
+                  }}
                   className="w-full rounded-xl border border-subtle bg-surface px-2.5 py-1.5 text-main font-mono"
                 />
               </label>
@@ -745,15 +746,16 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                 <input
                   type="number"
                   step="0.1"
-                  min={10}
-                  max={25}
+                  min={9}
+                  max={21}
                   data-athan-custom-isha-angle
                   value={settings.customIshaAngle}
-                  onChange={(e) =>
-                    void onUpdateSettings({
-                      customIshaAngle: parseFloat(e.target.value) || 17,
-                    })
-                  }
+                  onChange={(e) => {
+                    const num = parseFloat(e.target.value);
+                    if (Number.isFinite(num) && num >= 9 && num <= 21) {
+                      void onUpdateSettings({ customIshaAngle: num });
+                    }
+                  }}
                   className="w-full rounded-xl border border-subtle bg-surface px-2.5 py-1.5 text-main font-mono"
                 />
               </label>

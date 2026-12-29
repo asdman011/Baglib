@@ -1,3 +1,11 @@
+### 2026-12-29 — Antigravity (Gemini Neon High), reviewed by Claude Code (Opus 5.6) — KEY-958: seven suggestions of Prayer and Feed
+
+**Screens:** BagLib 19 · Prayer › Your own angles (`pra-city-06`, PRA-07), The athan sounds (`pra-al-lib`, PRA-11), The time has come (`pra-lock-03`, PRA-10), With a wird (`pra-wird-04`, PRA-09); BagLib 17 · Feed › Unread (`fed-l-01`, FED-10), Sources with problems (`fed-he-01`, FED-11), In the other theme (`fed-theme-01`, FED-09).
+
+- Custom angles have two fields (9° to 21°) and show today's Fajr and Isha at once; nobody else's times change. "Stop the athan" stands in the message of the prayer. The lock writes the hour as Home does. Islamic Studies has one bar and one kind of digits.
+- Feed: its name is never cut, "2 hours ago" and "Yesterday", Arabic digits in Arabic, and sources with problems say in plain words what is wrong, whether it passes, and the one thing that helps.
+- Checked: 958 tests and those of prayer, athan, notifications and Feed pass; both type checks; the renderer built; every screen looked at live in English and Arabic, sound off; 15° saved and used, 30° refused.
+- Not checked: the real sound of the athan, messages of Windows itself.
 ### 2026-12-29 — Antigravity (Gemini Neon High), reviewed and finished by Claude Code (Opus 5.6) — KEY-957: five suggestions of Search and the dictionary
 
 **Screens:** BagLib 18 · Search and dictionary › Search everything › One word, all of BagLib (`sea-pal-02`, SEA-10), Nothing found (`sea-pal-05`, SEA-09); The large search window › One of them opened (`sea-px-06`, SEA-13), Results there (`sea-hub-05`, SEA-10); The dictionary › An Arabic word (`sea-dic-02`, SEA-06) and the dictionary without any dictionary (`no-01`, SEA-11).

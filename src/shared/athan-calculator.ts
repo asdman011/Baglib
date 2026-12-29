@@ -508,6 +508,18 @@ export function formatPrayerTime(value: string | undefined, format: '12h' | '24h
   return `${h12}:${match[2]} ${suffix}`;
 }
 
+/** Same as formatPrayerTime, with Arabic-Indic digits in Arabic (matches Home). */
+export function formatPrayerTimeLocalized(value: string | undefined, format: '12h' | '24h' | undefined, lang: 'ar' | 'en'): string {
+  const formatted = formatPrayerTime(value, format, lang);
+  if (lang !== 'ar') return formatted;
+  return formatted.replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+}
+
+export const CUSTOM_ANGLE_MIN = 9;
+export const CUSTOM_ANGLE_MAX = 21;
+export const DEFAULT_CUSTOM_FAJR_ANGLE = 18.5;
+export const DEFAULT_CUSTOM_ISHA_ANGLE = 17;
+
 export const DEFAULT_ATHAN_SETTINGS: AthanSettings = {
   locationMode: 'manual',
   manualLocation: {
@@ -794,11 +806,17 @@ export function calculateAstronomicalPrayerTimes(
   const preset = CALCULATION_METHOD_PRESETS[settings.calculationMethod] || CALCULATION_METHOD_PRESETS.MWL;
   const fajrAngle =
     settings.calculationMethod === 'Custom'
-      ? Math.max(10, Math.min(25, settings.customFajrAngle || 18))
+      ? Math.max(
+          CUSTOM_ANGLE_MIN,
+          Math.min(CUSTOM_ANGLE_MAX, Number.isFinite(settings.customFajrAngle) ? settings.customFajrAngle : DEFAULT_CUSTOM_FAJR_ANGLE)
+        )
       : preset.fajrAngle;
   const ishaAngle =
     settings.calculationMethod === 'Custom'
-      ? Math.max(10, Math.min(25, settings.customIshaAngle || 17))
+      ? Math.max(
+          CUSTOM_ANGLE_MIN,
+          Math.min(CUSTOM_ANGLE_MAX, Number.isFinite(settings.customIshaAngle) ? settings.customIshaAngle : DEFAULT_CUSTOM_ISHA_ANGLE)
+        )
       : preset.ishaAngle;
 
   // Solar Noon (Dhuhr) in local hours

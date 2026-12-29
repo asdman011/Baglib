@@ -16,6 +16,19 @@ const entries = [
   { kind:'sunnah', view:'sunnah', label:'navSunnah', Icon:BookOpenText },
   { kind:'poetry', view:'bayan', label:'navBayan', Icon:Feather },
 ] as const;
+
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+function formatDigits(value: string, lang: string): string {
+  if (lang !== 'ar') return value;
+  return value.replace(/\d/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+}
+function formatNumber(value: number, lang: string, maximumFractionDigits = 0): string {
+  return value.toLocaleString(lang, {
+    numberingSystem: lang === 'ar' ? 'arab' : 'latn',
+    maximumFractionDigits,
+  });
+}
+
 export function IslamicStudiesHub() {
   const { t, lang, dir, setViewMode, books, openBookForReading } = useWorkspace();
   const [positions, setPositions] = useState<Partial<Record<ContinueKind, ContinueReading | null>>>({});
@@ -48,15 +61,15 @@ export function IslamicStudiesHub() {
       <section aria-label={t('islamicContinue')}><h2 className="mb-3 text-sm font-semibold text-muted">{t('islamicContinue')}</h2><div className="grid gap-4 sm:grid-cols-3">
         {entries.map(({kind,view,label,Icon}) => <article key={kind} data-islamic-entry={kind} className="min-w-0 rounded-2xl border border-subtle bg-surface p-5">
           <button type="button" onClick={() => setViewMode(view)} className="mb-4 flex w-full items-center gap-3 text-start font-semibold leading-loose"><Icon size={22} className="text-primary-text" />{t(label)}</button>
-          {positions[kind] ? <button type="button" data-continue-reading={kind} onClick={() => open(positions[kind]!.target)} className="block w-full break-words text-start text-sm leading-loose text-primary-text hover:underline"><span className="block text-xs text-muted">{t('islamicContinue')}</span><bdi>{positions[kind]!.label}</bdi></button> : <p className="text-xs leading-loose text-muted">{t('islamicNoPosition')}</p>}
+          {positions[kind] ? <button type="button" data-continue-reading={kind} onClick={() => open(positions[kind]!.target)} className="block w-full break-words text-start text-sm leading-loose text-primary-text hover:underline"><span className="block text-xs text-muted">{t('islamicContinue')}</span><bdi>{formatDigits(positions[kind]!.label, lang)}</bdi></button> : <p className="text-xs leading-loose text-muted">{t('islamicNoPosition')}</p>}
         </article>)}
       </div></section>
       <section className="rounded-2xl border border-subtle bg-surface p-5"><h2 className="font-semibold leading-loose">{t('statisticsWird')}</h2>
-        {wird && <><p className="my-2 text-sm leading-loose">{t('statisticsQuranPosition', {surah:wird.currentPosition.surah.toLocaleString(lang), ayah:wird.currentPosition.ayah.toLocaleString(lang)})}</p><p className="text-xs text-muted">{t(wird.lastCompletedDate === today ? 'khatmahTodayDone' : 'todayWirdStepSubtitle')}</p><button type="button" className="mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => open('quran:' + wird.profile + ':' + wird.currentPosition.surah + ':' + wird.currentPosition.ayah)}>{t('khatmahReadToday')}</button></>}
+        {wird && <><p className="my-2 text-sm leading-loose">{t('statisticsQuranPosition', {surah:formatNumber(wird.currentPosition.surah, lang), ayah:formatNumber(wird.currentPosition.ayah, lang)})}</p><p className="text-xs text-muted">{t(wird.lastCompletedDate === today ? 'khatmahTodayDone' : 'todayWirdStepSubtitle')}</p><button type="button" className="mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => open('quran:' + wird.profile + ':' + wird.currentPosition.surah + ':' + wird.currentPosition.ayah)}>{t('khatmahReadToday')}</button></>}
         <button type="button" className="ms-2 mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => setWirdSettings(true)}>{t('quranWirdSettingsButton')}</button>
       </section>
       <section><h2 className="mb-3 font-semibold">{t('khatmahProgress')}</h2>{!khatmah.loading && !khatmah.plans.length && <p className="rounded-2xl border border-dashed border-subtle p-5 text-sm leading-loose text-muted">{t('khatmahEmpty')}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">{khatmah.plans.map(plan => { const stats=khatmahStats(plan,today); return <article key={plan.id} className="rounded-2xl border border-subtle bg-surface p-5 space-y-3"><h3 dir="auto" className="font-semibold">{plan.title}</h3><p className="text-xs text-muted">{t(plan.binding.profile === 'warsh' ? 'quranProfileWarsh' : 'quranProfileHafs')}</p><progress aria-label={t('khatmahProgress')} max={604} value={stats.completed} className="w-full accent-primary" /><p className="text-sm">{t('khatmahProgressValue',{pages:stats.completed.toLocaleString(lang),percent:stats.percent.toLocaleString(lang,{maximumFractionDigits:1})})}</p><p className="text-sm leading-loose">{stats.todayPages.length ? t('khatmahPages',{pages:pageRanges(stats.todayPages)}) : t(plan.paused ? 'khatmahPaused' : 'khatmahTodayDone')}</p><button type="button" disabled={!stats.todayPages.length} className="rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-40" onClick={() => openQuranPage({script:plan.script,layout:plan.layout,page:stats.todayPages[0],khatmah:plan.id})}>{t('khatmahReadToday')}</button></article>; })}</div>
+        <div className="grid gap-4 sm:grid-cols-2">{khatmah.plans.map(plan => { const stats=khatmahStats(plan,today); return <article key={plan.id} className="rounded-2xl border border-subtle bg-surface p-5 space-y-3"><h3 dir="auto" className="font-semibold">{plan.title}</h3><p className="text-xs text-muted">{t(plan.binding.profile === 'warsh' ? 'quranProfileWarsh' : 'quranProfileHafs')}</p><div role="progressbar" aria-label={t('khatmahProgress')} aria-valuemin={0} aria-valuemax={604} aria-valuenow={stats.completed} className="h-2 w-full overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, Math.max(0, stats.percent))}%` }} /></div><p className="text-sm tabular-nums">{t('khatmahProgressValue',{pages:formatNumber(stats.completed, lang),percent:formatNumber(stats.percent, lang, 1)})}</p><p className="text-sm leading-loose tabular-nums">{stats.todayPages.length ? t('khatmahPages',{pages:formatDigits(pageRanges(stats.todayPages), lang)}) : t(plan.paused ? 'khatmahPaused' : 'khatmahTodayDone')}</p><button type="button" disabled={!stats.todayPages.length} className="rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-40" onClick={() => openQuranPage({script:plan.script,layout:plan.layout,page:stats.todayPages[0],khatmah:plan.id})}>{t('khatmahReadToday')}</button></article>; })}</div>
       </section>
     </div>
     <WirdSettingsModal isOpen={wirdSettings} onClose={() => setWirdSettings(false)} />

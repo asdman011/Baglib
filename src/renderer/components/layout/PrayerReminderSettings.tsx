@@ -6,6 +6,10 @@ import { AnchoredPopup } from '../ui/Layer';
 import { useToast } from '../ui/Toast';
 import {
   CALCULATION_METHOD_PRESETS,
+  CUSTOM_ANGLE_MAX,
+  CUSTOM_ANGLE_MIN,
+  DEFAULT_CUSTOM_FAJR_ANGLE,
+  DEFAULT_CUSTOM_ISHA_ANGLE,
   PRAYER_LABELS,
   calculateAstronomicalPrayerTimes,
   formatPrayerTime,
@@ -49,6 +53,18 @@ const ALL_TIMEZONES: readonly string[] = (() => {
 function toLocaleDigits(value: string, lang: 'ar' | 'en'): string {
   if (lang !== 'ar') return value;
   return value.replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+}
+
+function parseCustomAngle(raw: string): number | null {
+  const normalized = raw
+    .trim()
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, '.');
+  if (!normalized) return null;
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num < CUSTOM_ANGLE_MIN || num > CUSTOM_ANGLE_MAX) return null;
+  return num;
 }
 
 /** A town's name may only stand on coordinates that lie there; otherwise the name says one place and the times another. */
@@ -97,6 +113,12 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const [coordsEditedManually, setCoordsEditedManually] = useState(false);
   const [latText, setLatText] = useState<string>(() => String(draft.manualLocation.latitude));
   const [lonText, setLonText] = useState<string>(() => String(draft.manualLocation.longitude));
+  const [fajrAngleText, setFajrAngleText] = useState<string>(() =>
+    String(Number.isFinite(draft.customFajrAngle) ? draft.customFajrAngle : DEFAULT_CUSTOM_FAJR_ANGLE)
+  );
+  const [ishaAngleText, setIshaAngleText] = useState<string>(() =>
+    String(Number.isFinite(draft.customIshaAngle) ? draft.customIshaAngle : DEFAULT_CUSTOM_ISHA_ANGLE)
+  );
   const [manualOpen, setManualOpen] = useState(false);
   const [timezoneEdited, setTimezoneEdited] = useState(false);
 
@@ -108,6 +130,7 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const [cityError, setCityError] = useState<'not-found' | 'ambiguous' | null>(null);
   const [tzError, setTzError] = useState(false);
   const [coordsError, setCoordsError] = useState(false);
+  const [anglesError, setAnglesError] = useState(false);
   const [locateError, setLocateError] = useState(false);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,6 +141,7 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const cityErrorId = useId();
   const tzListId = useId();
   const tzErrorId = useId();
+  const anglesErrorId = useId();
 
   const suggestions = useMemo(() => {
     if (ambiguousChoices) return ambiguousChoices.slice(0, 8);
@@ -161,6 +185,7 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
     setCityError(null);
     setTzError(false);
     setCoordsError(false);
+    setAnglesError(false);
     setLocateError(false);
     setSuggestionsOpen(false);
     setActiveIndex(0);
@@ -299,6 +324,7 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
     setCityError(null);
     setTzError(false);
     setCoordsError(false);
+    setAnglesError(false);
     setLocateError(false);
 
     let toSave = draft;
@@ -376,6 +402,21 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
       };
     }
 
+    // E. Custom calculation method angles must stay in sensible range (9° to 21°)
+    if (toSave.calculationMethod === 'Custom') {
+      const parsedFajr = parseCustomAngle(fajrAngleText);
+      const parsedIsha = parseCustomAngle(ishaAngleText);
+      if (parsedFajr === null || parsedIsha === null) {
+        setAnglesError(true);
+        return;
+      }
+      toSave = {
+        ...toSave,
+        customFajrAngle: parsedFajr,
+        customIshaAngle: parsedIsha,
+      };
+    }
+
     setBusy(true);
     try {
       validateReminderSettings(toSave);
@@ -390,6 +431,8 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
       } else if (err instanceof Error && err.message === 'invalid-location') {
         setManualOpen(true);
         setCoordsError(true);
+      } else if (err instanceof Error && err.message === 'invalid-angles') {
+        setAnglesError(true);
       } else {
         setFailed(true);
       }
@@ -733,13 +776,25 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
               data-prayer-method
               className={field}
               value={draft.calculationMethod}
-              onChange={(event) =>
+              onChange={(event) => {
+                const nextMethod = event.target.value as CalculationMethodId;
+                setAnglesError(false);
+                if (nextMethod === 'Custom') {
+                  const fajr = Number.isFinite(draft.customFajrAngle)
+                    ? draft.customFajrAngle
+                    : DEFAULT_CUSTOM_FAJR_ANGLE;
+                  const isha = Number.isFinite(draft.customIshaAngle)
+                    ? draft.customIshaAngle
+                    : DEFAULT_CUSTOM_ISHA_ANGLE;
+                  setFajrAngleText(String(fajr));
+                  setIshaAngleText(String(isha));
+                }
                 setDraft({
                   ...draft,
-                  calculationMethod: event.target.value as CalculationMethodId,
+                  calculationMethod: nextMethod,
                   methodConfiguredByUser: true,
-                })
-              }
+                });
+              }}
             >
               {Object.values(CALCULATION_METHOD_PRESETS).map((method) => (
                 <option key={method.id} value={method.id}>
@@ -766,6 +821,99 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
             </select>
           </label>
         </div>
+
+        {draft.calculationMethod === 'Custom' && (() => {
+          const fajrPreview = preview?.prayerList.find((item) => item.prayer === 'fajr')?.time;
+          const ishaPreview = preview?.prayerList.find((item) => item.prayer === 'isha')?.time;
+          return (
+            <div
+              data-prayer-custom-angles
+              className="space-y-2 rounded-xl border border-border bg-canvas/50 p-3"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block space-y-1 text-sm font-medium text-text">
+                  <span>{t('athanCustomFajrAngleLabel')}</span>
+                  <div className="relative">
+                    <input
+                      data-prayer-custom-fajr
+                      type="number"
+                      step="0.1"
+                      min={CUSTOM_ANGLE_MIN}
+                      max={CUSTOM_ANGLE_MAX}
+                      dir="ltr"
+                      aria-invalid={anglesError && parseCustomAngle(fajrAngleText) === null ? 'true' : undefined}
+                      aria-describedby={anglesError ? anglesErrorId : undefined}
+                      className={`${field} pe-7 tabular-nums`}
+                      value={fajrAngleText}
+                      onChange={(event) => {
+                        const val = event.target.value;
+                        setFajrAngleText(val);
+                        const parsed = parseCustomAngle(val);
+                        if (parsed !== null) {
+                          setAnglesError(parseCustomAngle(ishaAngleText) === null);
+                          setDraft((prev) => ({ ...prev, customFajrAngle: parsed }));
+                        } else {
+                          setAnglesError(true);
+                        }
+                      }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-text-muted"
+                    >
+                      °
+                    </span>
+                  </div>
+                </label>
+                <label className="block space-y-1 text-sm font-medium text-text">
+                  <span>{t('athanCustomIshaAngleLabel')}</span>
+                  <div className="relative">
+                    <input
+                      data-prayer-custom-isha
+                      type="number"
+                      step="0.1"
+                      min={CUSTOM_ANGLE_MIN}
+                      max={CUSTOM_ANGLE_MAX}
+                      dir="ltr"
+                      aria-invalid={anglesError && parseCustomAngle(ishaAngleText) === null ? 'true' : undefined}
+                      aria-describedby={anglesError ? anglesErrorId : undefined}
+                      className={`${field} pe-7 tabular-nums`}
+                      value={ishaAngleText}
+                      onChange={(event) => {
+                        const val = event.target.value;
+                        setIshaAngleText(val);
+                        const parsed = parseCustomAngle(val);
+                        if (parsed !== null) {
+                          setAnglesError(parseCustomAngle(fajrAngleText) === null);
+                          setDraft((prev) => ({ ...prev, customIshaAngle: parsed }));
+                        } else {
+                          setAnglesError(true);
+                        }
+                      }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-xs text-text-muted"
+                    >
+                      °
+                    </span>
+                  </div>
+                </label>
+              </div>
+              {anglesError ? (
+                <p id={anglesErrorId} role="alert" data-prayer-angles-error className="text-xs text-danger">
+                  {t('athanCustomAnglesInvalid')}
+                </p>
+              ) : (
+                fajrPreview && ishaPreview && (
+                  <p data-prayer-custom-angles-preview className="text-xs text-text-muted tabular-nums">
+                    {t('athanCustomAnglesPreview', { fajr: fajrPreview, isha: ishaPreview })}
+                  </p>
+                )
+              )}
+            </div>
+          );
+        })()}
 
         <label className="block">
           <input

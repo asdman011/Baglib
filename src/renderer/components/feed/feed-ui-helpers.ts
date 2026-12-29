@@ -1,6 +1,7 @@
 import type {
   FeedMediaType,
   FeedQueryFilter,
+  FeedSource,
   FeedSourceRemovalSummary,
   FeedSubjectFilter,
   FeedSyncResult,
@@ -269,4 +270,153 @@ export function classifyFeedEmptyState(input: FeedEmptyStateInput): FeedEmptySta
   if (input.smartView === 'saved_later') return 'empty_saved';
   if (input.listId) return 'empty_list';
   return 'empty';
+}
+
+const rtfCache = new Map<string, Intl.RelativeTimeFormat>();
+const shortDateCache = new Map<string, Intl.DateTimeFormat>();
+const yearDateCache = new Map<string, Intl.DateTimeFormat>();
+const fullDateTimeCache = new Map<string, Intl.DateTimeFormat>();
+
+function getFeedRtf(lang: string): Intl.RelativeTimeFormat {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  let fmt = rtfCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.RelativeTimeFormat(key === 'ar' ? 'ar-EG' : 'en', {
+      numeric: 'auto',
+      style: 'long',
+      ...(key === 'ar' ? { numberingSystem: 'arab' } : {}),
+    });
+    rtfCache.set(key, fmt);
+  }
+  return fmt;
+}
+
+function getFeedDateFormat(lang: string, withYear: boolean): Intl.DateTimeFormat {
+  const key = lang === 'ar' ? 'ar' : 'en';
+  const cache = withYear ? yearDateCache : shortDateCache;
+  let fmt = cache.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(key === 'ar' ? 'ar-EG' : 'en-US', {
+      month: 'short',
+      day: 'numeric',
+      ...(withYear ? { year: 'numeric' } : {}),
+      ...(key === 'ar' ? { numberingSystem: 'arab' } : {}),
+    });
+    cache.set(key, fmt);
+  }
+  return fmt;
+}
+
+/**
+ * FED-10: relative time for recent articles ("2 hours ago", "Yesterday", "قبل ساعتين", "أمس")
+ * and localized short date for older ones, with Arabic-Indic digits in Arabic.
+ */
+export function formatFeedItemTime(iso: string | null | undefined, lang: string, nowMs = Date.now()): string {
+  if (!iso) return '';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return iso.slice(0, 10);
+  const diffMs = nowMs - ts;
+  const rtf = getFeedRtf(lang);
+
+  if (diffMs >= -5 * 60_000 && diffMs < 60_000) {
+    return rtf.format(0, 'second');
+  }
+  if (diffMs >= 60_000 && diffMs < 3_600_000) {
+    return rtf.format(-Math.floor(diffMs / 60_000), 'minute');
+  }
+  if (diffMs >= 3_600_000 && diffMs < 24 * 3_600_000) {
+    return rtf.format(-Math.floor(diffMs / 3_600_000), 'hour');
+  }
+
+  const now = new Date(nowMs);
+  const date = new Date(ts);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const dayDiff = Math.round((startOfToday - startOfDate) / 86_400_000);
+
+  if (dayDiff === 1) {
+    const label = rtf.format(-1, 'day');
+    return lang === 'ar' ? label : label.charAt(0).toUpperCase() + label.slice(1);
+  }
+  if (dayDiff >= 2 && dayDiff <= 6) {
+    return rtf.format(-dayDiff, 'day');
+  }
+  return getFeedDateFormat(lang, date.getFullYear() !== now.getFullYear()).format(date);
+}
+
+export function formatFeedFullDateTime(iso: string | null | undefined, lang: string): string {
+  if (!iso) return '';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return '';
+  const key = lang === 'ar' ? 'ar' : 'en';
+  let fmt = fullDateTimeCache.get(key);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(key === 'ar' ? 'ar-EG' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      ...(key === 'ar' ? { numberingSystem: 'arab' } : {}),
+    });
+    fullDateTimeCache.set(key, fmt);
+  }
+  return fmt.format(new Date(ts));
+}
+
+const HEALTH_TITLE_KEYS: Record<Exclude<PluralForm, 'zero'>, TranslationKey> = {
+  one: 'feedHealthTitleOne',
+  two: 'feedHealthTitleTwo',
+  few: 'feedHealthTitleFew',
+  many: 'feedHealthTitleMany',
+  other: 'feedHealthTitleOther',
+};
+
+export function formatFeedHealthTitle(problemCount: number, lang: string, t: Translate): string {
+  const safe = Math.max(0, Math.floor(problemCount));
+  if (safe === 0) return t('feedHealthTitle');
+  const rule = selectPlural(safe, lang);
+  const key = rule === 'zero' ? 'feedHealthTitleOther' : HEALTH_TITLE_KEYS[rule];
+  return t(key, { count: formatLibraryNumber(safe, lang) });
+}
+
+export interface FeedSourceProblemInfo {
+  reason: string;
+  transient: boolean;
+  action: 'retry' | 'edit';
+}
+
+/**
+ * FED-11: turn technical fetch errors into plain everyday language explaining what happened,
+ * whether it usually passes on its own, and the one action that helps.
+ */
+export function describeFeedSourceProblem(
+  source: Pick<FeedSource, 'lastError' | 'healthStatus' | 'consecutiveFailures'>,
+  t: Translate,
+): FeedSourceProblemInfo {
+  const raw = (source.lastError ?? '').trim();
+
+  if (/\b(404|410)\b|not\s*found|\bgone\b/i.test(raw)) {
+    return { reason: t('feedHealthReasonNotFound'), transient: false, action: 'edit' };
+  }
+  if (/\b(401|403)\b|forbidden|unauthorized|access\s*denied|blocked|captcha|cloudflare/i.test(raw)) {
+    return { reason: t('feedHealthReasonBlocked'), transient: false, action: 'edit' };
+  }
+  if (/\b429\b|too\s*many\s*requests|rate[\s-]*limit/i.test(raw)) {
+    return { reason: t('feedHealthReasonRateLimited'), transient: true, action: 'retry' };
+  }
+  if (/\b5\d\d\b|internal\s*server|bad\s*gateway|service\s*unavailable|gateway\s*timeout/i.test(raw)) {
+    return { reason: t('feedHealthReasonServer'), transient: true, action: 'retry' };
+  }
+  if (
+    /ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION|ERR_TIMED_OUT|ERR_NETWORK|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|timed?\s*out|abort|network|fetch\s*failed|offline|socket/i.test(
+      raw,
+    )
+  ) {
+    return { reason: t('feedHealthReasonUnreachable'), transient: true, action: 'retry' };
+  }
+  if (/\bxml\b|parse|invalid\s*feed|selector|malformed|unexpected\s*token|not\s*a\s*feed|syntax/i.test(raw)) {
+    return { reason: t('feedHealthReasonFormat'), transient: false, action: 'edit' };
+  }
+  if (source.healthStatus === 'error' || source.consecutiveFailures >= 3) {
+    return { reason: t('feedHealthReasonRepeated'), transient: false, action: 'edit' };
+  }
+  return { reason: t('feedHealthReasonTemporary'), transient: true, action: 'retry' };
 }

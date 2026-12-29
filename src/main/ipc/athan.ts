@@ -4,7 +4,7 @@ import { inQuietTime, notificationLanguage, notificationPreferences, notificatio
 import { DEFAULT_DHIKR_REMINDERS, dhikrSchedule } from '../../shared/notifications';
 import { dhikrTitle, notificationMinutes } from '../../shared/notification-text';
 import { translations } from '../../renderer/translations';
-import { buildPrayerStatusSnapshot, formatPrayerTime, prayerClock, PRAYER_LABELS } from '../../shared/athan-calculator';
+import { buildPrayerStatusSnapshot, formatPrayerTimeLocalized, prayerClock, PRAYER_LABELS } from '../../shared/athan-calculator';
 import { DEFAULT_STUDY_RHYTHM, RHYTHM_SETTINGS_KEY, WEEKLY_RHYTHM_SETTINGS_KEY, type StudyRhythm, type WeeklyRhythmConfig } from '../../shared/study-rhythm';
 /**
  * Baglib — Athan & Prayer Times IPC Registration & Companion Mini-Window
@@ -35,7 +35,7 @@ function createElectronDispatcher(): NotificationDispatcher {
       const prayer = PRAYER_LABELS[alert.prayer][lang];
       const title = alert.type === 'athan' ? text.notificationPrayer.replace('{prayer}', prayer)
         : text.notificationPrePrayer.replace('{prayer}', prayer).replace('{minutes}', notificationMinutes(alert.minutesRemaining ?? 0, lang));
-      if (getAthanService().getSettings().notifications.enabled) notificationService.publish({ key: alert.scheduleKey ?? alert.id, kind: 'prayer', title, body: formatPrayerTime(alert.scheduledTime, getAthanService().getSettings().localization.timeFormat, lang), target: 'dashboard' });
+      if (getAthanService().getSettings().notifications.enabled) notificationService.publish({ key: alert.scheduleKey ?? alert.id, kind: 'prayer', title, body: formatPrayerTimeLocalized(alert.scheduledTime, getAthanService().getSettings().localization.timeFormat, lang), target: 'dashboard' });
       // Quiet hours silence everything. In focus mode the Athan sound plays only if the user chose 'sound' (KEY-601).
       // KEY-606: during the prayer-time lock the Athan still plays; only a quiet time silences it.
       if (inQuietTime()) return;
@@ -106,23 +106,25 @@ export function startAthanScheduler(): void {
       const clock = prayerClock(now, state.coordinates.timezone);
       const minute = clock.hour * 60 + clock.minute;
       const lang = notificationLanguage();
+      const timeFormat = state.settings.localization.timeFormat;
       for (const delta of [-1, 0, 1]) {
         const snapshot = delta === 0 ? state : buildPrayerStatusSnapshot(state.settings, new Date(now.getTime() + delta * 86_400_000));
         for (const entry of dhikrSchedule(snapshot.times, state.settings.dhikrReminders ?? DEFAULT_DHIKR_REMINDERS)) {
           if (entry.dayOffset !== -delta || entry.minute !== minute || !entry.reminder) continue;
-          notificationService.publish({ key: entry.key, kind: 'dhikr', title: dhikrTitle(entry.reminder, lang), body: entry.reminder.prayer ? PRAYER_LABELS[entry.reminder.prayer][lang] : entry.reminder.time, target: 'dashboard' });
+          notificationService.publish({ key: entry.key, kind: 'dhikr', title: dhikrTitle(entry.reminder, lang), body: entry.reminder.prayer ? PRAYER_LABELS[entry.reminder.prayer][lang] : formatPrayerTimeLocalized(entry.reminder.time, timeFormat, lang), target: 'dashboard' });
         }
       }
       const rhythm = settingsRepository.get<StudyRhythm>(RHYTHM_SETTINGS_KEY, DEFAULT_STUDY_RHYTHM);
       const time = `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`;
+      const displayTime = formatPrayerTimeLocalized(time, timeFormat, lang);
       if (rhythm?.enabled) {
         for (const kind of ['zikr', 'wird'] as const) {
           if (rhythm[kind] !== time) continue;
-          notificationService.publish({ key: `${state.times.date}:rhythm:${kind}`, kind: kind === 'zikr' ? 'dhikr' : 'wird', title: kind === 'zikr' ? translations[lang].rhythmZikr : translations[lang].rhythmWird, body: time, target: kind === 'wird' ? 'quran' : 'dashboard' });
+          notificationService.publish({ key: `${state.times.date}:rhythm:${kind}`, kind: kind === 'zikr' ? 'dhikr' : 'wird', title: kind === 'zikr' ? translations[lang].rhythmZikr : translations[lang].rhythmWird, body: displayTime, target: kind === 'wird' ? 'quran' : 'dashboard' });
         }
       }
       const weekly = settingsRepository.get<WeeklyRhythmConfig>(WEEKLY_RHYTHM_SETTINGS_KEY);
-      if (weekly?.dailyReminderTime === time) notificationService.publish({ key: `${state.times.date}:study`, kind: 'study', title: translations[lang].todayDailyReminder, body: time, target: 'planner' });
+      if (weekly?.dailyReminderTime === time) notificationService.publish({ key: `${state.times.date}:study`, kind: 'study', title: translations[lang].todayDailyReminder, body: displayTime, target: 'planner' });
     } catch (error) { console.warn('[baglib:notifications] Schedule check failed', error); }
   };
   const otherTimer = setInterval(checkOtherReminders, 1000);

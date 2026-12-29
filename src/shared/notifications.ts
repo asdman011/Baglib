@@ -114,4 +114,11 @@ export function validateReminderSettings(settings: AthanSettings): void {
   const location = settings.manualLocation;
   if (!Number.isFinite(location.latitude) || Math.abs(location.latitude) > 90 || !Number.isFinite(location.longitude) || Math.abs(location.longitude) > 180) throw new Error('invalid-location');
   if (!isValidIanaTimezone(location.timezone)) throw new Error('invalid-timezone');
+  if (settings.calculationMethod === 'Custom') {
+    const fajr = settings.customFajrAngle;
+    const isha = settings.customIshaAngle;
+    if (!Number.isFinite(fajr) || fajr < 9 || fajr > 21 || !Number.isFinite(isha) || isha < 9 || isha > 21) {
+      throw new Error('invalid-angles');
+    }
+  }
 }

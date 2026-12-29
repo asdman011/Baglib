@@ -22,10 +22,16 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { Button } from '../ui/Button';
 import type { TranslationKey } from '../../translations';
+import { formatLibraryNumber } from '../../utils/book-count';
 import { checkPicture } from '../../utils/modesty-filter';
 import type { FeedSelectionScope } from './FeedSidebar';
 import { FeedSubjectPopover } from './FeedSubjectPopover';
-import { classifyFeedEmptyState, type FeedSyncBannerState } from './feed-ui-helpers';
+import {
+  classifyFeedEmptyState,
+  formatFeedFullDateTime,
+  formatFeedItemTime,
+  type FeedSyncBannerState,
+} from './feed-ui-helpers';
 
 const DISCIPLINE_TITLE_KEY = Object.fromEntries(
   SCHOLARLY_DISCIPLINES.map((d) => [d.tag, d.titleKey]),
@@ -109,20 +115,6 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
     };
   }, []);
   const { t, lang } = useThemeLanguage();
-
-  // One formatter for the whole list: building one per row on every render made long lists slow to scroll and update.
-  const dateFormat = React.useMemo(
-    () => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' }),
-    [lang],
-  );
-  const formatDate = (iso: string | null) => {
-    if (!iso) return '';
-    try {
-      return dateFormat.format(new Date(iso));
-    } catch {
-      return iso.slice(0, 10);
-    }
-  };
 
   const mediaChips: { key: FeedMediaType | 'all'; label: string }[] = [
     { key: 'all', label: t('feedFilterAllTypes') },
@@ -241,11 +233,11 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                 <span>{t(disc.titleKey as TranslationKey)}</span>
                 {count > 0 && (
                   <span
-                    className={`rounded-full px-1 text-[10px] leading-tight ${
+                    className={`rounded-full px-1 text-[10px] leading-tight tabular-nums ${
                       active ? 'bg-white/20 text-white' : 'bg-canvas text-text-muted'
                     }`}
                   >
-                    {count}
+                    {formatLibraryNumber(count, lang)}
                   </span>
                 )}
               </button>
@@ -266,11 +258,11 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
             <span>{t('feedSubjectUnsorted')}</span>
             {unsortedUnread > 0 && (
               <span
-                className={`rounded-full px-1 text-[10px] leading-tight ${
+                className={`rounded-full px-1 text-[10px] leading-tight tabular-nums ${
                   subjectFilter === 'unsorted' ? 'bg-white/20 text-white' : 'bg-canvas text-text-muted'
                 }`}
               >
-                {unsortedUnread}
+                {formatLibraryNumber(unsortedUnread, lang)}
               </span>
             )}
           </button>
@@ -399,9 +391,14 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
                     {item.mediaType === 'pdf_paper' && <FileText className="w-3 h-3 text-emerald-600 shrink-0" />}
                     <span className="truncate font-semibold">{item.sourceTitle || ''}</span>
                   </div>
-                  <span className="text-[11px] text-text-muted shrink-0">
-                    {formatDate(item.publishedAt || item.fetchedAt)}
-                  </span>
+                  <time
+                    dateTime={item.publishedAt || item.fetchedAt || undefined}
+                    title={formatFeedFullDateTime(item.publishedAt || item.fetchedAt, lang)}
+                    data-feed-item-time
+                    className="text-[11px] text-text-muted shrink-0 tabular-nums"
+                  >
+                    {formatFeedItemTime(item.publishedAt || item.fetchedAt, lang)}
+                  </time>
                 </div>
 
                 <div className="flex items-start gap-2.5">

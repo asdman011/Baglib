@@ -1,9 +1,11 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, X, type LucideIcon } from 'lucide-react';
+import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, VolumeX, X, type LucideIcon } from 'lucide-react';
 import { useTabView, useThemeLanguage, useWorkspaceOverlayActions, useWorkspaceShellFlags } from '../context/WorkspaceContext';
 import { WIRD_RING_EVENT, khatmahStats } from '../../../shared/khatmah';
+import { PRAYER_LABELS, formatPrayerTimeLocalized } from '../../../shared/athan-calculator';
+import type { PrayerName } from '../../../shared/types/athan';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { Button, Sheet } from '../ui';
 import { useAddons } from '../features/useAddons';
@@ -118,11 +120,39 @@ function relativeTime(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
-function PopupCard({ popup, durationMs, onDismiss, onOpen }: { popup: Popup; durationMs: number; onDismiss: (id: string) => void; onOpen: (popup: Popup) => void }) {
+export interface AthanAudioOverlayProps {
+  isPlaying: boolean;
+  audioFailed: boolean;
+  prayer?: PrayerName | null;
+  scheduledTime?: string | null;
+  timeFormat?: '12h' | '24h';
+  onStop: () => void;
+  onRetry: () => void;
+}
+
+function PopupCard({
+  popup,
+  durationMs,
+  onDismiss,
+  onOpen,
+  athanAudio,
+}: {
+  popup: Popup;
+  durationMs: number;
+  onDismiss: (id: string) => void;
+  onOpen: (popup: Popup) => void;
+  athanAudio?: AthanAudioOverlayProps;
+}) {
   const { t, lang } = useThemeLanguage();
   const [hovered, setPaused] = useState(false);
   const [away, setAway] = useState(() => typeof document !== 'undefined' && (document.hidden || !document.hasFocus()));
-  const paused = hovered || away;
+  const showAthanControls = Boolean(
+    athanAudio &&
+      (athanAudio.isPlaying || athanAudio.audioFailed) &&
+      popup.record?.kind === 'prayer' &&
+      !popup.record.key.includes(':pre-reminder'),
+  );
+  const paused = hovered || away || showAthanControls;
   const [leaving, setLeaving] = useState(false);
   const remaining = useRef(durationMs);
   // While BagLib is in the background the five seconds wait, so a pop-up is not missed.
@@ -151,27 +181,63 @@ function PopupCard({ popup, durationMs, onDismiss, onOpen }: { popup: Popup; dur
     onFocus={() => setPaused(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}
     onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); leave(); } }}
     className="notification-popup pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border border-subtle bg-surface-raised p-3 text-start text-main shadow-2xl">
-    <button type="button" data-notification-popup-open onClick={() => onOpen(popup)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-xl text-start focus-visible:outline-2 focus-visible:outline-focus">
-      <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-text"><Icon className="size-4" aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1 leading-relaxed">
-        <span className="flex items-center gap-2 text-[11px] text-muted">
-          <span className="font-semibold">{t(popup.record ? SOURCE_LABEL[source] : 'notificationsTitle')}</span>
-          {popup.record && <time dateTime={popup.record.createdAt}>{relativeTime(popup.record.createdAt, lang)}</time>}
+    <div className="min-w-0 flex-1">
+      <button type="button" data-notification-popup-open onClick={() => onOpen(popup)} className="flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-xl text-start focus-visible:outline-2 focus-visible:outline-focus">
+        <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-text"><Icon className="size-4" aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1 leading-relaxed">
+          <span className="flex items-center gap-2 text-[11px] text-muted">
+            <span className="font-semibold">{t(popup.record ? SOURCE_LABEL[source] : 'notificationsTitle')}</span>
+            {popup.record && <time dateTime={popup.record.createdAt}>{relativeTime(popup.record.createdAt, lang)}</time>}
+          </span>
+          <span dir="auto" className="block break-words text-sm font-semibold">{title}</span>
+          {popup.record?.body && <span dir="auto" className="line-clamp-2 block break-words text-xs text-muted">{popup.record.body}</span>}
         </span>
-        <span dir="auto" className="block break-words text-sm font-semibold">{title}</span>
-        {popup.record?.body && <span dir="auto" className="line-clamp-2 block break-words text-xs text-muted">{popup.record.body}</span>}
-      </span>
-    </button>
+      </button>
+      {showAthanControls && athanAudio && (
+        <div className="mt-2.5 ps-11 flex flex-wrap items-center gap-2">
+          {athanAudio.audioFailed && (
+            <p className="w-full text-xs text-danger">{t('athanPlaybackFailed')}</p>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            data-athan-stop-button
+            onClick={() => {
+              athanAudio.onStop();
+              leave();
+            }}
+          >
+            <VolumeX className="size-3.5" aria-hidden="true" />
+            {t('athanStopAudio')}
+          </Button>
+          {athanAudio.audioFailed && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              data-athan-retry-button
+              onClick={athanAudio.onRetry}
+            >
+              {t('athanRetryAudio')}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
     <button type="button" data-notification-popup-close onClick={leave} aria-label={t('close')} title={t('close')}
       className="shrink-0 cursor-pointer rounded-md p-1 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><X className="size-3.5" aria-hidden="true" /></button>
-    {/* The bar shows the five seconds running out; it stops while the pop-up is hovered or focused. */}
-    <span aria-hidden="true" className="notification-popup-timer absolute bottom-0 start-0 h-0.5 w-full bg-primary-text/50" style={{ animationDuration: `${durationMs}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
+    {/* The bar shows the five seconds running out; it stops while the pop-up is hovered, focused, or playing the athan. */}
+    {!showAthanControls && (
+      <span aria-hidden="true" className="notification-popup-timer absolute bottom-0 start-0 h-0.5 w-full bg-primary-text/50" style={{ animationDuration: `${durationMs}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
+    )}
   </div>;
 }
 
 /** Mounted once in the app layout: wires the main-process feed, the pop-ups and the center sheet. */
-export function NotificationCenter() {
+export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOverlayProps } = {}) {
   const { t, lang, dir } = useThemeLanguage();
+  const uiLang: 'ar' | 'en' = lang === 'ar' ? 'ar' : 'en';
   const { isZenMode } = useWorkspaceShellFlags();
   const { toggleZenMode } = useWorkspaceOverlayActions();
   const { setViewMode } = useTabView();
@@ -182,6 +248,15 @@ export function NotificationCenter() {
   const [filter, setFilter] = useState<NotificationSource | 'all'>('all');
   const [expanded, setExpanded] = useState<Partial<Record<NotificationSource, boolean>>>({});
   const [confirmClear, setConfirmClear] = useState(false);
+  const [audioCardDismissed, setAudioCardDismissed] = useState(false);
+  const athanActive = Boolean(athanAudio && (athanAudio.isPlaying || athanAudio.audioFailed));
+  const prevAthanActive = useRef(false);
+  useEffect(() => {
+    if (athanActive && !prevAthanActive.current) {
+      setAudioCardDismissed(false);
+    }
+    prevAthanActive.current = athanActive;
+  }, [athanActive]);
   const zen = useRef(isZenMode);
   const focusStartedAt = useRef<string | null>(null);
   useEffect(() => { zen.current = isZenMode; }, [isZenMode]);
@@ -296,15 +371,98 @@ export function NotificationCenter() {
   const statusKey = (status: NotificationRecord['status']): TranslationKey => status === 'done' ? 'notificationCompleted' : status === 'snoozed' ? 'notificationSnoozed' : 'notificationSuppressed';
   const chip = (active: boolean) => `inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-relaxed focus-visible:outline-2 focus-visible:outline-focus ${active ? 'border-primary-text/40 bg-primary/10 text-primary-text' : 'border-subtle text-muted hover:bg-canvas hover:text-main'}`;
 
+  const visiblePopups = popups.filter(popup => !isZenMode || focusPopup(popup, prefs));
+  const hasPrayerAthanPopup = visiblePopups.some(
+    popup => popup.record?.kind === 'prayer' && !popup.record.key.includes(':pre-reminder'),
+  );
+  const showStandaloneAthanCard = athanActive && !hasPrayerAthanPopup && !audioCardDismissed;
+  const standaloneTitle = athanAudio?.prayer
+    ? t('notificationPrayer', { prayer: PRAYER_LABELS[athanAudio.prayer][uiLang] })
+    : t('notificationSourceAthan');
+  const standaloneTime = athanAudio?.scheduledTime
+    ? formatPrayerTimeLocalized(athanAudio.scheduledTime, athanAudio.timeFormat, uiLang)
+    : '';
+
   return <>
     {/* The live region stays mounted (empty) so screen readers hear the first pop-up too. */}
     {typeof document !== 'undefined' && createPortal(
       <section dir={dir} aria-label={t('notificationPopupRegion')} aria-live="polite" aria-relevant="additions" data-notification-popups
         className="pointer-events-none fixed start-2 top-[3.25rem] z-[9500] flex w-[22rem] max-w-[calc(100vw-1rem)] flex-col gap-2">
-        {popups.filter(popup => !isZenMode || focusPopup(popup, prefs)).map(popup => <PopupCard key={popup.id} popup={popup} durationMs={prefs.popupSeconds * 1000} onDismiss={dismissPopup} onOpen={openPopup} />)}
+        {visiblePopups.map(popup => <PopupCard key={popup.id} popup={popup} durationMs={prefs.popupSeconds * 1000} onDismiss={dismissPopup} onOpen={openPopup} athanAudio={athanAudio} />)}
+        {showStandaloneAthanCard && athanAudio && (
+          <div
+            role="status"
+            data-athan-audio-popup
+            className="notification-popup pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border border-subtle bg-surface-raised p-3 text-start text-main shadow-2xl"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-text">
+                  <MoonStar className="size-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1 leading-relaxed">
+                  <p dir="auto" className="break-words text-sm font-semibold">{standaloneTitle}</p>
+                  {standaloneTime && <p dir="auto" className="text-xs text-muted tabular-nums">{standaloneTime}</p>}
+                  {athanAudio.audioFailed && <p className="mt-1 text-xs text-danger">{t('athanPlaybackFailed')}</p>}
+                </div>
+              </div>
+              <div className="mt-2.5 ps-11 flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  data-athan-stop-button
+                  onClick={athanAudio.onStop}
+                >
+                  <VolumeX className="size-3.5" aria-hidden="true" />
+                  {t('athanStopAudio')}
+                </Button>
+                {athanAudio.audioFailed && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    data-athan-retry-button
+                    onClick={athanAudio.onRetry}
+                  >
+                    {t('athanRetryAudio')}
+                  </Button>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAudioCardDismissed(true)}
+              aria-label={t('close')}
+              title={t('close')}
+              className="shrink-0 cursor-pointer rounded-md p-1 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </section>, document.body)}
     {open && typeof document !== 'undefined' && createPortal(<Sheet open={open} side="start" onClose={closeCenter} title={t('notificationsTitle')}>
       <div dir={dir} className="space-y-4 text-start leading-loose" data-notification-history data-notification-focus={isZenMode || undefined}>
+        {athanActive && athanAudio && (
+          <div data-athan-sheet-controls className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-primary/5 p-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{standaloneTitle}</p>
+              {athanAudio.audioFailed && <p className="text-xs text-danger">{t('athanPlaybackFailed')}</p>}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button type="button" size="sm" variant="primary" data-athan-stop-button onClick={athanAudio.onStop}>
+                <VolumeX className="size-3.5" aria-hidden="true" />
+                {t('athanStopAudio')}
+              </Button>
+              {athanAudio.audioFailed && (
+                <Button type="button" size="sm" variant="secondary" data-athan-retry-button onClick={athanAudio.onRetry}>
+                  {t('athanRetryAudio')}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         <button type="button" role="switch" aria-checked={isZenMode} data-focus-mode onClick={toggleZenMode}
           className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-start focus-visible:outline-2 focus-visible:outline-focus ${isZenMode ? 'border-primary-text/40 bg-primary/10' : 'border-subtle hover:bg-canvas'}`}>
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-text"><BellOff className="size-4.5" aria-hidden="true" /></span>

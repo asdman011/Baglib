@@ -144,21 +144,23 @@ const CompanionMiniWidgetWithAthan: React.FC<{ readingStreakDays: number }> = ({
   );
 };
 
-const AthanShellOverlays: React.FC<{ athanEnabled: boolean }> = ({ athanEnabled }) => {
-  const { t } = useThemeLanguage();
+const AthanShellOverlays: React.FC = () => {
   const athanState = React.useContext(AthanStateContext)!;
-  return (
-    <>
-      {athanEnabled && (athanState.isPlayingAudio || athanState.audioFailed) && (
-        <div role="status" className="absolute bottom-4 end-4 z-[90] rounded-xl border border-subtle bg-surface p-3 text-sm shadow-lg max-w-sm">
-          {athanState.audioFailed && <p>{t('athanPlaybackFailed')}</p>}
-          <button type="button" className="underline p-2" onClick={athanState.stopAudio}>{t('athanStopAudio')}</button>
-          {athanState.audioFailed && <button type="button" className="underline p-2" onClick={athanState.retryAudio}>{t('athanRetryAudio')}</button>}
-        </div>
-      )}
-      <StudyRhythmLayer snapshot={athanState.snapshot} />
-    </>
-  );
+  return <StudyRhythmLayer snapshot={athanState.snapshot} />;
+};
+
+const NotificationCenterWithAthan: React.FC<{ athanEnabled: boolean }> = ({ athanEnabled }) => {
+  const athanState = React.useContext(AthanStateContext);
+  const athanAudio = athanEnabled && athanState ? {
+    isPlaying: athanState.isPlayingAudio,
+    audioFailed: athanState.audioFailed,
+    prayer: athanState.activeAlert?.prayer ?? athanState.snapshot?.activeWindow?.prayer ?? null,
+    scheduledTime: athanState.activeAlert?.scheduledTime ?? athanState.snapshot?.activeWindow?.enteredAt ?? null,
+    timeFormat: athanState.snapshot?.settings?.localization?.timeFormat,
+    onStop: athanState.stopAudio,
+    onRetry: athanState.retryAudio,
+  } : undefined;
+  return <NotificationCenter athanAudio={athanAudio} />;
 };
 
 /** KEY-384: the assistant's state sits above every view, so its conversation survives tab changes. */
@@ -420,10 +422,10 @@ const AppLayoutContent: React.FC = () => {
       </div>
 
       <ReadinessAlert />
-      {/* KEY-599: notification pop-ups and the center sheet; the bell is in the launcher panel. */}
-      <NotificationCenter />
+      {/* KEY-599 / PRA-11: notification pop-ups (including Stop the athan inside prayer alerts) and the center sheet. */}
+      <NotificationCenterWithAthan athanEnabled={isAddonOn('athan')} />
       {researchEditorAvailable && isAddonOn('researchEditor') && <DeferredQuickNoteFrameHost />}
-      <AthanShellOverlays athanEnabled={isAddonOn('athan')} />
+      <AthanShellOverlays />
 
       {/* Global Search Command Palette (Cmd + K) */}
       <DeferredCommandPalette />

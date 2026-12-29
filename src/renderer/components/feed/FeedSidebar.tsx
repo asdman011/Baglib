@@ -17,7 +17,6 @@ import {
   Plus,
   Puzzle,
   RefreshCw,
-  Rss,
   ShieldOff,
   Sliders,
   Sparkles,
@@ -33,6 +32,8 @@ import type {
 } from '../../../shared/feed';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
+import { formatLibraryNumber } from '../../utils/book-count';
+import { describeFeedSourceProblem } from './feed-ui-helpers';
 
 export interface FeedSelectionScope {
   smartView?: FeedQueryFilter['smartView'];
@@ -76,7 +77,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
   onEditSource,
   onToggleBypassExtensions,
 }) => {
-  const { t, dir } = useThemeLanguage();
+  const { t, lang, dir } = useThemeLanguage();
   const [openPillars, setOpenPillars] = useState<Record<FeedDomainPillar, boolean>>({
     akhirah: true,
     dunya: true,
@@ -131,22 +132,25 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
       className="w-64 shrink-0 border-ie border-border hover:border-primary/40 bg-surface/70 flex flex-col min-h-0 transition-colors"
     >
       <div className="p-3 border-b border-border flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0" title={t('feedSubtitle')}>
-          <Rss className="w-4 h-4 text-primary-text shrink-0" />
-          <span className="text-sm font-bold text-text truncate">{t('navFeed')}</span>
-        </div>
-        <div className="flex items-center gap-1">
+        <h1
+          data-feed-sidebar-title
+          title={t('feedSubtitle')}
+          className="font-display text-lg font-semibold leading-tight text-text whitespace-nowrap shrink-0"
+        >
+          {t('navFeed')}
+        </h1>
+        <div className="flex items-center gap-1 shrink-0">
           {onOpenHealth && problemCount > 0 && (
             <button
               type="button"
               data-feed-health-open
               onClick={onOpenHealth}
-              title={t('feedHealthOpenBtn', { count: problemCount })}
-              aria-label={t('feedHealthOpenBtn', { count: problemCount })}
-              className="inline-flex items-center gap-0.5 rounded-lg p-1.5 text-amber-600 hover:bg-surface-raised cursor-pointer"
+              title={t('feedHealthOpenBtn', { count: formatLibraryNumber(problemCount, lang) })}
+              aria-label={t('feedHealthOpenBtn', { count: formatLibraryNumber(problemCount, lang) })}
+              className="inline-flex items-center gap-0.5 rounded-lg p-1.5 text-warning hover:bg-surface-raised cursor-pointer shrink-0 tabular-nums"
             >
-              <AlertTriangle className="w-4 h-4" />
-              <span className="text-[11px] font-bold">{problemCount}</span>
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span className="text-[11px] font-bold">{formatLibraryNumber(problemCount, lang)}</span>
             </button>
           )}
           <button
@@ -155,7 +159,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
             onClick={onOpenRules}
             title={t('feedRulesBtn')}
             aria-label={t('feedRulesBtn')}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-surface-raised hover:text-text cursor-pointer"
+            className="rounded-lg p-1.5 text-text-muted hover:bg-surface-raised hover:text-text cursor-pointer shrink-0"
           >
             <Sliders className="w-4 h-4" />
           </button>
@@ -165,10 +169,10 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
             onClick={onOpenSubscribe}
             data-feed-add-source
             title={t('feedAddSource')}
-            className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-white hover:opacity-95 cursor-pointer"
+            aria-label={t('feedAddSource')}
+            className="inline-flex size-8 items-center justify-center rounded-lg bg-primary text-primary-contrast hover:opacity-95 cursor-pointer shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('feedAddSource')}</span>
+            <Plus className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -192,8 +196,8 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                   <span className="truncate">{item.label}</span>
                 </span>
                 {typeof item.badge === 'number' && item.badge > 0 && (
-                  <span className="rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-bold text-text-muted shrink-0">
-                    {item.badge}
+                  <span className="rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-bold text-text-muted shrink-0 tabular-nums">
+                    {formatLibraryNumber(item.badge, lang)}
                   </span>
                 )}
               </button>
@@ -236,7 +240,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                       <span className="truncate">{pillar.label}</span>
                     </span>
                     {unread > 0 && (
-                      <span className="text-[11px] text-text-muted font-bold shrink-0">{unread}</span>
+                      <span className="text-[11px] text-text-muted font-bold shrink-0 tabular-nums">{formatLibraryNumber(unread, lang)}</span>
                     )}
                   </button>
                   <button
@@ -274,13 +278,13 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                             type="button"
                             onClick={() => onSelect({ sourceId: src.id })}
                             className="flex-1 flex items-center gap-1.5 min-w-0 text-start cursor-pointer"
-                            title={src.lastError ? `${healthLabel}: ${src.lastError}` : src.title}
+                            title={hasHealthIssue ? describeFeedSourceProblem(src, t).reason : src.title}
                           >
                             {hasHealthIssue && (
                               <AlertTriangle
                                 aria-label={healthLabel}
                                 className={`w-3 h-3 shrink-0 ${
-                                  src.healthStatus === 'error' ? 'text-red-500' : 'text-amber-500'
+                                  src.healthStatus === 'error' ? 'text-danger' : 'text-warning'
                                 }`}
                               />
                             )}
@@ -289,7 +293,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
 
                           <div className="flex items-center gap-1 shrink-0">
                             {srcUnread > 0 && (
-                              <span className="text-[11px] font-bold">{srcUnread}</span>
+                              <span className="text-[11px] font-bold tabular-nums">{formatLibraryNumber(srcUnread, lang)}</span>
                             )}
                             {src.bypassExtensions && (
                               <span
@@ -406,7 +410,7 @@ export const FeedSidebar: React.FC<FeedSidebarProps> = ({
                   </button>
                   <div className="flex items-center gap-1 shrink-0">
                     {typeof list.itemCount === 'number' && list.itemCount > 0 && (
-                      <span className="text-[11px] text-text-muted">{list.itemCount}</span>
+                      <span className="text-[11px] text-text-muted tabular-nums">{formatLibraryNumber(list.itemCount, lang)}</span>
                     )}
                     <button
                       type="button"
