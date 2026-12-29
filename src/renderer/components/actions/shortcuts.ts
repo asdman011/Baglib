@@ -12,12 +12,63 @@ export interface ShortcutDefinition {
     scopes: readonly string[];
     labelKey: TranslationKey;
 }
+/** The screens with a search of their own (the reader and the tasks have their own key for it). */
+const FIND_SCOPES = ['library', 'quran', 'sunnah', 'bayan', 'notes', 'lectures', 'feed', 'pathways', 'islamic', 'dashboard', 'categories', 'statistics', 'cards'] as const;
+/** The screens with one main "new" button, marked `data-screen-new`. */
+const NEW_SCOPES = ['library', 'notes', 'lectures', 'feed', 'pathways'] as const;
 export const SHORTCUTS: readonly ShortcutDefinition[] = [
     { id: 'palette', key: 'k', code: 'KeyK', mod: true, scopes: ['global'], labelKey: 'navSearch' },
     { id: 'search-window', key: 'k', code: 'KeyK', mod: true, shift: true, scopes: ['global'], labelKey: 'globalSearchWindowToggle' },
     { id: 'new-note', key: 'n', code: 'KeyN', mod: true, shift: true, scopes: ['global'], labelKey: 'studyNewNote' },
     { id: 'navigation', key: 'b', code: 'KeyB', aliases: ['لا'], mod: true, scopes: ['global'], labelKey: 'appLauncher' },
     { id: 'help', key: '?', aliases: ['؟'], scopes: ['global'], labelKey: 'shortcutSheet' },
+    ...['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((key, i) => ({ id: `place-${key}`, key, code: `Digit${key}`, aliases: ['١٢٣٤٥٦٧٨٩'[i]], alt: true, scopes: ['global'], labelKey: 'shortcutPlaces' as const })),
+    { id: 'settings', key: ',', code: 'Comma', mod: true, scopes: ['global'], labelKey: 'shortcutSettings' },
+    { id: 'area-next', key: 'F6', scopes: ['global'], labelKey: 'shortcutAreas' },
+    { id: 'area-previous', key: 'F6', shift: true, scopes: ['global'], labelKey: 'shortcutAreas' },
+    { id: 'screen-find', key: 'f', code: 'KeyF', mod: true, scopes: FIND_SCOPES, labelKey: 'shortcutScreenFind' },
+    { id: 'screen-find-slash', key: '/', code: 'Slash', scopes: FIND_SCOPES, labelKey: 'shortcutScreenFind' },
+    { id: 'screen-new', key: 'n', code: 'KeyN', mod: true, scopes: NEW_SCOPES, labelKey: 'shortcutScreenNew' },
+    // The tabs, the tasks and the lecture player hear these keys themselves; they stand here so that the list is whole.
+    { id: 'tab-new', key: 't', code: 'KeyT', mod: true, scopes: ['tab-row'], labelKey: 'shortcutTabNew' },
+    { id: 'tab-close', key: 'w', code: 'KeyW', mod: true, scopes: ['tab-row'], labelKey: 'workspaceTabCloseOne' },
+    { id: 'tab-reopen', key: 't', code: 'KeyT', mod: true, shift: true, scopes: ['tab-row'], labelKey: 'workspaceTabReopenClosed' },
+    { id: 'tab-next', key: 'Tab', mod: true, scopes: ['tab-row'], labelKey: 'shortcutTabMove' },
+    { id: 'tab-previous', key: 'Tab', mod: true, shift: true, scopes: ['tab-row'], labelKey: 'shortcutTabMove' },
+    { id: 'tab-first', key: '1', mod: true, aliases: ['8'], scopes: ['tab-row'], labelKey: 'shortcutTabNumber' },
+    { id: 'tab-last', key: '9', mod: true, scopes: ['tab-row'], labelKey: 'shortcutTabLast' },
+    ...['ArrowLeft', 'ArrowRight'].map(key => ({ id: 'tab-history-' + key, key, alt: true, scopes: ['tab-row'], labelKey: 'shortcutBackForward' as const })),
+    { id: 'planner-new', key: 'n', code: 'KeyN', mod: true, scopes: ['planner'], labelKey: 'plannerAddTask' },
+    { id: 'planner-list', key: 'l', code: 'KeyL', mod: true, scopes: ['planner'], labelKey: 'plannerNewList' },
+    { id: 'planner-find', key: 'f', code: 'KeyF', mod: true, scopes: ['planner'], labelKey: 'plannerSearch' },
+    { id: 'planner-lists', key: '1', code: 'Digit1', mod: true, scopes: ['planner'], labelKey: 'shortcutPlannerLists' },
+    { id: 'planner-day', key: 't', code: 'KeyT', mod: true, scopes: ['planner'], labelKey: 'shortcutPlannerDay' },
+    { id: 'planner-done', key: 'd', code: 'KeyD', mod: true, scopes: ['planner'], labelKey: 'shortcutPlannerDone' },
+    { id: 'planner-delete', key: 'Delete', scopes: ['planner'], labelKey: 'delete' },
+    { id: 'lecture-play', key: ' ', aliases: ['k'], scopes: ['lectures'], labelKey: 'shortcutLecturePlay' },
+    { id: 'lecture-back', key: 'j', code: 'KeyJ', scopes: ['lectures'], labelKey: 'shortcutLectureTen' },
+    { id: 'lecture-on', key: 'l', code: 'KeyL', scopes: ['lectures'], labelKey: 'shortcutLectureTen' },
+    ...['ArrowLeft', 'ArrowRight'].map(key => ({ id: 'lecture-' + key, key, scopes: ['lectures'], labelKey: 'shortcutLectureFive' as const })),
+    { id: 'lecture-slower', key: '<', shift: true, scopes: ['lectures'], labelKey: 'shortcutLectureSpeed' },
+    { id: 'lecture-faster', key: '>', shift: true, scopes: ['lectures'], labelKey: 'shortcutLectureSpeed' },
+    { id: 'lecture-full', key: 'f', code: 'KeyF', scopes: ['lectures'], labelKey: 'lectureFullscreen' },
+    { id: 'lecture-mute', key: 'm', code: 'KeyM', scopes: ['lectures'], labelKey: 'lectureMute' },
+    { id: 'lecture-words', key: 'c', code: 'KeyC', scopes: ['lectures'], labelKey: 'shortcutLectureWords' },
+    { id: 'feed-next', key: 'j', code: 'KeyJ', scopes: ['feed'], labelKey: 'shortcutFeedMove' },
+    { id: 'feed-previous', key: 'k', code: 'KeyK', scopes: ['feed'], labelKey: 'shortcutFeedMove' },
+    { id: 'feed-read', key: 'm', code: 'KeyM', scopes: ['feed'], labelKey: 'shortcutFeedRead' },
+    { id: 'feed-later', key: 's', code: 'KeyS', scopes: ['feed'], labelKey: 'feedSaveLater' },
+    { id: 'feed-favorite', key: 'f', code: 'KeyF', scopes: ['feed'], labelKey: 'feedFavorite' },
+    { id: 'feed-refresh', key: 'r', code: 'KeyR', scopes: ['feed'], labelKey: 'feedRefreshAll' },
+    { id: 'feed-all-read', key: 'a', code: 'KeyA', shift: true, scopes: ['feed'], labelKey: 'feedMarkAllRead' },
+    ...['ArrowLeft', 'ArrowRight'].map(key => ({ id: 'sunnah-' + key, key, scopes: ['sunnah'], labelKey: 'shortcutHadithMove' as const })),
+    { id: 'review-replay', key: 'r', code: 'KeyR', scopes: ['review'], labelKey: 'shortcutReviewReplay' },
+    { id: 'review-edit', key: 'e', code: 'KeyE', scopes: ['review'], labelKey: 'shortcutReviewEdit' },
+    { id: 'review-info', key: 'i', code: 'KeyI', scopes: ['review'], labelKey: 'shortcutReviewInfo' },
+    { id: 'review-options', key: 'o', code: 'KeyO', scopes: ['review'], labelKey: 'shortcutReviewOptions' },
+    { id: 'review-bury', key: '-', scopes: ['review'], labelKey: 'shortcutReviewBury' },
+    { id: 'review-suspend', key: '@', shift: true, scopes: ['review'], labelKey: 'shortcutReviewSuspend' },
+    { id: 'review-masks', key: 'm', code: 'KeyM', scopes: ['review'], labelKey: 'shortcutReviewMasks' },
     { id: 'context-menu', key: 'F10', shift: true, scopes: ['global'], labelKey: 'ctxActions' },
     { id: 'context-menu-key', key: 'ContextMenu', scopes: ['global'], labelKey: 'ctxActions' },
     { id: 'reader-toolbar', key: 'm', code: 'KeyM', alt: true, scopes: ['reader'], labelKey: 'readerToolbarShow' },
@@ -120,8 +171,9 @@ export function matchesKeyCode(event: { key?: string; code?: string }, target: s
 export function shortcutHint(id: string): string {
     const s = SHORTCUTS.find(entry => entry.id === id);
     if (!s) return '';
-    const keys = [...new Set([s.key, ...(s.aliases ?? [])].map(key => key === ' ' || key === 'Spacebar' ? 'Space' : key.toUpperCase()))];
-    return [s.mod && 'Ctrl/Cmd', s.alt && 'Alt', s.shift && 'Shift', keys.join(' / ')].filter(Boolean).join(' + ');
+    const signs: Record<string, string> = { ' ': 'Space', Spacebar: 'Space', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', PageDown: 'PgDn', PageUp: 'PgUp' };
+    const keys = [...new Set([s.key, ...(s.aliases ?? [])].filter(key => !/[٠-٩\u0621-\u064a]/u.test(key)).map(key => signs[key] ?? key.toUpperCase()))];
+    return [s.mod && (/Mac/u.test(globalThis.navigator?.platform ?? '') ? 'Cmd' : 'Ctrl'), s.alt && 'Alt', s.shift && 'Shift', keys.join(' / ')].filter(Boolean).join(' + ');
 }
 export function shortcutCollisions(shortcuts: readonly ShortcutDefinition[]): string[] {
     const collisions: string[] = [];
@@ -134,7 +186,8 @@ export function shortcutCollisions(shortcuts: readonly ShortcutDefinition[]): st
 }
 
 export const SHORTCUT_SCOPES: Readonly<Record<string, TranslationKey>> = {
-    global: 'shortcutGlobalScope', library: 'navLibrary', reader: 'navReader', quran: 'navQuran', sunnah: 'navSunnah',
+    global: 'shortcutGlobalScope', 'tab-row': 'workspaceTabsLabel', dashboard: 'navDashboard', library: 'navLibrary', reader: 'navReader', quran: 'navQuran', sunnah: 'navSunnah',
+    lectures: 'lecturesTitle', planner: 'plannerTitle', pathways: 'pathwaysTitle', feed: 'navFeed', islamic: 'navIslamicGroup', categories: 'navCategories', statistics: 'statisticsTitle', cards: 'navNotesCards',
     dialog: 'shortcutDialogsScope', rsvp: 'speedReaderBtn', paragraph: 'paragraphFocusBtn',
     'ocr-review': 'ocrInspectorTitle', 'pdf-compare': 'compareTitle', controls: 'shortcutControlsScope',
     notes: 'notesWorkspaceTitle', comments: 'commentsTitle', tags: 'columnTags', palette: 'navSearch', ruler: 'readingRulerBtn',

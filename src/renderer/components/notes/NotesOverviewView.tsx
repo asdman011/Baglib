@@ -1018,7 +1018,7 @@ export const NotesOverviewView: React.FC = () => {
                 {query && <button type="button" onClick={() => setQuery('')} aria-label={t('searchClearQuery')} className="shrink-0 rounded p-0.5 hover:text-main"><X className="size-3.5" aria-hidden="true" /></button>}
               </label>
               <FilterMenu mark="notes" choices={filterChoices} toggle={{ label: t('notesShowEmpty'), checked: showEmpty, onChange: setShowEmpty }} onClear={clearFilters} />
-              <button type="button" data-new-note-button onClick={handleStartNewNote} aria-label={t('studyNewNote')} title={t('studyNewNote')} className="ms-1 grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><Plus className="size-[18px]" aria-hidden="true" /></button>
+              <button type="button" data-screen-new data-new-note-button onClick={handleStartNewNote} aria-label={t('studyNewNote')} title={t('studyNewNote')} className="ms-1 grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><Plus className="size-[18px]" aria-hidden="true" /></button>
             </div>
             {(folder || filterMode !== 'all' || tagFilter || subjectFilter || authorFilter) && <div data-notes-filter-chips className="flex shrink-0 flex-wrap items-center gap-1.5 px-3 pb-2">
               {folder && <span className="contents lg:hidden"><FilterWord id="folder" onRemove={() => setFolder(null)}>{folderTitle}</FilterWord></span>}

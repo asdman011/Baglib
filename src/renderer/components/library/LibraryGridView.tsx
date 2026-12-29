@@ -61,6 +61,7 @@ import {
 import { lastOpened } from '../../../shared/recent-books';
 import { isTextEntry } from '../actions/context-actions';
 import { shortcutForEvent } from '../actions/shortcuts';
+import { useScreenShortcuts } from '../actions/use-screen-shortcuts';
 import { libraryNavigationIndex } from './library-keyboard';
 import { MaterialCount } from './MaterialCount';
 import { BookItem } from '../../types/library';
@@ -1144,6 +1145,11 @@ export const LibraryGridView: React.FC = () => {
     surfaces[next].focus();
     surfaces[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
+  // KEY-952: with nothing chosen yet, the down arrow goes into the books.
+  useScreenShortcuts('library', { 'library-ArrowDown': () => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    [...libraryViewRef.current?.querySelectorAll<HTMLElement>('[data-library-book-card], [data-library-book-row]') ?? []].find(card => card.getClientRects().length)?.focus();
+  } });
 
   return (
     <div
@@ -1233,7 +1239,7 @@ export const LibraryGridView: React.FC = () => {
             librarySortChoice(sortState, handleSortChange, t),
           ]}>{close => <button type="button" data-advanced-filter-button aria-pressed={isAdvancedFiltersOpen} onClick={() => { close(); if (window.innerWidth < 768) setIsFilterSheetOpen(true); else setIsAdvancedFiltersOpen(prev => !prev); }}
             className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-start hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"><SlidersHorizontal className="size-4 text-text-muted" aria-hidden="true" /><span className="flex-1">{t(isAdvancedFiltersOpen ? 'libraryFiltersHide' : 'libraryFiltersAll')}</span>{advancedFilterCount > 0 && <span className="text-xs tabular-nums text-text-muted">{formatLocalizedNumber(advancedFilterCount, lang)}</span>}</button>}</FilterMenu>}
-          action={<BarAction data-library-add-books onClick={() => openAddMaterial()} icon={<Plus className="size-4" aria-hidden="true" />}>{t('addBooks')}</BarAction>}
+          action={<BarAction data-screen-new data-library-add-books onClick={() => openAddMaterial()} icon={<Plus className="size-4" aria-hidden="true" />}>{t('addBooks')}</BarAction>}
           menu={<LibraryMoreMenu
             onAddNewBook={handleAddNewBook}
             onNewSeries={() => setNewSeriesFrom([])}

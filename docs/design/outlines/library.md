@@ -6,6 +6,7 @@ All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-29, version 1798513463-60a9
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code)
 - **Pictures:** 136. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
@@ -190,7 +191,7 @@ Untidy · Small work · **Waiting for the user** · `lib-find-01-now` `lib-find-
 
 ### LIB-20 · The list of shortcuts shows code names of keys
 
-Untidy · Small work · **Waiting for the user** · `lib-many-04-now` `lib-many-04-better` `ar-lib-many-04-now` `ar-lib-many-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-952)** · `lib-many-04-now` `lib-many-04-better` `ar-lib-many-04-now` `ar-lib-many-04-better`
 
 - Now: The list says ARROWUP and CONTEXTMENU and repeats the same sentence for each arrow key.
 - Change: Keys look like keys, and what belongs together stands on one line.

@@ -33,8 +33,8 @@ Without the command: the letters before the number are in the table below, the o
 | No. | Design | What it shows | State | Numbers | Outline | Artifact |
 | --- | --- | --- | --- | --- | --- | --- |
 | 00 | Map | Every area, how the user moves between them, and all suggestions that wait for an answer | kept up to date |  | [map](outlines/map.md) | [open](https://claude.ai/artifact/S79Nwv34rDwT9YD8Be6DJP) |
-| 01 | Foundation | Colours, letters, buttons, windows, and the eight approved rules every screen follows | drawn; the rules are approved, the suggestions wait | FND-… (8 wait) | [foundation](outlines/foundation.md) | [open](https://claude.ai/artifact/HS5FQF8jwqkuhnbBH7LfC2) |
-| 02 | Library | All books, series, lists and categories | drawn; suggestions wait | LIB-… (25 wait) | [library](outlines/library.md) | [open](https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC) |
+| 01 | Foundation | Colours, letters, buttons, windows, and the eight approved rules every screen follows | drawn; the rules are approved, the suggestions wait | FND-… (6 wait) | [foundation](outlines/foundation.md) | [open](https://claude.ai/artifact/HS5FQF8jwqkuhnbBH7LfC2) |
+| 02 | Library | All books, series, lists and categories | drawn; suggestions wait | LIB-… (24 wait) | [library](outlines/library.md) | [open](https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC) |
 | 03 | Add material | Links, searching online, files, the Feed; the approved drawings, and the same screens checked in the app | approved and built; new suggestions wait | ADD-… (8 wait) | [add](outlines/add.md) | [open](https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC) |
 | 03b | Scan and paper books | The phone as a camera, shelves, places and numbers | approved and built |  | [scan](outlines/scan.md) | [open](https://claude.ai/artifact/3jCgBB1BaKUtfwuWspK2R8) |
 | 04 | Top bar, tabs and menus | The list of all places, tabs, messages, the assistant, small windows | drawn; suggestions wait | TOP-… (7 wait) | [top](outlines/top.md) | [open](https://claude.ai/artifact/RUNwdGsD8wLeoJrppEBDBh) |

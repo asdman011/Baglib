@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { clockTime, PLAYBACK_RATES, type LectureSection } from '../../../shared/lectures';
 import { matchesKeyCode } from '../actions/shortcuts';
+import { usePlayerKeys, type PlayerKeyEvent } from './use-player-keys';
 import { INITIAL_MEDIA_PLAYBACK_STATE, readMediaPlaybackState } from './lecture-media-state';
 import { LectureTimeline, type LecturePin, type LectureSpan } from './LectureTimeline';
 
@@ -113,7 +114,7 @@ export function LectureMediaControls({ audio, sections, pins, step, onPin, onSav
     tracks.forEach((track, index) => { track.mode = show && index === 0 ? 'showing' : 'hidden'; });
     wake();
   };
-  const keyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+  const keyboard = (event: PlayerKeyEvent) => {
     if (event.target instanceof HTMLElement && (event.target.matches('input,textarea,select') || event.target.isContentEditable)) return;
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === ' ' && event.target instanceof HTMLElement && event.target.closest('button,summary')) return;
@@ -139,6 +140,7 @@ export function LectureMediaControls({ audio, sections, pins, step, onPin, onSav
       if (speedMenu.current?.open) { speedMenu.current.open = false; speedMenu.current.querySelector('summary')?.focus(); event.stopPropagation(); }
     }
   };
+  usePlayerKeys(container, keyboard);
   const showControls = audio || !state.playing || visible;
   const section = (at: number) => sections.findLast(item => item.start <= at)?.title ?? '';
   const play18 = state.playing ? <Pause className="size-[18px] fill-current" aria-hidden="true" /> : <Play className="size-[18px] fill-current" aria-hidden="true" />;

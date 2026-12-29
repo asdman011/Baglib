@@ -1,10 +1,13 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { useTabView, useThemeLanguage } from '../context/WorkspaceContext';
+import { useTabView, useThemeLanguage, useWorkspaceOverlayActions } from '../context/WorkspaceContext';
 import { Modal } from '../ui/Modal';
 
 import { matchesShortcut } from './shortcuts';
 import { ShortcutList } from './ShortcutList';
+import { focusScreenSearch, moveArea, pressScreenNew } from './screen-areas';
+import { windowOpen } from './use-screen-shortcuts';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { NoteSidePanel } from '../notes/NoteSidePanel';
 import { openStudyNote } from '../../utils/study-navigation';
 import { studyLinkText } from '../../../shared/study-notes';
@@ -13,6 +16,7 @@ import { moveHadithReflections } from '../../libs/hadith-reflections';
 export function ActionOverlays() {
     const { t } = useThemeLanguage();
     const { viewMode } = useTabView();
+    const { setCommandPaletteOpen } = useWorkspaceOverlayActions();
     const [help, setHelp] = useState(false);
     const [status, setStatus] = useState<'studyActionFailed' | 'ctxActionDone' | null>(null);
     const [link, setLink] = useState<{
@@ -25,6 +29,18 @@ export function ActionOverlays() {
         const key = (event: KeyboardEvent) => { if (matchesShortcut(event, 'help', viewMode)) {
             event.preventDefault();
             setHelp(true);
+        }
+        else if (matchesShortcut(event, 'settings', viewMode)) {
+            event.preventDefault();
+            openSettingsWindow();
+        }
+        else if (!windowOpen()) {
+            // KEY-952: the same few keys on every screen: find, new, and from one part of the window to the next.
+            const search = matchesShortcut(event, 'screen-find', viewMode) || matchesShortcut(event, 'screen-find-slash', viewMode);
+            if (search && (focusScreenSearch() || (setCommandPaletteOpen(true), true))
+                || matchesShortcut(event, 'screen-new', viewMode) && pressScreenNew()
+                || event.key === 'F6' && !event.ctrlKey && !event.altKey && moveArea(event.shiftKey ? -1 : 1))
+                event.preventDefault();
         } };
         const show = () => setHelp(true);
         const failed = () => setStatus('studyActionFailed');
@@ -39,7 +55,7 @@ export function ActionOverlays() {
         window.addEventListener('baglib:context-action-done', done);
         window.addEventListener('baglib:link-passage', choose);
         return () => { window.removeEventListener('keydown', key); window.removeEventListener('baglib:shortcut-help', show); window.removeEventListener('baglib:action-failed', failed); window.removeEventListener('baglib:context-action-done', done); window.removeEventListener('baglib:link-passage', choose); };
-    }, [viewMode]);
+    }, [viewMode, setCommandPaletteOpen]);
     useEffect(() => { if (!status)
         return; const timer = setTimeout(() => setStatus(null), 4000); return () => clearTimeout(timer); }, [status]);
     const attach = async (note: StudyNote) => {
@@ -59,7 +75,7 @@ export function ActionOverlays() {
     <NoteSidePanel />
     <Modal open={help} onClose={() => setHelp(false)} title={t('keyboardShortcutsTitle')}>
       <p className="mb-3 text-sm leading-relaxed">{t('ctxShortcutTip')}</p>
-      <ShortcutList t={t} />
+      <ShortcutList t={t} here={viewMode} />
     </Modal>
     <Modal open={!!link} onClose={() => setLink(null)} title={t('ctxChooseNote')}>
       <div className="space-y-2">{notes.map(note => <button key={note.id} type="button" className="block w-full rounded-lg border border-border p-3 text-start" onClick={() => void attach(note)}>{note.title || note.content.slice(0, 80)}</button>)}{!notes.length && <button type="button" onClick={() => { if (link)

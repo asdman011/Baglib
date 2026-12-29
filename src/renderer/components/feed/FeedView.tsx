@@ -36,6 +36,7 @@ import {
   type FeedScopeNavigationPayload,
 } from '../../utils/feed-navigation';
 export { FEED_OPEN_SCOPE_EVENT };
+import { useScreenShortcuts } from '../actions/use-screen-shortcuts';
 import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-search-handoff';
 import { GLOBAL_SEARCH_FEED_OPEN_ITEM_EVENT } from '../search/GlobalSearchActionBridge';
 import { useThemeLanguage } from '../context/WorkspaceContext';
@@ -450,6 +451,27 @@ export const FeedView: React.FC = () => {
       setConfirmBusy(false);
     }
   };
+
+  // KEY-952: the keys of other feed readers (J, K, M, S, F, R).
+  const chosen = items.find(item => item.id === selectedItem?.id) ?? selectedItem;
+  const step = (offset: 1 | -1) => {
+    const at = items.findIndex(item => item.id === selectedItem?.id);
+    const next = items[at < 0 ? 0 : at + offset];
+    if (!next) return;
+    void handleSelectItem(next);
+    requestAnimationFrame(() => document.querySelector(`[data-feed-row="${CSS.escape(next.id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+  };
+  useScreenShortcuts('feed', bootstrap?.onboarding.completed ? {
+    'feed-next': () => step(1),
+    'feed-previous': () => step(-1),
+    'feed-refresh': () => { if (!syncing) void handleRefreshScope('all'); },
+    'feed-all-read': () => void handleMarkAllRead(),
+    ...(chosen ? {
+      'feed-read': () => void handleToggleRead(chosen),
+      'feed-later': () => void handleToggleSavedLater(chosen),
+      'feed-favorite': () => void handleToggleFavorite(chosen),
+    } : {}),
+  } : {});
 
   if (loading || !bootstrap) {
     return (

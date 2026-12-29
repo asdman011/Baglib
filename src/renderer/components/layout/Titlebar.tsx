@@ -75,6 +75,7 @@ export const Titlebar: React.FC = React.memo(() => {
 
   return (
     <header
+      data-titlebar
       className="h-12 shrink-0 bg-surface/90 backdrop-blur-md border-b border-subtle flex items-center justify-between gap-1 sm:gap-2 px-2 sm:px-3 select-none z-30 transition-colors"
       dir={dir}
     >

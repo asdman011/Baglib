@@ -49,7 +49,7 @@ export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data:
           <Search className="size-4 text-text-muted" aria-hidden="true" />
           <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('pwSearch')} aria-label={t('pwSearch')} dir="auto" className="min-w-0 flex-1 bg-transparent text-sm outline-none" data-pathways-search />
         </label>}
-        <button type="button" onClick={onCreate} data-pathway-new className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-contrast hover:opacity-95">
+        <button type="button" onClick={onCreate} data-screen-new data-pathway-new className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-contrast hover:opacity-95">
           <Plus className="size-4" aria-hidden="true" />{t('pwNewPathway')}
         </button>
       </div>

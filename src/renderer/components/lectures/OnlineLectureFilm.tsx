@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CloudOff, ExternalLink, RotateCw, VideoOff } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { matchesKeyCode } from '../actions/shortcuts';
+import { usePlayerKeys, type PlayerKeyEvent } from './use-player-keys';
 import type { YouTubeFault, YouTubePlayer } from '../../libs/youtube-player';
 import type { Lecture } from '../../../shared/lectures';
 import { videoAddress, YOUTUBE_PLAYER_ORIGIN } from '../../../shared/online-lectures';
@@ -69,8 +70,8 @@ export function OnlineLectureFilm({ lecture, player, duration, now, pins, step, 
     return () => window.removeEventListener('online', retry);
   }, [fault, retry]);
 
-  const keyboard = (event: React.KeyboardEvent) => {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.target !== event.currentTarget) return;
+  const keyboard = (event: PlayerKeyEvent) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const step = (seconds: number) => { event.preventDefault(); onSeek(player.currentTime + seconds); };
     if (event.key === ' ' || matchesKeyCode(event, 'k')) { event.preventDefault(); if (player.paused) void player.play(); else player.pause(); }
     else if (matchesKeyCode(event, 'j')) step(-10);
@@ -78,9 +79,11 @@ export function OnlineLectureFilm({ lecture, player, duration, now, pins, step, 
     else if (event.key === 'ArrowLeft') step(-5);
     else if (event.key === 'ArrowRight') step(5);
   };
+  const whole = useRef<HTMLDivElement>(null);
+  usePlayerKeys(whole, keyboard);
   const lost = fault === 'offline' || fault === 'silent', Sign = lost ? CloudOff : VideoOff;
   const marked = Boolean(step) || pins.length > 0 || lecture.sections.length > 0;
-  return <div className="lecture-online" data-lecture-online={online.videoId} data-lecture-online-fault={fault ?? undefined} data-lecture-at={now} tabIndex={0} role="group" aria-label={t('lecturePlayerControls')} onKeyDown={keyboard}>
+  return <div ref={whole} className="lecture-online" data-lecture-online={online.videoId} data-lecture-online-fault={fault ?? undefined} data-lecture-at={now} tabIndex={0} role="group" aria-label={t('lecturePlayerControls')} onKeyDown={event => { if (event.target === event.currentTarget) keyboard(event); }}>
     <div ref={film} className="lecture-film relative overflow-hidden bg-[#18262c] text-white">
       {fault ? <div role="alert" className="absolute inset-0 grid place-items-center overflow-y-auto p-6 text-center"><div className="max-w-md space-y-4">
         <Sign className="mx-auto size-9 text-white/60" aria-hidden="true" />

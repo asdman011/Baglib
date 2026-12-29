@@ -1,3 +1,13 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-952: the whole app with the keyboard
+
+**Screens:** all (the same keys everywhere, and the window of shortcuts that opens with ?) · BagLib 02 · Library › Many books at once › Work with the keyboard (`lib-many-04`), LIB-20: real key names, this screen's keys first · BagLib 17 Feed, 13 Lectures, 09 Sunnah: keys of their own, nothing new to see.
+
+- **Everywhere:** Ctrl+F or / puts the cursor in the screen's search (a screen without one opens the search of everything), Ctrl+N presses its one main button (`data-screen-new`: Library, Notes, Lectures, Feed, Pathways), Alt+1 to 9 open the pinned places, Ctrl+, the settings, F6 and Shift+F6 go from one part of the window to the next (`screen-areas.ts`).
+- **Feed:** J, K, M, S, F, R, Shift+A, as in Feedly and Inoreader. **Lectures:** the player's keys (as on YouTube) work anywhere on its page (`use-player-keys.ts`). **Sunnah:** left and right in the direction of reading. **Library:** the down arrow goes into the books.
+- `use-screen-shortcuts.ts`: one way for a screen to hear its keys: only the tab in front, never while typing, with a window open, or on a control that uses the key itself. The list also names the keys that tabs, tasks, lectures and review already had. Arabic keyboards: by the place of the key.
+- Checks: new test `screen-keys-key952`, all tests that name a changed screen (0 fail), both type checks for these files, a build of exactly these files (`docs/agent-ops/build-staged.sh`, local). Pressed live in both languages on 12 screens. A search for controls that only a mouse can press found one: the words on the Mushaf page.
+- Open: that page (KEY-951 has the folder now); pictures of the window of shortcuts.
+
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-868: links to people open
 
 **Screens:** BagLib 11 · Notes › a new small window for a person, opened from an @ link in a note (its page is still to be drawn; the design is marked late).

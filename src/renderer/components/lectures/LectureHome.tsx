@@ -233,7 +233,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
         { id: 'order', label: t('lectureOrder'), value: order, onChange: value => setOrder(value as LectureOrder), options: orders.map(([value, label]) => ({ value, label })) },
         { id: 'shown', label: t('lectureShow'), value: shown, none: 'all', onChange: value => setShown(value as LectureShown), options: filters.map(([value, label]) => ({ value, label })) },
       ]} />}
-      action={<Menu portal align="end" items={add} trigger={props => <BarAction {...props} data-lecture-add icon={<Plus className="size-4" aria-hidden="true" />}>{t('lectureAdd')}</BarAction>} />}
+      action={<Menu portal align="end" items={add} trigger={props => <BarAction {...props} data-screen-new data-lecture-add icon={<Plus className="size-4" aria-hidden="true" />}>{t('lectureAdd')}</BarAction>} />}
       menu={menu}>
       <BarSearch value={query} onChange={setQuery} placeholder={t('lectureSearchAll')} inputProps={{ 'data-lecture-search': true }} />
     </ScreenBar>

@@ -2,11 +2,10 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-270 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+267 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (145)
+## Confusing (144)
 
-- **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **FND-09** · Small · Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app. [Foundation](outlines/foundation.md)
 - **LIB-03** · Small · Pressing a cover does nothing. [Library](outlines/library.md)
@@ -152,10 +151,9 @@
 - **FST-05** · Small · The guide explains books that are not there yet. [First start and tours](outlines/first.md)
 - **FST-06** · Small · “No thanks” cannot be taken back. [First start and tours](outlines/first.md)
 
-## Untidy (112)
+## Untidy (110)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
-- **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
 - **FND-06** · Medium · Eleven windows have 3 kinds of corners, 4 sizes of title, 2 kinds of letters, 4 sizes of the closing button (one of them framed), and 5 strengths of shade behind them. [Foundation](outlines/foundation.md)
 - **FND-07** · Medium · 961 places use letters under 12 pixels, mostly labels in windows. [Foundation](outlines/foundation.md)
 - **FND-10** · Small · The app calls itself “Baglib” 162 times and “BagLib” 8 times in English. [Foundation](outlines/foundation.md)
@@ -168,7 +166,6 @@
 - **LIB-16** · Medium · Nine controls for turning pages under the books. [Library](outlines/library.md)
 - **LIB-17** · Small · “New” cannot be read on dark covers, and “Digital” fills in for a missing subject. [Library](outlines/library.md)
 - **LIB-18** · Small · Arabic titles under the covers are small, bold and tight. [Library](outlines/library.md)
-- **LIB-20** · Small · The list of shortcuts shows code names of keys. [Library](outlines/library.md)
 - **LIB-21** · Small · On a large screen the covers grow instead of more books fitting. [Library](outlines/library.md)
 - **LIB-24** · Small · The assistant’s button lies on the last book. [Library](outlines/library.md)
 - **ADD-01** · Small · In the English app Arabic names stand far from their picture. [Add material](outlines/add.md)
@@ -283,12 +280,15 @@
 - **TSK-09** · Small · The timer waits without saying why. [Tasks](outlines/tasks.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (52)
+## Answered, repaired or recorded as a bug (55)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
+- **FND-04** · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. Built on 29 December 2026 (KEY-948) [Foundation](outlines/foundation.md)
+- **FND-05** · At night “Delete” is white on light red. Built on 29 December 2026 (KEY-948) [Foundation](outlines/foundation.md)
 - **LIB-01** · The assistant’s button covers “Deselect all”. Repaired on 28 December 2026; the picture shows it now [Library](outlines/library.md)
 - **LIB-02** · A loan without a date shows Arabic words in the English app. Repaired on 28 December 2026; the picture shows it now [Library](outlines/library.md)
+- **LIB-20** · The list of shortcuts shows code names of keys. Built on 29 December 2026 (KEY-952) [Library](outlines/library.md)
 - **TOP-01** · After a new tab, the menu of the earlier tab acts on both, and Close closes both. Repaired on 28 December 2026; the picture shows it now [Top bar, tabs and menus](outlines/top.md)
 - **TOP-02** · The words on “Create group” and on “Create” for a new list cannot be seen in the light theme. Repaired on 28 December 2026; the picture shows it now [Top bar, tabs and menus](outlines/top.md)
 - **TOP-03** · Without an AI the assistant says “the model is busy” and names a Google model. Repaired on 28 December 2026; the picture shows it now [Top bar, tabs and menus](outlines/top.md)

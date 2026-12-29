@@ -10,6 +10,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpenText, Check, Languages, LoaderCircle, Search, Upload } from 'lucide-react';
 import type { SunnahAPI, SunnahCatalog, SunnahChapter, SunnahCollectionId } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
+import { useScreenShortcuts } from '../actions/use-screen-shortcuts';
 import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { normalizeSunnahSearch } from '../../libs/sunnah/text';
 import { SunnahChapterView } from './SunnahChapterView';
@@ -249,6 +250,9 @@ export function SunnahView() {
       if (target) selectChapter(target.number);
     }
   };
+  // KEY-952: the arrows go the way the page is read, as in the Quran.
+  const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+  useScreenShortcuts('sunnah', { ['sunnah-' + forward]: () => { if (!nextDisabled) move(1); }, ['sunnah-' + back]: () => { if (!previousDisabled) move(-1); } });
 
   return <section className="sunnah-workspace flex-1 min-h-0 flex flex-col" dir={dir} aria-label={t('navSunnah')}>
     <IslamicReaderHeader title={t('navSunnah')} settingsScreen="sunnah" t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={catalog && <div className="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-3 [&_label]:min-w-0 [&_label>span]:sr-only [&_select]:w-full">      <label><span>{t('sunnahCollection')}</span><select value={position.collection} disabled={importing} onChange={event => {
