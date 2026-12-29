@@ -121,6 +121,13 @@ export function buildTimeline(points: ChartPoint[], range: StatisticsRange, toda
   return result;
 }
 
+/** The start of a range in Unix seconds, from midnight of its first day here; `undefined` for all time. */
+export function rangeStartSeconds(range: StatisticsRange, today: string): number | undefined {
+  if (range === 'all') return undefined;
+  const [year, month, day] = today.split('-').map(Number) as [number, number, number];
+  return Math.floor(new Date(year, month - 1, day + 1 - { week: 7, month: 30, year: 365 }[range]).getTime() / 1000);
+}
+
 export function bucketSeries(points: ChartPoint[], maximum = 14): ChartPoint[] {
   const size = Math.max(1, Math.ceil(points.length / Math.max(1, maximum)));
   const result: ChartPoint[] = [];
@@ -128,18 +135,6 @@ export function bucketSeries(points: ChartPoint[], maximum = 14): ChartPoint[] {
     result.push({ date: points[index].date, value: points.slice(index, index + size).reduce((sum, point) => sum + point.value, 0) });
   }
   return result;
-}
-
-export function donutSegments(values: number[]) {
-  const total = values.reduce((sum, value) => sum + (Number.isFinite(value) ? Math.max(0, value) : 0), 0);
-  if (!total) return [];
-  let offset = 0;
-  return values.map(value => {
-    const fraction = Number.isFinite(value) ? Math.max(0, value) / total : 0;
-    const segment = { fraction, offset };
-    offset += fraction;
-    return segment;
-  });
 }
 
 export function progressRatio(value: number, total: number): number {

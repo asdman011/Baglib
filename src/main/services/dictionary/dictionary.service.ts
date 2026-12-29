@@ -540,6 +540,7 @@ export class DictionaryService {
   ): Promise<AggregateDictionaryLookupResult> {
     const startTime = performance.now();
     const entries: DictionaryEntryMatch[] = [];
+    let arabicWords: NonNullable<AggregateDictionaryLookupResult['arabicWords']> = [];
     const seenEntries = new Set<string>();
 
     const uiLang: 'ar' | 'en' =
@@ -676,6 +677,7 @@ export class DictionaryService {
               (dict.id === 'arlex-hanswehr' || dict.id === 'arlex-lane') &&
               !/[\u0600-\u06FF]/u.test(word)
             ) {
+              if (dict.id === 'arlex-hanswehr') arabicWords = this.arabicLexicons.arabicWordsFor(dict, word);
               const engEntry = this.arabicLexicons.lookupEnglishInBilingualLexicon(dict, word);
               if (engEntry) {
                 entries.push({
@@ -792,6 +794,7 @@ export class DictionaryService {
       candidates,
       entries: this.bySciences(entries, options),
       wikipedia: wikipediaCard,
+      ...(arabicWords.length > 0 ? { arabicWords } : {}),
       durationMs,
     };
   }

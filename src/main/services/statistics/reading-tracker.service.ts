@@ -167,8 +167,8 @@ export class ReadingTrackerService {
     return this.statsRepo.getBookStats(bookId);
   }
 
-  getAllBookStats(): ReadingBookStat[] {
-    return this.statsRepo.getAllBookStats();
+  getAllBookStats(since?: number): ReadingBookStat[] {
+    return this.statsRepo.getAllBookStats(since);
   }
 
   getMedianPageDuration(bookId: string): number | null {

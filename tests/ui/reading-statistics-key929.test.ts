@@ -4,12 +4,15 @@ import React, { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { WorkspaceProvider } from '../../src/renderer/components/context/WorkspaceContext';
-import { ReadingStatisticsModal } from '../../src/renderer/components/statistics/ReadingStatisticsModal';
+import { BooksReadList } from '../../src/renderer/components/statistics/BooksReadList';
+import { openStatisticsAtBooks, takeStatisticsAtBooks } from '../../src/renderer/components/statistics/open-statistics';
+import { rangeStartSeconds } from '../../src/shared/statistics-workspace';
 import '../../src/renderer/translations';
 import type { ReadingBookStat, ReadingStreakStats } from '../../src/shared/types/reading-statistics';
 
-async function renderModal(
-  lang: 'ar' | 'en',
+const asked: (number | undefined)[] = [];
+
+async function renderList(
   streak: ReadingStreakStats,
   books: ReadingBookStat[],
   run: (document: Document) => Promise<void>
@@ -28,7 +31,7 @@ async function renderModal(
       statistics: {
         getStreakStats: async () => streak,
         getDailyHeatmap: async () => [],
-        getAllBookStats: async () => books,
+        getAllBookStats: async (since?: number) => { asked.push(since); return books; },
       },
     },
   });
@@ -39,7 +42,7 @@ async function renderModal(
         createElement(
           WorkspaceProvider,
           null,
-          createElement(ReadingStatisticsModal, { isOpen: true, onClose: () => {}, lang })
+          createElement(BooksReadList, { range: 'week', today: '2026-12-29', streak })
         )
       );
     });
@@ -78,42 +81,36 @@ const sampleBooks: ReadingBookStat[] = [
   { bookId: 'b5', title: 'Five Pages Book', totalReadTime: 600, totalReadPages: 5, lastOpen: 1, pages: 0 },
 ];
 
-test('KEY-929: ReadingStatisticsModal counts pages as pages (never Books) with proper English plurals', async () => {
-  await renderModal('en', sampleStreak, sampleBooks, async document => {
-    const text = document.body.textContent ?? '';
-    assert.ok(text.includes('261 of 540 pages'), `expected "261 of 540 pages" in: ${text}`);
-    assert.ok(text.includes('261 pages'), `expected "261 pages" for book without total`);
-    assert.ok(text.includes('1 page'), `expected "1 page"`);
-    assert.ok(text.includes('2 pages'), `expected "2 pages"`);
-    assert.ok(text.includes('5 pages'), `expected "5 pages"`);
-    assert.ok(text.includes('1,188 pages'), `expected "1,188 pages" in subject breakdown`);
-    assert.ok(text.includes('5 books'), `expected "5 books" in library history heading`);
-    assert.equal(text.includes('Books'), false, 'must never show "Books" for pages or book count');
-    assert.equal(text.includes('261 / 540'), false, 'must use "of" rather than slash');
+test('STA-02: the books stand with their time and their pages, most time first', async () => {
+  await renderList(sampleStreak, [...sampleBooks].reverse(), async document => {
+    const rows = [...document.querySelectorAll('[data-statistics-book]')].map(row => row.textContent ?? '');
+    assert.equal(rows.length, 5);
+    assert.ok(rows[0].includes('Book With Total') && rows[0].includes('ساعة') && rows[0].includes('٢٦١ من ٥٤٠ صفحة'), rows[0]);
+    assert.ok(rows.some(row => row.includes('Book Without Total') && row.includes('٢٦١ صفحة')));
+    assert.ok(rows.some(row => row.includes('One Page Book') && row.includes('صفحة واحدة')));
+    assert.ok((document.querySelector('[data-statistics-books]')?.textContent ?? '').includes('٦٠'), 'pages an hour');
   });
 });
 
-test('KEY-929: ReadingStatisticsModal uses Arabic digits and Arabic plural forms for pages and books', async () => {
-  await renderModal('ar', sampleStreak, sampleBooks, async document => {
-    const text = document.body.textContent ?? '';
-    assert.ok(text.includes('٢٦١ من ٥٤٠ صفحة'), `expected "٢٦١ من ٥٤٠ صفحة" in: ${text}`);
-    assert.ok(text.includes('٢٦١ صفحة'), `expected "٢٦١ صفحة" for book without total`);
-    assert.ok(text.includes('صفحة واحدة'), `expected singular Arabic page form`);
-    assert.ok(text.includes('صفحتان'), `expected dual Arabic page form`);
-    assert.ok(text.includes('٥ صفحات'), `expected 3-10 Arabic page form`);
-    assert.ok(text.includes('١٬١٨٨ صفحة'), `expected 11+ Arabic page form for 1188`);
-    assert.ok(text.includes('٥ كتب'), `expected "٥ كتب" with Arabic digits for 5 books`);
-    assert.equal(text.includes('261 / 540'), false);
-    assert.equal(text.includes('1188 كتب'), false);
+test('STA-02: a book read to its last page says so, and the list keeps to the chosen time', async () => {
+  asked.length = 0;
+  await renderList(sampleStreak, [{ ...sampleBooks[0], totalReadPages: 560 }], async document => {
+    assert.ok((document.body.textContent ?? '').includes('قُرئ إلى آخره'));
   });
+  assert.deepEqual(asked, [rangeStartSeconds('week', '2026-12-29')]);
+  assert.equal(rangeStartSeconds('week', '2026-12-29'), new Date(2026, 11, 23).getTime() / 1000);
+  assert.equal(rangeStartSeconds('all', '2026-12-29'), undefined);
 });
 
-test('KEY-929: single book uses singular form in both English and Arabic', async () => {
-  const single = [sampleBooks[0]];
-  await renderModal('en', sampleStreak, single, async document => {
-    assert.ok((document.body.textContent ?? '').includes('1 book'));
-  });
-  await renderModal('ar', sampleStreak, single, async document => {
-    assert.ok((document.body.textContent ?? '').includes('كتاب واحد'));
-  });
+test('STA-02: the Library and Home open Statistics at the books, once', () => {
+  const kept = new Map<string, string>();
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { sessionStorage: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); }, removeItem: (key: string) => { kept.delete(key); } } } });
+  try {
+    openStatisticsAtBooks();
+    assert.equal(takeStatisticsAtBooks(), true);
+    assert.equal(takeStatisticsAtBooks(), false);
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'window', before); else Reflect.deleteProperty(globalThis, 'window');
+  }
 });

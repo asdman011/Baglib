@@ -15,6 +15,7 @@
  *   escaping HTML and preserving all Arabic diacritics and canonical text.
  */
 
+import { rankEnglishToArabic, type EnglishToArabicWord } from '../../../shared/english-to-arabic';
 import fs from 'node:fs';
 import { statfs } from 'node:fs/promises';
 import path from 'node:path';
@@ -861,6 +862,17 @@ export class ArabicLexiconsService {
       definitionText,
       rootFamily,
     };
+  }
+
+  /** SEA-08: the Arabic words that Hans Wehr explains with this English word, those that mean it first. */
+  arabicWordsFor(dict: DictionaryItem, englishQuery: string): EnglishToArabicWord[] {
+    const q = englishQuery.trim();
+    if (dict.id !== 'arlex-hanswehr' || q.length < 2 || q.length > 60 || /[\u0600-\u06FF]/u.test(q)) return [];
+    const dbPath = dict.sourcePath && fs.existsSync(dict.sourcePath) ? dict.sourcePath : path.join(this.packRootDir, 'db.sqlite');
+    const rows = this.getReadonlyDb(dbPath)
+      .prepare(`SELECT word, meanings FROM "${getWhitelistedTableName(dict.id)}" WHERE meanings LIKE ? ESCAPE '\\'`)
+      .all(`%${q.replace(/[\\%_]/gu, '\\$&')}%`) as Array<{ word: string; meanings: string }>;
+    return rankEnglishToArabic(rows.map(row => ({ word: row.word, text: cleanArabicLexiconMeaning(row.meanings).text })), q);
   }
 
   /**

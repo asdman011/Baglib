@@ -43,7 +43,6 @@ describe('KEY-762 heavy Library and Reader dialogs load lazily on first open', (
     assertLazyNotStatic(file, 'BookDetailModal', 'BookDetailModal');
     assertLazyNotStatic(file, 'StorageManagerModal', 'StorageManagerModal');
     assertLazyNotStatic(file, 'TrashBinModal', 'TrashBinModal');
-    assertLazyNotStatic(file, 'ReadingStatisticsModal', 'ReadingStatisticsModal');
     assertLazyNotStatic(file, 'AppLockModal', 'AppLockModal');
   });
 

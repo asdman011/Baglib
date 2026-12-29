@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { calendarCells, donutSegments, progressRatio, type ChartPoint } from '../../../shared/statistics-workspace';
+import { calendarCells, progressRatio, type ChartPoint } from '../../../shared/statistics-workspace';
 import { civilDate, parseCivilDate } from '../../../shared/study-planner';
 import { formatCountText } from '../../../shared/count-format';
 import type { TranslationKey } from '../../translations';
@@ -432,23 +432,5 @@ export function ProgressRing({ title, value, total, detail }: { title: string; v
       <p className="text-sm text-primary-text tabular-nums">{fractionText}</p>
       <p className="text-xs text-text-muted">{detail || (total ? '' : t('statisticsEmpty'))}</p>
     </figcaption>
-  </figure>;
-}
-
-export function SubjectDonut({ items }: { items: { label: string; value: number }[] }) {
-  const { t, number } = useChartFormat();
-  const segments = donutSegments(items.map(item => item.value));
-  const summary = items.map(item => `${item.label} ${number(item.value)}`).join(' · ') || t('statisticsEmpty');
-  return <figure className="rounded-2xl border border-border bg-canvas/40 p-4 space-y-3 min-w-0">
-    <figcaption className="text-sm font-semibold">{t('statisticsSubjects')}</figcaption>
-    <div className="flex flex-wrap items-center gap-4">
-      <svg role="img" aria-label={summary} viewBox="0 0 100 100" className="h-32 w-32 shrink-0 -rotate-90">
-        <title>{summary}</title>
-        <circle cx="50" cy="50" r="38" fill="none" stroke="var(--color-border)" strokeWidth="16" />
-        {segments.map((segment, index) => <circle key={index} cx="50" cy="50" r="38" fill="none" stroke={CHART_COLORS[index % CHART_COLORS.length]} strokeWidth="16" pathLength="100" strokeDasharray={`${segment.fraction * 100} ${100 - segment.fraction * 100}`} strokeDashoffset={-segment.offset * 100} />)}
-      </svg>
-      <ul className="space-y-2 text-xs flex-1 min-w-0">{items.map((item, index) => <li key={index} className="flex items-start gap-2"><span aria-hidden="true" className="w-2.5 h-2.5 mt-1 rounded-full shrink-0" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} /><bdi className="break-words flex-1">{item.label}</bdi><span className="tabular-nums">{number(item.value)}</span></li>)}</ul>
-    </div>
-    {!items.length && <p className="text-xs text-text-muted">{t('statisticsEmpty')}</p>}
   </figure>;
 }

@@ -95,6 +95,48 @@ export interface SettingEntry {
   keys: readonly string[];
 }
 
+/** SET-02: a button says what it does; one that leaves the settings names the place it opens. */
+export const SETTINGS_BUTTON_WORDS: Readonly<Record<string, TranslationKey>> = {
+  workspace: 'settingsButtonChoose',
+  notifications: 'settingsButtonChoose',
+  tour: 'settingsButtonReadAgain',
+  guide: 'settingsButtonShowAgain',
+  dashboard: 'settingsButtonHome',
+  folder: 'settingsButtonChange',
+  modestyFilter: 'settingsButtonDetails',
+  appStorage: 'settingsButtonLook',
+  storage: 'settingsButtonLook',
+  library: 'settingsButtonLibrary',
+  feedCleanup: 'settingsButtonChange',
+  feedSourceList: 'settingsButtonLook',
+  feedRssHub: 'settingsButtonChange',
+  feedReaderBlur: 'settingsButtonChange',
+  saving: 'settingsButtonChoose',
+  reader: 'settingsButtonReader',
+  plugins: 'settingsButtonChoose',
+  notes: 'settingsButtonNotes',
+  srsRollover: 'settingsButtonChange',
+  prayer: 'settingsButtonChange',
+  rhythm: 'settingsButtonChange',
+  weekly: 'settingsButtonHome',
+  features: 'settingsButtonChoose',
+  packs: 'settingsButtonLook',
+  ai: 'settingsButtonSetUp',
+  searchProviders: 'settingsButtonChoose',
+  providers: 'settingsButtonChoose',
+  sync: 'settingsButtonSetUp',
+  driveBackup: 'settingsButtonSetUp',
+  dataExport: 'settingsButtonChoose',
+  lock: 'settingsButtonSetUp',
+  ocr: 'settingsButtonReader',
+  dictionary: 'settingsButtonChoose',
+  actions: 'settingsButtonReader',
+  courses: 'settingsButtonPathways',
+  browserExtensions: 'settingsButtonLook',
+  about: 'settingsButtonLook',
+  advanced: 'settingsButtonLook',
+};
+
 export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'advanced', group: 'advanced', section: 'advanced', label: 'advancedTools', description: 'advancedToolsDescription', action: 'advanced', keys: [ADVANCED_USER_SETTING] },
   { id: 'language', group: 'general', section: 'general', label: 'settingLanguage', description: 'settingLanguageDescription', action: 'language', keys: ['baglib-lang'] },

@@ -9,6 +9,7 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { BrowserExtensionsSettings } from './BrowserExtensionsSettings';
 import { SaveSettings } from './SaveSettings';
 import { FeedCleanupSettings } from './FeedCleanupSettings';
+import { ModestyInlineSwitch } from './ModestyInlineSwitch';
 import { SUNNAH_CHOICES, SunnahPreference } from './SunnahPreferences';
 import { TranscribeLecturesChoice, TranscribeRecordingsSwitch } from './TranscriptionPreferences';
 import { FeedReaderBlurSettings } from './FeedReaderBlurSettings';
@@ -20,6 +21,7 @@ import { PackStatus } from './PackStatus';
 import { ONBOARDING_KEY, type OnboardingPreferences } from '../../../shared/onboarding';
 import { useToastOptional } from '../ui/Toast';
 import {
+  SETTINGS_BUTTON_WORDS,
   SETTINGS_DIRECTORY,
   SETTINGS_SECTIONS,
   SETTINGS_SIDEBAR_GROUPS,
@@ -960,6 +962,7 @@ export function SettingsDirectory({
     if (SUNNAH_CHOICES.includes(entry.id)) return <SunnahPreference entryId={entry.id} label={t(entry.label)} />;
     if (entry.id === 'transcribeRecordings') return <TranscribeRecordingsSwitch label={t(entry.label)} />;
     if (entry.id === 'transcribeLectures') return <TranscribeLecturesChoice label={t(entry.label)} />;
+    if (entry.id === 'modestyFilter') return <ModestyInlineSwitch label={t(entry.label)} keys={entry.keys} onDetails={() => void open(entry.action)} />;
     if (entry.id === 'quranOnline') return <QuranOnlineInlineSwitch label={t(entry.label)} />;
     if (entry.id === 'wird') {
       return (
@@ -1045,7 +1048,7 @@ export function SettingsDirectory({
         data-settings-keys={entry.keys.join(' ')}
         onClick={() => void open(entry.action)}
       >
-        {t('settingsConfigureAction')}
+        {t(SETTINGS_BUTTON_WORDS[entry.id] ?? 'settingsButtonLook')}
       </Button>
     );
   };

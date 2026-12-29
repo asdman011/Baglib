@@ -40,8 +40,8 @@ export function registerReadingStatisticsIpc(): void {
     return readingTrackerService.getBookStats(bookId);
   });
 
-  ipcMain.handle('statistics:get-all-book-stats', () => {
-    return readingTrackerService.getAllBookStats();
+  ipcMain.handle('statistics:get-all-book-stats', (_event, since?: unknown) => {
+    return readingTrackerService.getAllBookStats(typeof since === 'number' && Number.isFinite(since) ? since : undefined);
   });
 
   ipcMain.handle('statistics:get-daily-heatmap', (_event, days?: number) => {

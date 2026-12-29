@@ -2,6 +2,7 @@
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { openStatisticsAtBooks } from '../statistics/open-statistics';
 import {
   LayoutDashboard,
   PanelTop,
@@ -44,9 +45,6 @@ import {
 
 const LazyCoursesLeftModule = React.lazy(() =>
   import('../courses/CoursesLeft').then((m) => ({ default: m.CoursesLeftModule }))
-);
-const LazyReadingStatisticsModal = React.lazy(() =>
-  import('../statistics/ReadingStatisticsModal').then((m) => ({ default: m.ReadingStatisticsModal }))
 );
 const LazyDashboardQuranCard = React.lazy(() =>
   import('./DashboardQuranCard').then((m) => ({ default: m.DashboardQuranCard }))
@@ -172,7 +170,6 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
   const athanAddonEnabled = addonsReady && isEnabled('athan');
 
   const [showCompanionTile, setShowCompanionTile] = useState<boolean>(false);
-  const [isStatsModalOpen, setIsStatsModalOpen] = useState<boolean>(false);
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState<boolean>(false);
   const [isSnoozeModalOpen, setIsSnoozeModalOpen] = useState<boolean>(false);
   const [isRhythmModalOpen, setIsRhythmModalOpen] = useState<boolean>(false);
@@ -283,7 +280,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             <React.Suspense fallback={<FeedbackSkeleton />}>
               <LazyReadingAnalyticsModule
                 onStreakLoaded={setCurrentStreak}
-                onOpenFullStatsModal={() => setIsStatsModalOpen(true)}
+                onOpenFullStatsModal={() => { openStatisticsAtBooks(); setViewMode('statistics'); }}
               />
             </React.Suspense>
           </div>
@@ -602,16 +599,6 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
         </Modal>
       )}
 
-      {/* Full Reading Statistics Modal */}
-      {isStatsModalOpen && (
-        <React.Suspense fallback={null}>
-          <LazyReadingStatisticsModal
-            isOpen={isStatsModalOpen}
-            onClose={() => setIsStatsModalOpen(false)}
-            lang={lang}
-          />
-        </React.Suspense>
-      )}
     </div>
   );
 };

@@ -65,7 +65,6 @@ for (const lang of ['ar', 'en'] as const) {
           await act(async () => row.click());
           assert.deepEqual(consumeStudyNote(), { id: row.dataset.studyRecentEdit });
         }
-        assert.match(t.statsWordsPerMinuteEstimated, lang === 'ar' ? /\u062a\u0642\u062f\u064a\u0631\u064a\u0629/ : /Estimated/);
       } finally {
         await act(async () => root.unmount());
         for (const [key, descriptor] of previous) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); }

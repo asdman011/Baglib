@@ -20,6 +20,7 @@ const NON_COUNT_PLACEHOLDERS = new Set([
   'key', 'dir', 'unit', 'packages', 'resources', 'resource', 'names', 'titles', 'deps', 'cycle',
   'folder', 'deck', 'list', 'pathway', 'prerequisite', 'section', 'file', 'filename', 'version',
   'year', 'prayer', 'day', 'collection', 'book',
+  'hours', 'minutes', 'fajr', // whole phrases («ساعتان») and clock times, not bare numbers
 ]);
 
 /**
@@ -30,7 +31,7 @@ const AR_ALLOWED_AFTER_COUNT = new Set([
   'من', 'إلى', 'في', 'على', 'عن', 'مع', 'حتى', 'أو', 'ثم', 'فقط', 'بلا', 'دون', 'بعد', 'قبل', 'عبر',
   'مقابل', 'بين', 'تحت', 'فوق', 'نحو', 'خلال', 'منها', 'منهم', 'لها', 'له', 'اليوم', 'هو', 'عدد',
   'ص', 'ث', 'د', 'س', 'م.ب', 'ك.ب', 'م.ث', 'ميبيبايت', 'بايت', 'ملّي', 'هـ',
-  'متطابقة', 'مختلفة', 'ناقصة', 'زائدة', 'جديدة', 'محدَّثة', 'موجود', 'موجودة', 'مفتوح', 'مهدور', 'أخرى', 'خرجت',
+  'متطابقة', 'مختلفة', 'ناقصة', 'زائدة', 'جديدة', 'محدَّثة', 'موجود', 'موجودة', 'مفتوح', 'مهدور', 'أخرى', 'خرجت', 'لليوم', 'للمراجعة',
 ]);
 
 /**
@@ -41,7 +42,7 @@ const EN_ALLOWED_AFTER_COUNT = new Set([
   'of', 'in', 'to', 'from', 'for', 'with', 'on', 'at', 'by', 'and', 'or', 'as', 'is', 'are', 'was', 'were',
   'will', 'can', 'could', 'did', 'does', 'has', 'have', 'had', 'not', 'no', 'left', 'done', 'selected', 'heard',
   'added', 'updated', 'skipped', 'failed', 'finished', 'completed', 'open', 'wasted', 'remaining', 'overdue',
-  'same', 'different', 'missing', 'extra', 'new', 'existing', 'other', 'without', 'per', 'today', 'the',
+  'same', 'different', 'missing', 'extra', 'new', 'existing', 'other', 'without', 'per', 'today', 'the', 'known',
   'p', 's', 'min', 'h', 'MB', 'KB', 'MiB', 'ms', 'bytes', 'AH',
 ]);
 

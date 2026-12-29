@@ -33,7 +33,8 @@ export interface IReadingStatisticsRepository {
   }): void;
   recordPageReading(payload: RecordReadingProgressPayload): void;
   getBookStats(bookId: string): ReadingBookStat | null;
-  getAllBookStats(): ReadingBookStat[];
+  /** With `since` (Unix seconds) only the books read from then on, each with the time spent in it since. */
+  getAllBookStats(since?: number): ReadingBookStat[];
   getMedianPageDurationSecs(bookId: string): number | null;
   getDailyHeatmap(days?: number): DailyReadingHeatmapEntry[];
   getReadingStreakStats(): ReadingStreakStats;
@@ -167,13 +168,19 @@ export class SqliteReadingStatisticsRepository implements IReadingStatisticsRepo
     };
   }
 
-  getAllBookStats(): ReadingBookStat[] {
+  getAllBookStats(since?: number): ReadingBookStat[] {
     const db = this.getDb();
-    const rows = db.prepare(`
+    const rows = (since !== undefined && Number.isFinite(since) ? db.prepare(`
+      SELECT b.id, b.title, b.authors, b.md5, SUM(p.duration) AS total_read_time, b.total_read_pages, b.last_open, b.pages, b.subject
+      FROM reading_book_stat b
+      JOIN reading_page_stat p ON p.id_book = b.id AND p.start_time >= ?
+      GROUP BY b.id
+      ORDER BY b.last_open DESC
+    `).all(Math.floor(since)) : db.prepare(`
       SELECT id, title, authors, md5, total_read_time, total_read_pages, last_open, pages, subject
       FROM reading_book_stat
       ORDER BY last_open DESC
-    `).all() as ReadingStatRow[];
+    `).all()) as ReadingStatRow[];
 
     return rows.map((row) => ({
       bookId: row.id,

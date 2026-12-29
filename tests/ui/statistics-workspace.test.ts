@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_DASHBOARD_MODULES, validateDashboardLayout } from '../../src/renderer/components/dashboard/dashboard-layout-config';
-import { areaCoordinates, buildTimeline, bucketSeries, calendarCells, DEFAULT_STATISTICS_PREFERENCES, donutSegments, parseStatisticsPreferences, progressRatio, reviewForecast, examCountdown, sectionsForCategory } from '../../src/shared/statistics-workspace';
+import { areaCoordinates, buildTimeline, bucketSeries, calendarCells, DEFAULT_STATISTICS_PREFERENCES, parseStatisticsPreferences, progressRatio, reviewForecast, examCountdown, sectionsForCategory } from '../../src/shared/statistics-workspace';
 
 test('fresh dashboard enables only Today, calendar and prayer with details available to customize', () => {
   assert.deepEqual(DEFAULT_DASHBOARD_MODULES.filter(item => item.visible).map(item => item.id), ['today', 'calendar', 'athan']);
@@ -32,9 +32,6 @@ test('bars aggregate long timelines without losing totals and keep chronological
   assert.ok(bars[0].date < bars[bars.length - 1].date);
 });
 test('donuts and progress rings handle empty, invalid and out-of-bounds values', () => {
-  assert.deepEqual(donutSegments([]), []);
-  assert.deepEqual(donutSegments([0, -1, NaN]), []);
-  assert.equal(donutSegments([1, 3])[1].fraction, 0.75);
   assert.equal(progressRatio(3, 0), 0);
   assert.equal(progressRatio(8, 4), 1);
   assert.equal(progressRatio(-1, 4), 0);

@@ -4,6 +4,7 @@ import { requestBookRevision } from '../knowledge/BookRevisionHost';
 import { requestAssistant } from '../ai/AssistantContext';
 import { bookStudyTarget } from '../../../shared/study-notes';
 import React, { createElement, useState, useRef, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
+import { openStatisticsAtBooks } from '../statistics/open-statistics';
 import { ContextMenu } from '../ui/ContextMenu';
 import { Menu } from '../ui/Menu';
 import { canOpen, FORM_NAME, getCardActions, composeBookMenu, openAction, webAddress, type CardActionIcon } from './library-card-actions';
@@ -84,7 +85,6 @@ const TrashBinModal = React.lazy(() => import('./TrashBinModal').then(m => ({ de
 const CloudSyncModal = React.lazy(() => import('../sync/CloudSyncModal').then(m => ({ default: m.CloudSyncModal })));
 const OPDSHubModal = React.lazy(() => import('../opds/OPDSHubModal').then(m => ({ default: m.OPDSHubModal })));
 const WebClipperModal = React.lazy(() => import('../clipper/WebClipperModal').then(m => ({ default: m.WebClipperModal })));
-const ReadingStatisticsModal = React.lazy(() => import('../statistics/ReadingStatisticsModal').then(m => ({ default: m.ReadingStatisticsModal })));
 const AppLockModal = React.lazy(() => import('../security/AppLockModal').then(m => ({ default: m.AppLockModal })));
 const LendBookModal = React.lazy(() => import('./LendBookModal').then(m => ({ default: m.LendBookModal })));
 const ReturnBookModal = React.lazy(() => import('./ReturnBookModal').then(m => ({ default: m.ReturnBookModal })));
@@ -141,7 +141,7 @@ export type SortDirection = 'asc' | 'desc';
 
 export const LibraryGridView: React.FC = () => {
   const { t, lang } = useThemeLanguage();
-  const { openBookForReading } = useTabView();
+  const { openBookForReading, setViewMode: openWorkspaceView } = useTabView();
   const {
     books,
     booksLoading,
@@ -404,7 +404,6 @@ export const LibraryGridView: React.FC = () => {
   const [isCloudSyncModalOpen, setIsCloudSyncModalOpen] = useState(false);
   const [isOpdsHubOpen, setIsOpdsHubOpen] = useState(false);
   const [isWebClipperOpen, setIsWebClipperOpen] = useState(false);
-  const [isStatsModalOpen, setIsStatsModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isAuditModalOpen, setIsAuditModalOpen] = useState(false);
   const [isDragActive, setIsDragActive] = useState(false);
@@ -1252,7 +1251,7 @@ export const LibraryGridView: React.FC = () => {
             onOpenStorageManager={() => setIsStorageModalOpen(true)}
             onOpenAudit={() => setIsAuditModalOpen(true)}
             onOpenTrash={() => setIsTrashModalOpen(true)}
-            onOpenStats={() => setIsStatsModalOpen(true)}
+            onOpenStats={() => { openStatisticsAtBooks(); openWorkspaceView('statistics'); }}
             onOpenSecurity={() => setIsSecurityModalOpen(true)}
             onOpenCloudSync={() => setIsCloudSyncModalOpen(true)}
             onOpenOpds={() => setIsOpdsHubOpen(true)}
@@ -2039,16 +2038,6 @@ export const LibraryGridView: React.FC = () => {
         </React.Suspense>
       )}
 
-      {/* Reading Statistics Dashboard Modal (KEY-149) */}
-      {isStatsModalOpen && (
-        <React.Suspense fallback={null}>
-          <ReadingStatisticsModal
-            isOpen={isStatsModalOpen}
-            onClose={() => setIsStatsModalOpen(false)}
-            lang={lang}
-          />
-        </React.Suspense>
-      )}
 
       {/* App Lock & Security Settings Modal (KEY-149) */}
       {isSecurityModalOpen && (

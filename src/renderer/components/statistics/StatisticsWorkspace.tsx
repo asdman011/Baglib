@@ -3,7 +3,7 @@ import { BookOpen, Brain, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moo
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useAddonEnabled } from '../features/useAddons';
-import { formatDurationMinutes, SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
+import { formatDurationMinutes, SeriesChart, ProgressRing } from './StatisticsCharts';
 import { MemorisePlansPanel } from '../knowledge/MemorisePlansPanel';
 import { PacePanel } from './PacePanel';
 import { useStatisticsSnapshot } from './useStatisticsSnapshot';
@@ -28,6 +28,8 @@ import { nextPathwayDate, type CurriculumExamConfig } from '../../../shared/curr
 import type { KhatmahPlan } from '../../../shared/types/khatmah';
 import type { QuranWirdConfig } from '../../../shared/quran-wird';
 import type { TranslationKey } from '../../translations';
+import { BooksReadList, daysText } from './BooksReadList';
+import { takeStatisticsAtBooks } from './open-statistics';
 
 type StudyPath = Pathway & { exam: CurriculumExamConfig | null };
 const RANGE_KEYS: Record<StatisticsRange, TranslationKey> = {
@@ -112,10 +114,14 @@ export function StatisticsWorkspace() {
   const { t, lang, dir } = useThemeLanguage();
   const quranEnabled = useAddonEnabled('quran');
   const { snapshot, streak, error, retry } = useStatisticsSnapshot();
-  const [range, setRange] = useState<StatisticsRange>('month');
-  const [prefs, setPrefs] = useState<StatisticsPreferences>(() => loadStatisticsPrefs());
+  const [openAtBooks] = useState(takeStatisticsAtBooks);
+  const [range, setRange] = useState<StatisticsRange>(openAtBooks ? 'all' : 'month');
+  const [prefs, setPrefs] = useState<StatisticsPreferences>(() => {
+    const saved = loadStatisticsPrefs();
+    return openAtBooks ? { ...saved, mode: 'advanced', sections: { ...saved.sections, reading: true, books: true } } : saved;
+  });
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [category, setCategory] = useState<StatisticsCategoryFilter>('all');
+  const [category, setCategory] = useState<StatisticsCategoryFilter>(() => (openAtBooks ? 'reading-books' : 'all'));
   const [paths, setPaths] = useState<StudyPath[]>([]);
   const [plans, setPlans] = useState<KhatmahPlan[]>([]);
   const [wird, setWird] = useState<QuranWirdConfig | null>(null);
@@ -269,7 +275,7 @@ export function StatisticsWorkspace() {
                 {t('statisticsReading')}
               </div>
               <div className="text-2xl font-bold tabular-nums">{number(pageCount)} <span className="text-xs font-normal text-text-muted">{t('statisticsPages')}</span></div>
-              <p className="text-xs text-text-muted">{formatDurationMinutes(minuteCount, lang, t)} · {t('statisticsCurrentStreak')}: {number(streak?.currentStreakDays || 0)} {t('statisticsDaysUnit')}</p>
+              <p className="text-xs text-text-muted">{formatDurationMinutes(minuteCount, lang, t)} · {t('statisticsCurrentStreak')}: {daysText(streak?.currentStreakDays || 0, lang, t)}</p>
             </div>
           )}
           {prefs.sections.knowledge && (
@@ -358,7 +364,7 @@ export function StatisticsWorkspace() {
           {activeSections.includes('reading') && <StatisticsSection id="reading" title={t('statisticsReading')} icon={BookOpen}>
             <div className="flex flex-wrap gap-3 items-center text-sm">
               <span className="px-3 py-2 rounded-xl bg-primary/10 text-primary-text">{t('statisticsPages')} · <strong>{number(pageCount)}</strong></span>
-              <span className="text-text-muted">{t('statisticsCurrentStreak')} · {number(streak?.currentStreakDays || 0)} {t('statisticsDaysUnit')} · {t('statisticsSnapshot')}</span>
+              <span className="text-text-muted">{t('statisticsCurrentStreak')} · {daysText(streak?.currentStreakDays || 0, lang, t)} · {t('statisticsSnapshot')}</span>
             </div>
             <p className="text-xs text-text-muted">{t('statisticsReadingHint')}</p>
             <div className="grid md:grid-cols-2 gap-4">
@@ -369,10 +375,9 @@ export function StatisticsWorkspace() {
           {activeSections.includes('books') && <StatisticsSection id="books" title={t('statisticsBooks')} icon={BookOpen}>
             <p className="text-xs text-text-muted">{t('statisticsSnapshot')}</p>
             <div className="flex flex-wrap gap-3 text-sm"><span>{t('statisticsInProgress')} · <strong>{number(snapshot.inProgress)}</strong></span><span>{t('statisticsCompleted')} · <strong>{number(snapshot.completed)}</strong></span></div>
-            <div className="grid md:grid-cols-2 gap-4">
+            <BooksReadList range={range} today={today} streak={streak} />
+            <div className="grid gap-4">
               <SeriesChart kind="area" title={t('statisticsCompletions')} points={timeline(snapshot.completions)} unit={t('statisticsCompleted')} />
-              <SubjectDonut items={snapshot.subjects.map(subject => ({ label: (lang === 'ar' ? subject.ar : subject.en) || subject.ar || subject.en || t('studyUncategorized'), value: subject.count }))} />
-              <SeriesChart title={t('statisticsActiveBooks')} points={timeline(reading.map(day => ({ date: day.date, value: day.activeBooks })))} unit={t('statisticsBookDays')} />
             </div>
             <p className="text-xs text-text-muted leading-relaxed">{t('statisticsHistoryHint')}</p>
           </StatisticsSection>}

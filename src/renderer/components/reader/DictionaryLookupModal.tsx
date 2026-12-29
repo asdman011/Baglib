@@ -12,6 +12,7 @@ import {
   ExternalLink,
   Copy,
   Check,
+  ChevronRight,
   Loader2,
   Layers,
   Plus,
@@ -60,6 +61,15 @@ export function extractDisplayRoot(result: AggregateDictionaryLookupResult | nul
   if (!root || !/[\u0600-\u06FF]/u.test(root)) return null;
   const letters = [...root.replace(/\s+/gu, '')];
   return letters.length >= 2 ? letters.join(' ') : null;
+}
+
+/** Dictionaries whose explanations are English: for an English word they give the list of Arabic words. */
+const ARABIC_ENGLISH_LEXICONS: ReadonlySet<string> = new Set(['arlex-hanswehr', 'arlex-lane']);
+
+/** The word looked for, marked wherever it stands in an explanation. */
+function markWord(text: string, word: string): React.ReactNode {
+  const parts = text.split(new RegExp(`(?<![a-z])(${word.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')})(?![a-z])`, 'iu'));
+  return parts.map((part, index) => (index % 2 ? <mark key={index} className="rounded bg-amber-300/50 px-0.5 text-inherit dark:bg-amber-500/30">{part}</mark> : part));
 }
 
 const FOLD_LINE_THRESHOLD = 6;
@@ -446,8 +456,11 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
   };
 
   const displayRoot = extractDisplayRoot(result);
-  const orderedEntries = result?.entries ? orderEntriesForLanguage(result.entries, activeUiLang, dictTargetLangs) : [];
-  const distinctDictCount = result ? new Set(result.entries.map(e => e.dictId)).size : 0;
+  // SEA-08: an English word gives the Arabic words that mean it, in place of whole articles in which it only stands.
+  const arabicWords = result?.arabicWords ?? [];
+  const shownEntries = (result?.entries ?? []).filter(entry => arabicWords.length === 0 || !ARABIC_ENGLISH_LEXICONS.has(entry.dictId));
+  const orderedEntries = orderEntriesForLanguage(shownEntries, activeUiLang, dictTargetLangs);
+  const distinctDictCount = new Set(shownEntries.map(e => e.dictId)).size;
   const dictCountLabel = distinctDictCount > 0
     ? formatCountText(
         distinctDictCount,
@@ -653,8 +666,30 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                 )}
               </div>
 
+              {arabicWords.length > 0 && (
+                <div data-dictionary-arabic-words className="overflow-hidden rounded-xl border border-subtle bg-canvas/40 text-start">
+                  {([[true, 'dictionaryArabicMeans'], [false, 'dictionaryArabicStands']] as const).map(([means, heading]) => {
+                    const words = arabicWords.filter(item => item.means === means);
+                    return words.length > 0 && (
+                      <section key={heading} className="border-t border-subtle first:border-t-0">
+                        <h4 className="px-4 pb-1 pt-3 text-xs font-semibold text-muted">{t(heading)}</h4>
+                        <ul>{words.map(item => (
+                          <li key={item.word}>
+                            <button type="button" data-dictionary-arabic-word={item.word} onClick={() => openTab(item.word)} className="flex w-full cursor-pointer items-center gap-4 px-4 py-2 text-start hover:bg-text/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
+                              <bdi lang="ar" dir="rtl" className="w-24 shrink-0 text-lg font-bold leading-loose text-main" style={{ fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}>{item.word}</bdi>
+                              <span dir="ltr" className="min-w-0 flex-1 text-left text-sm leading-relaxed text-main">{markWord(item.meaning, currentWord)}</span>
+                              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted rtl:rotate-180" />
+                            </button>
+                          </li>
+                        ))}</ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Local Dictionary Entries */}
-              {decks.length > 0 && result && result.entries && result.entries.length > 0 && (
+              {decks.length > 0 && orderedEntries.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-subtle bg-canvas/50 px-3 py-2 text-xs">
                   <span className="font-semibold text-muted">{t('quickAddTargetDeck')}:</span>
                   <select
@@ -830,7 +865,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                   );
                   })}
                 </div>
-              ) : (
+              ) : arabicWords.length === 0 && (
                 <div className="py-4 px-3 rounded-2xl bg-canvas/40 border border-subtle text-center text-xs text-muted">
                   {noDictionaries ? noDictionariesNotice : t('dictionaryNoMatches')}
                 </div>

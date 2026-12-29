@@ -320,7 +320,7 @@ test('KEY-679: every new translation key exists in both Arabic and English', () 
     'settingsSectionFeed',
     'settingsSectionPrayer',
     'settingsForThisScreen',
-    'settingsConfigureAction',
+    'settingsButtonChoose',
     'settingsSearchResults',
     'settingTodayHadithSharh',
     'settingTodayHadithSharhDescription',

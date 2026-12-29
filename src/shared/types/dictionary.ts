@@ -2,6 +2,8 @@
  * Baglib — Dictionary and Encyclopedia Domain Types (KEY-142)
  */
 
+import type { EnglishToArabicWord } from '../english-to-arabic';
+
 export type DictionaryFormat = 'mdict' | 'stardict' | 'bgl' | 'slob' | 'dictzip' | 'arabic-lexicons';
 
 export interface DictionaryItem {
@@ -105,6 +107,8 @@ export interface AggregateDictionaryLookupResult {
   candidates: DictionaryLookupCandidate[];
   entries: DictionaryEntryMatch[];
   wikipedia?: WikipediaSummaryCard | null;
+  /** SEA-08: for an English word, the Arabic words that mean it, from the Arabic–English dictionary. */
+  arabicWords?: EnglishToArabicWord[];
   durationMs: number;
 }
 
