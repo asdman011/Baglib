@@ -13,18 +13,18 @@ import {
   Copy,
   Check,
   Loader2,
-  Sparkles,
-  BookOpen,
   Layers,
+  Plus,
   Search,
 } from 'lucide-react';
 import type {
   AggregateDictionaryLookupResult,
-  DictionaryLookupCandidate,
 } from '../../../shared/types/dictionary';
+import { formatCountText } from '../../../shared/count-format';
 import type { DeckTreeNode } from '../../../shared/srs';
 import type { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
+import { useThemeLanguage } from '../context/WorkspaceContext';
 import { WordHistory } from './WordHistory';
 import { TranslatedExamples } from './TranslatedExamples';
 import { definitionDirection, formatLtrBidiText, isolateArabicInLtrHtml } from './WordLookup';
@@ -38,6 +38,28 @@ const SUGGEST_DELAY_MS = 150;
 const lookupLang = (word: string, bookLang: string) => (bookLang === 'العربية' || bookLang === 'ar' || /[\u0600-\u06FF]/.test(word) ? 'ar' : 'en');
 const uiLanguage = (): 'ar' | 'en' => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar');
 const EMPTY_RESULT = (word: string): AggregateDictionaryLookupResult => ({ query: word, candidates: [], entries: [], wikipedia: null, durationMs: 0 });
+
+/**
+ * Extracts a real Arabic root for the dictionary summary line (SEA-06).
+ * Returns null when no dictionary matched the word so made-up forms are never
+ * presented as roots.
+ */
+export function extractDisplayRoot(result: AggregateDictionaryLookupResult | null): string | null {
+  if (!result || result.entries.length === 0 || !/[\u0600-\u06FF]/u.test(result.query)) return null;
+  const fromFamily = result.entries
+    .find(e => e.rootFamily?.rootWord)
+    ?.rootFamily?.rootWord?.trim();
+  // An analysed root counts only when a dictionary really has it as a headword.
+  const plain = (word: string) => word.replace(/[\u064B-\u0652\u0670\u0640\s]+/gu, '');
+  const headwords = new Set(result.entries.map(e => plain(e.headword)));
+  const fromCandidate = result.candidates
+    .find(c => c.type === 'arabic_root' && headwords.has(plain(c.token)))
+    ?.token.trim();
+  const root = fromFamily || fromCandidate || '';
+  if (!root || !/[\u0600-\u06FF]/u.test(root)) return null;
+  const letters = [...root.replace(/\s+/gu, '')];
+  return letters.length >= 2 ? letters.join(' ') : null;
+}
 
 interface DictionaryLookupModalProps {
   isOpen: boolean;
@@ -54,6 +76,8 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
   bookLang = 'ar',
   t,
 }) => {
+  const { lang: workspaceLang } = useThemeLanguage();
+  const activeUiLang: 'ar' | 'en' = workspaceLang === 'en' ? 'en' : 'ar';
   // KEY-414: several words at once (one tab each), suggestions while typing, dictionary chips,
   // and the lookup history when the search is empty.
   const [query, setQuery] = useState<string>(word);
@@ -162,11 +186,52 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
     } catch { setImportFailed(true); } finally { setImporting(false); }
   };
 
-  const noDictionariesNotice = <div data-no-dictionaries className="space-y-3 text-center text-xs leading-loose text-muted">
-    <p>{t('dictionaryNoneHere')}</p>
-    <button type="button" data-dictionary-import-pack disabled={importing} onClick={() => void importPack()} className="rounded-xl border border-subtle bg-surface px-3 py-2 text-xs font-semibold text-main hover:bg-canvas disabled:opacity-50">{importing ? t('arlexImportingStageReading') : t('arlexImportPack')}</button>
-    {importFailed && <p role="alert" className="text-danger">{t('dictionaryImportFailed')}</p>}
-  </div>;
+  // SEA-11: reuse the existing file-picker import from Notes → Saved cards (`dictionary:choose-import`).
+  const chooseFile = async () => {
+    setImporting(true); setImportFailed(false);
+    try {
+      const imported = await window.electronAPI?.dictionaryChooseImport?.();
+      if (imported) {
+        setNoDictionaries(false);
+        setDictTargetLangs(prev => ({ ...prev, [imported.id]: imported.targetLang }));
+        setResults({});
+      }
+    } catch { setImportFailed(true); } finally { setImporting(false); }
+  };
+
+  const noDictionariesNotice = (
+    <div data-no-dictionaries className="flex flex-col items-center justify-center gap-3 py-6 px-4 text-center">
+      <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
+        <BookA className="size-5" aria-hidden="true" />
+      </div>
+      <div className="space-y-1.5 max-w-sm">
+        <h3 className="text-sm font-bold text-main leading-snug">{t('dictionaryNoDictsTitle')}</h3>
+        <p className="text-xs leading-relaxed text-muted">{t('dictionaryNoneHere')}</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <button
+          type="button"
+          data-dictionary-import-pack
+          disabled={importing}
+          onClick={() => void importPack()}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-contrast hover:opacity-90 disabled:opacity-50 cursor-pointer"
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          <span>{importing ? t('arlexImportingStageReading') : t('dictionaryAddPackShort')}</span>
+        </button>
+        <button
+          type="button"
+          data-dictionary-choose-file
+          disabled={importing}
+          onClick={() => void chooseFile()}
+          className="rounded-xl border border-subtle bg-surface px-3.5 py-2 text-xs font-semibold text-main hover:bg-canvas disabled:opacity-50 cursor-pointer"
+        >
+          {t('dictionaryChooseFile')}
+        </button>
+      </div>
+      {importFailed && <p role="alert" className="text-xs text-danger">{t('dictionaryImportFailed')}</p>}
+    </div>
+  );
 
   const handleQuickAdd = async (
     key: string,
@@ -328,20 +393,29 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
     }
   };
 
-  const getCandidateTypeBadge = (type: DictionaryLookupCandidate['type']) => {
-    switch (type) {
-      case 'arabic_root':
-        return { label: t('dictionaryArabicRoot'), bg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' };
-      case 'stem':
-        return { label: t('dictionaryStem'), bg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30' };
-      case 'stripped_diacritics':
-        return { label: t('dictionaryDiacriticsStripped'), bg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30' };
-      case 'exact':
-        return { label: t('dictionaryExact'), bg: 'bg-pale-sky-500/15 text-pale-sky-600 dark:text-pale-sky-400 border-pale-sky-500/30' };
-      default:
-        return { label: type, bg: 'bg-surface border-subtle text-muted' };
-    }
-  };
+  const displayRoot = extractDisplayRoot(result);
+  const distinctDictCount = result ? new Set(result.entries.map(e => e.dictId)).size : 0;
+  const dictCountLabel = distinctDictCount > 0
+    ? formatCountText(
+        distinctDictCount,
+        activeUiLang,
+        {
+          ar: {
+            zero: t('dictionaryCountOther'),
+            one: t('dictionaryCountOne'),
+            two: t('dictionaryCountTwo'),
+            few: t('dictionaryCountFew'),
+            many: t('dictionaryCountMany'),
+            other: t('dictionaryCountOther'),
+          },
+          en: {
+            one: t('dictionaryCountOne'),
+            other: t('dictionaryCountOther'),
+          },
+        },
+        { localizeDigits: true }
+      )
+    : '';
 
   return (
     <Layer><div
@@ -350,33 +424,12 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
 
       className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
-      <Modal asChild open={true} onClose={onClose} label={t('dictionaryLookupTitle')}><div data-dictionary-lookup-modal className="bg-surface text-main border border-subtle w-full max-w-2xl max-h-[85vh] rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-subtle bg-canvas/50">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-pale-sky-500/10 text-pale-sky-600 dark:text-pale-sky-400 flex items-center justify-center border border-pale-sky-500/20">
-              <BookA className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-main font-serif" dir="auto">
-                  {currentWord || t('dictionaryLookupTitle')}
-                </h2>
-                {result && result.durationMs !== undefined && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                    <Sparkles className="w-2.5 h-2.5" />
-                    {t('dictionarySub10ms', { ms: result.durationMs })}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-muted">
-                {t('dictionaryLookupTitle')}
-              </p>
-            </div>
-          </div>
-          <p data-dictionary-alt-click-hint className="ms-auto me-1 hidden sm:block max-w-56 text-[11px] leading-relaxed text-muted" dir="auto">
-            {t('dictionaryAltClickHint')}
-          </p>
+      <Modal asChild open={true} onClose={onClose} label={t('dictionaryWindowTitle')}><div data-dictionary-lookup-modal className="bg-surface text-main border border-subtle w-full max-w-2xl max-h-[85vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+        {/* Header (SEA-06: single title, no timing or programmer jargon) */}
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-subtle">
+          <h2 className="font-display text-lg font-bold text-main">
+            {t('dictionaryWindowTitle')}
+          </h2>
           <button
             type="button"
             data-dictionary-close
@@ -395,7 +448,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
             if (suggestOpen && suggestActive >= 0 && suggestions[suggestActive]) pickSuggestion(suggestions[suggestActive]);
             else search(query);
           }}
-          className="focus-field-bar relative flex items-center gap-2 px-4 py-2.5 border-b border-subtle bg-canvas/30 transition-colors"
+          className="focus-field-bar relative flex items-center gap-2 mx-5 mt-4 px-3.5 py-2 rounded-xl border border-subtle bg-surface-raised transition-colors"
         >
           <Search className="size-4 text-muted shrink-0" />
           <input
@@ -418,16 +471,27 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
             }}
             placeholder={t('dictionaryMultiWordPlaceholder')}
             title={t('dictionaryPatternHint')}
-            aria-label={t('dictionaryLookupTitle')}
-            className="flex-1 bg-transparent text-xs text-main outline-none"
+            aria-label={t('dictionaryWindowTitle')}
+            className="flex-1 bg-transparent text-sm text-main outline-none"
           />
-          <button
-            type="submit"
-            data-dictionary-search-btn
-            className="rounded-lg border border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-main hover:bg-canvas cursor-pointer"
-          >
-            {t('search')}
-          </button>
+          {query && (
+            <button
+              type="button"
+              data-dictionary-clear
+              aria-label={t('searchClearQuery')}
+              onClick={() => {
+                setQuery('');
+                setTabs([]);
+                setActive(0);
+                setDictFilter(null);
+                setSuggestOpen(false);
+                setSuggestions([]);
+              }}
+              className="p-1 rounded-lg text-muted hover:text-main hover:bg-canvas cursor-pointer"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
           {suggestOpen && suggestions.length === 0 && isWordPattern(query) && suggestedFor === (query.split(/[\s,،;]+/u).pop()?.trim() ?? '') && (
             <p role="status" data-dictionary-pattern-none className="absolute inset-x-4 top-full z-20 mt-1 rounded-xl border border-subtle bg-surface p-3 text-xs leading-relaxed text-muted shadow-xl">{t('dictionaryPatternNone')}</p>
           )}
@@ -474,72 +538,70 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
         )}
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {!currentWord ? (
-            <section data-dictionary-history className="space-y-2">
+            <section data-dictionary-history className="space-y-3">
               {noDictionaries && noDictionariesNotice}
-              <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted">
-                <span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5 text-pale-sky-500" />{t('dictionaryHistory')}</span>
-                {history.length > 0 && <button type="button" data-dictionary-history-clear onClick={clearHistory} className="rounded-lg px-2 py-0.5 font-medium text-muted hover:text-main hover:bg-canvas cursor-pointer">{t('dictionaryHistoryClear')}</button>}
-              </div>
-              {history.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted">{t('dictionaryHistoryEmpty')}</p>
-              ) : (
-                <ul className="space-y-1">
-                  {history.map(item => (
-                    <li key={item.word} data-dictionary-history-item={item.word} className="group flex items-center gap-2 rounded-xl border border-subtle bg-canvas/50 px-3 py-1.5">
-                      <button type="button" data-dictionary-history-open={item.word} onClick={() => search(item.word)} className="min-w-0 flex-1 text-start cursor-pointer">
-                        <span dir="auto" className="font-reading text-sm font-bold text-main">{item.word}</span>
-                        {item.dictionary && <span dir="auto" className="ms-2 text-[11px] text-muted">{item.dictionary}</span>}
-                      </button>
-                      <time dateTime={item.at} className="shrink-0 text-[11px] text-muted">{new Date(item.at).toLocaleString(uiLanguage(), { dateStyle: 'short', timeStyle: 'short' })}</time>
-                      <button type="button" data-dictionary-history-remove={item.word} onClick={() => removeHistory(item.word)} aria-label={t('dictionaryHistoryRemove', { word: item.word })} title={t('dictionaryHistoryRemove', { word: item.word })} className="shrink-0 rounded-lg p-1 text-muted opacity-0 hover:text-main group-hover:opacity-100 focus:opacity-100 cursor-pointer">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              {(!noDictionaries || history.length > 0) && (
+                <>
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-muted">
+                    <span className="flex items-center gap-1.5"><History className="w-3.5 h-3.5 text-primary-text" />{t('dictionaryHistory')}</span>
+                    {history.length > 0 && <button type="button" data-dictionary-history-clear onClick={clearHistory} className="rounded-lg px-2 py-0.5 font-medium text-muted hover:text-main hover:bg-canvas cursor-pointer">{t('dictionaryHistoryClear')}</button>}
+                  </div>
+                  {history.length === 0 ? (
+                    <p className="py-4 text-center text-xs text-muted">{t('dictionaryHistoryEmpty')}</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {history.map(item => (
+                        <li key={item.word} data-dictionary-history-item={item.word} className="group flex items-center gap-2 rounded-xl border border-subtle bg-canvas/50 px-3 py-1.5">
+                          <button type="button" data-dictionary-history-open={item.word} onClick={() => search(item.word)} className="min-w-0 flex-1 text-start cursor-pointer">
+                            <span dir="auto" className="font-reading text-sm font-bold text-main">{item.word}</span>
+                            {item.dictionary && <span dir="auto" className="ms-2 text-[11px] text-muted">{item.dictionary}</span>}
+                          </button>
+                          <time dateTime={item.at} className="shrink-0 text-[11px] text-muted">{new Date(item.at).toLocaleString(uiLanguage(), { dateStyle: 'short', timeStyle: 'short' })}</time>
+                          <button type="button" data-dictionary-history-remove={item.word} onClick={() => removeHistory(item.word)} aria-label={t('dictionaryHistoryRemove', { word: item.word })} title={t('dictionaryHistoryRemove', { word: item.word })} className="shrink-0 rounded-lg p-1 text-muted opacity-0 hover:text-main group-hover:opacity-100 focus:opacity-100 cursor-pointer">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
               )}
             </section>
           ) : isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center gap-3 text-muted" role="status">
-              <Loader2 className="w-8 h-8 animate-spin text-pale-sky-500" />
+              <Loader2 className="w-8 h-8 animate-spin text-primary-text" />
               <p className="text-xs font-medium">{t('dictionarySearching')}</p>
             </div>
           ) : (
             <>
-              {/* Morphology Candidates & Arabic Roots */}
-              {result && result.candidates && result.candidates.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-muted">
-                    <Layers className="w-3.5 h-3.5 text-pale-sky-500" />
-                    <span>{t('dictionaryCandidates')}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {result.candidates.slice(0, 7).map((c, i) => {
-                      const badge = getCandidateTypeBadge(c.type);
-                      const isSelected = currentWord === c.token;
-                      return (
-                        <button
-                          key={i}
-                          onClick={() => openTab(c.token)}
-                          className={`px-2.5 py-1 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
-                            isSelected
-                              ? 'bg-pale-sky-500 text-white border-pale-sky-600 shadow-xs scale-105'
-                              : `${badge.bg} hover:scale-102`
-                          }`}
-                        >
-                          <span className="font-serif">{c.token}</span>
-                          <span className="text-[10px] opacity-75">({badge.label})</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* Word summary: the word, its root (when known), and how many dictionaries have it (SEA-06) */}
+              <div data-dictionary-word-summary className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+                  <h3
+                    dir="auto"
+                    data-dictionary-word-heading
+                    className="text-2xl font-bold text-main font-reading leading-relaxed"
+                    style={{ fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}
+                  >
+                    {currentWord}
+                  </h3>
+                  {displayRoot && (
+                    <span data-dictionary-word-root className="text-xs text-muted">
+                      {t('dictionaryFromRoot', { root: displayRoot })}
+                    </span>
+                  )}
                 </div>
-              )}
+                {dictCountLabel && (
+                  <span data-dictionary-dict-count className="text-xs text-muted shrink-0">
+                    {dictCountLabel}
+                  </span>
+                )}
+              </div>
 
               {/* Local Dictionary Entries */}
-              {decks.length > 0 && (
+              {decks.length > 0 && result && result.entries && result.entries.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-subtle bg-canvas/50 px-3 py-2 text-xs">
                   <span className="font-semibold text-muted">{t('quickAddTargetDeck')}:</span>
                   <select
@@ -559,11 +621,11 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
               )}
               {result && result.entries && result.entries.length > 1 && (
                 <div role="group" aria-label={t('dictionaryQuickSwitch')} data-dictionary-chips className="flex flex-wrap gap-1.5">
-                  <button type="button" data-dictionary-chip="" aria-pressed={dictFilter === null} onClick={() => setDictFilter(null)} className={`rounded-full border px-2.5 py-0.5 text-xs ${dictFilter === null ? 'border-pale-sky-500 bg-pale-sky-500/15 text-main' : 'border-subtle text-muted hover:text-main'}`}>
+                  <button type="button" data-dictionary-chip="" aria-pressed={dictFilter === null} onClick={() => setDictFilter(null)} className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${dictFilter === null ? 'border-primary bg-primary text-primary-contrast' : 'border-subtle text-muted hover:text-main'}`}>
                     {t('dictionaryAllDictionaries')}
                   </button>
                   {[...new Map(result.entries.map(entry => [entry.dictId, entry.dictTitle])).entries()].map(([id, title]) => (
-                    <button key={id} type="button" data-dictionary-chip={id} aria-pressed={dictFilter === id} onClick={() => setDictFilter(id)} dir="auto" className={`rounded-full border px-2.5 py-0.5 text-xs ${dictFilter === id ? 'border-pale-sky-500 bg-pale-sky-500/15 text-main' : 'border-subtle text-muted hover:text-main'}`}>
+                    <button key={id} type="button" data-dictionary-chip={id} aria-pressed={dictFilter === id} onClick={() => setDictFilter(id)} dir="auto" className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${dictFilter === id ? 'border-primary bg-primary text-primary-contrast' : 'border-subtle text-muted hover:text-main'}`}>
                       {title}
                     </button>
                   ))}
@@ -571,15 +633,6 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
               )}
               {result && result.entries && result.entries.length > 0 ? (
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between text-xs font-bold text-muted border-b border-subtle pb-1.5">
-                    <span className="flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-pale-sky-500" />
-                      {t('dictionaryLocalDefinitions')}
-                    </span>
-                    <span className="text-[11px] font-mono">
-                      {t('dictionaryEntriesCount', { count: result.entries.filter(entry => !dictFilter || entry.dictId === dictFilter).length })}
-                    </span>
-                  </div>
 
                   {result.entries.map((entry, idx) => {
                     if (dictFilter && entry.dictId !== dictFilter) return null;
@@ -792,20 +845,6 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
               )}
             </>
           )}
-        </div>
-
-        {/* Footer */}
-        <div className="p-3 border-t border-subtle bg-canvas/50 flex items-center justify-between text-xs">
-          <span className="text-[11px] text-muted flex items-center gap-1">
-            <BookOpen className="w-3.5 h-3.5 text-pale-sky-500" />
-            {t('dictionarySelectFormat')}
-          </span>
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-pale-sky-500 text-white font-bold hover:bg-pale-sky-600 transition-colors cursor-pointer text-xs"
-          >
-            {t('dictionaryClose')}
-          </button>
         </div>
       </div></Modal>
     </div></Layer>

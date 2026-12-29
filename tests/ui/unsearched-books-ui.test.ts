@@ -230,15 +230,11 @@ describe('KEY-582: UnsearchedBooksNotice & GroupedSearchView footer slot UI', ()
         await new Promise(resolve => setTimeout(resolve, 220));
       });
 
-      const slotNotice = window.document.querySelector('[data-global-search-footer-slot] [data-unsearched-books-notice]');
-      assert.ok(slotNotice, 'expected unsearched notice inside footer slot when insideBooks ran');
+      // Nothing was found, so the empty card names the books; the list opens below it, and the number is not said twice.
+      assert.equal(window.document.querySelector('[data-unsearched-books-notice]'), null);
+      await act(async () => (window.document.querySelector('[data-global-search-empty-show-unsearched]') as HTMLElement).click());
+      assert.ok(window.document.querySelector('[data-global-search-footer-slot] [data-unsearched-books-notice]'), 'the list opens in the footer');
 
-      // Expand and click Run OCR -> dispatches open-book-ocr action
-      const toggle = window.document.querySelector('[data-unsearched-books-toggle]');
-      assert.ok(toggle);
-      await act(async () => {
-        reactProps(toggle).onClick();
-      });
       const ocrBtn = window.document.querySelector('[data-unsearched-action="ocr"]');
       assert.ok(ocrBtn);
       await act(async () => {

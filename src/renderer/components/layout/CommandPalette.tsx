@@ -159,6 +159,14 @@ export const CommandPalette: React.FC = () => {
               hasOpenNote={hasOpenNote}
               emptyContent={quickEmptyContent}
               footerSlot={onlineCatalogFooter}
+              onSearchOnline={
+                query.trim()
+                  ? () => {
+                      findBooksOnline(query.trim());
+                      close();
+                    }
+                  : undefined
+              }
             />
           </div>
         </Modal>

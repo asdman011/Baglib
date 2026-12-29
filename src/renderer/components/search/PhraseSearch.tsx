@@ -8,9 +8,10 @@ import { ListContextMenu } from '../lists/PersonalListControls';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { formatLocalizedNumber } from '../library/library-filter-model';
+import { localizeDigits } from '../dashboard/planner-helpers';
 import { poemListRef, type PersonalListItemKind } from '../../../shared/personal-lists';
 import { asksFor, parsePhrase, type PhraseExample, type PhraseGroup, type PhraseQuery, type PhraseResult } from '../../../shared/phrase-search';
-import { SURAH_NAMES_AR } from '../../../shared/quran-wird';
+import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
 import type { TranslationKey } from '../../translations';
 import type { SunnahCollectionId } from '../../../shared/types/sunnah';
 
@@ -68,8 +69,8 @@ export function PhraseSearch({ query, onQuery, onLeave }: { query: string; onQue
   </div>;
 }
 
-function placeName(source: Source, place: string, t: (key: TranslationKey) => string): string {
-  if (source === 'quran') return SURAH_NAMES_AR[Number(place) - 1] ?? place;
+function placeName(source: Source, place: string, lang: 'ar' | 'en', t: (key: TranslationKey) => string): string {
+  if (source === 'quran') return (lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN)[Number(place) - 1] ?? place;
   if (source === 'sunnah') return collectionKeys[place as SunnahCollectionId] ? t(collectionKeys[place as SunnahCollectionId]) : place;
   return place || t('groupNone');
 }
@@ -95,15 +96,19 @@ function Groups({ source, kind, result, question, onLeave }: { source: Source; k
     {question && result.groups.length > FIRST && <button type="button" data-phrase-more className="text-xs text-accent hover:underline" onClick={() => setAll(value => !value)}>{t(all ? 'phraseLess' : 'phraseMore')}</button>}
     {result.more && all && <p className="text-xs text-muted">{t('phraseCut')}</p>}
     {result.places.length > 1 && <details className="text-xs text-muted" data-phrase-places><summary className="cursor-pointer">{t(source === 'quran' ? 'phraseSurahs' : source === 'sunnah' ? 'phraseBooks' : 'phraseEras')}</summary>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{result.places.map(place => <li key={place.name}><bdi>{placeName(source, place.name, t)}</bdi> <span className="tabular-nums">{number(place.count)}</span></li>)}</ul>
+      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">{result.places.map(place => <li key={place.name}><bdi>{placeName(source, place.name, lang, t)}</bdi> <span className="tabular-nums">{number(place.count)}</span></li>)}</ul>
     </details>}
   </>;
 }
 
 function Examples({ source, kind, group, onLeave }: { source: Source; kind: PersonalListItemKind; group: PhraseGroup; onLeave: () => void }) {
-  const { t } = useThemeLanguage();
+  const { t, lang } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
-  const where = (example: PhraseExample) => source === 'quran' ? `${placeName(source, example.place, t)} ${example.target.split(':').at(-1)}` : source === 'sunnah' ? `${placeName(source, example.place, t)} ${example.note ?? ''}` : example.note ?? '';
+  const where = (example: PhraseExample) => source === 'quran'
+    ? `${placeName(source, example.place, lang, t)} ${localizeDigits(example.target.split(':').at(-1) ?? '', lang)}`.trim()
+    : source === 'sunnah'
+      ? `${placeName(source, example.place, lang, t)} ${localizeDigits(example.note ?? '', lang)}`.trim()
+      : example.note ?? '';
   return <ul className="my-1 space-y-1 ps-2">{group.examples.map(example => <li key={example.target + example.from}>
     <ListContextMenu item={{ kind, itemRef: source === 'poetry' ? poemListRef(Number(example.target.split(':')[2])) : example.target, label: `${where(example)} — ${example.text}` }} extraItems={linkMenuItems(example.target, { onBeforeOpen: onLeave })}>
       <button type="button" data-phrase-example={example.target} {...linkHandlers(example.target, { onBeforeOpen: onLeave })} className="block w-full rounded-lg border border-subtle bg-canvas/40 p-2.5 text-start text-sm leading-loose hover:bg-canvas">

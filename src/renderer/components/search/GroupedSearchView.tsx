@@ -61,11 +61,16 @@ import {
   type GlobalSearchSourceId,
 } from '../../../shared/global-search';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
+import type { BookTextStatusSummary } from '../../../shared/book-text-status';
+import { isSearchScopeEnabledByAddons } from '../../../shared/addons';
+import { formatCountText } from '../../../shared/count-format';
 import type { TranslationKey } from '../../translations';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { createGlobalSearchProviders } from '../../utils/global-search-providers';
+import { formatLocalizedNumber } from '../library/library-filter-model';
+import { cleanSearchResultBody, formatSearchResultTitle } from './search-display';
 import { UnsearchedBooksNotice } from './UnsearchedBooksNotice';
 
 export const SOURCE_META: Record<GlobalSearchSourceId, { labelKey: TranslationKey; icon: LucideIcon }> = {
@@ -109,6 +114,8 @@ export interface GroupedSearchViewProps {
   emptyContent?: React.ReactNode;
   /** Reserved footer slot for KEY-582 ("N books were not searched because they have no text"). */
   footerSlot?: React.ReactNode;
+  /** Optional online-book search action shown in the empty state when nothing matched (SEA-09). */
+  onSearchOnline?: () => void;
   providersOverride?: GlobalSearchProviders;
 }
 
@@ -172,12 +179,15 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
   hasOpenNote,
   emptyContent,
   footerSlot,
+  onSearchOnline,
   providersOverride,
 }) => {
   const { books, lang, dir, t, researchEditorAvailable } = useWorkspace();
   const { enabledMap } = useAddons();
   const { notes } = useStudyNotes();
   const [highlights, setHighlights] = useState<KnowledgeItemDTO[]>([]);
+  const [unsearchedSummary, setUnsearchedSummary] = useState<BookTextStatusSummary | null>(null);
+  const [unsearchedExpanded, setUnsearchedExpanded] = useState(false);
   const [searchState, setSearchState] = useState<{
     query: string;
     groups: GlobalSearchGroup[];
@@ -349,7 +359,8 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
   const handleCopyText = useCallback(
     async (result: GlobalSearchResult) => {
       setOpenMenuId(null);
-      const ok = await copyString(result.copyText || result.title);
+      const text = cleanSearchResultBody(result, result.copyText || result.title);
+      const ok = await copyString(text);
       if (ok) showBriefFeedback(t('globalSearchCopied'));
     },
     [showBriefFeedback, t]
@@ -358,7 +369,8 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
   const handleCopyWithCitation = useCallback(
     async (result: GlobalSearchResult) => {
       setOpenMenuId(null);
-      const formatted = formatCopyWithCitation(result, lang);
+      const cleanedCopy = cleanSearchResultBody(result, result.copyText);
+      const formatted = formatCopyWithCitation({ ...result, copyText: cleanedCopy }, lang);
       const ok = await copyString(formatted);
       if (ok) showBriefFeedback(t('globalSearchCopied'));
     },
@@ -522,9 +534,12 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
       const GroupIcon = SOURCE_META[item.source].icon;
         const isSelected = fIndex === activeIndex;
         const isMenuOpen = openMenuId === item.id;
-        const titleParts = highlightInlineText(item.title, trimmedQuery);
+        const displayTitle = formatSearchResultTitle(item, lang);
+        const displaySnippet = cleanSearchResultBody(item, item.snippet);
+        const titleParts = highlightInlineText(displayTitle, trimmedQuery);
         const metaParts = item.meta ? highlightInlineText(item.meta, trimmedQuery) : [];
-        const snippetParts = item.snippet ? highlightSnippetParts(item.snippet, trimmedQuery, 45) : [];
+        const snippetParts = displaySnippet ? highlightSnippetParts(displaySnippet, trimmedQuery, 45) : [];
+        const isArabicQuranSnippet = item.source === 'quran' && /[\u0600-\u06FF]/u.test(displaySnippet);
         const canInsert = hasOpenNote && item.source !== 'settings' && item.source !== 'commands';
 
         return (
@@ -600,7 +615,9 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                   <p
                     dir="auto"
                     data-global-search-snippet
-                    className="mt-0.5 text-xs text-muted leading-loose line-clamp-2 break-words"
+                    className={`mt-0.5 leading-loose line-clamp-2 break-words ${
+                      isArabicQuranSnippet ? 'font-reading text-sm text-main/90' : 'text-xs text-muted'
+                    }`}
                   >
                     {snippetParts.map((part, idx) =>
                       part.hit ? (
@@ -881,7 +898,7 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                     <h3 className="text-xs font-bold text-main truncate leading-relaxed">{focusTitle}</h3>
                     {focus.items.length > 0 && (
                       <span data-global-search-focus-count className="px-1.5 py-0.5 rounded-md bg-canvas border border-subtle text-[10px] font-mono text-muted shrink-0">
-                        {focus.hasMore && !focus.total ? `${count}+` : count}
+                        {focus.hasMore && !focus.total ? `${formatLocalizedNumber(count, lang)}+` : formatLocalizedNumber(count, lang)}
                       </span>
                     )}
                   </div>
@@ -916,7 +933,9 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                     {t('globalSearchLoadMore')}
                   </button>
                 ) : focus.items.length === 0 ? (
-                  <p role="status" className="text-center p-6 text-muted text-sm leading-relaxed">{t('noSearchResults')}</p>
+                  <p role="status" className="text-center p-6 text-muted text-sm leading-relaxed">
+                    {t('globalSearchSourceEmpty', { source: focusTitle })}
+                  </p>
                 ) : null}
               </section>
             );
@@ -948,7 +967,7 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                         data-global-search-group-count={group.source}
                         className="px-1.5 py-0.5 rounded-md bg-canvas border border-subtle text-[10px] font-mono text-muted shrink-0"
                       >
-                        {group.hasMore ? `${group.totalCount}+` : group.totalCount}
+                        {group.hasMore ? `${formatLocalizedNumber(group.totalCount, lang)}+` : formatLocalizedNumber(group.totalCount, lang)}
                       </span>
                     )}
                   </div>
@@ -961,7 +980,7 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
                   >
                     <span>
                       {remaining > 0
-                        ? t('globalSearchMoreCount', { count: group.totalCount })
+                        ? t('globalSearchMoreCount', { count: formatLocalizedNumber(group.totalCount, lang) })
                         : t('globalSearchShowAll')}
                     </span>
                     <ArrowRight size={12} aria-hidden="true" className="rtl:rotate-180" />
@@ -975,9 +994,100 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
             );
           })
         ) : !isSearching ? (
-          <p data-global-search-empty role="status" className="text-center p-6 text-muted text-sm leading-relaxed">
-            {t('noSearchResults')}
-          </p>
+          (() => {
+            const unsearchedCount = unsearchedSummary?.unsearchedCount ?? 0;
+            const lookedInAll =
+              isSearchScopeEnabledByAddons('quran', enabledMap) &&
+              isSearchScopeEnabledByAddons('sunnah', enabledMap);
+            const lookedInText = t(lookedInAll ? 'globalSearchLookedInAll' : 'globalSearchLookedInActive');
+            const unsearchedNote =
+              unsearchedCount > 0
+                ? formatCountText(
+                    unsearchedCount,
+                    lang,
+                    {
+                      ar: {
+                        zero: t('globalSearchEmptyUnsearchedOther'),
+                        one: t('globalSearchEmptyUnsearchedOne'),
+                        two: t('globalSearchEmptyUnsearchedTwo'),
+                        few: t('globalSearchEmptyUnsearchedFew'),
+                        many: t('globalSearchEmptyUnsearchedMany'),
+                        other: t('globalSearchEmptyUnsearchedOther'),
+                      },
+                      en: {
+                        one: t('globalSearchEmptyUnsearchedOne'),
+                        other: t('globalSearchEmptyUnsearchedOther'),
+                      },
+                    },
+                    { localizeDigits: true }
+                  )
+                : '';
+            const showUnsearchedLabel =
+              unsearchedCount > 0
+                ? formatCountText(
+                    unsearchedCount,
+                    lang,
+                    {
+                      ar: {
+                        zero: t('globalSearchShowUnsearchedOther'),
+                        one: t('globalSearchShowUnsearchedOne'),
+                        two: t('globalSearchShowUnsearchedTwo'),
+                        few: t('globalSearchShowUnsearchedOther'),
+                        many: t('globalSearchShowUnsearchedOther'),
+                        other: t('globalSearchShowUnsearchedOther'),
+                      },
+                      en: {
+                        one: t('globalSearchShowUnsearchedOne'),
+                        other: t('globalSearchShowUnsearchedOther'),
+                      },
+                    },
+                    { localizeDigits: true }
+                  )
+                : '';
+            return (
+              <div
+                data-global-search-empty
+                role="status"
+                className="flex flex-col items-center justify-center gap-3 px-6 py-8 text-center"
+              >
+                <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
+                  <Search size={20} aria-hidden="true" />
+                </div>
+                <div className="space-y-1.5 max-w-md">
+                  <h3 dir="auto" className="text-sm font-bold text-main leading-snug">
+                    {t('globalSearchNothingFoundTitle', { query: trimmedQuery })}
+                  </h3>
+                  <p className="text-xs text-muted leading-relaxed">
+                    {unsearchedNote ? `${lookedInText} ${unsearchedNote}` : lookedInText}
+                  </p>
+                </div>
+                {(unsearchedCount > 0 || onSearchOnline) && (
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    {unsearchedCount > 0 && (
+                      <button
+                        type="button"
+                        data-global-search-empty-show-unsearched
+                        onClick={() => setUnsearchedExpanded(prev => !prev)}
+                        className="rounded-xl border border-subtle bg-surface px-3.5 py-2 text-xs font-semibold text-main hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus"
+                      >
+                        {showUnsearchedLabel}
+                      </button>
+                    )}
+                    {onSearchOnline && (
+                      <button
+                        type="button"
+                        data-global-search-empty-online
+                        onClick={onSearchOnline}
+                        className="rounded-xl px-2 py-2 text-xs font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                      >
+                        {t('globalSearchLookOnline')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()
         ) : null}
       </div>
 
@@ -990,6 +1100,10 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
           <UnsearchedBooksNotice
             active={isCurrentState && typeof providers.insideBooks === 'function'}
             compact={isCompact}
+            expanded={unsearchedExpanded}
+            onExpandedChange={setUnsearchedExpanded}
+            onSummaryChange={setUnsearchedSummary}
+            saidAbove={Boolean(trimmedQuery) && !isSearching && !focus && groups.length === 0}
             onRunOcr={book => {
               onExecuteAction({ type: 'open-book-ocr', workId: book.workId, title: book.title });
               if (mode === 'modal') onClose();
@@ -999,7 +1113,7 @@ export const GroupedSearchView: React.FC<GroupedSearchViewProps> = ({
               if (mode === 'modal') onClose();
             }}
           />
-          {footerSlot}
+          {!(trimmedQuery && !isSearching && !focus && groups.length === 0 && onSearchOnline) && footerSlot}
         </div>
         <p className="truncate leading-relaxed" dir="auto">
           {t('globalSearchKeyboardHint')}

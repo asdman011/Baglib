@@ -58,6 +58,13 @@ export interface UnsearchedBooksNoticeProps {
   onOpenBook?: (book: UnsearchedBookItem) => void;
   /** Optional summary override for deterministic unit tests. */
   summaryOverride?: BookTextStatusSummary | null;
+  /** Optional controlled expanded state so the empty-search card can open this list (SEA-09). */
+  expanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
+  /** Optional callback reporting the current unsearched-books summary (SEA-09). */
+  onSummaryChange?: (summary: BookTextStatusSummary | null) => void;
+  /** The screen says the number itself: only the opened list is shown here. */
+  saidAbove?: boolean;
 }
 
 export const UnsearchedBooksNotice: React.FC<UnsearchedBooksNoticeProps> = ({
@@ -66,10 +73,20 @@ export const UnsearchedBooksNotice: React.FC<UnsearchedBooksNoticeProps> = ({
   onRunOcr,
   onOpenBook,
   summaryOverride,
+  expanded: controlledExpanded,
+  onExpandedChange,
+  onSummaryChange,
+  saidAbove = false,
 }) => {
   const { lang, dir, t } = useThemeLanguage();
   const [summary, setSummary] = useState<BookTextStatusSummary | null>(summaryOverride ?? null);
-  const [expanded, setExpanded] = useState(false);
+  const [localExpanded, setLocalExpanded] = useState(false);
+  const expanded = controlledExpanded ?? localExpanded;
+  const setExpanded = (updater: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof updater === 'function' ? updater(expanded) : updater;
+    if (onExpandedChange) onExpandedChange(next);
+    else setLocalExpanded(next);
+  };
   const [indexingIds, setIndexingIds] = useState<Set<string>>(() => new Set());
 
   const fetchSummary = useCallback(() => {
@@ -96,7 +113,11 @@ export const UnsearchedBooksNotice: React.FC<UnsearchedBooksNoticeProps> = ({
 
   const effectiveSummary = summaryOverride !== undefined ? summaryOverride : summary;
 
-  if (!active || !effectiveSummary || effectiveSummary.unsearchedCount <= 0) {
+  useEffect(() => {
+    onSummaryChange?.(active ? effectiveSummary : null);
+  }, [active, effectiveSummary, onSummaryChange]);
+
+  if (!active || !effectiveSummary || effectiveSummary.unsearchedCount <= 0 || (saidAbove && !expanded)) {
     return null;
   }
 

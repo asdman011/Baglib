@@ -1,3 +1,12 @@
+### 2026-12-29 — Antigravity (Gemini Neon High), reviewed and finished by Claude Code (Opus 5.6) — KEY-957: five suggestions of Search and the dictionary
+
+**Screens:** BagLib 18 · Search and dictionary › Search everything › One word, all of BagLib (`sea-pal-02`, SEA-10), Nothing found (`sea-pal-05`, SEA-09); The large search window › One of them opened (`sea-px-06`, SEA-13), Results there (`sea-hub-05`, SEA-10); The dictionary › An Arabic word (`sea-dic-02`, SEA-06) and the dictionary without any dictionary (`no-01`, SEA-11).
+
+- The dictionary has one title, the word, its root and the number of dictionaries; no timing and no technical words. Without a dictionary it offers "Add the 11 dictionaries" and "Choose a file".
+- Nothing found names the word and where BagLib looked, the books without text, and a way to look online. The place of an ayah is written once, in the digits of the language, and surah names follow the language of the app.
+- Repaired in the review: a root was shown for English words; a longer number could be cut; books without text were named twice; Arabic texts said "BagLib" in six places and say «بغلب» now.
+- Checked: tests of search, dictionary, unsearched books and words pass; both type checks; the renderer built; looked at live in English and Arabic.
+- Not checked: the download of the eleven dictionaries was not started.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-960: a guide never says that something is not there
 
 **Screens:** BagLib 21 · First start and tours › Leaving and coming back › You went another way (`fst-lost`): "Go on with the guide?" with "Take me back".
