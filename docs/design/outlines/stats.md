@@ -6,6 +6,7 @@ The simple view, more statistics, plans with an end date, and the reading window
 
 - **State:** drawn; suggestions wait · Jira KEY-928
 - **Design:** https://claude.ai/artifact/W6YmtPHJpdsjywR5oBjuzW (private to the user) · saved 2026-12-29, version 1798513552-6819
+- **The app has changed since; not shown here yet:** small suggestions built (KEY-953, KEY-954)
 - **Pictures:** 79. A name in `this form` is a picture: `docs/design/previews/stats/<name>.webp`. Its page is `docs/design/canvases/stats/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The page while it loads or when the figures cannot be read, years of real reading, a touch screen, everything with the keyboard alone

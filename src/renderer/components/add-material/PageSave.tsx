@@ -80,13 +80,19 @@ export function PageSave({ save, over = false, size = 'small', page, disabled, w
     try {
       const saved = await save(as);
       await work.saved(saved, where, true);
-      told(saved, t(saved.fresh ? 'addSavedArticle' : 'addSavedHere'), saved.fresh ? t(saved.pdf ?? as === 'pdf' ? 'addSavedAsPdf' : 'addSavedAsArticle') : saved.title);
+      told(saved, t(saved.fresh ? 'addSavedArticle' : 'addSavedHere'), saved.title || t(saved.pdf ?? as === 'pdf' ? 'addSavedAsPdf' : 'addSavedAsArticle'));
       onSaved?.(saved);
     } catch (error) {
       const why = webFaultKey(error);
-      // A page without an article can still be kept as it looks.
-      const other = as === 'text' && why === 'addWebEmpty';
-      show({ kind: 'note', icon: 'circle-alert', alert: true, head: t('addNotSaved'), detail: t(why), closeLabel: t('close'), acts: [other ? { act: 'pdf', label: t('addAsPdf'), icon: 'image' } : { act: 'retry', label: t('addTryAgain') }] }, { retry: () => keep(as), pdf: () => keep('pdf') });
+      // ADD-08: distinguish a genuinely empty page from a save/write failure (which offers Try again + As PDF).
+      const empty = as === 'text' && why === 'addWebEmpty';
+      const saveFailed = why === 'addWebSaveFailed';
+      const acts: Extract<DropState, { kind: 'note' }>['acts'] = empty
+        ? [{ act: 'pdf', label: t('addAsPdf'), icon: 'image', main: true }]
+        : saveFailed && as === 'text'
+          ? [{ act: 'pdf', label: t('addAsPdf'), icon: 'image' }, { act: 'retry', label: t('addTryAgain'), main: true }]
+          : [{ act: 'retry', label: t('addTryAgain'), main: true }];
+      show({ kind: 'note', icon: 'circle-alert', alert: true, head: t(saveFailed ? 'addNotSavedThisTime' : 'addNotSaved'), detail: t(why), closeLabel: t('close'), acts }, { retry: () => keep(as), pdf: () => keep('pdf') });
     } finally { setBusy(false); }
   };
   const menu = () => {

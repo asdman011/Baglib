@@ -124,6 +124,7 @@ import { renderPdfPage } from '../../utils/pdf-page-renderer';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { LectureSeriesPicker } from '../lectures/LectureSeriesPicker';
 import { openAddMaterial } from '../add-material/open';
+import { GLOBAL_SEARCH_HUB_OPEN_EVENT } from '../../utils/search-hub';
 import { placeText } from './ShelfPlace';
 import { usePersonalLists, useListFilter, useListMembership } from '../../libs/personal-lists';
 import { ListFilterBar, ListItemControls, listMenuItems } from '../lists/PersonalListControls';
@@ -1236,6 +1237,7 @@ export const LibraryGridView: React.FC = () => {
         <ScreenBar className="!border-b-0" name={<div className="flex min-w-0 items-baseline gap-2" data-collection-header><BarName title={collectionTitle}><bdi>{collectionTitle}</bdi></BarName><MaterialCount items={seriesOnly ? filteredAndSortedBooks.filter(book => inSeries.of.has(book.id)) : filteredAndSortedBooks} series={seriesCount} className="!border-0 !bg-transparent text-[13px] @max-3xl:hidden" /></div>}
           end={<FilterMenu mark="library" count={advancedFilterCount + (seriesOnly ? 1 : 0)} onClear={resetAllFilters} toggle={{ label: t('seriesOnly'), checked: seriesOnly, onChange: value => { setSeriesOnly(value); setCurrentPage(1); } }} choices={[
             { id: 'view', label: t('notesShowAs'), value: viewMode, onChange: value => { setViewMode(value as typeof viewMode); persistPreferences({ viewMode: value as typeof viewMode }); }, options: [{ value: 'grid', label: t('viewGrid') }, { value: 'list', label: t('viewList') }] },
+            ...(viewMode === 'grid' ? [{ id: 'size', label: t('libraryCoverSize'), value: cardDensity, onChange: (value: string) => { const next = value as CardDensity; setCardDensity(next); persistPreferences({ cardDensity: next }); }, options: [{ value: 'compact', label: t('libraryCoverSmall') }, { value: 'comfortable', label: t('libraryCoverMedium') }, { value: 'spacious', label: t('libraryCoverLarge') }] }] : []),
             librarySortChoice(sortState, handleSortChange, t),
           ]}>{close => <button type="button" data-advanced-filter-button aria-pressed={isAdvancedFiltersOpen} onClick={() => { close(); if (window.innerWidth < 768) setIsFilterSheetOpen(true); else setIsAdvancedFiltersOpen(prev => !prev); }}
             className="flex min-h-9 w-full cursor-pointer items-center gap-2 border-t border-border pt-2.5 text-start hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"><SlidersHorizontal className="size-4 text-text-muted" aria-hidden="true" /><span className="flex-1">{t(isAdvancedFiltersOpen ? 'libraryFiltersHide' : 'libraryFiltersAll')}</span>{advancedFilterCount > 0 && <span className="text-xs tabular-nums text-text-muted">{formatLocalizedNumber(advancedFilterCount, lang)}</span>}</button>}</FilterMenu>}
@@ -1357,11 +1359,11 @@ export const LibraryGridView: React.FC = () => {
         {/* Main Books Display: Empty States, Featured Card, Grid View, or List View */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6"
+          className="flex-1 overflow-y-auto p-4 sm:p-6 pb-24 sm:pb-24 space-y-6"
           data-library-scroll-container
           onKeyDown={handleBookNavigation}
         >
-          <ListFilterBar kind="book" lists={personalListsAll} filter={bookListFilter} />
+          <ListFilterBar kind="book" lists={personalListsAll} filter={bookListFilter} alwaysShowStarred={books.length > 0} />
           {/* Featured Card (Shown on page 1 in Grid mode when not actively searching) */}
           {/* The featured card only shows a book the active filters include (KEY-309: it showed above an empty result). */}
           {!grouped && featuredBook && !filterState.searchQuery && currentPage === 1 && viewMode === 'grid' && featuredVisible && !libraryEntries.some(entry => entry.series?.items.some(item => item.id === featuredBook.id)) && (
@@ -1400,10 +1402,10 @@ export const LibraryGridView: React.FC = () => {
               {group.open && <div
                 className={
                   cardDensity === 'compact'
-                    ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3'
+                    ? 'grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3'
                     : cardDensity === 'spacious'
-                    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5'
-                    : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+                    ? 'grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5'
+                    : 'grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(205px,1fr))] gap-4'
                 }
               >
                 {group.entries.map(({book, series}) => series ? seriesCard(series, series.id) : (
@@ -1602,24 +1604,26 @@ export const LibraryGridView: React.FC = () => {
                         const isSelected = selectedBookIds.has(book.id);
                         const cellPad = `${listDensity === 'compact' ? 'py-1.5 px-3' : 'py-3 px-4'} max-sm:px-2`;
                         // Phones show the reading state under the author instead of in its own column.
+                        // LIB-08: status is read-only here (changed via right-click menu) so it cannot change by accident.
+                        const statusLabel = readingStatus === 'completed'
+                          ? t(isReading ? 'statusCompleted' : 'materialFinished')
+                          : readingStatus === 'reading'
+                          ? t(isReading ? 'statusReading' : 'materialStarted')
+                          : t(isReading ? 'statusUnread' : 'materialNotStarted');
                         const statusControl = (
                           <div className="space-y-1 max-w-[140px]">
-                            <select
-                              value={readingStatus}
-                              onChange={(e) => void setStatus(book, e.target.value as NonNullable<BookItem['readingStatus']>)}
-                              aria-label={t('readingStatus')}
-                              className={`text-[10px] font-bold rounded-full px-2 py-0.5 border cursor-pointer outline-none transition-all ${
+                            <span
+                              data-library-row-status-text={readingStatus}
+                              className={`inline-block text-xs font-medium leading-relaxed ${
                                 readingStatus === 'completed'
-                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                  ? 'text-success'
                                   : readingStatus === 'reading'
-                                  ? 'bg-primary/10 text-primary-text border-primary/30'
-                                  : 'bg-canvas text-muted border-subtle'
+                                  ? 'text-primary-text'
+                                  : 'text-text-muted'
                               }`}
                             >
-                              <option value="unread">{t(isReading ? 'statusUnread' : 'materialNotStarted')}</option>
-                              <option value="reading">{t(isReading ? 'statusReading' : 'materialStarted')}</option>
-                              <option value="completed">{t(isReading ? 'statusCompleted' : 'materialFinished')}</option>
-                            </select>
+                              {statusLabel}
+                            </span>
                             {readingStatus === 'reading' && typeof book.readingProgress === 'number' && (
                               <div className="w-full bg-canvas rounded-full h-1 overflow-hidden border border-subtle" role="progressbar" aria-label={book.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.max(0, book.readingProgress))}>
                                 <div
@@ -1667,14 +1671,14 @@ export const LibraryGridView: React.FC = () => {
                               <div className="min-w-0">
                                 <div
                                   onClick={() => handleSafeOpenBook(book)}
-                                  className="font-display font-bold text-text hover:text-primary-text cursor-pointer truncate text-sm"
+                                  className="font-sans font-semibold text-text hover:text-primary-text cursor-pointer truncate text-sm leading-relaxed"
                                   title={book.title}
                                 >
                                   <bdi>{book.title}</bdi>
                                 </div>
                                 <BookVolumeBadge book={book} t={t} />
-                                {inSeries.of.has(book.id) && <button type="button" data-card-series onClick={() => openSeries(inSeries.of.get(book.id)!.id)} className="block max-w-full truncate text-start text-[11px] text-text-muted hover:text-primary-text hover:underline"><bdi>{t('seriesPartOf', { name: inSeries.of.get(book.id)!.title })}</bdi></button>}
-                                <div className="text-text-muted text-[11px] truncate font-serif"><bdi>{book.author}</bdi></div>
+                                {inSeries.of.has(book.id) && <button type="button" data-card-series onClick={() => openSeries(inSeries.of.get(book.id)!.id)} className="block max-w-full truncate text-start text-xs text-text-muted hover:text-primary-text hover:underline"><bdi>{t('seriesPartOf', { name: inSeries.of.get(book.id)!.title })}</bdi></button>}
+                                <div className="text-text-muted text-xs truncate font-sans leading-relaxed"><bdi>{book.author}</bdi></div>
                                 {visibleColumns.includes('status') && <div className="sm:hidden mt-1" data-library-row-status>{statusControl}</div>}
                               </div>
                             </td>
@@ -1866,14 +1870,18 @@ export const LibraryGridView: React.FC = () => {
             </div>
           )
         ) : (
-          /* STATE C: Books exist in library, but active filters returned 0 matches */
+          /* STATE C: Books exist in library, but active filters returned 0 matches — LIB-26 */
           <div className="h-full flex flex-col items-center justify-center text-center p-12 space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-canvas border border-subtle flex items-center justify-center text-muted">
-              <Search className="w-8 h-8 opacity-40" />
+            <div className="w-16 h-16 rounded-2xl bg-surface border border-border flex items-center justify-center text-text-muted">
+              <Search className="w-7 h-7" aria-hidden="true" />
             </div>
-            <div className="space-y-1">
-              <h3 className="font-bold text-base text-main font-display">{t('emptySearchTitle')}</h3>
-              <p className="text-xs text-muted">{t('emptySearchDesc')}</p>
+            <div className="space-y-1.5">
+              <h3 className="font-bold text-lg text-text font-display leading-relaxed">
+                {searching ? t('libraryNoBookHasQuery', { query: debouncedSearchQuery.trim() }) : t('emptySearchTitle')}
+              </h3>
+              <p className="text-sm text-text-muted leading-relaxed">
+                {searching ? t('libraryNoBookHint') : t('emptySearchDesc')}
+              </p>
             </div>
             {selectedTopics.length > 0 && unclassifiedBooks.length > 0 && (
               <div className="space-y-2 max-w-sm" data-library-topic-hint>
@@ -1888,13 +1896,33 @@ export const LibraryGridView: React.FC = () => {
                 </button>
               </div>
             )}
-            <button
-              onClick={resetAllFilters}
-              className="px-4 py-2 rounded-xl bg-primary/10 border border-primary/20 text-primary-text font-bold text-xs hover:bg-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>{t('clearAllFilters')}</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              {searching && (
+                <button
+                  type="button"
+                  data-library-search-everything
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent(GLOBAL_SEARCH_HUB_OPEN_EVENT, {
+                        detail: { query: debouncedSearchQuery.trim(), scope: 'fulltext' },
+                      })
+                    );
+                  }}
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-contrast font-semibold text-sm hover:opacity-95 transition-opacity flex items-center gap-2 cursor-pointer"
+                >
+                  <Search className="w-4 h-4" aria-hidden="true" />
+                  <span>{t('searchPlaceholder')}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="px-4 py-2 rounded-xl bg-surface border border-border text-text font-medium text-sm hover:bg-canvas transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                {!searching && <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />}
+                <span>{searching ? t('libraryShowAllBooks') : t('clearAllFilters')}</span>
+              </button>
+            </div>
           </div>
         )}
       </div>

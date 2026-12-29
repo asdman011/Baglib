@@ -19,7 +19,7 @@ const NON_COUNT_PLACEHOLDERS = new Set([
   'ayah', 'juz', 'chapter', 'portion', 'reference', 'relation', 'kind', 'action', 'origin', 'color',
   'key', 'dir', 'unit', 'packages', 'resources', 'resource', 'names', 'titles', 'deps', 'cycle',
   'folder', 'deck', 'list', 'pathway', 'prerequisite', 'section', 'file', 'filename', 'version',
-  'year', 'prayer',
+  'year', 'prayer', 'day', 'collection', 'book',
 ]);
 
 /**

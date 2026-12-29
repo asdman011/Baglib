@@ -40,10 +40,15 @@ export class ReadabilityExtractorService {
   public extractFromHtml(rawHtml: string, pageUrl: string): ClippedArticle {
     const { document } = parseHTML(rawHtml);
 
-    // Extract meta tags before Readability modifies DOM
+    // Extract meta tags and headings before Readability modifies DOM (ADD-05)
     const metaTitle =
       document.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
       document.querySelector('meta[name="twitter:title"]')?.getAttribute('content');
+    const docTitle = document.querySelector('title')?.textContent?.replace(/\s+/g, ' ').trim() || '';
+    const headingTitle =
+      document.querySelector('h1')?.textContent?.replace(/\s+/g, ' ').trim() ||
+      document.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim() ||
+      '';
 
     const metaAuthor =
       document.querySelector('meta[name="author"]')?.getAttribute('content') ||
@@ -80,7 +85,14 @@ export class ReadabilityExtractorService {
       parsed = null;
     }
 
-    let title = metaTitle || parsed?.title || document.querySelector('title')?.textContent || 'Untitled Article';
+    let title =
+      metaTitle?.trim() ||
+      parsed?.title?.trim() ||
+      docTitle ||
+      headingTitle ||
+      siteName?.trim() ||
+      this.extractDomain(pageUrl) ||
+      'Article';
     title = title.replace(/\s+/g, ' ').trim();
 
     let byline = metaAuthor || parsed?.byline || '';

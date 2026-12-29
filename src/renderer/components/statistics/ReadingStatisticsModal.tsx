@@ -12,6 +12,7 @@
 import { Layer } from '../ui/Layer';
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../ui/Modal';
+import { useWorkspace } from '../context/WorkspaceContext';
 import {
   X,
   Flame,
@@ -19,6 +20,7 @@ import {
   Calendar,
   Clock,
   BookOpen,
+  CheckCircle2,
   Zap,
   PieChart,
   BarChart2,
@@ -44,10 +46,13 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
   onClose,
   lang,
 }) => {
+  const { books: libraryBooks } = useWorkspace();
   const t = translations[lang];
   const translate = (key: TranslationKey, params?: Record<string, string | number>) => translateLoaded(lang, key, params);
   const formatPages = (pages: number) => pageCountLabel(String(Math.max(0, Math.round(pages || 0))), lang, translate);
   const isRtl = lang === 'ar';
+  const finishedBooksCount = libraryBooks.filter((b) => b.readingStatus === 'completed').length;
+  const readingBooksCount = libraryBooks.filter((b) => b.readingStatus === 'reading').length;
 
   const [loading, setLoading] = useState(true);
   const [streakStats, setStreakStats] = useState<ReadingStreakStats | null>(null);
@@ -178,18 +183,46 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20 space-y-3">
-              <RefreshCw className="w-8 h-8 text-emerald-500 animate-spin" />
-              <p className="text-sm text-gray-500 dark:text-zinc-400">
+              <RefreshCw className="w-8 h-8 text-primary-text animate-spin" />
+              <p className="text-sm text-text-muted">
                 {t.loading}
               </p>
             </div>
-          ) : !streakStats || (streakStats.totalDaysRead === 0 && booksStats.length === 0) ? (
-            <div className="text-center py-16 px-4">
-              <BookOpen className="w-12 h-12 mx-auto text-gray-400 dark:text-zinc-600 mb-3" />
-              <h3 className="text-base font-semibold text-gray-800 dark:text-zinc-200 mb-1">
-                {t.statsNoData}
-              </h3>
-            </div>
+          ) : !streakStats || (streakStats.totalDaysRead === 0 && streakStats.totalReadTimeSeconds === 0 && streakStats.totalReadPages === 0 && booksStats.every((b) => (b.totalReadTime || 0) === 0 && (b.totalReadPages || 0) === 0)) ? (
+            finishedBooksCount > 0 || readingBooksCount > 0 ? (
+              <div data-stats-library-summary className="space-y-5 py-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-5 rounded-xl border border-border bg-canvas/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-text-muted">{t.statsBooksFinished}</span>
+                      <CheckCircle2 className="w-4 h-4 text-success" aria-hidden="true" />
+                    </div>
+                    <div data-stats-finished-count className="text-2xl font-bold text-text tabular-nums">
+                      {bookCountLabel(finishedBooksCount, lang, translate)}
+                    </div>
+                  </div>
+                  <div className="p-5 rounded-xl border border-border bg-canvas/50">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs font-medium text-text-muted">{t.statsBooksReading}</span>
+                      <BookOpen className="w-4 h-4 text-primary-text" aria-hidden="true" />
+                    </div>
+                    <div data-stats-reading-count className="text-2xl font-bold text-text tabular-nums">
+                      {bookCountLabel(readingBooksCount, lang, translate)}
+                    </div>
+                  </div>
+                </div>
+                <p className="text-sm text-text-muted text-center leading-relaxed">
+                  {t.statsTimeComesWhenReading}
+                </p>
+              </div>
+            ) : (
+              <div className="text-center py-16 px-4">
+                <BookOpen className="w-12 h-12 mx-auto text-gray-400 dark:text-zinc-600 mb-3" />
+                <h3 className="text-base font-semibold text-gray-800 dark:text-zinc-200 mb-1">
+                  {t.statsNoData}
+                </h3>
+              </div>
+            )
           ) : (
             <>
               {/* Primary Metric KPI Cards */}

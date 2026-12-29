@@ -267,6 +267,7 @@ export const CategoriesOverviewView: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<CategoryNode | null>(null);
   const [categoryFormNameAr, setCategoryFormNameAr] = useState('');
   const [categoryFormNameEn, setCategoryFormNameEn] = useState('');
+  const [showOtherLangName, setShowOtherLangName] = useState(false);
   const [categoryFormParentId, setCategoryFormParentId] = useState<string | null>(null);
   const [categoryFormError, setCategoryFormError] = useState<string | null>(null);
 
@@ -331,18 +332,23 @@ export const CategoriesOverviewView: React.FC = () => {
     return allTags.filter((tag) => tag.name.toLowerCase().includes(q));
   }, [allTags, searchQuery]);
 
-  // Handle Category Creation or Update
+  // Handle Category Creation or Update (LIB-25: primary field follows UI language; other language optional)
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     setCategoryFormError(null);
 
-    const nameAr = categoryFormNameAr.trim();
-    const nameEn = categoryFormNameEn.trim();
+    const rawAr = categoryFormNameAr.trim();
+    const rawEn = categoryFormNameEn.trim();
+    const primary = lang === 'ar' ? rawAr : rawEn;
+    const secondary = lang === 'ar' ? rawEn : rawAr;
 
-    if (!nameAr) {
-      setCategoryFormError(t('categoryArabicNameRequired'));
+    if (!primary && !secondary) {
+      setCategoryFormError(t('categoryNameRequired'));
       return;
     }
+
+    const nameAr = rawAr || rawEn;
+    const nameEn = rawEn || rawAr;
 
     try {
       const api = window.electronAPI.categories;
@@ -376,6 +382,7 @@ export const CategoriesOverviewView: React.FC = () => {
     setEditingCategory(null);
     setCategoryFormNameAr('');
     setCategoryFormNameEn('');
+    setShowOtherLangName(false);
     setCategoryFormParentId(parent ? parent.id : null);
     setCategoryFormError(null);
   };
@@ -386,6 +393,7 @@ export const CategoriesOverviewView: React.FC = () => {
     setEditingCategory(cat);
     setCategoryFormNameAr(cat.nameAr);
     setCategoryFormNameEn(cat.nameEn || '');
+    setShowOtherLangName(Boolean(cat.nameAr && cat.nameEn && cat.nameAr.trim() !== cat.nameEn.trim()));
     setCategoryFormParentId(cat.parentId || null);
     setCategoryFormError(null);
   };
@@ -696,56 +704,73 @@ export const CategoriesOverviewView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-main mb-1.5">
-                  {t('categoryNameAr')} *
+                  {t('categoryNameLabel')}
                 </label>
                 <input
                   type="text"
                   required
-                  value={categoryFormNameAr}
-                  onChange={(e) => setCategoryFormNameAr(e.target.value)}
-                  placeholder="مثال: الفقه وأصوله"
-                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
+                  autoFocus
+                  data-category-primary-name
+                  dir="auto"
+                  value={lang === 'ar' ? categoryFormNameAr : categoryFormNameEn}
+                  onChange={(e) => (lang === 'ar' ? setCategoryFormNameAr(e.target.value) : setCategoryFormNameEn(e.target.value))}
+                  placeholder={t('categoryNameExample')}
+                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-primary-text outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-main mb-1.5">
-                  {t('categoryNameEn')}
-                </label>
-                <input
-                  type="text"
-                  value={categoryFormNameEn}
-                  onChange={(e) => setCategoryFormNameEn(e.target.value)}
-                  placeholder={t('uiCategoryEnExample')}
-                  className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-pale-sky-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-main mb-1.5">
-                  {t('parentCategory')}
+                  {t('categoryInsideLabel')}
                 </label>
                 <CategoryCascader
                   value={categoryFormParentId}
                   onChange={(id) => setCategoryFormParentId(id)}
-                  placeholder={t('noParentCategory')}
+                  placeholder={t('categoryInsideNone')}
                   allowClear={true}
                 />
               </div>
+
+              {!showOtherLangName ? (
+                <button
+                  type="button"
+                  data-category-other-lang-toggle
+                  onClick={() => setShowOtherLangName(true)}
+                  className="text-xs font-semibold text-primary-text hover:underline cursor-pointer"
+                >
+                  {t('categoryAddOtherName')}
+                </button>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-main mb-1.5">
+                    {lang === 'ar' ? t('categoryNameEn') : t('categoryNameAr')}
+                  </label>
+                  <input
+                    type="text"
+                    data-category-secondary-name
+                    dir="auto"
+                    value={lang === 'ar' ? categoryFormNameEn : categoryFormNameAr}
+                    onChange={(e) => (lang === 'ar' ? setCategoryFormNameEn(e.target.value) : setCategoryFormNameAr(e.target.value))}
+                    placeholder={lang === 'ar' ? t('uiCategoryEnExample') : 'مثال: فقه المعاملات'}
+                    className="w-full bg-canvas border border-subtle rounded-xl px-3 py-2 text-sm text-main focus:border-primary-text outline-none"
+                  />
+                </div>
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-2 border-t border-subtle">
                 <button
                   type="button"
                   onClick={() => setCategoryModalMode(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted hover:bg-subtle transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted hover:bg-subtle transition-colors cursor-pointer"
                 >
                   {t('bulkCancelBtn')}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-pale-sky-600 text-white hover:bg-pale-sky-700 transition-colors shadow-sm"
+                  disabled={!(lang === 'ar' ? categoryFormNameAr : categoryFormNameEn).trim() && !(lang === 'ar' ? categoryFormNameEn : categoryFormNameAr).trim()}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-primary-contrast hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
                 >
-                  {t('saveCategory')}
+                  {categoryModalMode === 'create' ? t('categoryAddSubmit') : t('saveCategory')}
                 </button>
               </div>
             </form>

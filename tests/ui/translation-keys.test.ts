@@ -7,7 +7,7 @@ import { translations } from '../../src/renderer/translations';
 // Keys composed at runtime from a value, such as `status${state}`.
 // KEY-343 replaces the transcript placeholder. Keep existing shared keys available while retiring their UI.
 const retiredKeys = new Set(['lectureTranscriptPending']);
-const dynamicPrefixes = ['status', 'stepPages_', 'stepMinutes_', 'stepCards_', 'stepParts_', 'stepLessons_', 'stirlingOptSize', 'stirlingOptPerSheet', 'driveBackupError_', 'advancedSqlError_', 'driveBackupReach_', 'driveBackupConnect_', 'quranPlaceColor_', 'feedCleanupAsk_', 'addBooks_', 'addItems_', 'addVideos_', 'addPages_', 'addPlace_', 'addSite_'];
+const dynamicPrefixes = ['sunnahSearchCountIn', 'sunnahFoundIn', 'bayanVerses', 'addedAlreadyMany_', 'status', 'stepPages_', 'stepMinutes_', 'stepCards_', 'stepParts_', 'stepLessons_', 'stirlingOptSize', 'stirlingOptPerSheet', 'driveBackupError_', 'advancedSqlError_', 'driveBackupReach_', 'driveBackupConnect_', 'quranPlaceColor_', 'feedCleanupAsk_', 'addBooks_', 'addItems_', 'addVideos_', 'addPages_', 'addPlace_', 'addSite_'];
 
 const sources = (directory: string): string[] => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
   const full = path.join(directory, entry.name);

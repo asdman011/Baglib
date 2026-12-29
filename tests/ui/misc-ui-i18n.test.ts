@@ -14,7 +14,7 @@ test('highlight note, question choices, app lock and khatmah labels carry no Ara
   const toc = read('reader/ZenTocDrawer.tsx');
   assert.ok(toc.includes("t('readerNoBookmarks')") && toc.includes("t('readerBookmarkOnPage'"));
   const categories = read('categories/CategoriesOverviewView.tsx');
-  assert.ok(categories.includes("t('categoryArabicNameRequired')") && categories.includes("t('categoryReassignTargetRequired')"));
+  assert.ok(categories.includes("t('categoryNameRequired')") && categories.includes("t('categoryReassignTargetRequired')"));
 });
 
 test('the new keys exist in both languages and fill their values', () => {

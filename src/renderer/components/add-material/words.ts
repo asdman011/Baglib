@@ -18,6 +18,6 @@ export const numberWord = (lang: string, value: number) => value.toLocaleString(
 /** What went wrong with a page or a file of the web, in words. */
 export function webFaultKey(error: unknown): TranslationKey {
   const said = String(error);
-  return said.includes('web-refused') ? 'addWebRefused' : said.includes('web-empty') ? 'addWebEmpty' : said.includes('web-not-a-file') ? 'addWebNotFile'
+  return said.includes('web-refused') ? 'addWebRefused' : said.includes('web-empty') ? 'addWebEmpty' : said.includes('web-save-failed') ? 'addWebSaveFailed' : said.includes('web-not-a-file') ? 'addWebNotFile'
     : said.includes('No handler registered') || said.includes('is not a function') || said.includes('of undefined') ? 'addNeedsRestart' : 'addWebUnreachable';
 }

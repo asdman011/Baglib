@@ -185,6 +185,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const [newLendingNotes, setNewLendingNotes] = useState('');
   const [newLendingConditionOut, setNewLendingConditionOut] = useState('good');
   const [selectedLoanForReturn, setSelectedLoanForReturn] = useState<LendingRecord | null>(null);
+  const [showNewLoanForm, setShowNewLoanForm] = useState(false);
 
   // Physical locations & borrowers suggestions state
   const shelves = useShelves(isOpen);
@@ -908,8 +909,18 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
 
   if (!isOpen || !book) return null;
 
-  if (!isCreateMode && !editing) return <BookDetailOverview key={book.id} book={formData} onClose={onClose} returnFocus={returnFocusRef}
-    onEdit={tab => { setActiveTab(tab); setEditing(true); }} onDelete={() => onDelete(book.id)} />;
+  if (!isCreateMode && !editing) return <>
+    <BookDetailOverview key={book.id} book={formData} onClose={onClose} returnFocus={returnFocusRef}
+      onEdit={tab => { setActiveTab(tab); setEditing(true); }} onDelete={() => onDelete(book.id)}
+      onReturnLoan={loan => setSelectedLoanForReturn(loan)} />
+    <ReturnBookModal
+      isOpen={!!selectedLoanForReturn}
+      book={formData}
+      activeLoan={selectedLoanForReturn}
+      onClose={() => setSelectedLoanForReturn(null)}
+      onSuccess={handleReturnSuccess}
+    />
+  </>;
 
   const currentTypeInfo = getWorkTypeInfo(formData.workType || formData.workTypeId);
 
@@ -2264,11 +2275,56 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
           )}
 
           {/* TAB 4: LENDING HISTORY */}
-          {activeTab === 'lending' && (
+          {activeTab === 'lending' && (() => {
+            const activeLoan = (formData.lendingHistory || []).find((r) => !r.isReturned) || null;
+            const todayIso = new Date().toISOString().split('T')[0];
+            const showForm = !activeLoan || showNewLoanForm;
+            return (
             <div className="space-y-4">
-              {/* Add Loan Card */}
+              {/* Present active loan comes first when the book is already away (LIB-10) */}
+              {activeLoan && (
+                <div data-active-loan-banner className="p-4 rounded-2xl border border-primary/25 bg-primary/5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <UserCheck className="w-5 h-5 text-primary-text shrink-0 mt-0.5" />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-bold text-main text-sm">
+                        <bdi>
+                          {activeLoan.borrowDate === todayIso
+                            ? t('bookWithBorrowerSinceToday', { name: activeLoan.borrowerName })
+                            : activeLoan.borrowDate
+                              ? t('bookWithBorrowerSince', { name: activeLoan.borrowerName, date: activeLoan.borrowDate })
+                              : t('bookWithBorrower', { name: activeLoan.borrowerName })}
+                        </bdi>
+                      </p>
+                      <p className="text-xs text-muted">
+                        {activeLoan.expectedReturnDate
+                          ? `${t('expectedReturnDate')}: ${activeLoan.expectedReturnDate}`
+                          : t('loanNoReturnDateLong')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleReturn(activeLoan)}
+                    className="px-3.5 py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:bg-primary/90 transition-colors cursor-pointer shrink-0"
+                  >
+                    {t('loanItIsBack')}
+                  </button>
+                </div>
+              )}
+
+              {/* Add Loan Card (hidden behind toggle while book is already away) */}
+              {!showForm ? (
+                <button
+                  type="button"
+                  onClick={() => setShowNewLoanForm(true)}
+                  className="text-xs font-semibold text-primary-text hover:underline cursor-pointer"
+                >
+                  + {t('loanAddAnother')}
+                </button>
+              ) : (
               <div className="p-4 rounded-2xl bg-canvas border border-subtle space-y-3">
-                <h4 className="font-bold text-main text-xs flex items-center gap-1.5 text-pale-sky-600 dark:text-pale-sky-400">
+                <h4 className="font-bold text-main text-xs flex items-center gap-1.5 text-primary-text">
                   <UserCheck className="w-4 h-4" />
                   <span>{t('lendModalTitle')}</span>
                 </h4>
@@ -2384,6 +2440,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   <span>{t('confirmLend')}</span>
                 </button>
               </div>
+              )}
 
               {/* Loans List */}
               <div className="space-y-2">
@@ -2466,7 +2523,8 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                 )}
               </div>
             </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* ================================================================= */}

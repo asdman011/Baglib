@@ -85,6 +85,12 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
   const [deckSource, setDeckSource] = useState<SunnahDeckSource | null>(null);
   const [deckMode, setDeckMode] = useState<'hadith' | 'narrator'>('hadith');
   const collectionName = collectionKeys[chapter.collection] ? t(collectionKeys[chapter.collection]) : chapter.collection;
+  const hasAnyEnglish = Boolean(
+    chapter.title?.en?.trim() ||
+    (chapter.hadiths ?? []).some(h => Boolean(h.text?.en?.full?.trim() || h.text?.en?.matn?.trim() || h.text?.en?.isnad?.trim())) ||
+    hadiths.some(h => Boolean(h.text?.en?.full?.trim() || h.text?.en?.matn?.trim() || h.text?.en?.isnad?.trim())),
+  );
+  const effectiveEnglish = showEnglish && hasAnyEnglish;
   const listRefs = hadiths.map(hadith => `sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`);
   const membership = useListMembership('hadith', listRefs);
   const bookSource = (): SunnahDeckSource => ({ kind: 'sunnah_book', ref: `${chapter.collection}:${chapter.number}`, label: `${collectionName} — ${chapter.title.ar || chapter.title.en}` });
@@ -123,16 +129,16 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
   return <div ref={chapterRoot} className="sunnah-chapter select-text" data-testid="sunnah-chapter">
     <NarratorHover t={t} />
     <ContextMenu items={deckItems()} data-sunnah-chapter-heading>
-    <ParallelRow showEnglish={showEnglish} className="sunnah-chapter-heading"
+    <ParallelRow showEnglish={effectiveEnglish} className="sunnah-chapter-heading"
       arabic={<h2><NumberedTitle number={String(chapter.number)} title={chapter.title} language="ar" fallback={t('sunnahUntitledChapter')} /></h2>}
-      english={<h2><NumberedTitle number={String(chapter.number)} title={chapter.title} language="en" fallback={t('sunnahMissingEnglish')} /></h2>} />
+      english={<h2><NumberedTitle number={String(chapter.number)} title={chapter.title} language="en" fallback={chapter.title.ar || t('sunnahUntitledChapter')} /></h2>} />
     </ContextMenu>
     {deckSource && <SunnahDeckDialog open source={deckSource} initialMode={deckMode} onClose={() => setDeckSource(null)} />}
     {hadiths.map((hadith, index) => {
       const previous = hadiths[index - 1]?.section;
       const section = hadith.section;
       const showSection = index === 0 || previous.number !== section.number || previous.title.ar !== section.title.ar || previous.title.en !== section.title.en;
-      const hasSection = section.number || section.title.ar || section.title.en;
+      const hasSection = Boolean(section.title.ar.trim() || section.title.en.trim());
       const target = 'sunnah:' + chapter.collection + ':' + chapter.number + ':' + hadith.id;
       const label = chapter.title.ar + ' · ' + hadith.number;
       const cited = citation(target, label, showEnglish ? 'en' : 'ar', { collection: collectionName, number: String(hadith.number ?? '') });
@@ -183,9 +189,9 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
         ],
       }, t); };
       return <ContextMenu onOpenMenu={items} onContextMenu={event => { pressedAt.current = { x: event.clientX, y: event.clientY }; }} key={hadith.id} className="sunnah-entry" data-hadith-id={hadith.id} data-card-kind="hadith" data-card-ref={`hadith:${chapter.collection}:${hadith.id}`} data-card-label={`${collectionKeys[chapter.collection] ? t(collectionKeys[chapter.collection]) : chapter.collection} ${hadith.number}`} data-card-research={hadith.researchId}>
-        {showSection && hasSection && <ParallelRow showEnglish={showEnglish} className="sunnah-section-heading"
-          arabic={<h3><NumberedTitle number={section.number} title={section.title} language="ar" fallback="" /></h3>}
-          english={<h3><NumberedTitle number={section.number} title={section.title} language="en" fallback="" /></h3>} />}
+        {showSection && hasSection && <ParallelRow showEnglish={effectiveEnglish} className="sunnah-section-heading"
+          arabic={section.title.ar.trim() ? <h3><NumberedTitle number={section.number} title={section.title} language="ar" fallback="" /></h3> : null}
+          english={section.title.en.trim() ? <h3><NumberedTitle number={section.number} title={section.title} language="en" fallback="" /></h3> : null} />}
         <article className="sunnah-hadith group relative" aria-label={t('sunnahHadithNumber', { number: hadith.number || '—' })}>
           <div className="flex items-center justify-between gap-3 mb-4 text-xs font-sans text-muted">
             <span className="inline-flex items-center gap-2"><span role="button" tabIndex={0} draggable data-source-drag-handle="hadith" onDragStart={event => writeSourceDrag(event.dataTransfer, hadithPayload())} title={t('dragToManuscript')} aria-label={t('dragToManuscript')} className="inline-flex items-center justify-center rounded p-1 text-muted hover:text-main hover:bg-canvas cursor-grab active:cursor-grabbing"><GripVertical size={15} aria-hidden="true" /></span><span className="font-bold">{t('sunnahHadithNumber', { number: hadith.number || '—' })}</span>
@@ -197,12 +203,13 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
             }}>{t('sunnahResearch')}</button>}
             {!single && <button type="button" onClick={() => onFocus(hadith.id)} className="sunnah-icon-button" title={t('sunnahOpenHadith')} aria-label={t('sunnahOpenHadith')}><Focus size={17} /></button>}
           </div>
-          <ParallelRow showEnglish={showEnglish}
+          <ParallelRow showEnglish={effectiveEnglish}
             arabic={<Passage passage={hadith.text.ar} language="ar" t={t} researchId={hadith.researchId} />}
             english={<Passage passage={hadith.text.en} language="en" t={t} />} />
-          {!['Bukhari', 'Muslim'].includes(chapter.collection) && (hadith.grade.ar || (showEnglish && hadith.grade.en)) && <ParallelRow showEnglish={showEnglish} className="sunnah-grade"
+          {!['Bukhari', 'Muslim'].includes(chapter.collection) && (hadith.grade.ar || (effectiveEnglish && hadith.grade.en)) && <ParallelRow showEnglish={effectiveEnglish} className="sunnah-grade"
             arabic={hadith.grade.ar && <p><span className="text-muted">{t('sunnahGrade')}: </span>{hadith.grade.ar}</p>}
             english={hadith.grade.en && <p><span className="text-muted">{t('sunnahGrade')}: </span>{hadith.grade.en}</p>} />}
+          {showEnglish && !hasAnyEnglish && index === 0 && <p data-sunnah-no-english-notice className="mt-3 text-end text-xs text-muted">{t('sunnahCollectionNoEnglish', { collection: collectionName })}</p>}
           {hadith.sourceBook && hadith.sourceBook.kind !== 'collection' && <p className={`sunnah-grading-flag ${hadith.sourceBook.kind === 'review' ? 'is-opposed' : ''}`} role="note">{t(hadith.sourceBook.kind === 'review' ? 'sunnahReviewNotice' : 'sunnahSourceOnlyNotice')}</p>}
           {hadith.gradingSummary && <p className="sunnah-grading-line">
             <button type="button" className="sunnah-button" data-sunnah-grading-button onClick={event => {

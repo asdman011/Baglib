@@ -6,6 +6,7 @@ Hadith collections, their explanations, search, lists and cards.
 
 - **State:** drawn; suggestions wait · Jira KEY-901
 - **Design:** https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY (private to the user) · saved 2026-12-29, version 1798513211-f1ea
+- **The app has changed since; not shown here yet:** small suggestions built (KEY-954)
 - **Pictures:** 167. A name in `this form` is a picture: `docs/design/previews/sunnah/<name>.webp`. Its page is `docs/design/canvases/sunnah/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Importing another file of collections, pages of Shamela on the web, the share window of Windows, dragging a hadith into a note, adding a hadith to a note, answers of an AI, a touch screen, everything with the keyboard alone, the copy buttons.
@@ -38,7 +39,7 @@ Confusing · Medium work · **Waiting for the user** · `sun-read-01-now` `sun-r
 
 ### SUN-04 · “Matches in this book” even when it looked everywhere
 
-Confusing · Small work · **Waiting for the user** · `sun-find-02-now` `sun-find-02-better` `ar-sun-find-02-now`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-02-now` `sun-find-02-better` `ar-sun-find-02-now`
 
 - Now: The line says “this book” for the collection and for all collections too. You see the beginning of each hadith and not the place with your word: in three of the first six it does not show at all.
 - Change: Say where it looked, show the place with the word, and mark it.
@@ -46,7 +47,7 @@ Confusing · Small work · **Waiting for the user** · `sun-find-02-now` `sun-fi
 
 ### SUN-05 · Nothing found, although 17 hadiths have the word
 
-Confusing · Small work · **Waiting for the user** · `sun-find-01-now` `sun-find-01-better` `ar-sun-find-01-now`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-01-now` `sun-find-01-better` `ar-sun-find-01-now`
 
 - Now: The search looks in this one book only. It says “0” and leaves you there.
 - Change: Say in how many hadiths of the collection it stands, with a button that shows them.
@@ -78,7 +79,7 @@ Confusing · Medium work · **Waiting for the user** · `sun-panel-11-now` `sun-
 
 ### SUN-11 · The settings of this screen lead back to this screen
 
-Confusing · Small work · **Waiting for the user** · `sun-go-09-now` `sun-go-09-better` `ar-sun-go-09-now` `ar-sun-go-09-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-go-09-now` `sun-go-09-better` `ar-sun-go-09-now` `ar-sun-go-09-better`
 
 - Now: “Settings for this screen” opens the settings, and “Configure” there only shows the Sunnah again. There is nothing to choose.
 - Change: The three real choices on this page: one hadith or the whole book, English, and copying with or without the chain.
@@ -102,7 +103,7 @@ Confusing · Medium work · **Waiting for the user** · `sun-go-01-now` `sun-go-
 
 ### SUN-17 · Without the collections it asks for “the LK-Hadith-Corpus ZIP”
 
-Confusing · Small work · **Waiting for the user** · `sun-state-01-now` `sun-state-01-better` `ar-sun-state-01-now` `ar-sun-state-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-state-01-now` `sun-state-01-better` `ar-sun-state-01-now` `ar-sun-state-01-better`
 
 - Now: Nobody knows what that is or where to get it. When the file cannot be read, the message and this welcome stand there together.
 - Change: One sentence and one button. For a fault: your notes are safe, try again.
@@ -118,7 +119,7 @@ Confusing · Medium work · **Waiting for the user** · `sun-state-07-now` `sun-
 
 ### SUN-07 · “Beside the hadith” makes two columns of five words
 
-Untidy · Small work · **Waiting for the user** · `sun-panel-03-now` `sun-panel-03-better` `ar-sun-panel-03-now` `ar-sun-panel-03-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-03-now` `sun-panel-03-better` `ar-sun-panel-03-now` `ar-sun-panel-03-better`
 
 - Now: The narrow panel is split, and one half shows the hadith once more. It stands beside the panel already.
 - Change: Take the button away. A large view of the commentary takes its place.
@@ -126,7 +127,7 @@ Untidy · Small work · **Waiting for the user** · `sun-panel-03-now` `sun-pane
 
 ### SUN-09 · The sources show names of files
 
-Untidy · Small work · **Waiting for the user** · `sun-panel-13-now` `sun-panel-13-better` `ar-sun-panel-13-now` `ar-sun-panel-13-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-13-now` `sun-panel-13-better` `ar-sun-panel-13-now` `ar-sun-panel-13-better`
 
 - Now: “tools/hadith-alignment/src/master_registry.py”, “row:3 · verbatim”, “Arabic_Comment, Arabic_Grade…”.
 - Change: Four lines a reader understands: text, commentary, rulings, similar. The details can be copied.
@@ -134,7 +135,7 @@ Untidy · Small work · **Waiting for the user** · `sun-panel-13-now` `sun-pane
 
 ### SUN-13 · Musnad Ahmad leaves half the page empty
 
-Untidy · Small work · **Waiting for the user** · `sun-read-06-now` `sun-read-06-better` `ar-sun-read-06-now` `ar-sun-read-06-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-read-06-now` `sun-read-06-better` `ar-sun-read-06-now` `ar-sun-read-06-better`
 
 - Now: It has no English at all. “English translation is unavailable in this corpus record” is even used as the title of the book.
 - Change: The Arabic takes the whole width. One small line says it once.
@@ -150,7 +151,7 @@ Untidy · Medium work · **Waiting for the user** · `sun-go-04-now` `sun-go-04-
 
 ### SUN-15 · An empty band where a bab has no name
 
-Untidy · Small work · **Waiting for the user** · `sun-read-04-now` `sun-read-04-better` `ar-sun-read-04-now` `ar-sun-read-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-read-04-now` `sun-read-04-better` `ar-sun-read-04-now` `ar-sun-read-04-better`
 
 - Now: Only “3” stands in it, twice in English.
 - Change: No band when the source gives no name.
@@ -158,7 +159,7 @@ Untidy · Small work · **Waiting for the user** · `sun-read-04-now` `sun-read-
 
 ### SUN-18 · “Hadiths in this book: 0” while it loads
 
-Untidy · Small work · **Waiting for the user** · `sun-state-04-now` `ar-sun-state-04-now`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-state-04-now` `ar-sun-state-04-now`
 
 - Now: It looks as if the book were empty. The list of hadiths is blank too.
 - Change: Say nothing until the number is known.
@@ -166,7 +167,7 @@ Untidy · Small work · **Waiting for the user** · `sun-state-04-now` `ar-sun-s
 
 ### SUN-19 · Five rulings fill two screens
 
-Untidy · Small work · **Waiting for the user** · `sun-panel-08-now` `sun-panel-08-better` `ar-sun-panel-08-now` `ar-sun-panel-08-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-08-now` `sun-panel-08-better` `ar-sun-panel-08-now` `ar-sun-panel-08-better`
 
 - Now: Under each stands “Ruling on the hadith” and “Glossary rendering of an English label”.
 - Change: One line for each scholar. Where it comes from is behind one line at the end.

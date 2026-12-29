@@ -56,9 +56,9 @@ export function Info({ label, children, mark }: { label: string; children: React
 }
 
 /** The window over the app: title, a way back, and what is asked now. The same frame for every step. */
-export function AddWindow({ title, width = 800, onBack, onClose, head, context, children, initialFocus, foot, ...rest }: {
+export function AddWindow({ title, width = 800, onBack, onClose, head, context, children, initialFocus, foot, scrollable = true, ...rest }: {
   title: string; width?: number; onBack?: () => void; onClose: () => void; head?: React.ReactNode; context?: AddContext;
-  children: React.ReactNode; initialFocus?: React.RefObject<HTMLElement | null>; /** Stays in view under what scrolls. */ foot?: React.ReactNode;
+  children: React.ReactNode; initialFocus?: React.RefObject<HTMLElement | null>; /** Stays in view under what scrolls. */ foot?: React.ReactNode; scrollable?: boolean;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> & Record<`data-${string}`, unknown>) {
   const { t, dir } = useThemeLanguage();
   const panel = useRef<HTMLDivElement>(null), rtl = dir === 'rtl', Back = rtl ? ChevronRight : ChevronLeft;
@@ -71,8 +71,8 @@ export function AddWindow({ title, width = 800, onBack, onClose, head, context, 
           {head}
           <AddIconButton data-add-close label={t('close')} onClick={onClose}><X className="size-[22px]" aria-hidden="true" /></AddIconButton>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pb-7 pt-6 sm:px-7">
-          {context && <p data-add-context className="flex items-center gap-2.5 rounded-xl bg-primary-subtle px-4 py-2.5 text-[15px]"><Route className="size-[18px] shrink-0 text-primary-text" aria-hidden="true" /><span>{t('addAlsoPathway')} <b dir="auto">{context.pathwayName}</b></span></p>}
+        <div className={`flex min-h-0 flex-1 flex-col gap-5 px-4 pb-7 pt-6 sm:px-7 ${scrollable ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden'}`}>
+          {context && <p data-add-context className="flex shrink-0 items-center gap-2.5 rounded-xl bg-primary-subtle px-4 py-2.5 text-[15px]"><Route className="size-[18px] shrink-0 text-primary-text" aria-hidden="true" /><span>{t('addAlsoPathway')} <b dir="auto">{context.pathwayName}</b></span></p>}
           {children}
         </div>
         {foot}

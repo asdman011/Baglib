@@ -7,6 +7,7 @@ import {
   FolderPlus,
   Library as LibraryIcon,
   Tag,
+  Bookmark,
   CheckCircle,
   Download,
   Trash2,
@@ -14,12 +15,14 @@ import {
   Loader2,
   Sparkles,
   Layers,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { BookItem, ReadingStatus } from '../../types/library';
 import { CategoryCascader } from '../categories/CategoryCascader';
 import { TagEditor } from '../tags/TagEditor';
 import { Modal } from '../ui/Modal';
+import { Menu, type MenuItemProps } from '../ui/Menu';
 import { keepAssistantAbove } from '../../utils/assistant-button-place';
 
 
@@ -235,120 +238,153 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
     }
   };
 
+  const moreItems: MenuItemProps[] = [
+    ...(onOpenAudit
+      ? [{
+          id: 'bulk-audit',
+          label: t('auditAndRefreshMetadata'),
+          icon: <Sparkles className="w-4 h-4" />,
+          onClick: onOpenAudit,
+        }]
+      : []),
+    {
+      id: 'bulk-enrich',
+      label: t('bulkDownloadMetadata'),
+      icon: <Sparkles className="w-4 h-4" />,
+      onClick: () => {
+        setEnrichResult(null);
+        setEnrichProgress(null);
+        setActiveModal('enrich');
+      },
+    },
+    {
+      id: 'bulk-export',
+      label: t('bulkExportData'),
+      icon: <Download className="w-4 h-4" />,
+      onClick: handleBulkExport,
+    },
+  ];
+
+  const quietActionClass =
+    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-text hover:bg-canvas font-medium whitespace-nowrap transition-colors cursor-pointer';
+
   return (
     <>
-      {/* Floating Bottom Toolbar */}
+      {/* Floating Bottom Toolbar — LIB-12: one quiet row, 5 common actions, More menu, only Delete is red */}
       <div className="fixed bottom-6 inset-x-0 z-40 flex justify-center px-4 pointer-events-none animate-in fade-in slide-in-from-bottom-5 duration-200">
-        <div ref={keepAssistantAbove} data-bulk-actions className="pointer-events-auto flex items-center gap-2 sm:gap-3 py-2.5 px-4 bg-surface-raised/95 backdrop-blur-xl border border-border/80 shadow-2xl shadow-black/40 rounded-2xl text-xs sm:text-sm">
-          {/* Selected Count Badge */}
-          <div className="flex items-center gap-2 px-2.5 py-1 bg-pale-sky-500/10 border border-pale-sky-500/30 rounded-xl text-pale-sky-700 dark:text-pale-sky-300 font-semibold shrink-0">
-            <span>{t('batchSelectedCount', { count })}</span>
-          </div>
+        <div ref={keepAssistantAbove} data-bulk-actions className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 py-2 px-3 bg-surface-raised/95 backdrop-blur-xl border border-border shadow-xl rounded-2xl text-xs sm:text-sm max-w-full overflow-x-auto">
+          {/* Selected Count */}
+          <span className="px-2 font-semibold text-text whitespace-nowrap shrink-0 tabular-nums">
+            {t('batchSelectedCount', { count })}
+          </span>
 
-          <div className="h-5 w-[1px] bg-border/60 shrink-0" />
+          <div className="h-5 w-px bg-border shrink-0 mx-0.5" />
 
-          {/* Action Buttons */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {/* Category */}
+          {/* Five Common Quiet Actions */}
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             <button
+              type="button"
               onClick={() => setActiveModal('category')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
-             aria-label={t('bulkAssignCategory')}>
-              <FolderPlus className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkAssignCategory')}</span>
+              className={quietActionClass}
+              title={t('bulkAssignCategory')}
+              aria-label={t('bulkAssignCategory')}
+            >
+              <FolderPlus className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('bulkShortCategory')}</span>
             </button>
 
-            {/* Shelf (physical copies) */}
             <button
-              onClick={() => setActiveModal('shelf')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
-              data-bulk-shelf
-             aria-label={t('bulkAssignShelf')}>
-              <LibraryIcon className="w-4 h-4 text-pale-sky-600 dark:text-pale-sky-300 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkAssignShelf')}</span>
-            </button>
-
-            {/* Tags */}
-            <button
+              type="button"
               onClick={() => setActiveModal('tags')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
-             aria-label={t('bulkAddTagsBtn')}>
-              <Tag className="w-4 h-4 text-emerald-500 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkAddTagsBtn')}</span>
+              className={quietActionClass}
+              title={t('bulkAddTagsBtn')}
+              aria-label={t('bulkAddTagsBtn')}
+            >
+              <Tag className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('bulkShortTags')}</span>
             </button>
 
-            {/* Status */}
             <button
+              type="button"
               onClick={() => setActiveModal('status')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
-             aria-label={t('bulkChangeStatus')}>
-              <CheckCircle className="w-4 h-4 text-blue-500 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkChangeStatus')}</span>
+              className={quietActionClass}
+              title={t('bulkChangeStatus')}
+              aria-label={t('bulkChangeStatus')}
+            >
+              <Bookmark className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('bulkShortStatus')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveModal('shelf')}
+              className={quietActionClass}
+              data-bulk-shelf
+              title={t('bulkAssignShelf')}
+              aria-label={t('bulkAssignShelf')}
+            >
+              <LibraryIcon className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('bulkShortShelf')}</span>
             </button>
 
             {onMakeSeries && (
-              <button data-bulk-series onClick={onMakeSeries} title={t('seriesFromSelection')} aria-label={t('seriesFromSelection')} className="flex items-center gap-1.5 rounded-xl border border-border bg-canvas px-3 py-1.5 font-semibold text-text hover:bg-surface cursor-pointer">
-                <Layers className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">{t('seriesFromSelection')}</span>
-              </button>
-            )}
-
-            {/* Library Metadata Audit & Refresh for Selection */}
-            {onOpenAudit && (
               <button
-                onClick={onOpenAudit}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-400 font-semibold transition-all shadow-sm cursor-pointer"
-                title={t('auditAndRefreshMetadata')}
-               aria-label={t('auditAndRefreshMetadata')}>
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline">{t('auditAndRefreshMetadata')}</span>
+                type="button"
+                data-bulk-series
+                onClick={onMakeSeries}
+                title={t('seriesFromSelection')}
+                aria-label={t('seriesFromSelection')}
+                className={quietActionClass}
+              >
+                <Layers className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{t('bulkShortSeries')}</span>
               </button>
             )}
 
-            {/* Online Metadata Enrichment */}
-            <button
-              onClick={() => {
-                setEnrichResult(null);
-                setEnrichProgress(null);
-                setActiveModal('enrich');
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 text-sky-700 dark:text-sky-300 font-medium transition-all"
-              title={t('bulkDownloadMetadata')}
-             aria-label={t('bulkDownloadMetadata')}>
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkDownloadMetadata')}</span>
-            </button>
-
-            {/* Export */}
-            <button
-              onClick={handleBulkExport}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border/60 bg-surface/60 hover:bg-surface text-text font-medium transition-all"
-              title={t('bulkExportData')}
-             aria-label={t('bulkExportData')}>
-              <Download className="w-4 h-4 text-purple-500 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkExportData')}</span>
-            </button>
-
-            {/* Delete */}
-            <button
-              onClick={() => setActiveModal('delete')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-700 dark:text-red-300 font-medium transition-all"
-              title={t('bulkDeleteBtn')}
-             aria-label={t('bulkDeleteBtn')}>
-              <Trash2 className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">{t('bulkDeleteBtn')}</span>
-            </button>
+            {/* More Menu (Audit, Download metadata, Export) */}
+            <Menu
+              portal
+              align="end"
+              items={moreItems}
+              trigger={(props) => (
+                <button
+                  {...props}
+                  type="button"
+                  data-bulk-more
+                  className={quietActionClass}
+                  title={t('bulkShortMore')}
+                  aria-label={t('bulkShortMore')}
+                >
+                  <MoreHorizontal className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('bulkShortMore')}</span>
+                </button>
+              )}
+            />
           </div>
 
-          <div className="h-5 w-[1px] bg-border/60 shrink-0" />
+          <div className="h-5 w-px bg-border shrink-0 mx-0.5" />
+
+          {/* Delete (the only red action) */}
+          <button
+            type="button"
+            onClick={() => setActiveModal('delete')}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-danger hover:bg-danger/10 font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0"
+            title={t('bulkDeleteBtn')}
+            aria-label={t('bulkDeleteBtn')}
+          >
+            <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('bulkShortDelete')}</span>
+          </button>
 
           {/* Dismiss / Deselect */}
           <button
+            type="button"
             onClick={onClearSelection}
-            className="p-1.5 rounded-xl hover:bg-surface text-muted hover:text-text transition-colors"
+            className="p-1.5 rounded-lg hover:bg-canvas text-text-muted hover:text-text transition-colors cursor-pointer shrink-0"
             title={t('batchDeselectAll')}
-           aria-label={t('batchDeselectAll')}>
-            <X className="w-4 h-4" />
+            aria-label={t('batchDeselectAll')}
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -386,7 +422,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={!selectedCategoryId || isLoading}
                 onClick={handleApplyCategory}
-                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-contrast rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>
@@ -411,7 +447,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
             <p className="text-xs text-muted leading-relaxed">{t('bulkShelfHint')}</p>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setActiveModal(null)} className="px-4 py-2 rounded-xl border border-border/60 hover:bg-surface text-xs font-medium text-muted transition-colors">{t('bulkCancelBtn')}</button>
-              <button type="button" disabled={!bulkShelf.trim() || isLoading} onClick={() => void handleApplyShelf()} className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all">
+              <button type="button" disabled={!bulkShelf.trim() || isLoading} onClick={() => void handleApplyShelf()} className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-contrast rounded-xl text-xs font-semibold shadow-sm transition-all">
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>
               </button>
@@ -452,7 +488,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={bulkTags.length === 0 || isLoading}
                 onClick={handleApplyTags}
-                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-contrast rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>
@@ -500,7 +536,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={handleApplyStatus}
-                className="flex items-center gap-2 px-4 py-2 bg-pale-sky-600 hover:bg-pale-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-contrast rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkApplyBtn')}</span>

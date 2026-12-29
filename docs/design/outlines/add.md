@@ -7,6 +7,7 @@ Links, searching online, files, the Feed; the approved drawings, and the same sc
 - **State:** approved and built; new suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC (private to the user) · saved 2026-12-28, version 1798424053-d835
 - **Plan:** [feature - Add Material and Document Scanner](../../../docs/features/feature%20-%20Add%20Material%20and%20Document%20Scanner.md)
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); small suggestions built (KEY-953, KEY-954)
 - **Pictures:** 143. A name in `this form` is a picture: `docs/design/previews/add/<name>.webp`. Its page is `docs/design/canvases/add/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The phone camera on a real phone, reading the titles of covers and the text of scans, adding a whole playlist.
@@ -15,7 +16,7 @@ Links, searching online, files, the Feed; the approved drawings, and the same sc
 
 ### ADD-05 · A page without a title is saved as “Untitled Article”
 
-Confusing · Small work · **Waiting for the user** · `chk-site-03-now` `chk-site-03-better` `ar-chk-site-03-now` `ar-chk-site-03-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-site-03-now` `chk-site-03-better` `ar-chk-site-03-now` `ar-chk-site-03-better`
 
 - Now: This page has a heading, but no title of its own. In the Library it is called “Untitled Article”, in the Arabic app too. The message does not name it either.
 - Change: It gets the heading of the page or the name of the site, and the message says which.
@@ -31,7 +32,7 @@ Confusing · Medium work · **Waiting for the user** · `chk-on-02-now` `chk-on-
 
 ### ADD-08 · Every fault while saving is called “There is no article to read in this page”
 
-Confusing · Small work · **Waiting for the user** · `chk-site-05-now` `chk-site-05-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-site-05-now` `chk-site-05-better`
 
 - Now: The page has text. What failed was the writing of the file, because two test copies wrote it at the same moment. BagLib gives the same answer to every fault.
 - Change: If the page has no text, it says so. Otherwise: not saved this time, with a button to try again.
@@ -39,7 +40,7 @@ Confusing · Small work · **Waiting for the user** · `chk-site-05-now` `chk-si
 
 ### ADD-01 · In the English app Arabic names stand far from their picture
 
-Untidy · Small work · **Waiting for the user** · `chk-yt-01-now` `chk-yt-01-better` `ar-chk-yt-01-now` `ar-chk-yt-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-yt-01-now` `chk-yt-01-better` `ar-chk-yt-01-now` `ar-chk-yt-01-better`
 
 - Now: The picture is at the left, the Arabic name at the far right. The name of the channel stands at the left again. The same happens with every Arabic result of the online search.
 - Change: The name stands beside the picture, whatever its language. That is how the approved drawing shows it.
@@ -47,7 +48,7 @@ Untidy · Small work · **Waiting for the user** · `chk-yt-01-now` `chk-yt-01-b
 
 ### ADD-02 · Without internet the online search shows the same sentence for every place
 
-Untidy · Small work · **Waiting for the user** · `chk-on-05-now` `chk-on-05-better` `ar-chk-on-05-now` `ar-chk-on-05-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-on-05-now` `chk-on-05-better` `ar-chk-on-05-now` `ar-chk-on-05-better`
 
 - Now: One line for every place that is silent: “… did not answer. Try again”. They fill the end of the window, and each has its own button.
 - Change: One sentence for all of them, one button, and the question whether you are connected.
@@ -55,7 +56,7 @@ Untidy · Small work · **Waiting for the user** · `chk-on-05-now` `chk-on-05-b
 
 ### ADD-03 · Choosing a book you already have is answered with “One more was already here”
 
-Untidy · Small work · **Waiting for the user** · `chk-win-05-now` `chk-win-05-better` `ar-chk-win-05-now` `ar-chk-win-05-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-win-05-now` `chk-win-05-better` `ar-chk-win-05-now` `ar-chk-win-05-better`
 
 - Now: One file was chosen. “One more” sounds as if there were others, and the name of the book is missing.
 - Change: The message says that this book is already there, names it, and offers to open it.
@@ -63,7 +64,7 @@ Untidy · Small work · **Waiting for the user** · `chk-win-05-now` `chk-win-05
 
 ### ADD-04 · When you choose videos, the button “Add 199 videos” is cut off
 
-Untidy · Small work · **Waiting for the user** · `chk-yt-02-now` `chk-yt-02-better` `ar-chk-yt-02-now` `ar-chk-yt-02-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-yt-02-now` `chk-yt-02-better` `ar-chk-yt-02-now` `ar-chk-yt-02-better`
 
 - Now: The button lies at the lower edge of the window, half of it outside. The list scrolls, and the window around it scrolls too.
 - Change: The button stays at the bottom, always whole. Only the list scrolls.
@@ -71,7 +72,7 @@ Untidy · Small work · **Waiting for the user** · `chk-yt-02-now` `chk-yt-02-b
 
 ### ADD-06 · A press on “Web article” or “YouTube” seems to do nothing
 
-Idea · Small work · **Waiting for the user** · `chk-win-03-now` `chk-win-03-better` `ar-chk-win-03-now` `ar-chk-win-03-better`
+Idea · Small work · **Built on 29 December 2026 (KEY-953)** · `chk-win-03-now` `chk-win-03-better` `ar-chk-win-03-now` `ar-chk-win-03-better`
 
 - Now: Only the grey words in the box change. The button itself stays as it was, so a press looks like no answer.
 - Change: The pressed button is marked, and the box shows its icon.

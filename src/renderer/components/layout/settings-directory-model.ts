@@ -123,6 +123,8 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'reader', group: 'reader', section: 'reader', label: 'settingReader', description: 'settingReaderDescription', action: 'reader', keys: ['reader.chrome.v1:'] },
   { id: 'plugins', group: 'reader', section: 'reader', label: 'settingPlugins', description: 'settingPluginsDescription', action: 'plugins', keys: ['reader_plugins:state'] },
   { id: 'notes', group: 'notes', section: 'notes', label: 'settingNotes', description: 'settingNotesDescription', action: 'notes', keys: ['baglib-knowledge-card-hover', 'baglib.wordLayout.v1'] },
+  { id: 'sunnahOpenWith', group: 'islamic', section: 'sunnah', label: 'settingSunnahOpenWith', description: 'settingSunnahOpenWithDescription', action: 'sunnah', keys: ['baglib:sunnah:position:v1'] },
+  { id: 'sunnahEnglishBeside', group: 'islamic', section: 'sunnah', label: 'settingSunnahEnglish', description: 'settingSunnahEnglishDescription', action: 'sunnah', keys: ['baglib:sunnah:position:v1'] },
   { id: 'sunnah', group: 'islamic', section: 'sunnah', label: 'settingSunnah', description: 'settingSunnahDescription', action: 'sunnah', keys: ['baglib:sunnah:isnad-scope'] },
   { id: 'srsRollover', group: 'notes', section: 'cards', label: 'settingSrsRollover', description: 'settingSrsRolloverDescription', action: 'srsRollover', keys: ['srs.rolloverHour', 'srs.balance.v1', 'srs.options.v1'] },
   { id: 'bookFinished', group: 'notes', section: 'cards', label: 'settingBookFinished', description: 'settingBookFinishedDescription', action: 'bookFinished', keys: ['revision.finishedPrompt'] },

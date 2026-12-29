@@ -7,7 +7,7 @@ import { saveContinueReading } from '../islamic/continue-reading';
 import { HadithActions } from './HadithActions';
 import { SunnahResearchCommentary, SunnahResearchPanel } from './SunnahResearchPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpenText, Check, Languages, LoaderCircle, Search, Upload } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, BookOpenText, Check, FolderOpen, Languages, LoaderCircle, RefreshCw, Search, Upload } from 'lucide-react';
 import type { SunnahAPI, SunnahCatalog, SunnahChapter, SunnahCollectionId } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
 import { useScreenShortcuts } from '../actions/use-screen-shortcuts';
@@ -17,6 +17,7 @@ import { SunnahChapterView } from './SunnahChapterView';
 import { useNoteMarkers } from '../../hooks/useNoteMarkers';
 import { useCtrlWheelZoom } from '../../hooks/useCtrlWheelZoom';
 import './sunnah.css';
+import { readSunnahReading, SUNNAH_POSITION_KEY } from '../../libs/sunnah/reading-choices';
 import { SunnahSearch, type SunnahSearchScope, type SunnahSearchTarget } from './SunnahSearch';
 import { SunnahInsightsPanel } from './SunnahInsightsPanel';
 import { consumeSunnahReference, isTabEventTarget } from '../../utils/study-navigation';
@@ -38,7 +39,7 @@ interface Position {
 }
 
 const defaultPosition: Position = { collection: 'Bukhari', chapter: 1, hadith: '', mode: 'single', english: true, size: 24 };
-const positionKey = 'baglib:sunnah:position:v1';
+const positionKey = SUNNAH_POSITION_KEY;
 
 function restorePosition(): Position {
   try {
@@ -76,6 +77,7 @@ export function SunnahView() {
     viewport.current?.scrollTo({ top: 0 });
   };
   const [retry, setRetry] = useState(0);
+  const [showWhereToGet, setShowWhereToGet] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [readerTab, setReaderTab] = useState<ReaderTab>('commentary');
   const [gradingRequest, setGradingRequest] = useState({ id: -1, count: 0 });
@@ -163,6 +165,13 @@ export function SunnahView() {
     if (!ready) return;
     try { localStorage.setItem(positionKey, JSON.stringify(position)); } catch {}
   }, [position, ready]);
+
+  // SUN-11: the settings window changes the same choices; the place in the book stays.
+  useEffect(() => {
+    const changed = (event: StorageEvent) => { if (event.key === positionKey) setPosition(previous => ({ ...previous, ...readSunnahReading() })); };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, []);
 
   const collection = catalog?.collections.find(item => item.id === position.collection);
   const chapterIndex = collection?.chapters.findIndex(item => item.number === position.chapter) ?? -1;
@@ -302,7 +311,7 @@ export function SunnahView() {
       {catalog && <div className="sunnah-navigation">
         <div className="flex items-center gap-2 flex-wrap">
           <button type="button" className="sunnah-icon-button" disabled={previousDisabled} onClick={() => move(-1)} aria-label={t(position.mode === 'single' ? 'sunnahPreviousHadith' : 'sunnahPreviousChapter')}><ArrowLeft className="rtl:rotate-180" size={18} /></button>
-          <span className="text-xs text-muted">{t('sunnahRecordCount', { count: chapter?.hadithCount ?? 0 })}</span>
+          {!loading && chapter && <span data-sunnah-record-count className="text-xs text-muted">{t('sunnahRecordCount', { count: chapter.hadithCount })}</span>}
           <button type="button" className="sunnah-icon-button" disabled={nextDisabled} onClick={() => move(1)} aria-label={t(position.mode === 'single' ? 'sunnahNextHadith' : 'sunnahNextChapter')}><ArrowRight className="rtl:rotate-180" size={18} /></button>
         </div>
         <div className="flex flex-wrap gap-2 min-w-0">
@@ -313,13 +322,31 @@ export function SunnahView() {
         </div>
       </div>}
       {catalog && <ListFilterBar kind="hadith" lists={lists} filter={listFilter} className="px-5 pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => undefined); }} />}
-      {error && <div role="alert" className="sunnah-message text-amber-700 dark:text-amber-300"><p>{t(error)}</p><button type="button" className="sunnah-button" onClick={() => setRetry(value => value + 1)}>{t('sunnahRetry')}</button></div>}
+      {!loading && !importing && error && <div role="alert" data-sunnah-error className="sunnah-welcome">
+        <span className="grid size-12 place-items-center rounded-2xl bg-surface text-primary-text border border-subtle"><AlertTriangle size={24} aria-hidden="true" /></span>
+        <h2 className="font-display">{t('sunnahOpenFailedTitle')}</h2>
+        <p className="text-sm text-muted">{error === 'sunnahDesktopRequired' || error === 'sunnahImportError' ? t(error) : t('sunnahOpenFailedSubtitle')}</p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          <button type="button" data-sunnah-retry className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-contrast" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} aria-hidden="true" />{t('sunnahRetry')}</button>
+          <button type="button" data-sunnah-choose-file className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-subtle bg-surface px-4 text-sm font-medium text-main hover:bg-surface-raised" onClick={() => void importCorpus()}>{t('sunnahChooseFile')}</button>
+        </div>
+      </div>}
       {(loading || importing) && <div role="status" className="sunnah-message"><LoaderCircle size={24} className="animate-spin" /><p>{t(importing || !catalog ? 'sunnahPreparing' : 'sunnahLoading')}</p></div>}
-      {!loading && !importing && !catalog && <div className="overflow-y-auto p-4"><FeatureNotice id="sunnah" /></div>}
-      {!loading && !importing && !catalog && <div className="sunnah-welcome"><BookOpenText size={42} /><h2>{t('sunnahWelcome')}</h2><p>{t('sunnahImportHint')}</p><button type="button" className="sunnah-button" onClick={() => void importCorpus()}><Upload size={17} />{t('sunnahImport')}</button></div>}
-      {query.trim() && (scope !== 'chapter' || catalog?.research) && <SunnahSearch query={query} scope={scope} collection={position.collection} chapter={position.chapter} t={t} onOpen={openSearchHit} />}
+      {!loading && !importing && !catalog && !error && <div className="overflow-y-auto px-4 pt-4"><FeatureNotice id="sunnah" /></div>}
+      {!loading && !importing && !catalog && !error && <div data-sunnah-welcome className="sunnah-welcome">
+        <span className="grid size-12 place-items-center rounded-2xl bg-surface text-primary-text border border-subtle"><BookOpenText size={24} aria-hidden="true" /></span>
+        <h2 className="font-display">{t('sunnahMissingTitle')}</h2>
+        <p className="text-sm text-muted">{t('sunnahMissingSubtitle')}</p>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          <button type="button" data-sunnah-choose-file className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-contrast" onClick={() => void importCorpus()}><FolderOpen size={16} aria-hidden="true" />{t('sunnahChooseFile')}</button>
+          <button type="button" aria-expanded={showWhereToGet} className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-subtle bg-surface px-4 text-sm font-medium text-main hover:bg-surface-raised" onClick={() => setShowWhereToGet(v => !v)}>{t('sunnahWhereToGet')}</button>
+        </div>
+        <p className="text-xs text-muted">{t('sunnahFileFormatHint')}</p>
+        {showWhereToGet && <p className="max-w-md rounded-xl border border-subtle bg-surface p-3 text-xs leading-relaxed text-muted">{t('sunnahImportHint')}</p>}
+      </div>}
+      {query.trim() && (scope !== 'chapter' || catalog?.research) && <SunnahSearch query={query} scope={scope} collection={position.collection} chapter={position.chapter} chapterTitle={collection?.chapters[chapterIndex]?.title[lang] || collection?.chapters[chapterIndex]?.title.ar || collection?.chapters[chapterIndex]?.title.en} lang={lang} t={t} onOpen={openSearchHit} onScopeChange={setScope} onClearQuery={() => setQuery('')} />}
       {!loading && !importing && chapter && !(query.trim() && (scope !== 'chapter' || catalog?.research)) && <>
-        {query.trim() && <p role="status" className="px-5 pb-4 text-sm text-muted">{t('sunnahSearchCount', { count: results.length })}</p>}
+        {query.trim() && results.length > 0 && <p role="status" className="px-5 pb-4 text-sm text-muted">{t('sunnahSearchCount', { count: results.length })}</p>}
         <SunnahChapterView calm noteCounts={noteCounts} onStudy={tab => { setReaderTab(tab); setPanelOpen(true); }} onShowGrading={(id, researchId) => {
           // KEY-334: keep the reading mode and scroll; select the hadith and open its judgments beside the text.
           setPosition(previous => ({ ...previous, hadith: id }));
@@ -329,16 +356,24 @@ export function SunnahView() {
         {hasMore && <div className="flex justify-center p-4"><button type="button" className="sunnah-button" ref={more} onClick={() => setPaging({ key: pagingKey, count: visibleCount + 24 })}>{t('sunnahMore')}</button></div>}
         {visibleHadiths.length === 0 && (listFilter.refs && results.length > 0
           ? <div role="status" data-sunnah-list-empty className="sunnah-message"><p>{t('sunnahListFilterEmpty')}</p><button type="button" data-sunnah-list-clear className="sunnah-button" onClick={listFilter.clear}>{t('listsFilterClear')}</button></div>
-          : <p className="sunnah-message">{t('sunnahNoResults')}</p>)}
+          : query.trim()
+            ? <div role="status" data-sunnah-search-empty className="mx-auto my-10 flex max-w-lg flex-col items-center gap-3 p-6 text-center">
+                <h2 className="font-display text-lg font-bold text-main">{t('sunnahNotInBookTitle', { query: query.trim(), book: chapter.title[lang] || chapter.title.ar || chapter.title.en || t('sunnahScopeChapter') })}</h2>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button type="button" className="inline-flex min-h-9 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-contrast" onClick={() => setScope('collection')}>{t('sunnahShowCollectionMatches')}</button>
+                  <button type="button" className="inline-flex min-h-9 items-center rounded-xl border border-subtle bg-surface px-4 text-sm font-medium text-main hover:bg-surface-raised" onClick={() => setScope('all')}>{t('sunnahSearchAllCollections')}</button>
+                </div>
+              </div>
+            : <p className="sunnah-message">{t('sunnahNoResults')}</p>)}
       </>}
-      <footer className="sunnah-source">
+      {catalog && !loading && <footer className="sunnah-source">
         <details><summary>{t('sunnahAbout')}</summary><div className="space-y-3 mt-3 leading-relaxed">
-          <p>{t(catalog?.research ? 'sunnahMasterAttribution' : 'sunnahAttribution')}</p><p>{t(catalog?.research ? 'sunnahResearchNotice' : 'sunnahAnnotationNotice')}</p><p>{t('sunnahMissingNotice')}</p>
-          {catalog && <p>{t('sunnahCorpusCount', { count: catalog.hadithCount })}</p>}
+          <p>{t(catalog.research ? 'sunnahMasterAttribution' : 'sunnahAttribution')}</p><p>{t(catalog.research ? 'sunnahResearchNotice' : 'sunnahAnnotationNotice')}</p><p>{t('sunnahMissingNotice')}</p>
+          <p>{t('sunnahCorpusCount', { count: catalog.hadithCount })}</p>
           <p>{t('sunnahCitation')}</p>
-          <button type="button" className="sunnah-button" disabled={loading || importing} onClick={() => void importCorpus()}><Upload size={16} />{t('sunnahImport')}</button>
+          <button type="button" className="sunnah-button" disabled={loading || importing} onClick={() => void importCorpus()}><Upload size={16} />{t('sunnahChooseFile')}</button>
         </div></details>
-      </footer>
+      </footer>}
     </div></div>
   </section>;
 }

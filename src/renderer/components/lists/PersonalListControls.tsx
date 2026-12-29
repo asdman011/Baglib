@@ -317,10 +317,15 @@ type Filter = ReturnType<typeof useListFilter>;
  * A section's "in list" filter: only lists that hold this kind (plus any already chosen), any/all
  * when two or more are chosen. With `items`, the matching items are listed and open on click.
  */
-export function ListFilterBar({ kind, lists, filter, onOpen, className = '' }: { kind: PersonalListItemKind; lists: PersonalList[]; filter: Filter; onOpen?: (item: PersonalListItem, options?: LinkOpenOptions) => void; className?: string }) {
+export function ListFilterBar({ kind, lists, filter, onOpen, alwaysShowStarred = false, className = '' }: { kind: PersonalListItemKind; lists: PersonalList[]; filter: Filter; onOpen?: (item: PersonalListItem, options?: LinkOpenOptions) => void; alwaysShowStarred?: boolean; className?: string }) {
   const { t, lang } = useThemeLanguage();
   const { linkHandlers, linkMenuItems } = useOpenStudyLink();
-  const offered = lists.filter(l => l.counts[kind] > 0 || filter.chosen.includes(l.id));
+  const rawOffered = lists.filter(l => (alwaysShowStarred && l.kind === 'starred') || l.counts[kind] > 0 || filter.chosen.includes(l.id));
+  const offered: PersonalList[] = rawOffered.length > 0
+    ? rawOffered
+    : alwaysShowStarred
+      ? [{ id: STARRED_LIST_ID, kind: 'starred', name: '', position: 0, createdAt: '', updatedAt: '', counts: { book: 0, ayah: 0, hadith: 0, poem: 0, lecture: 0, note: 0, page: 0 } }]
+      : [];
   const [items, setItems] = useState<PersonalListItem[]>([]);
   const refsKey = filter.refs ? [...filter.refs].join('\n') : '';
   const listed = !!onOpen;

@@ -6,6 +6,7 @@ Colours, letters, buttons, windows, and the eight approved rules every screen fo
 
 - **State:** drawn; the rules are approved, the suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/HS5FQF8jwqkuhnbBH7LfC2 (private to the user) · saved 2026-12-28, version 1798438157-af22
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code)
 - **Pictures:** 38. A name in `this form` is a picture: `docs/design/previews/foundation/<name>.webp`. Its page is `docs/design/canvases/foundation/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 
 ## Suggestions
@@ -28,7 +29,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### FND-05 · At night “Delete” is white on light red
 
-Confusing · Small work · **Waiting for the user** · `fnd-04-now` `fnd-04-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-948)** · `fnd-04-now` `fnd-04-better`
 
 - Now: At night “Delete” is white on light red: 2.8 to 1, hard to read, and it glows.
 - Change: A deep red with white words.
@@ -60,7 +61,7 @@ Untidy · Medium work · **Waiting for the user** · `fnd-03-now` `fnd-03-better
 
 ### FND-04 · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners
 
-Untidy · Medium work · **Waiting for the user** · `fnd-04-now` `fnd-04-better`
+Untidy · Medium work · **Built on 29 December 2026 (KEY-948)** · `fnd-04-now` `fnd-04-better`
 
 - Now: The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners.
 - Change: Evergreen everywhere, one shape. In a window with two actions the second is quiet.

@@ -41,6 +41,8 @@ export interface AddPathsRequest {
 export interface AddProgress { jobId: string; done: number; total: number }
 export interface AddPathsResult {
   added: string[]; /** How many of them are lectures: audio or video. */ media: number; /** Paths of files that were already in the library. */ alreadyHere: string[];
+  /** Details of files that were already in the library, so the message can name and open them (ADD-03). */
+  alreadyHereWorks?: { path: string; workId?: string; title: string }[];
   failed: { name: string; code: string }[]; cancelled: boolean;
   folder: WatchedFolder | null;
 }
@@ -51,7 +53,7 @@ export interface FolderBrought { folder: WatchedFolder; added: string[] }
 export interface WebPageLook {
   kind: 'article' | 'pdf'; url: string; title: string; site: string; /** A file the page offers, or the file itself. */ pdfUrl: string | null;
 }
-export type WebFault = 'unreachable' | 'refused' | 'empty' | 'not-a-file';
+export type WebFault = 'unreachable' | 'refused' | 'empty' | 'not-a-file' | 'save-failed';
 export interface WebSaved { workId: string; title: string; /** False when it was here before. */ fresh: boolean; /** It is a PDF, whatever was asked for: a paper is kept as the file it is. */ pdf?: boolean }
 
 export interface UndoAdded { workIds: string[]; seriesId?: string | null; folderId?: string | null }

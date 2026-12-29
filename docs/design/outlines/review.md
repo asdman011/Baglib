@@ -6,6 +6,7 @@ Cards and decks: today's cards, making cards, the list of cards, options, number
 
 - **State:** drawn; suggestions wait · Jira KEY-916
 - **Design:** https://claude.ai/artifact/4WoXPWwa1K7dcXtukEtC8j (private to the user) · saved 2026-12-29, version 1798513390-2393
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
 - **Pictures:** 220. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows (bringing in from Anki, pictures), cards with sound, decks made from a dictionary, a touch screen.

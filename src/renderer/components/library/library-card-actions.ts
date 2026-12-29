@@ -29,14 +29,22 @@ export type CardActionIcon =
 
 export type CardActionGroup = 'open' | 'organize' | 'study' | 'export' | 'danger';
 
+export interface CardActionChild {
+  id: string;
+  label: string;
+  onSelect: () => void | Promise<unknown>;
+}
+
 export interface CardAction {
   id: string;
   group: CardActionGroup;
   label: string;
+  note?: string;
   icon: CardActionIcon;
   danger?: boolean;
   separator?: boolean;
   disabledReason?: string;
+  children?: CardActionChild[];
   onSelect: () => void | Promise<unknown>;
 }
 
@@ -195,16 +203,23 @@ export function getCardActions(
     const finished = context.finished || book.readingStatus === 'completed';
     push({ id: 'toggle-status', group: 'organize', label: t(finished ? 'ctxMarkUnfinished' : 'ctxMarkFinished'), icon: finished ? 'Circle' : 'CircleCheck', onSelect: () => handlers.onUpdateReadingStatus!(book.id, finished ? 'unread' : 'completed') });
   } else if (handlers.onUpdateReadingStatus) {
-    const currentStatus = book.readingStatus || 'unread';
+    const currentStatus: ReadingStatus = book.readingStatus || 'unread';
     const nextStatus: ReadingStatus =
       currentStatus === 'unread' ? 'reading' : currentStatus === 'reading' ? 'completed' : 'unread';
-    const nextLabelKey =
-      nextStatus === 'reading' ? 'statusReading' : nextStatus === 'completed' ? 'statusCompleted' : 'statusUnread';
+    const labelKeyFor = (status: ReadingStatus): TranslationKey =>
+      status === 'reading' ? 'statusReading' : status === 'completed' ? 'statusCompleted' : 'statusUnread';
+    const choices: readonly ReadingStatus[] = ['unread', 'reading', 'completed'];
     push({
       id: 'toggle-status',
       group: 'organize',
-      label: `${t('readingStatus')}: ${t(nextLabelKey as TranslationKey)}`,
+      label: t('readingStatus'),
+      note: t(labelKeyFor(currentStatus)),
       icon: 'Bookmark',
+      children: choices.map((status) => ({
+        id: `status-${status}`,
+        label: `${currentStatus === status ? '✓ ' : ''}${t(labelKeyFor(status))}`,
+        onSelect: () => handlers.onUpdateReadingStatus!(book.id, status),
+      })),
       onSelect: () => handlers.onUpdateReadingStatus!(book.id, nextStatus),
     });
   }
@@ -279,11 +294,17 @@ export function composeBookMenu(
     byGroup.get(action.group)!.push({
       id: action.id,
       label: action.label,
+      note: action.note,
       icon: renderIcon ? renderIcon(action.icon) : undefined,
       danger: action.danger,
       disabled: !!action.disabledReason,
       disabledReason: action.disabledReason,
-      onClick: action.onSelect,
+      onClick: action.children?.length ? undefined : action.onSelect,
+      children: action.children?.map((child) => ({
+        id: child.id,
+        label: child.label,
+        onClick: child.onSelect,
+      })),
       separator: false,
     });
   }

@@ -116,22 +116,20 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 .sunnah-grading-line { display:flex; flex-wrap:wrap; gap:.4rem .7rem; align-items:center; margin-block-start:1rem; font-size:.8rem; color:var(--text-muted); }
 .sunnah-grading-line .is-opposed, .sunnah-grading-flag.is-opposed { color:#c9832e; }
 .sunnah-grading-flag { padding-block:.4rem; font-size:.85rem; line-height:1.9; }
-.sunnah-judgments, .sunnah-field-sources { list-style:none; margin:0; padding:0; display:grid; gap:.75rem; }
-.sunnah-judgment { padding:.7rem .85rem; border:1px solid var(--border-subtle); border-radius:.55rem; font-size:.85rem; line-height:1.9; overflow-wrap:anywhere; }
+.sunnah-judgments { list-style:none; margin:0; padding:0; display:grid; gap:0; border-block-start:1px solid var(--border-subtle); }
+.sunnah-field-sources { list-style:none; margin:0; padding:0; display:grid; gap:.75rem; }
+.sunnah-judgment { padding:.6rem 0; border-block-end:1px solid var(--border-subtle); font-size:.85rem; line-height:1.7; overflow-wrap:anywhere; }
+.sunnah-judgment-row { display:flex; align-items:baseline; justify-content:space-between; gap:.75rem; }
 .sunnah-judgment-head { display:flex; flex-wrap:wrap; gap:.3rem .7rem; align-items:baseline; }
 .sunnah-judgment-head small, .sunnah-judgment-meta, .sunnah-judgment-part { color:var(--text-muted); font-size:.75rem; }
-.sunnah-judgment-grade { font-size:1.05rem; line-height:2; margin-block:.15rem; }
-.sunnah-judgment-meta { display:flex; flex-wrap:wrap; gap:.15rem .9rem; }
-.sunnah-judgment .is-unresolved, .sunnah-field-sources .is-unresolved { color:#c9832e; }
-.sunnah-judgment details { margin-block-start:.35rem; font-size:.75rem; }
-.sunnah-judgment dl { display:grid; grid-template-columns:minmax(4.5rem,max-content) 1fr; gap:.1rem .8rem; margin-block-start:.35rem; }
-.sunnah-judgment dt { color:var(--text-muted); }
+.sunnah-judgment-grade { font-size:.95rem; font-weight:600; line-height:1.8; margin:0; }
+.sunnah-judgment-meta { display:flex; flex-wrap:wrap; gap:.15rem .75rem; margin-block-start:.2rem; }
+.sunnah-judgment .is-unresolved, .sunnah-sources .is-unresolved { color:#c9832e; }
 .sunnah-sources section + section { margin-block-start:1.1rem; }
 .sunnah-source-text { display:grid; gap:.3rem; padding-block:.5rem; line-height:1.9; overflow-wrap:anywhere; }
 .sunnah-source-text small, .sunnah-field-sources small { display:block; color:var(--text-muted); font-size:.72rem; }
 .sunnah-field-sources li { font-size:.8rem; overflow-wrap:anywhere; }
 
-.sunnah-beside { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; margin-block-start:.75rem; }
 .sunnah-insights { max-width:60rem; margin-inline:auto; padding:1rem; border:1px solid var(--border-subtle); border-radius:.75rem; margin-block-end:1rem; }
 .sunnah-insights-heading { font-size:.85rem; font-weight:700; margin-block:1rem .5rem; }
 .sunnah-subjects { display:grid; gap:.3rem; margin-block-start:.75rem; }
@@ -140,7 +138,6 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 .sunnah-table-scroll { overflow-x:auto; }
 .sunnah-stats { width:100%; border-collapse:collapse; font-size:.8rem; }
 .sunnah-stats th, .sunnah-stats td { padding:.4rem .6rem; border-block-end:1px solid var(--border-subtle); text-align:start; white-space:nowrap; }
-@media (max-width:700px) { .sunnah-beside { grid-template-columns:minmax(0,1fr); } }
 
 .sunnah-hadith > footer { padding-block-start:1rem; }
 .sunnah-hadith > footer textarea { min-block-size:5rem; max-block-size:24rem; }

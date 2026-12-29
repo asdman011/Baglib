@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ExternalLink, Layers, Minus, Play, Plus } from 'lucide-react';
-import type { BookDetailSummary, BookItem } from '../../../shared/types/work';
+import { BookOpen, ExternalLink, Layers, MapPin, Minus, Play, Plus, Smartphone, UserCheck } from 'lucide-react';
+import type { BookDetailSummary, BookItem, LendingRecord } from '../../../shared/types/work';
 import type { BookTextStatusRecord } from '../../../shared/book-text-status';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { ReadingLogPanel } from '../notes/ReadingLogPanel';
@@ -15,16 +15,18 @@ import { formatCoverUrl } from '../../utils/file-path-helper';
 import { placeText } from './ShelfPlace';
 import { BookVolumeBadge } from './BookVolumesPanel';
 import { canOpen, FORM_NAME, hasLending, openAction, webAddress } from './library-card-actions';
+import { openAddMaterial } from '../add-material/open';
 import { isMediaForm, materialForm } from '../../../shared/material-form';
 import { isOnlineLecture } from '../../../shared/online-lectures';
 import { seriesOfWorks } from '../../../shared/library-series';
 import { openLibrarySeries, useLibrarySeries } from '../../libs/library-series';
 
-export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocus }: {
+export function BookDetailOverview({ book, onClose, onEdit, onDelete, onReturnLoan, returnFocus }: {
   book: BookItem;
   onClose: () => void;
   onEdit: (tab: 'info' | 'lending') => void;
   onDelete: () => void;
+  onReturnLoan?: (loan: LendingRecord) => void;
   returnFocus: React.RefObject<HTMLElement | null>;
 }) {
   const { t, lang, openBookForReading, books } = useWorkspace();
@@ -72,6 +74,15 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
     finally { setOpening(false); }
   };
   const progress = Math.round(Math.min(100, Math.max(0, Number(book.readingProgress) || 0)));
+  const isCompleted = book.readingStatus === 'completed';
+  const activeLoan = useMemo(() => (book.lendingHistory ?? []).find((loan) => !loan.isReturned) ?? null, [book.lendingHistory]);
+  const todayIso = new Date().toISOString().split('T')[0];
+  const shelfLocation = placeText(t, lang, book);
+  const searchInsideLabel = textStatus && textStatus.workId === book.id
+    ? textStatus.status === 'not_indexed'
+      ? t('detailTextStatusReadyAfterOpen')
+      : t(textStatusLabelKey(textStatus.status))
+    : null;
   return <Sheet open onClose={onClose} returnFocus={returnFocus} title={t(isBook ? 'bookDetailsBtn' : 'materialDetails')} className="!max-w-3xl">
     <div data-book-detail-overview className="space-y-6 text-sm leading-loose">
       <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-start">
@@ -89,33 +100,88 @@ export function BookDetailOverview({ book, onClose, onEdit, onDelete, returnFocu
           <h1 dir="auto" className="font-display text-2xl sm:text-3xl font-bold leading-relaxed break-words">{book.title}</h1>
           <p dir="auto" className="text-base text-muted leading-loose break-words">{book.author || t('unknownAuthor')}</p>
           {series && <button type="button" data-detail-series onClick={() => { onClose(); openLibrarySeries(series.id); }} className="inline-flex max-w-full items-center gap-1.5 text-start leading-relaxed text-primary-text hover:underline"><Layers className="size-4 shrink-0" aria-hidden="true" /><bdi className="min-w-0 break-words">{t('seriesPartOf', { name: series.title })}</bdi></button>}
+          {!isMediaForm(form) && (
+            <div className="space-y-1.5" data-detail-reading-progress>
+              {isCompleted ? (
+                <div className="flex items-center gap-3">
+                  {canOpen(book) && <progress aria-label={t('sortReadingProgress')} max={100} value={100} className="block flex-1 h-2 accent-primary" />}
+                  <p data-detail-status-completed className="font-semibold text-success">{t('statusCompleted')}</p>
+                </div>
+              ) : (
+                <>
+                  <p className="text-muted">{progress === 0 && book.readingStatus !== 'reading' ? t('materialNotStarted') : t('readingProgressPercent', { percent: progress.toLocaleString(lang) })}</p>
+                  {canOpen(book) && <progress aria-label={t('sortReadingProgress')} max={100} value={progress} className="block w-full h-2 accent-primary" />}
+                </>
+              )}
+            </div>
+          )}
+          {book.bookType !== 'digital' && shelfLocation && (
+            <p className="flex items-center gap-1.5 text-xs text-muted">
+              <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('bookTypePhysical')}: {shelfLocation}</span>
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {FORM_NAME[form] && <Badge className="leading-relaxed">{t(FORM_NAME[form]!)}</Badge>}
             {isBook && book.bookType !== 'physical' && <Badge className="leading-relaxed">{t('bookTypeDigital')}</Badge>}
             {book.bookType !== 'digital' && <Badge className="leading-relaxed">{t('bookTypePhysical')}</Badge>}
-            {book.bookType !== 'physical' && textStatus && textStatus.workId === book.id && (
-              <Badge
-                data-detail-text-status={textStatus.status}
-                className="leading-relaxed"
-              >
-                {t(textStatusLabelKey(textStatus.status))}
-              </Badge>
-            )}
           </div>
           <div className="flex flex-wrap gap-2 empty:hidden">
-            {open && canOpen(book) && <Button data-detail-read disabled={opening} loading={opening} onClick={() => void readSource()} icon={<OpenIcon className="size-4" />}>{t(open.label)}</Button>}
+            {open && canOpen(book) && <Button data-detail-read disabled={opening} loading={opening} onClick={() => void readSource()} icon={<OpenIcon className="size-4" />}>{t(isCompleted && form === 'book' ? 'detailReadAgain' : open.label)}</Button>}
+            {form === 'paper' && !canOpen(book) && (
+              <Button data-detail-scan-pages onClick={() => { onClose(); openAddMaterial({ view: 'scan', forWork: { id: book.id, title: book.title } }); }} icon={<Smartphone className="size-4" />}>
+                {t('detailAddPagesPhone')}
+              </Button>
+            )}
             {web && <Button data-detail-web variant="secondary" onClick={() => void window.electronAPI.openExternal(web)} icon={<ExternalLink className="size-4" />}>{t(isOnlineLecture(book) ? 'ctxOnYouTube' : 'ctxWebPage')}</Button>}
           </div>
-          {!isMediaForm(form) && <div className="space-y-2">
-            <p className="text-muted">{progress === 0 && book.readingStatus !== 'reading' ? t('materialNotStarted') : t('readingProgressPercent', { percent: progress.toLocaleString(lang) })}</p>
-            <progress aria-label={t('sortReadingProgress')} max={100} value={progress} className="block w-full h-2 accent-primary" />
-          </div>}
           {summary && <dl className="flex gap-6">
             <div><dt className="text-muted">{t('detailNotes')}</dt><dd data-detail-notes className="font-semibold text-lg">{summary.notes.toLocaleString(lang)}</dd></div>
             <div><dt className="text-muted">{t('detailCards')}</dt><dd data-detail-cards className="font-semibold text-lg">{summary.cards.toLocaleString(lang)}</dd></div>
           </dl>}
         </div>
       </div>
+      {/* LIB-10: Active loan banner */}
+      {activeLoan && (
+        <div
+          data-detail-active-loan
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <UserCheck className="size-5 shrink-0 text-primary-text mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 leading-snug">
+              <p className="font-semibold text-text break-words">
+                <bdi>
+                  {activeLoan.borrowDate === todayIso
+                    ? t('bookWithBorrowerSinceToday', { name: activeLoan.borrowerName })
+                    : activeLoan.borrowDate
+                      ? t('bookWithBorrowerSince', { name: activeLoan.borrowerName, date: activeLoan.borrowDate })
+                      : t('bookWithBorrower', { name: activeLoan.borrowerName })}
+                </bdi>
+              </p>
+              <p className="text-xs text-muted mt-0.5">
+                {activeLoan.expectedReturnDate
+                  ? `${t('expectedReturnDate')}: ${activeLoan.expectedReturnDate}`
+                  : t('loanNoReturnDateLong')}
+              </p>
+            </div>
+          </div>
+          <Button
+            data-detail-return-loan
+            variant="secondary"
+            size="sm"
+            onClick={() => (onReturnLoan ? onReturnLoan(activeLoan) : onEdit('lending'))}
+          >
+            {t('loanItIsBack')}
+          </Button>
+        </div>
+      )}
+      {searchInsideLabel && (
+        <div data-detail-text-status={textStatus!.status} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-subtle pt-4 text-sm">
+          <span className="text-muted min-w-28">{t('detailSearchInside')}</span>
+          <span className="text-text">{searchInsideLabel}</span>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button data-detail-edit variant="secondary" onClick={() => onEdit('info')}>{t('ctxEditMetadata')}</Button>
         <div>

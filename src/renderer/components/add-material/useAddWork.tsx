@@ -13,6 +13,7 @@ import type { ScanSaved } from '../../../shared/document-scan';
 import type { BooksAdded } from '../../../shared/paper-books';
 import { MATERIAL_ADDED_EVENT, openAddMaterial, type AddRequest } from './open';
 import { counted, numberWord } from './words';
+import type { TranslationKey } from '../../translations';
 
 type Where = Pick<AddRequest, 'context' | 'onAdded'>;
 
@@ -85,6 +86,35 @@ export function useAddWork() {
       where.folder && folderId ? t('addFolderStays') : '',
     ].filter(Boolean).join(' ');
     if (!added.length && !alreadyHere.length && !failed.length && !folderId) { if (!result.cancelled) showToast({ message: t('addNothingFound'), type: 'warning', duration: 7000, wide: { mark: 'none' } }); return; }
+    // ADD-03: when only file(s) already in the library were chosen, name the book and offer to open it.
+    if (!added.length && !failed.length && !folderId && !where.folder && alreadyHere.length > 0) {
+      if (alreadyHere.length === 1) {
+        const existing = result.alreadyHereWorks?.[0];
+        const fallbackTitle = alreadyHere[0].split(/[\\/]/u).pop()?.replace(/\.[^/.]+$/u, '') || alreadyHere[0];
+        const title = existing?.title || fallbackTitle;
+        showToast({
+          message: t('addedAlreadyOneTitle'),
+          type: 'success',
+          duration: 12000,
+          action: { label: t('addAnyway'), onClick: () => addPathsAgain.current(alreadyHere, { ...where, anyway: true }) },
+          wide: {
+            mark,
+            detail: <bdi>{title}</bdi>,
+            second: existing?.workId ? { label: t('addOpen'), icon: <BookOpen className="size-4.5" aria-hidden="true" />, onClick: () => open(existing.workId!) } : undefined,
+          },
+        });
+        return;
+      }
+      const pluralKey = `addedAlreadyMany_${new Intl.PluralRules(lang).select(alreadyHere.length)}` as TranslationKey;
+      showToast({
+        message: t(pluralKey, { count: numberWord(lang, alreadyHere.length) }),
+        type: 'warning',
+        duration: 12000,
+        action: { label: t('addAllAnyway'), onClick: () => addPathsAgain.current(alreadyHere, { ...where, anyway: true }) },
+        wide: { mark },
+      });
+      return;
+    }
     showToast({
       message: where.folder && folderId ? added.length ? t('addedFolder', { what, name }) : t('addedFolderNone', { name }) : added.length ? t('addedMany', { what }) : t('addedNone'),
       type: added.length || folderId ? 'success' : 'warning', duration: 12000,
@@ -95,7 +125,7 @@ export function useAddWork() {
           : alreadyHere.length ? { label: t(alreadyHere.length === 1 ? 'addAnyway' : 'addAllAnyway'), onClick: () => addPathsAgain.current(alreadyHere, { ...where, anyway: true }) } : undefined,
       },
     });
-  }, [dismissToast, lang, showToast, shown, t, undo, undoIcon, updateToast]);
+  }, [dismissToast, lang, open, showToast, shown, t, undo, undoIcon, updateToast]);
   useEffect(() => { addPathsAgain.current = addPaths; });
 
   /** After a page, a file or a found text was saved: it goes to the pathway too, and a message offers Undo and Open. */

@@ -6,6 +6,7 @@ Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 - **State:** drawn; suggestions wait · Jira KEY-912
 - **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-29, version 1798510144-d977
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); a few main buttons are evergreen (KEY-948); a link to a person opens a small window, a new page is needed (KEY-868, Claude Code)
 - **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real microphone, choosing files in the windows of Windows, the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, a touch screen, everything with the keyboard alone.

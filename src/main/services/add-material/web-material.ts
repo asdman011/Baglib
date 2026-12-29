@@ -57,8 +57,20 @@ export class WebMaterial {
 
   private title(html: string, url: string): string {
     const { document } = parseHTML(html);
-    const said = document.querySelector('meta[property="og:title"]')?.getAttribute('content') || document.querySelector('title')?.textContent || document.querySelector('h1')?.textContent || siteOf(url);
-    return said.replace(/\s+/gu, ' ').trim().slice(0, 300);
+    const said =
+      document.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+      document.querySelector('title')?.textContent ||
+      document.querySelector('h1')?.textContent ||
+      document.querySelector('h2')?.textContent ||
+      siteOf(url);
+    return said.replace(/\s+/gu, ' ').trim().slice(0, 300) || siteOf(url);
+  }
+
+  private hasReadableText(html: string): boolean {
+    const { document } = parseHTML(html);
+    for (const el of Array.from(document.querySelectorAll('script,style,noscript'))) el.remove();
+    const text = (document.body?.textContent ?? document.documentElement?.textContent ?? '').replace(/\s+/gu, ' ').trim();
+    return text.length >= 20;
   }
 
   async look(address: string): Promise<WebPageLook> {
@@ -85,9 +97,13 @@ export class WebMaterial {
 
   private async keep(bytes: Buffer, title: string, extension: string, about: Partial<DigitalImportOptions>): Promise<WebSaved> {
     const filePath = this.place(title, extension);
-    writeFileSync(filePath, bytes);
+    try {
+      writeFileSync(filePath, bytes);
+    } catch {
+      throw fault('save-failed');
+    }
     const result = await this.parts.bring({ filePath, customTitle: title, workType: 'article', duplicateAction: 'skip', skipExactDuplicatesOnly: true, addFolderTags: false, ...about });
-    if (!result.success || !result.workId) throw fault('empty');
+    if (!result.success || !result.workId) throw fault('save-failed');
     return { workId: result.workId, title, fresh: !result.skipped };
   }
 
@@ -97,9 +113,18 @@ export class WebMaterial {
     if (!page) { await this.look(address); page = this.pages.get(address); }
     if (!page) throw fault('empty');
     const clipped = await this.parts.clip({ url: page.finalUrl, html: page.html, targetFormat: 'epub', downloadImages: true, importToLibrary: false, ...(given ? { customTitle: given } : {}) });
-    if (!clipped.success || !clipped.filePath) throw fault('empty');
-    const title = clipped.title?.trim() || siteOf(page.finalUrl);
-    return this.keep(this.parts.readFile(clipped.filePath), title, 'epub', { customAuthor: clipped.author || undefined, sourceUrl: page.finalUrl, onlineSource: siteOf(page.finalUrl) });
+    if (!clipped.success || !clipped.filePath) {
+      throw fault(this.hasReadableText(page.html) ? 'save-failed' : 'empty');
+    }
+    const rawClipTitle = clipped.title?.trim();
+    const title = (rawClipTitle && rawClipTitle !== 'Untitled Article' ? rawClipTitle : '') || this.title(page.html, page.finalUrl) || siteOf(page.finalUrl);
+    let bytes: Buffer;
+    try {
+      bytes = this.parts.readFile(clipped.filePath);
+    } catch {
+      throw fault('save-failed');
+    }
+    return this.keep(bytes, title, 'epub', { customAuthor: clipped.author || undefined, sourceUrl: page.finalUrl, onlineSource: siteOf(page.finalUrl) });
   }
 
   savePdf(address: string, pageUrl?: string, given?: string): Promise<WebSaved> {

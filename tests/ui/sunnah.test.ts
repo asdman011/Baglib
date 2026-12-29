@@ -53,13 +53,12 @@ it('retains the final narrator and all following source words without a referenc
   assert.equal(shortenArabicChain(ambiguous), ambiguous.full);
 });
 
-it('keeps numbered empty section titles blank and hides grading only for the two Sahih collections', () => {
+it('hides section bands with no title (SUN-15) and hides grading only for the two Sahih collections', () => {
   for (const collection of ['Bukhari', 'Muslim', 'AbuDaud'] as const) {
     const record = { ...chapter.hadiths[0], section: { number: '7', title: { ar: '', en: '' } } };
     const html = renderToStaticMarkup(createElement(SunnahChapterView, { chapter: { ...chapter, collection }, hadiths: [record], showEnglish: true, single: true, t: key => translations.en[key], onFocus: () => {} }));
     const { document } = parseHTML(html);
-    assert.equal(document.querySelector('.sunnah-section-heading .sunnah-arabic')?.textContent, '7');
-    assert.equal(document.querySelector('.sunnah-section-heading .sunnah-english')?.textContent, '7');
+    assert.equal(document.querySelector('.sunnah-section-heading'), null);
     assert.equal(document.querySelectorAll('.sunnah-grade').length, collection === 'AbuDaud' ? 1 : 0);
   }
 });

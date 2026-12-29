@@ -47,7 +47,7 @@ export function LibrarySeriesCard({ series, onOpen, missing = 0, playlist = fals
           : <div data-series-empty className="flex aspect-[2/3] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-canvas/50 text-text-muted"><Layers className="size-6" aria-hidden="true" />{!row && <span className="px-2 text-center text-xs">{t('seriesEmpty')}</span>}</div>}
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="font-display text-sm font-bold leading-relaxed"><bdi>{series.title}</bdi></h3>
+        <h3 className="font-sans text-sm font-semibold leading-relaxed text-text"><bdi>{series.title}</bdi></h3>
         <p className="flex flex-wrap items-center gap-x-2 text-xs leading-relaxed text-text-muted">
           <span data-series-count className="inline-flex items-center gap-1"><Mark className="size-3" aria-hidden="true" />{t(playlist ? 'seriesPlaylist' : 'seriesWord')} · {what}</span>
           {series.found && <span data-series-found className="font-semibold text-primary-text">{t('seriesFoundCount', { count: number(series.found.length), total: number(series.items.length) })}</span>}

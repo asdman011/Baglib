@@ -32,10 +32,10 @@ export function AddMaterialWindow({ request, work, onClose }: { request: AddRequ
 }
 
 /** The box: a link shows what it is, words are searched for. */
-export function AddBox({ value, onChange, inputRef, link, after, onEnter, placeholder, ...rest }: {
-  value: string; onChange: (value: string) => void; inputRef?: React.RefObject<HTMLInputElement | null>; link?: boolean; after?: React.ReactNode; onEnter?: () => void; placeholder?: string;
+export function AddBox({ value, onChange, inputRef, link, icon, after, onEnter, placeholder, ...rest }: {
+  value: string; onChange: (value: string) => void; inputRef?: React.RefObject<HTMLInputElement | null>; link?: boolean; icon?: typeof Search; after?: React.ReactNode; onEnter?: () => void; placeholder?: string;
 } & Record<`data-${string}`, unknown>) {
-  const { t, dir } = useThemeLanguage(), Icon = link ? Link2 : Search;
+  const { t, dir } = useThemeLanguage(), Icon = link ? Link2 : (icon ?? Search);
   return <div className="focus-field-bar flex h-15 shrink-0 items-center gap-2.5 rounded-2xl border-2 border-primary-text bg-surface-raised pe-2 ps-4.5 focus-within:shadow-[var(--focus-field-shadow)]">
     <Icon className="size-[22px] shrink-0 text-primary-text" aria-hidden="true" />
     <input ref={inputRef} {...rest} type="text" autoComplete="off" spellCheck={false} maxLength={2000} dir={link ? 'ltr' : value ? 'auto' : dir} value={value} aria-label={t('addBoxLabel')} placeholder={placeholder ?? t('addBoxPlaceholder')}
@@ -47,8 +47,8 @@ export function AddBox({ value, onChange, inputRef, link, after, onEnter, placeh
 
 const Lines = ({ count }: { count: number }) => <span aria-hidden="true" className="flex w-full flex-col justify-between">{Array.from({ length: count }, (_, index) => <span key={index} className="h-[7px] rounded-full bg-border-hover/60" style={{ width: `${index === count - 1 ? 55 : 100 - (index * 13) % 22}%` }} />)}</span>;
 
-interface ChoiceProps { Icon: typeof Globe; label: string; onClick: () => void; mark: string }
-const Chip = ({ Icon, label, onClick, mark }: ChoiceProps) => <button type="button" data-add-chip={mark} onClick={onClick} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-canvas px-3.5 text-[15px] hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus"><Icon className="size-[18px] text-primary-text" aria-hidden="true" />{label}</button>;
+interface ChoiceProps { Icon: typeof Globe; label: string; onClick: () => void; mark: string; active?: boolean }
+const Chip = ({ Icon, label, onClick, mark, active }: ChoiceProps) => <button type="button" data-add-chip={mark} data-add-chip-active={active || undefined} aria-pressed={active} onClick={onClick} className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-[15px] focus-visible:outline-2 focus-visible:outline-focus ${active ? 'border-primary-text bg-primary/10 font-bold text-primary-text' : 'border-border bg-canvas hover:border-border-hover'}`}><Icon className="size-[18px] text-primary-text" aria-hidden="true" />{label}</button>;
 const Tile = ({ Icon, label, about, onClick, mark }: ChoiceProps & { about: string }) => <button type="button" data-add-tile={mark} onClick={onClick} className="flex min-h-24 cursor-pointer items-center gap-4 rounded-2xl border border-border bg-surface-raised px-4.5 py-4 text-start hover:border-primary-text/50 focus-visible:outline-2 focus-visible:outline-focus">
   <span className="grid size-13 shrink-0 place-items-center rounded-[14px] bg-primary-subtle"><Icon className="size-6.5 text-primary-text" aria-hidden="true" /></span>
   <span className="flex min-w-0 flex-col gap-0.5"><b className="text-lg leading-snug">{label}</b><span className="text-sm leading-normal text-text-muted">{about}</span></span>
@@ -57,13 +57,15 @@ const Tile = ({ Icon, label, about, onClick, mark }: ChoiceProps & { about: stri
 function MainView({ request, work, text, onText, onView, onBack, onClose }: { request: AddRequest; work: AddWork; text: string; onText: (text: string) => void; onView: (view: AddView) => void; onBack?: () => void; onClose: () => void }) {
   const { t, lang } = useThemeLanguage();
   const box = useRef<HTMLInputElement>(null);
-  const [asks, setAsks] = useState<TranslationKey>('addBoxPlaceholder');
+  const [mode, setMode] = useState<'article' | 'youtube' | null>(null);
   const [over, setOver] = useState(false);
   const read = useMemo(() => readAddText(text), [text]);
   const where = { context: request.context, onAdded: request.onAdded };
   const bring = (paths: string[], folder = false) => { if (!paths.length) return; onClose(); void work.addPaths(paths, { ...where, folder }); };
   const choose = async (folder: boolean) => bring(await window.electronAPI.addMaterial.choose(folder, lang), folder);
-  const hint = (key: TranslationKey) => { setAsks(key); box.current?.focus(); };
+  const pickMode = (next: 'article' | 'youtube') => { setMode(next); box.current?.focus(); };
+  const placeholderKey: TranslationKey = mode === 'article' ? 'addPasteArticle' : mode === 'youtube' ? 'addPasteYouTube' : 'addBoxPlaceholder';
+  const modeIcon = mode === 'article' ? Newspaper : mode === 'youtube' ? ListVideo : undefined;
 
   const drop = async (event: React.DragEvent) => {
     event.preventDefault(); event.stopPropagation(); setOver(false);
@@ -72,14 +74,14 @@ function MainView({ request, work, text, onText, onView, onBack, onClose }: { re
     const link = event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain');
     if (link) onText(link.split('\n')[0].trim());
   };
-  return <AddWindow title={t('addWindowTitle')} context={request.context} initialFocus={box} onClose={onClose} onBack={read.kind === 'link' || read.kind === 'youtube' ? () => onText('') : onBack} data-add-view={read.kind}
+  return <AddWindow title={t('addWindowTitle')} context={request.context} initialFocus={box} scrollable={read.kind !== 'youtube'} onClose={onClose} onBack={read.kind === 'link' || read.kind === 'youtube' ? () => { onText(''); setMode(null); } : onBack} data-add-view={read.kind}
     onDragOver={event => { event.preventDefault(); event.stopPropagation(); setOver(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }} onDrop={event => void drop(event)}>
-    <div className="flex flex-col gap-2.5">
-      <AddBox data-add-box inputRef={box} value={text} onChange={onText} link={read.kind === 'link' || read.kind === 'youtube'} placeholder={t(asks)} onEnter={() => { if (read.kind === 'words') onView('online'); }}
-        after={read.kind === 'words' ? <AddButton data-add-search className="min-h-11" onClick={() => onView('online')}>{t('addSearch')}</AddButton> : text && <AddIconButton data-add-clear label={t('addClear')} onClick={() => { onText(''); box.current?.focus(); }}><X className="size-[22px]" aria-hidden="true" /></AddIconButton>} />
+    <div className="flex shrink-0 flex-col gap-2.5">
+      <AddBox data-add-box inputRef={box} value={text} onChange={onText} link={read.kind === 'link' || read.kind === 'youtube'} icon={modeIcon} placeholder={t(placeholderKey)} onEnter={() => { if (read.kind === 'words') onView('online'); }}
+        after={read.kind === 'words' ? <AddButton data-add-search className="min-h-11" onClick={() => onView('online')}>{t('addSearch')}</AddButton> : text && <AddIconButton data-add-clear label={t('addClear')} onClick={() => { onText(''); setMode(null); box.current?.focus(); }}><X className="size-[22px]" aria-hidden="true" /></AddIconButton>} />
       {(read.kind === 'empty' || read.kind === 'words') && <div className="flex flex-wrap gap-2">
-        <Chip Icon={Newspaper} label={t('addWebArticle')} onClick={() => hint('addPasteArticle')} mark="article" />
-        <Chip Icon={ListVideo} label={t('addYouTube')} onClick={() => hint('addPasteYouTube')} mark="youtube" />
+        <Chip Icon={Newspaper} label={t('addWebArticle')} active={mode === 'article'} onClick={() => pickMode('article')} mark="article" />
+        <Chip Icon={ListVideo} label={t('addYouTube')} active={mode === 'youtube'} onClick={() => pickMode('youtube')} mark="youtube" />
         <Chip Icon={Globe} label={t('addSearchOnline')} onClick={() => onView('online')} mark="online" />
       </div>}
     </div>

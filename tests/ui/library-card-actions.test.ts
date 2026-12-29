@@ -163,7 +163,7 @@ test('Library Card Actions (KEY-744)', async (tSub) => {
     assert.equal(actions.some((a) => a.id === 'folder'), false);
   });
 
-  await tSub.test('cycles reading status from reading to completed', () => {
+  await tSub.test('offers the three reading statuses, the present one ticked (LIB-08)', () => {
     const readingBook: BookItem = {
       ...mockBook,
       readingStatus: 'reading',
@@ -178,8 +178,9 @@ test('Library Card Actions (KEY-744)', async (tSub) => {
     const actions = getCardActions(readingBook, handlers, t);
     const statusAction = actions.find((a) => a.id === 'toggle-status');
     assert.ok(statusAction);
-    assert.match(statusAction.label, /تمت قراءته/);
-    statusAction.onSelect();
+    assert.deepEqual(statusAction.children?.map(child => child.id), ['status-unread', 'status-reading', 'status-completed']);
+    assert.match(statusAction.children![1].label, /^✓ /);
+    void statusAction.children![2].onSelect();
     assert.strictEqual(nextStatusResult, 'completed');
   });
 });

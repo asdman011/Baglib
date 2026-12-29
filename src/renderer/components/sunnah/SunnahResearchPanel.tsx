@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { Maximize2 } from 'lucide-react';
 import type { SunnahResearch, SunnahResearchQuery, SunnahSearchHit } from '../../../shared/types/sunnah';
 import type { SunnahTranslate } from './SunnahChapterView';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { ContextMenu } from '../ui/ContextMenu';
+import { Modal } from '../ui/Modal';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import type { TranslationKey } from '../../translations';
 import { SunnahNarratorCard, tierKeys } from './SunnahNarratorCard';
@@ -24,9 +26,8 @@ function ResultLinks({ hits, t }: { hits: SunnahSearchHit[]; t: SunnahTranslate 
 
 type CommentaryTextProps = { id: number; data: SunnahResearch; matn?: string; startExpanded?: boolean; quietWhenEmpty?: boolean; onFail: () => void; t: SunnahTranslate };
 
-function CommentaryText({ id, data, matn, startExpanded = false, quietWhenEmpty = false, onFail, t }: CommentaryTextProps) {
-  const [expanded, setExpanded] = useState(startExpanded);
-  const [beside, setBeside] = useState(false);
+function CommentaryText({ id, data, quietWhenEmpty = false, onFail, t }: CommentaryTextProps) {
+  const [largeOpen, setLargeOpen] = useState(false);
   const openSource = async (kind: 'commentary' | 'matn') => {
     try { const result = await window.electronAPI?.sunnah.openSource?.(id, kind); if (!result?.ok) onFail(); }
     catch { onFail(); }
@@ -35,13 +36,20 @@ function CommentaryText({ id, data, matn, startExpanded = false, quietWhenEmpty 
     {data.commentary ? <>
       <div className="sunnah-research-citation"><strong dir="auto">{data.title}</strong><span dir="auto">{data.author}</span><span>{t('sunnahSourcePage', { volume: data.volume, page: data.page })}</span><bdi>{data.reference}</bdi></div>
       <p className="sunnah-research-caption">{t('sunnahTextMatchScore', { score: Math.round(data.score * 100) })}{matchMethodKeys[data.method] && <> · {t(matchMethodKeys[data.method])}</>}</p>
-      {data.sourceUrl && <button type="button" className="sunnah-button" onClick={() => void openSource('commentary')}>{t('sunnahOpenSource')}</button>}{' '}
-      <button type="button" className="sunnah-button" aria-pressed={expanded} onClick={() => setExpanded(value => !value)}>{t(expanded ? 'sunnahCollapseText' : 'sunnahExpandText')}</button>
-      {matn && <>{' '}<button type="button" className="sunnah-button" aria-pressed={beside} onClick={() => setBeside(value => !value)}>{t('sunnahBesideHadith')}</button></>}
-      <div className={beside ? 'sunnah-beside' : undefined}>
-        {beside && <div className="sunnah-research-text is-expanded" tabIndex={0} dir="rtl" lang="ar">{matn}</div>}
-        <div className={`sunnah-research-text ${expanded || beside ? 'is-expanded' : ''}`} tabIndex={0} dir="rtl" lang="ar">{data.commentary}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        {data.sourceUrl && <button type="button" className="sunnah-button" onClick={() => void openSource('commentary')}>{t('sunnahOpenSource')}</button>}
+        <button type="button" data-sunnah-commentary-large className="sunnah-button" onClick={() => setLargeOpen(true)}><Maximize2 size={14} aria-hidden="true" /><span>{t('sunnahCommentaryLargeView')}</span></button>
       </div>
+      <div className="sunnah-research-text is-expanded" tabIndex={0} dir="rtl" lang="ar">{data.commentary}</div>
+      <Modal
+        open={largeOpen}
+        onClose={() => setLargeOpen(false)}
+        size="xl"
+        title={data.title}
+        description={[data.author, t('sunnahSourcePage', { volume: data.volume, page: data.page })].filter(Boolean).join(' · ')}
+      >
+        <div data-sunnah-commentary-modal className="font-reading text-xl leading-[2.3] whitespace-pre-wrap text-main" dir="rtl" lang="ar">{data.commentary}</div>
+      </Modal>
     </> : !quietWhenEmpty && <p className="sunnah-research-empty">{t('sunnahNoTafseel')}</p>}
     {data.matnUrl && <p className="mt-3"><button type="button" className="sunnah-button" onClick={() => void openSource('matn')}>{t('sunnahOpenMatnSource')}</button></p>}
   </>;
@@ -124,7 +132,7 @@ export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, 
           </button>)}
         </div>
         {tab === 'grading' && data.merged && <SunnahGradingList data={data.merged} t={t} />}
-        {tab === 'sources' && data.merged && <SunnahSourcesList data={data.merged} t={t} />}
+        {tab === 'sources' && data.merged && <SunnahSourcesList data={data.merged} hasCommentary={Boolean(data.commentary)} t={t} />}
         {tab === 'commentary' && <div>
           <CommentaryText id={id} data={data} matn={matn} onFail={() => setFailed(true)} t={t} />
         </div>}

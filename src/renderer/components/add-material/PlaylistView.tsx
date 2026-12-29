@@ -53,33 +53,36 @@ export function PlaylistView({ address, work, where, onClose }: { address: Onlin
     } catch (error) { wrongWith(error); setAdding(null); }
   };
 
-  return <>
+  const choosing = Boolean(chosen && ids);
+  return <div className={`flex min-h-0 flex-1 flex-col gap-4 ${choosing ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain'}`}>
     {!about && !wrong && <p role="status" data-add-looking className="flex items-center gap-2.5 py-3 text-text-muted"><LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{t('lectureOnlineLooking')}</p>}
-    {about && <div data-add-playlist className="flex flex-col gap-4.5 rounded-2xl border border-border bg-surface-raised p-4.5 sm:flex-row sm:items-center">
-      <div className="w-full shrink-0 sm:w-[356px]"><Found key={key} found={about} onFault={(what: Fault) => setFault({ key, words: t(FAULT_WORDS[what]), again: what !== 'gone' && what !== 'blocked' })} onVideos={list => { setVideos({ key, ids: list }); setFault(null); }} /></div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2.5"><b dir="auto" data-online-title className="line-clamp-3 break-words font-display text-[21px] leading-snug">{about.title}</b>
-        {about.channel && <Hint><bdi>{about.channel}</bdi></Hint>}
+    {about && <div data-add-playlist className={`flex shrink-0 flex-col gap-4 rounded-2xl border border-border bg-surface-raised sm:flex-row sm:items-center ${choosing ? 'p-3.5' : 'p-4.5'}`}>
+      <div className={`w-full shrink-0 ${choosing ? 'sm:w-[220px]' : 'sm:w-[356px]'}`}><Found key={key} found={about} onFault={(what: Fault) => setFault({ key, words: t(FAULT_WORDS[what]), again: what !== 'gone' && what !== 'blocked' })} onVideos={list => { setVideos({ key, ids: list }); setFault(null); }} /></div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 text-start">
+        <b data-online-title className="line-clamp-3 break-words font-display text-[21px] leading-snug text-start"><bdi>{about.title}</bdi></b>
+        {about.channel && <Hint className="text-start"><bdi>{about.channel}</bdi></Hint>}
         <div className="flex flex-wrap gap-2">
           {list ? <Fact icon={ids ? <ListVideo aria-hidden="true" /> : <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}>{ids ? <span data-online-count={ids.length}>{t('addPlaylistCount', { what: counted(t, lang, 'Videos', ids.length) })}</span> : t('lectureOnlineLooking')}</Fact> : <Fact icon={<Video aria-hidden="true" />}>{t('addOneVideo')}</Fact>}
           <Fact icon={<Headphones aria-hidden="true" />}>{t('addInLectures')}</Fact>
         </div>
-        {about.known && <Hint>{t(list ? 'lectureOnlineKnownPlaylist' : 'lectureOnlineKnownVideo')}</Hint>}
+        {about.known && <Hint className="text-start">{t(list ? 'lectureOnlineKnownPlaylist' : 'lectureOnlineKnownVideo')}</Hint>}
         {!list && address.playlistId && <button type="button" data-online-whole onClick={() => setSingle(false)} className="w-fit cursor-pointer text-start text-sm font-bold text-primary-text underline underline-offset-2">{t('addWholePlaylist')}</button>}
       </div>
     </div>}
-    {ids?.length === PLAYLIST_LIMIT && <Hint>{t('lectureOnlineLimit', { count: numberWord(lang, PLAYLIST_LIMIT) })}</Hint>}
-    {wrong && <div role="alert" data-add-fault className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-raised px-4.5 py-3.5"><span className="min-w-0 flex-1 leading-relaxed">{wrong.words}</span>
+    {!choosing && ids?.length === PLAYLIST_LIMIT && <Hint className="shrink-0">{t('lectureOnlineLimit', { count: numberWord(lang, PLAYLIST_LIMIT) })}</Hint>}
+    {wrong && <div role="alert" data-add-fault className="flex shrink-0 flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-raised px-4.5 py-3.5"><span className="min-w-0 flex-1 leading-relaxed">{wrong.words}</span>
       {wrong.again && <AddButton kind="plain" onClick={() => setAttempt(count => count + 1)}>{t('addTryAgain')}</AddButton>}</div>}
-    {chosen && ids && <Videos ids={ids} chosen={chosen} onChosen={setChosen} />}
-    {about && !wrong && <div className="flex flex-wrap items-center gap-3">
-      <AddButton big data-online-add disabled={!ready || !!adding} onClick={() => void add()} icon={adding ? <LoaderCircle className="size-4.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus className="size-4.5" aria-hidden="true" />}>
+    {choosing && ids && chosen && <Videos ids={ids} chosen={chosen} onChosen={setChosen} />}
+    {about && !wrong && <div data-online-footer className={`flex shrink-0 flex-wrap items-center gap-3 ${choosing ? 'border-t border-border pt-3' : ''}`}>
+      <AddButton big={!choosing} data-online-add disabled={!ready || !!adding} onClick={() => void add()} icon={adding ? <LoaderCircle className="size-4.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Plus className="size-4.5" aria-hidden="true" />}>
         {adding && adding !== true ? t('addingProgress', { done: numberWord(lang, adding.done), total: numberWord(lang, adding.total) }) : !list ? t('addVideo') : chosen ? t('addChosenVideos', { what: counted(t, lang, 'Videos', take?.length ?? 0) }) : t('addPlaylist')}</AddButton>
       {list && ids && !chosen && <AddButton big kind="plain" data-online-choose disabled={!!adding} onClick={() => setChosen(new Set(ids))}>{t('addChooseVideos')}</AddButton>}
+      {choosing && ids?.length === PLAYLIST_LIMIT && <Hint>{t('addPlaylistLimitShort', { count: numberWord(lang, PLAYLIST_LIMIT) })}</Hint>}
     </div>}
-    {about && <p className="text-[13px] leading-relaxed text-text-muted">{t('lectureOnlinePlainly')}{' '}
+    {about && !choosing && <p className="shrink-0 text-[13px] leading-relaxed text-text-muted">{t('lectureOnlinePlainly')}{' '}
       <button type="button" onClick={() => void window.electronAPI.openExternal(YOUTUBE_TERMS_URL)} className="cursor-pointer underline underline-offset-2 hover:text-text">{t('lectureOnlineTerms')}</button>{' · '}
       <button type="button" onClick={() => void window.electronAPI.openExternal(GOOGLE_PRIVACY_URL)} className="cursor-pointer underline underline-offset-2 hover:text-text">{t('lectureOnlinePrivacy')}</button></p>}
-  </>;
+  </div>;
 }
 
 /** The videos of the playlist to tick. Their names are asked for a few at a time, as they come into view. */
@@ -103,13 +106,16 @@ function Videos({ ids, chosen, onChosen }: { ids: string[]; chosen: Set<string>;
     return () => { alive = false; watch.disconnect(); for (const id of queue) known.delete(id); };
   }, [ids]);
   const all = chosen.size === ids.length;
-  return <div className="flex flex-col gap-2">
-    <button type="button" data-online-all onClick={() => onChosen(new Set(all ? [] : ids))} className="w-fit cursor-pointer py-1 text-sm font-bold text-primary-text underline underline-offset-2">{t(all ? 'addNoVideos' : 'addAllVideos')}</button>
-    <ul ref={box} data-online-videos className="max-h-64 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface-raised">
+  return <div className="flex min-h-0 flex-1 flex-col gap-2">
+    <div className="flex shrink-0 items-center justify-between gap-2">
+      <span className="text-sm font-bold text-text">{counted(t, lang, 'Videos', ids.length)}</span>
+      <button type="button" data-online-all onClick={() => onChosen(new Set(all ? [] : ids))} className="w-fit cursor-pointer py-1 text-sm font-bold text-primary-text underline underline-offset-2">{t(all ? 'addNoVideos' : 'addAllVideos')}</button>
+    </div>
+    <ul ref={box} data-online-videos className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface-raised">
       {ids.map((id, index) => <li key={id} data-video={id} className="border-b border-border last:border-0"><label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 hover:bg-text/4">
         <input type="checkbox" checked={chosen.has(id)} onChange={() => { const next = new Set(chosen); if (!next.delete(id)) next.add(id); onChosen(next); }} className="size-5 shrink-0 accent-[var(--color-primary)]" />
         <span className="w-8 shrink-0 text-center text-sm tabular-nums text-text-muted">{numberWord(lang, index + 1)}</span>
-        <span dir="auto" className={`min-w-0 flex-1 truncate ${names[id] ? '' : 'text-text-muted'}`}>{names[id] ?? t('addVideoNumber', { number: numberWord(lang, index + 1) })}</span>
+        <span className={`min-w-0 flex-1 truncate text-start ${names[id] ? '' : 'text-text-muted'}`}><bdi>{names[id] ?? t('addVideoNumber', { number: numberWord(lang, index + 1) })}</bdi></span>
       </label></li>)}
     </ul>
   </div>;

@@ -104,7 +104,8 @@ export class WebClipperService {
         fs.mkdirSync(clipsDir, { recursive: true });
       }
 
-      const fileName = `${sanitizeFilename(article.title)}${options.importToLibrary !== false ? `-${Date.now().toString(36)}` : ''}.${CLIP_EXTENSIONS[format]}`;
+      const uniqueSuffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const fileName = `${sanitizeFilename(article.title)}-${uniqueSuffix}.${CLIP_EXTENSIONS[format]}`;
       const filePath = path.join(clipsDir, fileName);
 
       let fileBuffer: Buffer;

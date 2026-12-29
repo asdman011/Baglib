@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { parseHTML } from 'linkedom';
 import { SunnahChapterView, type SunnahTranslate } from '../../src/renderer/components/sunnah/SunnahChapterView';
-import { orderJudgments, SunnahGradingList, SunnahSourcesList } from '../../src/renderer/components/sunnah/SunnahGradingPanel';
+import { formatSunnahSourcesDetails, orderJudgments, SunnahGradingList, SunnahSourcesList } from '../../src/renderer/components/sunnah/SunnahGradingPanel';
 import type { SunnahChapter, SunnahGradingJudgment, SunnahHadith, SunnahMergedResearch } from '../../src/shared/types/sunnah';
 import { translations, type TranslationKey } from '../../src/renderer/translations';
 
@@ -54,12 +54,14 @@ for (const language of ['ar', 'en'] as const) {
     assert.ok(grading(merged([judgment({ assessedPart: 'report_inside_row' })]), language).toString().includes(translations[language].sunnahPartInner));
   });
 
-  it(`lists sources and unresolved ancestry in ${language}`, () => {
+  it(`lists plain sources, unresolved ancestry, and copyable technical details in ${language}`, () => {
     const data: SunnahMergedResearch = { ...merged([]), fieldSources: [{ source: 'base:db', dataset: '', revision: '', record: 'hadiths.id=1', transformation: 'inherited_upstream_unresolved', fields: ['Arabic_Tafseel'], unresolved: true }], variants: [{ sourceKey: 'malik:1', config: 'malik-en', text: 'A variant', relation: 'one_to_one', score: 1, englishSimilarity: null, license: 'reference-only', attribution: 'credit' }], missingFields: ['English_Isnad'] };
-    const page = parseHTML(renderToStaticMarkup(createElement(SunnahSourcesList, { data, t: translator(language) }))).document;
+    const t = translator(language);
+    const page = parseHTML(renderToStaticMarkup(createElement(SunnahSourcesList, { data, t }))).document;
     assert.ok(page.toString().includes(translations[language].sunnahUpstreamUnresolved));
     assert.ok(page.toString().includes('reference-only'));
-    assert.ok(page.toString().includes('English_Isnad'));
+    assert.ok(!page.toString().includes('English_Isnad'), 'SUN-09: raw field names stay out of the reader view');
+    assert.ok(formatSunnahSourcesDetails(data, t).includes('English_Isnad'), 'SUN-09: technical details stay copyable');
   });
 }
 

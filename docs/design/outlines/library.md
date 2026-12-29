@@ -6,7 +6,7 @@ All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-29, version 1798513463-60a9
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the list of shortcuts (press ?) shows this screen's keys first and real key names, and there are new keys (KEY-952, Claude Code)
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the list of shortcuts (press ?) shows this screen's keys first and real key names, and there are new keys (KEY-952, Claude Code); small suggestions built (KEY-953, KEY-954)
 - **Pictures:** 136. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
@@ -31,7 +31,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it now
 
 ### LIB-03 · Pressing a cover does nothing
 
-Confusing · Small work · **Waiting for the user** · `lib-book-01-now` `lib-book-01-better` `ar-lib-book-01-now` `ar-lib-book-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-book-01-now` `lib-book-01-better` `ar-lib-book-01-now` `ar-lib-book-01-better`
 
 - Now: Pressing a cover does nothing, once or twice. Only the title under it opens the book, or “Read”, which appears when you point at the cover.
 - Change: Pressing the cover opens the book. Pointing at it shows only the tick for choosing several.
@@ -47,7 +47,7 @@ Confusing · Medium work · **Waiting for the user** · `lib-book-02-now` `lib-b
 
 ### LIB-06 · The first star pushes every book down
 
-Confusing · Small work · **Waiting for the user** · `lib-find-02-now` `lib-find-02-better` `ar-lib-find-02-now` `ar-lib-find-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-02-now` `lib-find-02-better` `ar-lib-find-02-now` `ar-lib-find-02-better`
 
 - Now: The first star makes a new row appear above the books. Everything jumps down 46 points, and the next press lands on another book.
 - Change: The row is always there, so nothing moves. Only the number after “Starred” changes.
@@ -63,7 +63,7 @@ Confusing · Medium work · **Waiting for the user** · `lib-find-07-now` `lib-f
 
 ### LIB-08 · The menu names the next reading status as if it were the present one
 
-Confusing · Small work · **Waiting for the user** · `lib-book-02-now` `lib-book-02-better` `ar-lib-book-02-now` `ar-lib-book-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-book-02-now` `lib-book-02-better` `ar-lib-book-02-now` `ar-lib-book-02-better`
 
 - Now: “Reading Status: Reading” is not what the book is now, but what one press turns it into.
 - Change: The line shows the status of today and opens the three choices.
@@ -71,7 +71,7 @@ Confusing · Small work · **Waiting for the user** · `lib-book-02-now` `lib-bo
 
 ### LIB-09 · A finished book says “In progress”
 
-Confusing · Small work · **Waiting for the user** · `lib-book-03-now` `lib-book-03-better` `ar-lib-book-03-now` `ar-lib-book-03-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-book-03-now` `lib-book-03-better` `ar-lib-book-03-now` `ar-lib-book-03-better`
 
 - Now: A finished book says “In progress · 100%”, and a finished paper book “In progress · 0%”. “Not indexed yet” says nothing to a reader.
 - Change: The panel says “Finished”. The line about search says in plain words when it is ready.
@@ -79,7 +79,7 @@ Confusing · Small work · **Waiting for the user** · `lib-book-03-now` `lib-bo
 
 ### LIB-10 · Nothing shows that a book is lent
 
-Confusing · Small work · **Waiting for the user** · `lib-book-04-now` `lib-book-04-better` `ar-lib-book-04-now` `ar-lib-book-04-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-book-04-now` `lib-book-04-better` `ar-lib-book-04-now` `ar-lib-book-04-better`
 
 - Now: This book is with Khalid, but neither the panel nor the card says so. The large “Read” is grey, because a paper book has no file.
 - Change: The panel says who has it and since when, with “It is back” beside it. The card says “With Khalid”. The large button offers what is possible: add its pages with the phone.
@@ -103,7 +103,7 @@ Confusing · Medium work · **Waiting for the user** · `lib-care-04-now` `lib-c
 
 ### LIB-25 · A new category must have an Arabic name, even in the English app
 
-Confusing · Small work · **Waiting for the user** · `lib-cat-03-now` `lib-cat-03-better` `ar-lib-cat-03-now` `ar-lib-cat-03-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-cat-03-now` `lib-cat-03-better` `ar-lib-cat-03-now` `ar-lib-cat-03-better`
 
 - Now: The Arabic name comes first and is required, also when you use BagLib in English.
 - Change: One field “Name” in the language you use. The other language can be added if you want.
@@ -111,7 +111,7 @@ Confusing · Small work · **Waiting for the user** · `lib-cat-03-now` `lib-cat
 
 ### LIB-27 · Statistics say “nothing yet” although four books are finished
 
-Confusing · Small work · **Waiting for the user** · `ar-lib-care-06-now`
+Confusing · Small work · **Built on 29 December 2026 (KEY-953)** · `ar-lib-care-06-now`
 
 - Now: The window says “No reading statistics yet”, although four books are finished and four are being read.
 - Change: It shows what is known already: books finished, books being read. Time read comes when you read inside BagLib.
@@ -135,7 +135,7 @@ Untidy · Large work · **Waiting for the user** · `lib-book-05-now` `lib-book-
 
 ### LIB-12 · The bar for several books has nine actions in seven colours on two rows
 
-Untidy · Small work · **Waiting for the user** · `lib-many-02-now` `lib-many-02-better` `ar-lib-many-02-now` `ar-lib-many-02-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-many-02-now` `lib-many-02-better` `ar-lib-many-02-now` `ar-lib-many-02-better`
 
 - Now: Nine actions in seven colours fill two rows and hide the titles of the books.
 - Change: One quiet row: the number, five common actions, “More” for the rest. Only Delete is red.
@@ -175,7 +175,7 @@ Untidy · Medium work · **Waiting for the user** · `lib-find-12-now` `lib-find
 
 ### LIB-17 · “New” cannot be read on dark covers, and “Digital” fills in for a missing subject
 
-Untidy · Small work · **Waiting for the user** · `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-now` `ar-lib-find-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-now` `ar-lib-find-01-better`
 
 - Now: “New” is written in tiny brown letters on the cover and cannot be read on dark ones. Books without a subject say “Digital”, which nearly all books are.
 - Change: The cover stays clean. The line under the title says the one useful thing: how far you are, the parts, the subject, or who has the book.
@@ -183,7 +183,7 @@ Untidy · Small work · **Waiting for the user** · `lib-find-01-now` `lib-find-
 
 ### LIB-18 · Arabic titles under the covers are small, bold and tight
 
-Untidy · Small work · **Waiting for the user** · `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-now` `ar-lib-find-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-now` `ar-lib-find-01-better`
 
 - Now: Arabic titles under the covers are set small, bold and tight, in the letters meant for large headings.
 - Change: The same calm letters as the rest of the screen.
@@ -199,7 +199,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-952)** · `lib-many-04-
 
 ### LIB-21 · On a large screen the covers grow instead of more books fitting
 
-Untidy · Small work · **Waiting for the user** · `lib-state-01-now` `lib-state-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-state-01-now` `lib-state-01-better`
 
 - Now: A larger screen shows the same five books in a row, only larger.
 - Change: Eight books in a row. The size can still be changed in the panel “Sort and filter”.
@@ -207,7 +207,7 @@ Untidy · Small work · **Waiting for the user** · `lib-state-01-now` `lib-stat
 
 ### LIB-24 · The assistant’s button lies on the last book
 
-Untidy · Small work · **Waiting for the user** · `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-now` `ar-lib-find-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-now` `ar-lib-find-01-better`
 
 - Now: The assistant’s round button lies on the last book and covers its “Add to list”.
 - Change: The list ends higher, so the last row can always be scrolled free of it.
@@ -223,7 +223,7 @@ Idea · Medium work · **Waiting for the user** · `lib-state-05-now` `lib-state
 
 ### LIB-26 · When nothing is found, offer the search inside books and notes
 
-Idea · Small work · **Waiting for the user** · `lib-find-04-now` `lib-find-04-better` `ar-lib-find-04-now` `ar-lib-find-04-better`
+Idea · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-04-now` `lib-find-04-better` `ar-lib-find-04-now` `ar-lib-find-04-better`
 
 - Now: The message is clear and offers a way back. It could also lead on.
 - Change: “Search everything” with the same word already filled in.

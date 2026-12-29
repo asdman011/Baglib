@@ -126,8 +126,11 @@ export function registerAddMaterialIpc(): void {
       }
       if (kept) folders.watch(kept.id);
       const lecture = getDatabase().prepare("SELECT 1 FROM work WHERE id=? AND work_type_id='wt-lecture'");
+      const skipped = results.filter(result => result.success && result.skipped && !result.cancelled);
       return {
-        added, media: added.filter(id => lecture.get(id)).length, alreadyHere: results.filter(result => result.success && result.skipped && !result.cancelled).map(result => result.filePath), cancelled: stop.signal.aborted,
+        added, media: added.filter(id => lecture.get(id)).length, alreadyHere: skipped.map(result => result.filePath),
+        alreadyHereWorks: skipped.map(result => ({ path: result.filePath, workId: result.workId, title: result.extractedMetadata?.title || result.fileName.replace(/\.[^/.]+$/u, '') })),
+        cancelled: stop.signal.aborted,
         failed: [...results.filter(result => !result.success && !result.cancelled).map(result => ({ name: result.fileName, code: result.errorCode ?? 'IMPORT_ERROR' })), ...discovery.errors.map(error => ({ name: path.basename(error.path), code: 'READ_ERROR' }))],
         folder: kept ? { id: kept.id, path: kept.path, name: kept.name } : null,
       };

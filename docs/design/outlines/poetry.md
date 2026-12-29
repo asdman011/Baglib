@@ -6,6 +6,7 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 
 - **State:** drawn; suggestions wait · Jira KEY-904
 - **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-29, version 1798511144-ffe1
+- **The app has changed since; not shown here yet:** small suggestions built (KEY-954)
 - **Pictures:** 166. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A poetry file of your own, a real microphone and sound file, players from the web, the share window of Windows, dragging a verse into a note, adding a verse to a note, answers of an AI, choosing several verses by dragging, a touch screen, everything with the keyboard alone, the copy buttons.
@@ -30,7 +31,7 @@ Broken · Medium work · **Repaired on 28 December 2026 (KEY-911)** · `byn-list
 
 ### BYN-03 · Five buttons cover the rhyme
 
-Confusing · Small work · **Waiting for the user** · `byn-read-02-now` `byn-read-02-better` `ar-byn-read-02-now` `ar-byn-read-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-02-now` `byn-read-02-better` `ar-byn-read-02-now` `ar-byn-read-02-better`
 
 - Now: As soon as the pointer is on a verse, its last word is hidden behind the buttons. In Arabic poetry that word carries the rhyme.
 - Change: Three buttons beside the verse, in the free margin: note, copy, more.
@@ -62,7 +63,7 @@ Confusing · Medium work · **Waiting for the user** · `byn-panel-01-now` `byn-
 
 ### BYN-07 · Your saved verse shows «[[poetry:ashaar:12271:10:11|»
 
-Confusing · Small work · **Waiting for the user** · `byn-panel-02-now` `byn-panel-02-better` `ar-byn-panel-02-now` `ar-byn-panel-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-panel-02-now` `byn-panel-02-better` `ar-byn-panel-02-now` `ar-byn-panel-02-better`
 
 - Now: Your saved verse begins with «[[poetry:ashaar:12271:10:11|», the link as the computer writes it. You decided it must never show. The list holds saved verses of all poems, not of this one, and of your own note only the title.
 - Change: The verse, then your words. This poem first; one press for all poems.
@@ -78,7 +79,7 @@ Confusing · Medium work · **Waiting for the user** · `byn-poets-01-now` `byn-
 
 ### BYN-11 · An empty page and no word
 
-Confusing · Small work · **Waiting for the user** · `byn-poets-04-now` `byn-poets-04-better` `ar-byn-poets-04-now` `ar-byn-poets-04-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-poets-04-now` `byn-poets-04-better` `ar-byn-poets-04-now` `ar-byn-poets-04-better`
 
 - Now: When no poet has this name, nothing at all is shown.
 - Change: One sentence, and two buttons: look in the poems, or clear the search.
@@ -94,7 +95,7 @@ Confusing · Medium work · **Waiting for the user** · `byn-panel-05-now` `byn-
 
 ### BYN-09 · Five labels and two web addresses before the first verse
 
-Untidy · Small work · **Waiting for the user** · `byn-read-01-now` `byn-read-01-better` `ar-byn-read-01-now` `ar-byn-read-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-01-now` `byn-read-01-better` `ar-byn-read-01-now` `ar-byn-read-01-better`
 
 - Now: Five labels and two web addresses stand before the first verse. The era is there twice. “Source hemistich / line count 154” means 77 verses. The two addresses are for a footnote. The bar only says “Poetry”.
 - Change: One quiet line: metre, rhyme, number of verses. The addresses go behind the “i”. The bar names the poem from the beginning.
@@ -102,7 +103,7 @@ Untidy · Small work · **Waiting for the user** · `byn-read-01-now` `byn-read-
 
 ### BYN-10 · “Previous verses” and “Next verses” turn pages of poems
 
-Untidy · Small work · **Waiting for the user** · `byn-list-03-now` `byn-list-03-better` `ar-byn-list-03-now` `ar-byn-list-03-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-list-03-now` `byn-list-03-better` `ar-byn-list-03-now` `ar-byn-list-03-better`
 
 - Now: They are poems, not verses. The words are plain text at the two edges, and they stand there even when nothing was found or while it loads. Lists of poets and the poems of one poet have them too.
 - Change: One button in the middle, “Show more poems”, with how many you see.
@@ -118,7 +119,7 @@ Untidy · Medium work · **Waiting for the user** · `byn-list-04-now` `byn-list
 
 ### BYN-13 · Buttons that look like words
 
-Untidy · Small work · **Waiting for the user** · `byn-rec-01-now` `byn-rec-01-better` `ar-byn-rec-01-now` `ar-byn-rec-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-rec-01-now` `byn-rec-01-better` `ar-byn-rec-01-now` `ar-byn-rec-01-better`
 
 - Now: “Record my voice”, “Attach audio file” and “Add link” are plain text beside fields. The field for the link explains four websites and HTTPS.
 - Change: Three clear buttons, each with one line. The name is asked after that.
@@ -126,7 +127,7 @@ Untidy · Small work · **Waiting for the user** · `byn-rec-01-now` `byn-rec-01
 
 ### BYN-14 · The first screen looks unfinished
 
-Untidy · Small work · **Waiting for the user** · `byn-set-01-now` `byn-set-01-better` `ar-byn-set-01-now` `ar-byn-set-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-set-01-now` `byn-set-01-better` `ar-byn-set-01-now` `ar-byn-set-01-better`
 
 - Now: A large orange button, though this colour is for sources only, a second button right under it, and a last line somewhere else. “Import a local poetry pack…” is for people who made one.
 - Change: One sentence, one button, in the middle, like the other empty pages.
@@ -134,7 +135,7 @@ Untidy · Small work · **Waiting for the user** · `byn-set-01-now` `byn-set-01
 
 ### BYN-15 · Three large buttons for copying between the letters
 
-Untidy · Small work · **Waiting for the user** · `byn-read-06-now` `byn-read-06-better` `ar-byn-read-06-now` `ar-byn-read-06-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-06-now` `byn-read-06-better` `ar-byn-read-06-now` `ar-byn-read-06-better`
 
 - Now: Font and size at the top, then “Share poetry”, “Copy the whole poem”, “Copy the selection”, then the marks and numbers. “Copy the selection” is there with nothing selected.
 - Change: Only how the poem looks. Copy, share and learning go into the “…” of the poem.
@@ -142,7 +143,7 @@ Untidy · Small work · **Waiting for the user** · `byn-read-06-now` `byn-read-
 
 ### BYN-17 · Leads to the storage of the whole app
 
-Untidy · Small work · **Waiting for the user** · `byn-state-09-now` `ar-byn-state-09-now`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09-now` `ar-byn-state-09-now`
 
 - Now: This line opens the storage of the whole app. Nothing there is about reading poems.
 - Change: The reading options of Poetry on a page of their own, or no such line in the menu.

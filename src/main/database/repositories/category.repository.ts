@@ -164,8 +164,10 @@ export class SqliteCategoryRepository implements ICategoryRepository {
   public createCategory(input: CategoryCreateInput): Category {
     const db = this.getDb();
     const id = randomUUID();
-    const nameAr = (input.nameAr || '').trim();
-    const nameEn = (input.nameEn || '').trim() || nameAr;
+    const rawAr = (input.nameAr || '').trim();
+    const rawEn = (input.nameEn || '').trim();
+    const nameAr = rawAr || rawEn;
+    const nameEn = rawEn || rawAr;
     const parentId = input.parentId || null;
 
     if (!nameAr && !nameEn) {
@@ -220,8 +222,10 @@ export class SqliteCategoryRepository implements ICategoryRepository {
       }
     }
 
-    const nameAr = input.nameAr !== undefined ? input.nameAr.trim() : existing.nameAr;
-    const nameEn = input.nameEn !== undefined ? input.nameEn.trim() : existing.nameEn;
+    const nextAr = input.nameAr !== undefined ? input.nameAr.trim() : existing.nameAr;
+    const nextEn = input.nameEn !== undefined ? input.nameEn.trim() : existing.nameEn;
+    const nameAr = nextAr || nextEn;
+    const nameEn = nextEn || nextAr;
     const parentId = input.parentId !== undefined ? input.parentId : existing.parentId;
     const displayOrder = input.displayOrder !== undefined ? input.displayOrder : existing.displayOrder;
 

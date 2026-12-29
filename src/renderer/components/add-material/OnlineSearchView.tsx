@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpen, Check, FileText, Headphones, LoaderCircle, Newspaper, ScrollText, Settings2 } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Check, FileText, Headphones, LoaderCircle, Newspaper, RefreshCw, ScrollText, Settings2, WifiOff } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { readAddText } from '../../../shared/add-material';
@@ -87,8 +87,8 @@ export function OnlineSearchView({ request, work, words, onLink, onBack, onClose
     const Icon = group === 'articles' ? FileText : KIND_ICON[group], added = done[hit.id] || !!hit.known;
     return <li key={hit.id} data-online-hit={hit.id} className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface-raised px-3.5 py-2.5"><div className="flex items-center gap-3.5">
       {group === 'books' && hit.picture ? <BookCoverThumbnail url={hit.picture} title="" className="h-14 w-10 shrink-0 rounded-md" /> : <span className="grid h-14 w-11 shrink-0 place-items-center rounded-lg bg-primary-subtle"><Icon className="size-[22px] text-primary-text" aria-hidden="true" /></span>}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5"><b dir="auto" className="line-clamp-2 break-words font-reading text-[19px] leading-normal">{hit.title}</b>
-        {hit.author && <span dir="auto" className="line-clamp-1 text-sm text-text-muted">{hit.author}</span>}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5"><b className="line-clamp-2 break-words text-start font-reading text-[19px] leading-normal"><bdi>{hit.title}</bdi></b>
+        {hit.author && <span className="line-clamp-1 text-start text-sm text-text-muted"><bdi>{hit.author}</bdi></span>}
         {(hit.excerpt || group === 'hadith' || group === 'articles') && <span dir="auto" className="line-clamp-2 text-sm leading-normal text-text-muted">{group === 'hadith' ? t('addWithExplanation') : group === 'articles' ? t('addJournalFree') : hit.excerpt}</span>}</span>
       <span className="hidden sm:block"><Fact>{t(placeWord(hit.place))}</Fact></span>
       {added ? <span data-online-added className="inline-flex min-w-23 shrink-0 items-center justify-center gap-1.5 font-bold text-primary-text"><Check className="size-4.5" aria-hidden="true" />{t('addHitDone')}</span>
@@ -110,7 +110,13 @@ export function OnlineSearchView({ request, work, words, onLink, onBack, onClose
     {asked && !waiting && !groups.length && shown.length > silent.length && <p role="status" data-online-none className="text-text-muted">{t('addNoHits')}</p>}
     <div className="flex flex-col gap-2.5 border-t border-border pt-4"><h3 className="text-[15px] font-bold">{t('addSitesToo')}</h3>
       <div className="flex flex-wrap gap-2">{ONLINE_SITES.map(site => <button key={site.id} type="button" data-online-site={site.id} onClick={() => { onClose(); openSite({ url: siteAddress(site, text), request, from: 'online' }); }} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-surface-raised px-3.5 text-[15px] hover:border-border-hover focus-visible:outline-2 focus-visible:outline-focus">{t(`addSite_${site.id}` as TranslationKey)}<ArrowUpRight className="size-4 text-primary-text rtl:-scale-x-100" aria-hidden="true" /></button>)}</div>
-      {silent.map(place => <Hint key={place.id}><span data-online-silent={place.id}>{t('addPlaceSilent', { place: t(placeWord(place.id)) })}</span>{' '}<button type="button" onClick={() => ask([place.id], asked)} className="min-h-8 cursor-pointer font-bold text-primary-text underline underline-offset-2">{t('addTryAgain')}</button></Hint>)}
+      {/* ADD-02: several silent places are one message with one button. */}
+      {silent.length > 1 && !waiting && <div role="status" data-online-silent-all className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface-raised px-4.5 py-3.5">
+        <WifiOff className="size-5 shrink-0 text-text-muted" aria-hidden="true" />
+        <span className="min-w-0 flex-1 leading-relaxed">{t(silent.length === shown.length ? 'addPlacesSilentAll' : 'addPlacesSilentOther')}{shown.some(place => place.id === 'shamela' && typeof answers.shamela === 'object') && <span className="block text-sm text-text-muted">{t('addShamelaOfflineHint')}</span>}</span>
+        <AddButton kind="plain" data-online-again icon={<RefreshCw className="size-4.5" aria-hidden="true" />} onClick={() => ask(silent.map(place => place.id), asked)}>{t('addTryAgain')}</AddButton>
+      </div>}
+      {silent.length === 1 && silent.map(place => <Hint key={place.id}><span data-online-silent={place.id}>{t('addPlaceSilent', { place: t(placeWord(place.id)) })}</span>{' '}<button type="button" onClick={() => ask([place.id], asked)} className="min-h-8 cursor-pointer font-bold text-primary-text underline underline-offset-2">{t('addTryAgain')}</button></Hint>)}
     </div>
   </AddWindow>;
 }

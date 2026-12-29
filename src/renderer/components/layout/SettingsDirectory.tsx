@@ -9,6 +9,7 @@ import { AdvancedSettings } from './AdvancedSettings';
 import { BrowserExtensionsSettings } from './BrowserExtensionsSettings';
 import { SaveSettings } from './SaveSettings';
 import { FeedCleanupSettings } from './FeedCleanupSettings';
+import { SUNNAH_CHOICES, SunnahPreference } from './SunnahPreferences';
 import { TranscribeLecturesChoice, TranscribeRecordingsSwitch } from './TranscriptionPreferences';
 import { FeedReaderBlurSettings } from './FeedReaderBlurSettings';
 import { FeedRssHubSettings } from './FeedRssHubSettings';
@@ -956,6 +957,7 @@ export function SettingsDirectory({
         />
       );
     }
+    if (SUNNAH_CHOICES.includes(entry.id)) return <SunnahPreference entryId={entry.id} label={t(entry.label)} />;
     if (entry.id === 'transcribeRecordings') return <TranscribeRecordingsSwitch label={t(entry.label)} />;
     if (entry.id === 'transcribeLectures') return <TranscribeLecturesChoice label={t(entry.label)} />;
     if (entry.id === 'quranOnline') return <QuranOnlineInlineSwitch label={t(entry.label)} />;
