@@ -6,6 +6,7 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 
 - **State:** drawn; suggestions wait · Jira KEY-928
 - **Design:** https://claude.ai/artifact/18SvaYVTbD2sSjbfx3jH5p (private to the user) · saved 2026-12-29, version 1798508650-4f33
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
 - **Pictures:** 112. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Real websites and films from the internet, hundreds of sources, the reminder for Raqa'iq, choosing the articles of a page by pointing, files with a list of sources, a touch screen, everything with the keyboard alone

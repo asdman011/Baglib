@@ -6,6 +6,7 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 
 - **State:** approved and built; new suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R (private to the user) · saved 2026-12-28, version 1798490479-4156
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
 - **Pictures:** 218. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The draft plan by an AI, an organisation account, writing files, choosing a picture, a touch screen, Coursera with an account (tried earlier)
