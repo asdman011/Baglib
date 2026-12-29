@@ -80,7 +80,7 @@ export function SunnahView() {
   const [gradingRequest, setGradingRequest] = useState({ id: -1, count: 0 });
   const noteCounts = useNoteMarkers();
   const [insights, setInsights] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(24);
+  const [paging, setPaging] = useState({ key: '', count: 24 });
   const viewport = useRef<HTMLDivElement>(null);
   // KEY-339: Ctrl+wheel steps the same 20-34px text size as the reading-options slider.
   useCtrlWheelZoom(viewport, step => setPosition(previous => ({ ...previous, size: Math.max(20, Math.min(34, previous.size + step * 2)) })));
@@ -145,7 +145,6 @@ export function SunnahView() {
       if (cancelled) return;
       if (result.ok) {
         setChapter(result.data);
-        setVisibleCount(24);
         setPosition(previous => {
           const target = previous.hadith === 'last' ? result.data.hadiths.at(-1) : result.data.hadiths.find(item => item.id === previous.hadith) ?? result.data.hadiths[0];
           return target && previous.hadith !== target.id ? { ...previous, hadith: target.id } : previous;
@@ -182,19 +181,25 @@ export function SunnahView() {
       return terms.every(term => haystack.includes(term));
     });
   }, [chapter, query]);
-  const single = position.mode === 'single' && !query.trim();
-  const visibleHadiths = single ? (hadith ? [hadith] : []) : results.slice(0, visibleCount);
-  const hasMore = !single && visibleCount < results.length;
+  const filteredResults = useMemo(() => {
+    if (!chapter || !listFilter.refs) return results;
+    return results.filter(item => listFilter.refs!.has(`sunnah:${chapter.collection}:${chapter.number}:${item.id}`));
+  }, [chapter, listFilter.refs, results]);
+  const pagingKey = `${chapter?.collection ?? ''}:${chapter?.number ?? ''}:${query}:${listFilter.chosen.join(',')}:${listFilter.mode}`;
+  const visibleCount = paging.key === pagingKey ? paging.count : 24;
+  const single = position.mode === 'single' && !query.trim() && !listFilter.refs;
+  const visibleHadiths = single ? (hadith ? [hadith] : []) : filteredResults.slice(0, visibleCount);
+  const hasMore = !single && visibleCount < filteredResults.length;
 
   useEffect(() => {
     const button = more.current;
     if (!button || !hasMore || loading || importing) return;
     const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) setVisibleCount(count => count + 24);
+      if (entries.some(entry => entry.isIntersecting)) setPaging(current => ({ key: pagingKey, count: (current.key === pagingKey ? current.count : 24) + 24 }));
     }, { root: viewport.current, rootMargin: '600px' });
     observer.observe(button);
     return () => observer.disconnect();
-  }, [hasMore, visibleCount, loading, importing]);
+  }, [hasMore, pagingKey, visibleCount, loading, importing]);
 
   const selectChapter = (number: number) => {
     setPosition(previous => ({ ...previous, chapter: number, hadith: '' }));
@@ -300,7 +305,7 @@ export function SunnahView() {
           <label className="text-sm"><span className="sr-only">{t('sunnahScope')}</span><select data-sunnah-scope className="sunnah-button max-w-full" value={scope} onChange={event => setScope(event.target.value as SunnahSearchScope)}>
             <option value="all">{t('sunnahScopeAll')}</option><option value="collection">{t('sunnahScopeCollection')}</option><option value="chapter">{t('sunnahScopeChapter')}</option>
           </select></label>
-          <label className="sunnah-search"><Search size={16} /><input data-sunnah-search type="search" maxLength={500} value={query} onChange={event => { setQuery(event.target.value); setVisibleCount(24); }} placeholder={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} aria-label={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} disabled={loading || importing} /></label>
+          <label className="sunnah-search"><Search size={16} /><input data-sunnah-search type="search" maxLength={500} value={query} onChange={event => setQuery(event.target.value)} placeholder={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} aria-label={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} disabled={loading || importing} /></label>
         </div>
       </div>}
       {catalog && <ListFilterBar kind="hadith" lists={lists} filter={listFilter} className="px-5 pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => undefined); }} />}
@@ -316,9 +321,11 @@ export function SunnahView() {
           setPosition(previous => ({ ...previous, hadith: id }));
           setGradingRequest(current => ({ id: researchId, count: current.count + 1 }));
           setReaderTab('related'); setPanelOpen(true);
-        }} chapter={chapter} lists={lists} onListFilter={listFilter.only} hadiths={listFilter.refs ? visibleHadiths.filter(item => listFilter.refs!.has(`sunnah:${chapter.collection}:${chapter.number}:${item.id}`)) : visibleHadiths} showEnglish={position.english} single={single} t={t} onFocus={focusHadith} />
-        {hasMore && <div className="flex justify-center p-4"><button type="button" className="sunnah-button" ref={more} onClick={() => setVisibleCount(count => count + 24)}>{t('sunnahMore')}</button></div>}
-        {visibleHadiths.length === 0 && <p className="sunnah-message">{t('sunnahNoResults')}</p>}
+        }} chapter={chapter} lists={lists} onListFilter={listFilter.only} hadiths={visibleHadiths} showEnglish={position.english} single={single} t={t} onFocus={focusHadith} />
+        {hasMore && <div className="flex justify-center p-4"><button type="button" className="sunnah-button" ref={more} onClick={() => setPaging({ key: pagingKey, count: visibleCount + 24 })}>{t('sunnahMore')}</button></div>}
+        {visibleHadiths.length === 0 && (listFilter.refs && results.length > 0
+          ? <div role="status" data-sunnah-list-empty className="sunnah-message"><p>{t('sunnahListFilterEmpty')}</p><button type="button" data-sunnah-list-clear className="sunnah-button" onClick={listFilter.clear}>{t('listsFilterClear')}</button></div>
+          : <p className="sunnah-message">{t('sunnahNoResults')}</p>)}
       </>}
       <footer className="sunnah-source">
         <details><summary>{t('sunnahAbout')}</summary><div className="space-y-3 mt-3 leading-relaxed">

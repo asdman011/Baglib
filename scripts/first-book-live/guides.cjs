@@ -239,6 +239,9 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
       await begin('pathways', 'pathways');
       await step('new'); await click('[data-pathway-new]'); await step('name', ['[data-pathway-create-submit]']); await fill();
       await step('create', ['[data-pathway-name]']); await click('[data-pathway-create-submit]');
+      await step('add'); await click('[data-pathway-add-step]');
+      await step('write'); await fill(); await until("!!document.querySelector('[data-pathway-step-input]')?.value", 'the step title'); await key('Enter');
+      await until("!!document.querySelector('[data-step-save]')", 'the step window'); await pause(250); await click('[data-step-save]');
       await step('step'); await click('[data-pathway-next-done]'); await step('back'); await click('[data-pathway-back]');
       await step('courses'); check('the pathway is kept with one step done', await js("document.querySelector('[data-pathways-home]').innerText.length > 40")); await click('[data-tour-next]'); await ended('pathways');
     },

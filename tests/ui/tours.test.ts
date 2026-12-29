@@ -24,7 +24,7 @@ const steps = TOUR_IDS.flatMap(tour => TOURS[tour].map(step => ({ tour, step }))
 describe('Guided tours (KEY-794)', () => {
   it('points only at things the screens really have', () => {
     for (const { tour, step } of steps) {
-      const marks = [...step.target.marks ?? [], step.beside, 'mark' in step.end ? step.end.mark : undefined, step.fill?.into, step.unless && 'mark' in step.unless ? step.unless.mark : undefined].filter((mark): mark is string => Boolean(mark));
+      const marks = [...step.target.marks ?? [], step.beside, 'mark' in step.end ? step.end.mark : undefined, 'without' in step.end ? step.end.without : undefined, step.fill?.into, step.unless && 'mark' in step.unless ? step.unless.mark : undefined].filter((mark): mark is string => Boolean(mark));
       assert.ok(marks.length || step.target.page, `${tour}.${step.id} points at nothing`);
       for (const mark of marks) for (const [name] of mark.replace(/="[^"]*"/gu, '').matchAll(/data-[a-z-]+/gu)) assert.ok(source.includes(name), `${tour}.${step.id}: no screen has ${name}`);
     }
@@ -92,6 +92,21 @@ describe('Guided tours (KEY-794)', () => {
 
   it('can be started from the command box, every one of them', () => {
     assert.deepEqual(buildAppCommands(true).filter(command => command.id.startsWith('tour:')).map(command => command.id.slice(5)).sort(), [...TOUR_IDS].sort());
+  });
+
+  it('lets a new Later pathway add its first step before marking it done (KEY-944)', () => {
+    assert.deepEqual(TOURS.pathways.map(step => step.id), ['new', 'name', 'create', 'add', 'write', 'step', 'back', 'courses']);
+    const addStep = TOURS.pathways.find(step => step.id === 'add')!;
+    const writeStep = TOURS.pathways.find(step => step.id === 'write')!;
+    const doneStep = TOURS.pathways.find(step => step.id === 'step')!;
+    assert.deepEqual(addStep.target.marks, ['[data-pathway-add-step]']);
+    assert.deepEqual(addStep.end, { by: 'shown', mark: '[data-pathway-step-input]' });
+    assert.ok(writeStep.target.marks?.includes('[data-pathway-step-input]'));
+    assert.equal(writeStep.fill?.into, '[data-pathway-step-input]');
+    assert.equal(writeStep.retry, 'add');
+    assert.equal(doneStep.retry, 'add');
+    assert.equal(translations.en.tourPathNameBody.includes('ready plan'), false);
+    assert.equal(translations.ar.tourPathNameBody.includes('خطة جاهزة'), false);
   });
 });
 

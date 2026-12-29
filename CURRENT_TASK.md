@@ -1,3 +1,17 @@
+### 2026-12-29 — Antigravity (Gemini 4 Neon, high) and Claude Code (Opus 5.6, review) — KEY-929, KEY-942, KEY-925, KEY-924, KEY-943, KEY-944: six small repairs before version one
+
+**Screens:** BagLib 16 · Statistics › The reading window › Opened from the Library or Home (`sta-log-01`), STA-01: pages are counted as pages.
+BagLib 20 · Settings › Space and files › Installed packs (`set-p-packs`), SET-07: poems that came with BagLib are available; an add-on switched off says so.
+BagLib 08 · Quran › The window about an ayah › Hadith (`qrn-win-10`): "Show more hadiths", 20 at a time, until none is left.
+BagLib 09 · Sunnah › Reading hadiths › A whole book (`sun-read-02`): a list filter looks at the whole chapter; when nothing is left it says so, with a button that takes the filter away.
+BagLib 21 · First start and tours › Your first book › Try to remember (`fst-recall`), FST-02: PDF tools left out at the installation are not reported; a real failure stands in the corner and can be closed.
+BagLib 21 · First start and tours › Planner, Review, Pathways › Give it a name (`fst-w-name`), Here it stops (`fst-w-stop`), FST-01: the guide shows how to add the first step and goes to its end.
+
+- Antigravity wrote the repairs and the tests; its report is docs/agent-ops/reports/KEY-929.md (local). Claude read every change, tested, looked at it live and committed.
+- Causes: `t.bookPlural` was used for pages (KEY-929); a bundled pack not yet unpacked counted as missing (KEY-942); `inRow` ignored the offset (KEY-925); the filter was applied after the first 24 were cut off (KEY-924); the readiness check did not ask whether the PDF tools are installed (KEY-943); a new pathway has the plan "Later" and no step (KEY-944; `TourEnd` has an optional `without`).
+- Checked: both type checks; both builds; the whole test suite, 4,175 tests, 4,172 passed under load, the other three (time limits) pass alone; five new test files, `tours.test.ts` extended. Live, hidden copies, English/light and Arabic/dark: the Pathways guide to its end; the first book from start to end with the PDF tools left out (no message) and broken (message in the corner); 80 hadiths for 1:2 in four pages, none twice; a list with the 5th, 40th and 50th hadith of a chapter shows all three, an empty chapter says so; statistics and packs read right in both languages.
+- designs.json: every part of the interface now belongs to a design (only the developers' playground does not), so `touched` and `check` miss nothing. Feed (17) shows the repaired app, here and online.
+- Open: the new pictures of these screens are being taken (Statistics, Settings, Quran, Sunnah and First start are marked late until then). Not checked: a real installation without the PDF tools.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: a new feature gets an interactive page of its own
 
 **Screens:** none; rules and the design tool only.

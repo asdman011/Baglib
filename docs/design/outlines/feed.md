@@ -5,9 +5,8 @@
 The sources and lists, the articles, reading one with notes and cards, adding and editing a source, rules, and what is shown when something fails.
 
 - **State:** drawn; suggestions wait · Jira KEY-928
-- **Design:** https://claude.ai/artifact/18SvaYVTbD2sSjbfx3jH5p (private to the user) · saved 2026-12-28, version 1798493004-1967
-- **The app has changed since; not shown here yet:** articles have headings and lists, a question before a source is removed, true words when something fails, the subject window is solid (KEY-930, 931, 932, 933)
-- **Pictures:** 124. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/18SvaYVTbD2sSjbfx3jH5p (private to the user) · saved 2026-12-29, version 1798508650-4f33
+- **Pictures:** 112. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Real websites and films from the internet, hundreds of sources, the reminder for Raqa'iq, choosing the articles of a page by pointing, files with a list of sources, a touch screen, everything with the keyboard alone
 
@@ -15,7 +14,7 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 
 ### FED-01 · Headings, lists and quotes look like plain text
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-930)** · `fed-read-03-now` `fed-read-03-better` `ar-fed-read-03-now` `ar-fed-read-03-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-930)** · `fed-read-03-now` `ar-fed-read-03-now`
 
 - Now: “The man who knew every book” is a heading, “A book that nobody can find” a quote, and “Put books on one subject together” the first point of a list. Nothing shows it, and there is no space between paragraphs.
 - Change: The same letters and spaces as in the reader: headings, points, quotes.
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-930)** · `fed-read-
 
 ### FED-02 · Removing a source takes your chosen articles with it, at once
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-931)** · `fed-menu-01-now` `fed-menu-01-better` `ar-fed-menu-01-now` `ar-fed-menu-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-931)** · `fed-menu-01-now` `ar-fed-menu-01-now`
 
 - Now: “Remove this source?” sounds like a question, but one press removes it for good, with the articles that you gave a star, put aside or put into a list. There is no way back. Your notes stay.
 - Change: A real question that says what will go. Articles that you chose stay.
@@ -31,7 +30,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-931)** · `fed-menu-
 
 ### FED-03 · When something fails, the words are wrong or missing
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-932)** · `fed-st-02-now` `fed-st-02-better` `ar-fed-st-02-now` `ar-fed-st-02-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-932)** · `fed-st-02-now` `ar-fed-st-02-now`
 
 - Now: All six sources failed. The bar says “Synced: sources (0), new (0)” and the list “No items cached yet. Click Refresh All”. Only small triangles tell the truth.
 - Change: It says what happened, what you can do, and when BagLib tries again.
@@ -39,7 +38,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-932)** · `fed-st-02
 
 ### FED-04 · The small window is see-through
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-933)** · `fed-sub-01-now` `fed-sub-01-better` `ar-fed-sub-01-now` `ar-fed-sub-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-933)** · `fed-sub-01-now` `ar-fed-sub-01-now`
 
 - Now: The subjects and the articles behind them run into each other.
 - Change: A solid menu above everything, as elsewhere in BagLib.
@@ -115,7 +114,7 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 
 - **The first time** · `fed-f-00-now` `ar-fed-f-00-now`
   - You choose what you care about, and three are chosen already. One button starts.
-- **Started without internet** · `fed-st-02-now` `fed-st-02-better` `ar-fed-st-02-now` `ar-fed-st-02-better` · FED-03
+- **Started without internet** · `fed-st-02-now` `ar-fed-st-02-now` · FED-03
 
 ### The list
 
@@ -133,9 +132,9 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
   - FED-03 here: The same sentence again.
 - **Everything** · `fed-all-01-now` `ar-fed-all-01-now`
   - Read articles are paler.
-- **Giving a subject** · `fed-sub-01-now` `fed-sub-01-better` `ar-fed-sub-01-now` `ar-fed-sub-01-better` · FED-04
-- **Everything marked as read** · `fed-mark-01-now` `fed-mark-01-better` `ar-fed-mark-01-now` `ar-fed-mark-01-better` · FED-02
-  - FED-02 here: One press marks every article, and there is no way back. The page then says “No items cached yet”.
+- **Giving a subject** · `fed-sub-01-now` `ar-fed-sub-01-now` · FED-04
+- **Everything marked as read** · `fed-mark-01-now` `ar-fed-mark-01-now`
+  - Since 28 December 2026 the page says “Everything is read”, and Undo brings the marks back.
 - **The menu** · `fed-more-01-now` `ar-fed-more-01-now`
   - One line, as on every screen.
 
@@ -144,7 +143,7 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 - **Reading** · `fed-read-01-now` `fed-read-01-better` `ar-fed-read-01-now` `ar-fed-read-01-better` · FED-06, FED-01
   - FED-01 here: The first lines are there, but see further down.
   - Only the article: no advertising, no menus of the website.
-- **Further down** · `fed-read-03-now` `fed-read-03-better` `ar-fed-read-03-now` `ar-fed-read-03-better` · FED-01
+- **Further down** · `fed-read-03-now` `ar-fed-read-03-now` · FED-01
 - **An Arabic article** · `fed-read-02-now` `ar-fed-read-02-now` · FED-01
   - FED-01 here: The same here.
   - Its direction is right in both languages.
@@ -170,8 +169,8 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
   - A long title has room.
 - **The website itself** · `fed-br-01-now` `ar-fed-br-01-now`
   - The real page inside BagLib. Pictures are covered until the modesty filter has looked at them.
-- **A page that is gone** · `fed-err-01-now` `fed-err-01-better` `ar-fed-err-01-now` `ar-fed-err-01-better` · FED-03
-  - FED-03 here: Under the title there is nothing at all: no word, no button.
+- **A page that is gone** · `fed-err-01-now` `ar-fed-err-01-now`
+  - Since 28 December 2026 it says so, and offers to try again or to open the website.
 
 ### Places
 
@@ -198,9 +197,9 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
   - FED-07 here: This can be a small link in the one box, shown only when BagLib finds nothing by itself.
 - **Bringing and taking lists** · `fed-add-05-now` `ar-fed-add-05-now` · FED-07
   - FED-07 here: Five buttons, two of them twice.
-- **The menu of a source** · `fed-menu-01-now` `fed-menu-01-better` `ar-fed-menu-01-now` `ar-fed-menu-01-better` · FED-02
-- **After one press** · `fed-rem-02-now` `ar-fed-rem-02-now` · FED-02
-  - FED-02 here: The source is gone, and the article with a star is gone too.
+- **The menu of a source** · `fed-menu-01-now` `ar-fed-menu-01-now` · FED-02
+- **The question before it goes** · `fed-rem-02-now` `ar-fed-rem-02-now`
+  - Since 28 December 2026 it says what will go and what stays: articles with a star, put aside, in a list or with notes stay.
 - **Changing it** · `fed-edit-01-now` `ar-fed-edit-01-now` · FED-07
   - FED-07 here: Two addresses, a “category slug” and a “subject mode”: name and place would be enough, the rest under “More”.
 - **Sources with problems** · `fed-he-01-now` `fed-he-01-better` `ar-fed-he-01-now` `ar-fed-he-01-better` · FED-11

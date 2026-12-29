@@ -6,7 +6,7 @@ Hadith collections, their explanations, search, lists and cards.
 
 - **State:** drawn; suggestions wait · Jira KEY-901
 - **Design:** https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY (private to the user) · saved 2026-12-28, version 1798474107-2076
-- **The app has changed since; not shown here yet:** SUN-01 is repaired; comments now stand in Notes (28 December 2026); the pictures still show the app before it
+- **The app has changed since; not shown here yet:** SUN-01 is repaired; comments now stand in Notes (28 December 2026); the pictures still show the app before it; SUN-01 is repaired; comments now stand in Notes (28 December 2026); a list filter looks at the whole chapter and says when nothing is left (KEY-924)
 - **Pictures:** 169. A name in `this form` is a picture: `docs/design/previews/sunnah/<name>.webp`. Its page is `docs/design/canvases/sunnah/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Importing another file of collections, pages of Shamela on the web, the share window of Windows, dragging a hadith into a note, adding a hadith to a note, answers of an AI, a touch screen, everything with the keyboard alone, the copy buttons.

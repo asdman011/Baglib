@@ -24,7 +24,7 @@ const pageKeys = {
 } as const;
 
 export function bookCountLabel(count: number, lang: string, t: Translate): string {
-  return t(countKeys[new Intl.PluralRules(lang).select(count)], { count: count.toLocaleString(lang) });
+  return t(countKeys[new Intl.PluralRules(lang).select(count)], { count: formatLibraryNumber(count, lang) });
 }
 
 /** The library holds more than books (KEY-808). */

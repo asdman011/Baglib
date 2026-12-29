@@ -195,7 +195,7 @@ export class SunnahResearchCorpus {
     if (!query || typeof query !== 'object') throw new Error('Invalid search');
     const limit = query.limit ?? 201, offset = query.offset ?? 0;
     if (!Number.isInteger(limit) || limit < 1 || limit > 201 || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw new Error('Invalid search bounds');
-    if (query.inRow !== undefined) return this.inRow(query.inRow, limit);
+    if (query.inRow !== undefined) return this.inRow(query.inRow, limit, offset);
     const clauses: string[] = [], params: (string | number)[] = [];
     let exactTerms: string[] = [];
     let rankJoin = '';
@@ -285,8 +285,8 @@ export class SunnahResearchCorpus {
     }
     return selected.map(row => this.hit(row));
   }
-  /** KEY-900: hadiths whose text has one of these spellings, its words one after another, in the order of the books. */
-  private inRow(spellings: unknown, limit: number): SunnahSearchHit[] {
+  /** KEY-900 / KEY-925: hadiths whose text has one of these spellings, its words one after another, in the fixed order of the books. */
+  private inRow(spellings: unknown, limit: number, offset = 0): SunnahSearchHit[] {
     if (!Array.isArray(spellings) || !spellings.length || spellings.length > 64 || !spellings.every(item => typeof item === 'string' && item.length <= 300)) throw new Error('Invalid search text');
     // The index folds more than spelling allows, so what it finds is compared with the text itself.
     const fold = (text: string) => normalizeArabicText(text.replace(/[ؤئ]/g, 'ء')).toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/gu, ' ').trim();
@@ -294,9 +294,11 @@ export class SunnahResearchCorpus {
     if (!phrases.length) return [];
     const ids = this.db.prepare('SELECT rowid AS id FROM hadiths_fts WHERE hadiths_fts MATCH ? ORDER BY rowid').all(`{Arabic_Matn_Norm}: (${phrases.join(' OR ')})`) as { id: number }[];
     const read = this.db.prepare(`SELECT ${baseColumns},Arabic_Tafseel FROM hadiths WHERE id=?`), found: SunnahSearchHit[] = [];
+    let skipped = 0;
     for (const { id } of ids) {
       const row = read.get(id) as Row | undefined;
       if (!row || !collections[String(row.book_key)] || !standsInRow(value(row.Arabic_Matn) || value(row.Arabic_Hadith), spellings as string[])) continue;
+      if (skipped < offset) { skipped++; continue; }
       found.push(this.hit(row));
       if (found.length === limit) break;
     }

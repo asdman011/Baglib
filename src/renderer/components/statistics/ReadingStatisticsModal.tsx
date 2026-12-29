@@ -24,7 +24,9 @@ import {
   BarChart2,
   RefreshCw,
 } from 'lucide-react';
-import { loadedTranslations as translations } from '../../locales/loader';
+import { loadedTranslations as translations, translateLoaded } from '../../locales/loader';
+import type { TranslationKey } from '../../translations';
+import { bookCountLabel, formatLibraryNumber, pageCountLabel } from '../../utils/book-count';
 import type {
   ReadingStreakStats,
   DailyReadingHeatmapEntry,
@@ -43,6 +45,8 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
   lang,
 }) => {
   const t = translations[lang];
+  const translate = (key: TranslationKey, params?: Record<string, string | number>) => translateLoaded(lang, key, params);
+  const formatPages = (pages: number) => pageCountLabel(String(Math.max(0, Math.round(pages || 0))), lang, translate);
   const isRtl = lang === 'ar';
 
   const [loading, setLoading] = useState(true);
@@ -341,8 +345,7 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
                               {item.subject}
                             </span>
                             <span className="text-gray-500 dark:text-zinc-400">
-                              {formatDuration(item.timeSeconds)} ({percentage}%) • {item.pagesRead}{' '}
-                              {t.bookPlural || 'pages'}
+                              {formatDuration(item.timeSeconds)} ({percentage}%) • {formatPages(item.pagesRead)}
                             </span>
                           </div>
                           <div className="w-full h-2 bg-gray-100 dark:bg-zinc-800 rounded-full overflow-hidden">
@@ -362,7 +365,7 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
               {booksStats.length > 0 && (
                 <div className="p-5 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60">
                   <h3 className="text-sm font-bold text-gray-900 dark:text-zinc-100 mb-3">
-                    {t.navLibrary}: {booksStats.length} {t.bookPlural || 'books'}
+                    {t.navLibrary}: {bookCountLabel(booksStats.length, lang, translate)}
                   </h3>
                   <div className="divide-y divide-gray-100 dark:divide-zinc-800">
                     {booksStats.slice(0, 10).map((b) => (
@@ -378,7 +381,12 @@ export const ReadingStatisticsModal: React.FC<ReadingStatisticsModalProps> = ({
                         <div className="text-end text-gray-500 dark:text-zinc-400 whitespace-nowrap">
                           <div>{formatDuration(b.totalReadTime)}</div>
                           <div className="text-[11px] text-gray-400">
-                            {b.totalReadPages} / {b.pages || '?'} {t.bookPlural || 'pages'}
+                            {b.pages > 0
+                              ? translate('statisticsFraction', {
+                                  value: formatLibraryNumber(Math.max(0, Math.round(b.totalReadPages || 0)), lang),
+                                  total: formatPages(b.pages),
+                                })
+                              : formatPages(b.totalReadPages)}
                           </div>
                         </div>
                       </div>

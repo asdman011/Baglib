@@ -6,7 +6,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
 - **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-28, version 1798474105-872d
-- **The app has changed since; not shown here yet:** QRN-01 is repaired (28 December 2026); the pictures still show the app before it
+- **The app has changed since; not shown here yet:** QRN-01 is repaired (28 December 2026); the pictures still show the app before it; QRN-01 is repaired (28 December 2026); the hadiths of an ayah have Show more (KEY-925); the pictures still show the app before it
 - **Pictures:** 213. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.

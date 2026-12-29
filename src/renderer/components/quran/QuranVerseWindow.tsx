@@ -83,11 +83,15 @@ function QuotedWords({ text, spellings }: { text: string; spellings: string[] })
   return <>{shown.text.slice(0, shown.from)}<mark data-ayah-words className="rounded bg-primary/15 px-0.5 text-inherit">{shown.text.slice(shown.from, shown.to)}</mark>{shown.text.slice(shown.to)}</>;
 }
 
+const HADITH_PAGE_SIZE = 20;
+
 /** Hadiths whose text has the verse's opening words one after another: a text match, and labelled as one. */
 function HadithTab({ script, layout, reference, t }: { script: string; layout?: string; reference: VerseReference; t: Translate }) {
   const { linkHandlers } = useOpenStudyLink();
   const query = JSON.stringify([script, layout, reference.surah, reference.ayah]);
-  const [result, setResult] = useState<{ query: string; hits: SunnahSearchHit[] | null; opening: AyahOpening | null } | null>(null);
+  const [result, setResult] = useState<{ query: string; hits: SunnahSearchHit[] | null; opening: AyahOpening | null; hasMore: boolean; loadingMore: boolean; moreFailed: boolean } | null>(null);
+  const queryRef = useRef(query);
+  useEffect(() => { queryRef.current = query; }, [query]);
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -95,16 +99,50 @@ function HadithTab({ script, layout, reference, t }: { script: string; layout?: 
       const details = await window.electronAPI.quran.inspectAyah({ script, layout, surah: reference.surah, ayah: reference.ayah }).catch(() => null);
       // A reading without it (Warsh) is looked for in the ordinary spellings its own spelling can stand for.
       const opening = details?.ok ? ayahOpening(details.data.imlaey || details.data.canonical) : null;
-      const found = opening ? await window.electronAPI.sunnah?.search?.({ inRow: opening.spellings, limit: 20 }).catch(() => null) : null;
-      if (alive) setResult({ query, hits: found?.ok ? found.data : null, opening });
+      const found = opening ? await window.electronAPI.sunnah?.search?.({ inRow: opening.spellings, limit: HADITH_PAGE_SIZE + 1, offset: 0 }).catch(() => null) : null;
+      if (alive) {
+        const rows = found?.ok ? found.data : null;
+        setResult({
+          query,
+          hits: rows ? rows.slice(0, HADITH_PAGE_SIZE) : null,
+          opening,
+          hasMore: rows ? rows.length > HADITH_PAGE_SIZE : false,
+          loadingMore: false,
+          moreFailed: false,
+        });
+      }
     })();
     return () => { alive = false; };
   }, [query, script, layout, reference.surah, reference.ayah]);
+  const loadMore = async () => {
+    if (!result || result.query !== query || !result.hits || !result.opening || !result.hasMore || result.loadingMore) return;
+    const offset = result.hits.length;
+    const spellings = result.opening.spellings;
+    setResult(current => current && current.query === query ? { ...current, loadingMore: true, moreFailed: false } : current);
+    const found = await window.electronAPI.sunnah?.search?.({ inRow: spellings, limit: HADITH_PAGE_SIZE + 1, offset }).catch(() => null);
+    if (queryRef.current !== query) return;
+    if (!found?.ok) {
+      setResult(current => current && current.query === query ? { ...current, loadingMore: false, moreFailed: true } : current);
+      return;
+    }
+    const nextRows = found.data.slice(0, HADITH_PAGE_SIZE);
+    setResult(current => current && current.query === query ? {
+      ...current,
+      hits: [...(current.hits ?? []), ...nextRows],
+      hasMore: found.data.length > HADITH_PAGE_SIZE,
+      loadingMore: false,
+      moreFailed: false,
+    } : current);
+  };
   if (result?.query !== query) return <p role="status" className="text-sm">{t('quranLoading')}</p>;
   if (!result.hits) return <p role="alert" className="text-sm">{t('sunnahResearchError')}</p>;
   return <>
     {result.hits.length > 0 && <p data-ayah-hadith-note className="mb-3 text-xs leading-relaxed text-muted">{t(result.opening?.words === 1 ? 'quranVerseHadithNoteWord' : result.opening?.whole ? 'quranVerseHadithNoteWhole' : 'quranVerseHadithNote')}</p>}
-    {result.hits.length ? <ul>{result.hits.map(hit => <li key={`${hit.chapter.collection}:${hit.hadith.id}`}><button type="button" className="block w-full border-b border-subtle py-2 text-start hover:bg-canvas" {...linkHandlers(`sunnah:${hit.chapter.collection}:${hit.chapter.number}:${hit.hadith.id}`)}><span className="block text-xs text-muted">{t(collectionKeys[hit.chapter.collection])} · {t('sunnahHadithNumber', { number: hit.hadith.number })}</span><span dir="rtl" lang="ar" className="block font-reading text-lg leading-loose"><QuotedWords text={hit.hadith.text.ar.matn || hit.hadith.text.ar.full} spellings={result.opening?.spellings ?? []} /></span></button></li>)}</ul> : <p role="status" data-ayah-hadith-none className="text-sm leading-relaxed">{t(result.opening?.whole ? 'quranVerseHadithNoneWhole' : 'quranVerseHadithNone')}</p>}
+    {result.hits.length ? <>
+      <ul>{result.hits.map(hit => <li key={`${hit.chapter.collection}:${hit.hadith.id}`}><button type="button" className="block w-full border-b border-subtle py-2 text-start hover:bg-canvas" {...linkHandlers(`sunnah:${hit.chapter.collection}:${hit.chapter.number}:${hit.hadith.id}`)}><span className="block text-xs text-muted">{t(collectionKeys[hit.chapter.collection])} · {t('sunnahHadithNumber', { number: hit.hadith.number })}</span><span dir="rtl" lang="ar" className="block font-reading text-lg leading-loose"><QuotedWords text={hit.hadith.text.ar.matn || hit.hadith.text.ar.full} spellings={result.opening?.spellings ?? []} /></span></button></li>)}</ul>
+      {result.moreFailed && <p role="alert" className="mt-2 text-xs text-muted">{t('sunnahResearchError')}</p>}
+      {result.hasMore && <div className="mt-3 flex justify-center"><button type="button" data-ayah-hadith-more disabled={result.loadingMore} onClick={() => void loadMore()} className="cursor-pointer rounded-lg border border-subtle px-3 py-1.5 text-xs hover:bg-canvas disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-primary">{result.loadingMore ? t('quranLoading') : t('sunnahMore')}</button></div>}
+    </> : <p role="status" data-ayah-hadith-none className="text-sm leading-relaxed">{t(result.opening?.whole ? 'quranVerseHadithNoneWhole' : 'quranVerseHadithNone')}</p>}
   </>;
 }
 

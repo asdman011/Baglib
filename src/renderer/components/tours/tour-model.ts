@@ -21,7 +21,7 @@ export type TourEnd =
   | { by: 'next' }
   /** The reader is on this page or further. */
   | { by: 'page'; page: number }
-  | { by: 'shown'; mark: string }
+  | { by: 'shown'; mark: string; without?: string }
   | { by: 'gone'; mark: string }
   /** This was pressed, or the thing the step points at. */
   | { by: 'pressed'; mark?: string }
@@ -155,7 +155,9 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
     { id: 'new', title: 'tourPathNewTitle', body: 'tourPathNewBody', target: { marks: ['[data-pathway-new]'] }, end: { by: 'shown', mark: '[data-pathway-name]' }, at: 'below', focus: true },
     { id: 'name', title: 'tourPathNameTitle', body: 'tourPathNameBody', target: { marks: ['[data-pathway-name]'] }, end: { by: 'written', mark: '[data-pathway-name]' }, at: 'side', beside: '[data-pathway-create] form', retry: 'new', fill: { label: 'tourWriteForMe', text: 'tourPathNameExample', into: '[data-pathway-name]' } },
     { id: 'create', title: 'tourPathCreateTitle', body: 'tourPathCreateBody', target: { marks: ['[data-pathway-create-submit]'] }, end: { by: 'shown', mark: '[data-pathway-page]' }, at: 'side', beside: '[data-pathway-create] form', retry: 'new' },
-    { id: 'step', title: 'tourPathStepTitle', body: 'tourPathStepBody', target: { marks: ['[data-pathway-next-done]'] }, end: { by: 'pressed' }, at: 'below' },
+    { id: 'add', title: 'tourPathAddTitle', body: 'tourPathAddBody', target: { marks: ['[data-pathway-add-step]'] }, end: { by: 'shown', mark: '[data-pathway-step-input]' }, at: 'below', unless: { mark: '[data-pathway-next-done]' } },
+    { id: 'write', title: 'tourPathWriteTitle', body: 'tourPathWriteBody', target: { marks: ['[data-step-save]', '[data-pathway-step-input]'] }, end: { by: 'shown', mark: '[data-pathway-next-done]', without: '[data-step-window]' }, at: 'below', beside: '[data-step-window]', retry: 'add', unless: { mark: '[data-pathway-next-done]' }, fill: { label: 'tourWriteForMe', text: 'tourPathWriteExample', into: '[data-pathway-step-input]' } },
+    { id: 'step', title: 'tourPathStepTitle', body: 'tourPathStepBody', target: { marks: ['[data-pathway-next-done]'] }, end: { by: 'pressed' }, at: 'below', retry: 'add' },
     { id: 'back', title: 'tourPathBackTitle', body: 'tourPathBackBody', target: { marks: ['[data-pathway-back]'] }, end: { by: 'shown', mark: '[data-pathways-home]' }, at: 'below' },
     { id: 'courses', title: 'tourPathCoursesTitle', body: 'tourPathCoursesBody', target: { marks: ['[data-pathways-tab="coursera"]', '[data-pathway-list]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourDone' },
   ],

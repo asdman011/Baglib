@@ -129,7 +129,7 @@ function TourCard({ tour, step, index, lost, waiting, canGoBack, onNext, onBack,
           {t(step.next ?? 'tourNext')}{index < total - 1 && <ArrowRight className="size-3.5 rtl:rotate-180" aria-hidden="true" />}
         </Button> : null}
         {!lost && step.tidy ? <Button size="sm" variant="secondary" data-tour-tidy onClick={onTidy}>{t('tourTidyDeck')}</Button> : null}
-        {!lost && !waiting && step.fill ? <Button size="sm" variant="secondary" data-tour-fill onClick={() => writeInto(step.fill!.into, t(step.fill!.text))}>{t(step.fill.label)}</Button> : null}
+        {!lost && !waiting && step.fill && (!('without' in step.end) || !step.end.without || !findMark(step.end.without)) ? <Button size="sm" variant="secondary" data-tour-fill onClick={() => writeInto(step.fill!.into, t(step.fill!.text))}>{t(step.fill.label)}</Button> : null}
         {canGoBack && reads && !lost && !step.tidy ? <Button size="sm" variant="ghost" data-tour-back onClick={onBack} icon={<ArrowLeft className="size-3.5 rtl:rotate-180" />}>{t('tourBack')}</Button> : null}
         {!reads || lost ? <button type="button" data-tour-skip onClick={onNext} className="ms-auto rounded-lg px-2 py-1 text-xs text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">{t('tourSkipStep')}</button> : null}
       </div>
@@ -195,7 +195,7 @@ export default function TourPlayer({ tour, startAt, onStep, onDone, onMove, onAd
     const look = () => {
       if (over) return;
       const { workId, viewMode: view } = live.current;
-      if (end.by === 'shown' && findMark(end.mark)) { finish(); return; }
+      if (end.by === 'shown' && findMark(end.mark) && (!end.without || !findMark(end.without))) { finish(); return; }
       if (end.by === 'gone' && Date.now() - started > 400 && !findMark(end.mark)) { finish(); return; }
       if (end.by === 'page' && firstBookLang(workId) && readerPage() >= end.page) { finish(); return; }
       if (end.by === 'view' && view === end.view) { finish(); return; }

@@ -6,6 +6,7 @@ What someone new sees: the welcome, the first book, the first steps on Home, and
 
 - **State:** drawn; suggestions wait · Jira KEY-940
 - **Design:** https://claude.ai/artifact/LPnXH3YsSHDQWiQyNAvAfk (private to the user) · saved 2026-12-29, version 1798507168-0d24
+- **The app has changed since; not shown here yet:** The guide of Pathways goes to its end, and no message covers Show answer (KEY-943, KEY-944)
 - **Pictures:** 181. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The installation itself, a person who has never seen BagLib, a touch screen, everything with the keyboard alone

@@ -18,7 +18,15 @@ export class PoetryProvisioner {
     if (!found || !fs.existsSync(found)) return null;
     try { const manifest = JSON.parse(fs.readFileSync(found, 'utf8')) as { file?: unknown }; return typeof manifest.file === 'string' && fs.existsSync(path.join(path.dirname(found), manifest.file)) ? found : null; } catch { return null; }
   }
-  getStatus(): PoetryProvisionStatus { return this.bundledPack() ? { ...this.status, bundled: true } : { ...this.status }; }
+  private partitionPath(): string { return path.join(this.userData, 'partitions/bayan_poetry.sqlite'); }
+  getStatus(): PoetryProvisionStatus {
+    if (!this.child && !this.packImport) {
+      const exists = fs.existsSync(this.partitionPath());
+      if (exists && this.status.phase !== 'ready') this.status = { ...this.status, phase: 'ready', error: undefined };
+      else if (!exists && this.status.phase === 'ready') this.status = { ...this.status, phase: 'idle' };
+    }
+    return this.bundledPack() ? { ...this.status, bundled: true } : { ...this.status };
+  }
   /** Installed builds: unpack the verified pack the installer shipped, with the same checks as a picked pack. */
   importBundled(): PoetryProvisionStatus {
     const manifest = this.bundledPack();
