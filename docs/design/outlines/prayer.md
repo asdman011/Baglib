@@ -6,7 +6,7 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507238-0936
-- **Pictures:** 99. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 97. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone
 
@@ -78,7 +78,7 @@ Confusing · Small work · **Waiting for the user** · `pra-al-lib-now` `pra-al-
 
 ### PRA-04 · Question marks where a sign was lost
 
-Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-now` `pra-set-02-3-better` `ar-pra-set-02-3-now` `ar-pra-set-02-3-better`
+Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-now` `ar-pra-set-02-3-now`
 
 - Now: It said “Minutes from prayer (?)” and “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
 - Change: The right signs are back.
@@ -128,7 +128,7 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
 
 - **Each prayer** · `pra-set-02-1-now` `ar-pra-set-02-1-now` · PRA-03
   - PRA-03 here: The same box five times.
-- **Dhikr times** · `pra-set-02-3-now` `pra-set-02-3-better` `ar-pra-set-02-3-now` `ar-pra-set-02-3-better` · PRA-03, PRA-04
+- **Dhikr times** · `pra-set-02-3-now` `ar-pra-set-02-3-now` · PRA-03, PRA-04
   - PRA-03 here: Seven more boxes, all switched off.
 - **The end of the window** · `pra-set-02-5-now` `ar-pra-set-02-5-now` · PRA-03
   - PRA-03 here: “Save” is only here, six screens below the town.

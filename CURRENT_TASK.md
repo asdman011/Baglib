@@ -1,3 +1,10 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: every entry names the screens it changed
+
+**Screens:** none; rules and the design tool only.
+
+- Asked by the user: agents must say which screens they changed, by the names and identifiers of the designs. New rule 4 in AGENTS.md ("Name the screens"): a line `**Screens:** BagLib 09 · Sunnah › part › screen (identifier)` in every entry of CURRENT_TASK.md and IMPLEMENTATION_PLAN.md, the same screens in the commit message and in Jira. Rule 5 says what each of the two files is for, and that neither is ever started afresh.
+- `design.mjs screens <words>` prints the names ready to copy; `design.mjs check` lists entries from 30 December 2026 on that leave the line out or name a screen no design has (a reminder; it does not fail the check). `touched` points to it. Tried with two made-up entries.
+- What the two files hold today: CURRENT_TASK.md goes back to 25 October 2026 without a break (971 dated entries); IMPLEMENTATION_PLAN.md also begins on 25 October but has few entries for December and none for 28 and 29 December.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-940: First start and tours in the design folder; Settings and Prayer brought up to date
 
 - New design "BagLib 21 · First start and tours" (87 scenarios, 6 suggestions, both languages), played live as a new person. All 21 areas are now drawn. Map, `docs/design` records and outlines updated.

@@ -1,6 +1,7 @@
 // The design folder. Run from anywhere in the repository:
 //   node docs/design/tools/design.mjs save [key ...]   writes the outlines, the lists and the changed pictures (all designs, or the named ones)
 //   node docs/design/tools/design.mjs find SUN-04      shows one suggestion with its pictures; also takes the name of a page, or words
+//   node docs/design/tools/design.mjs screens hadith   the screens with these words in their name, as they are written in the handoff
 //   node docs/design/tools/design.mjs check            says what is missing or out of date; ends with 1 when something is
 //   node docs/design/tools/design.mjs touched [commit] names the designs that your changes belong to (since the commit, or what is not pushed yet)
 //   node docs/design/tools/design.mjs picture <key> <page> <file.png>   puts a new picture of the app in place of the one the page shows
@@ -81,6 +82,23 @@ if (task === 'find') {
   hit.sort((a, b) => a[2] - b[2]); for (const [d, p] of hit.slice(0, 12)) { console.log(`\n[${d.no} ${d.name}] ${p}`); for (const [, n] of p.matchAll(/`((?:ar-)?[A-Za-z][\w-]*)`/g)) { const f = store && path.join(store, 'previews', d.key, n + '.webp'); if (f && has(f)) console.log('  picture: ' + f.replace(/\\/g, '/')); } if (q in Object.fromEntries(Object.keys(answers).map(k => [k.toLowerCase(), 1]))) console.log('  the user answered: ' + answers[q.toUpperCase()]); }
   console.log(hit.length ? (hit.length > 12 ? `\n${hit.length - 12} more; use more words` : '') : 'nothing found'); process.exit(hit.length ? 0 : 1);
 }
+/** Every screen of a design with its own name and identifier: what stands under "Scenarios" and "Pages" of its outline. */
+const screensOf = d => { const f = at('outlines', d.key + '.md'); if (!has(f)) return []; const seen = new Set(), out = []; let part = '';
+  for (const l of read(f).split('\n')) { if (/^## /.test(l)) part = ''; if (/^### /.test(l)) part = l.slice(4); const m = l.match(/^- \*\*(.+?)\*\*[^`]*`([A-Za-z][\w-]*)`/); if (!m || /:$/.test(m[1])) continue;
+    const id = m[2].replace(/^ar-/, '').replace(/-(now|better)$/, ''); if (!seen.has(id)) { seen.add(id); out.push({ part, name: m[1], id }); } }
+  return out; };
+if (task === 'screens') {
+  const q = rest.join(' ').toLowerCase().split(/\s+/).filter(Boolean), hit = designs.flatMap(d => screensOf(d).map(s => `BagLib ${d.no} · ${d.name} › ${s.part ? s.part + ' › ' : ''}${s.name} (\`${s.id}\`)`)).filter(l => q.every(w => l.toLowerCase().includes(w)));
+  console.log(hit.slice(0, 40).join('\n') || 'nothing found; try "find", or fewer words'); if (hit.length > 40) console.log(`${hit.length - 40} more; use more words`); process.exit(hit.length ? 0 : 1);
+}
+/** Entries of CURRENT_TASK.md from 30 December 2026 on that do not name the screens they changed, or name one that no design has. */
+function unnamed() {
+  const f = path.join(repo, 'CURRENT_TASK.md'); if (!has(f)) return []; const ids = new Set(designs.flatMap(d => screensOf(d).map(s => s.id))), out = [];
+  for (const e of read(f).split(/\n(?=#{2,3} )/).slice(0, 80)) { const head = e.split('\n')[0], day = head.match(/20\d\d-\d\d-\d\d/)?.[0]; if (!day || day < '2026-12-30') continue;
+    const line = e.match(/^[-*]? ?\*\*Screens:?\*\*:?(.*(?:\n {2,}.*)*)/m)?.[1]; if (!line?.trim()) { out.push(`does not name its screens: ${head.slice(0, 110)}`); continue; }
+    const wrong = [...line.matchAll(/\(`([\w-]+)`\)/g)].map(m => m[1]).filter(id => !ids.has(id)); if (wrong.length) out.push(`names screens that no design has (${wrong.join(', ')}): ${head.slice(0, 90)}`); }
+  return out;
+}
 /** One design is one line of designs.json, so that two agents seldom change the same line. */
 function write(key, change) {
   const f = at('designs.json'), t = fs.readFileSync(f, 'utf8'), nl = t.includes('\r\n') ? '\r\n' : '\n', lines = t.split(nl), i = lines.findIndex(l => l.includes(`"key": "${key}"`));
@@ -95,6 +113,7 @@ if (task === 'touched') {
   const of = f => designs.filter(d => d.code && new RegExp(d.code, 'i').test(f)), hits = new Map(); for (const f of files) for (const d of of(f)) hits.set(d, [...(hits.get(d) ?? []), f]);
   for (const [d, l] of hits) console.log(`${d.no} ${d.name} (${d.key}): ${l.slice(0, 4).join(', ')}${l.length > 4 ? ` and ${l.length - 4} more` : ''}`);
   const free = files.filter(f => /^src\/renderer\/(components|app)\//.test(f) && !of(f).length); if (free.length) console.log(`no design shows these yet: ${free.slice(0, 6).join(', ')}${free.length > 6 ? ` and ${free.length - 6} more` : ''}`);
+  if (hits.size) console.log('Name the screens you changed in the handoff ("**Screens:** …"): design.mjs screens <words> gives their names.');
   console.log(hits.size ? 'If the user can see or feel a difference on one of these screens, its design changes in the same task: docs/design/README.md, "When the app changes".' : 'Your changes belong to no design.'); process.exit(0);
 }
 if (task === 'picture') {
@@ -107,7 +126,7 @@ if (task === 'picture') {
 }
 if (['late', 'tosend'].includes(task)) { const [key, ...w] = rest, words = w.join(' ').trim(); if (!words) { console.log(`${task} <key> "what changed (KEY-..., agent)"`); process.exit(1); } write(key, d => { const k = task === 'late' ? 'late' : 'toSend'; d[k] = add(d[k], words); }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
 if (task === 'done') { const [key, version] = rest; write(key, d => { d.late = undefined; if (version) { d.toSend = undefined; d.version = version; d.saved = today(); } }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
-if (!['save', 'check'].includes(task)) { console.log('save, find, check, touched, picture, late, tosend or done'); process.exit(1); }
+if (!['save', 'check'].includes(task)) { console.log('save, find, screens, check, touched, picture, late, tosend or done'); process.exit(1); }
 for (const d of designs) if (!has(at('outlines', d.key + '.md')) && task === 'check') problems.push(`outlines/${d.key}.md is missing`);
 if (store) {
   const all = designs.filter(d => { const ok = has(path.join(pages(d.key), 'canvas.json')); if (!ok) problems.push(`the pages of ${d.key} are not in canvases/`); return ok; }).map(look), mine = all.filter(l => !rest.length || rest.includes(l.d.key));
@@ -118,5 +137,6 @@ if (store) {
 if (has(path.join(repo, 'DESIGN.md'))) colours(); else problems.push('DESIGN.md is missing');
 for (const f of ['README.md', 'decisions.md']) if (has(at(f))) for (const [, u] of read(at(f)).matchAll(/\]\((?!https?:|#)([^)]+)\)/g)) if (!has(path.resolve(root, decodeURI(u.split('#')[0])))) problems.push(`${f} links to ${u}, which does not exist`);
 const inGit = execFileSync('git', ['ls-files', 'docs/design/previews', 'docs/design/canvases'], { cwd: repo, encoding: 'utf8' }).trim(); if (inGit) problems.push('pictures or pages are in Git and must not be: ' + inGit.split('\n').slice(0, 3).join(', '));
+if (task === 'check') for (const w of unnamed()) console.log('an entry of CURRENT_TASK.md ' + w);
 for (const d of designs) { if (d.late) console.log(`the app has changed, the design has not: ${d.key}: ${d.late}`); if (d.toSend) console.log(`to send online: ${d.key}: ${d.toSend}`); }
 console.log(problems.length ? problems.join('\n') : `${designs.length} designs, all up to date`); process.exit(problems.length ? 1 : 0);

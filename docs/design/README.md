@@ -73,7 +73,7 @@ Without the command: the letters before the number are in the table below, the o
 
 The user wants the designs to show the app as it is now, always. So every change that can be seen or felt changes its design too, in the same task, also a repair or a small one.
 
-1. `node docs/design/tools/design.mjs touched` names the designs your changed files belong to. A screen that no design shows yet gets a page, or an entry of its own.
+1. `node docs/design/tools/design.mjs touched` names the designs your changed files belong to, and `design.mjs screens <words>` gives the exact name and identifier of each screen for the line "**Screens:**" in the handoff. A screen that no design shows yet gets a page, or an entry of its own.
 2. Take new pictures of the changed screens: the running app in a hidden window of the same size (most pages need 1456×939, the tool tells you), English in light colours and Arabic in dark, with made-up material in a throwaway profile.
 3. `design.mjs picture <key> <page> <file.png>` puts each one in place of the old one, for example `picture sunnah sun-find-01-now new.png`. On a drawn page, change the page itself.
 4. Look at the numbers on the picture and at the note beside it. A fault that is gone is no longer "Now". Write the answer into `designs.json`: `"SUN-04": "Built on 3 January 2027 (KEY-…)"`.
