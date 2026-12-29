@@ -41,41 +41,41 @@ for (const language of ['ar', 'en'] as const) {
       // The Markdown preview button was taken out (2026-12-03).
       assert.equal([...window.document.querySelectorAll<HTMLButtonElement>('[data-note-editor-pane] header button')].find(button => button.getAttribute('aria-label') === translations[language].dashScratchpadPreview), undefined);
       await click('[data-notes-filter-open]');
-      const filter = window.document.querySelector('[data-notes-list-pane] select')!;
-      await act(async () => props(filter).onChange({ target: { value: 'comments' } }));
+      const need = () => window.document.querySelector('[data-notes-filter-check="comments"]')!;
+      await act(async () => props(need()).onChange({ target: { checked: true } }));
       assert.ok(window.document.querySelector('[data-study-note="open"]'));
       assert.equal(window.document.querySelector('[data-study-note="closed"]'), null);
-      assert.ok(filter.textContent?.includes(translations[language].commentsOnlyOpen.replace('{count}', '2')));
+      assert.ok(need().closest('label')!.textContent?.includes(translations[language].notesNeedComment));
       // One Export and one Import in the header (2026-12-03); a note's own Markdown export is in its ⋯ menu.
       await click('[data-study-note="open"]');
       await click('[data-note-editor-pane] button[aria-haspopup="menu"]');
       await click('[data-menu-action="export"]');
-      await act(async () => [...window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === translations[language].noteExportMarkdown)!.click());
-      assert.equal(window.document.querySelector('[data-notes-format-loss]')?.textContent, translations[language].notesMarkdownLoss);
-      await click('[data-notes-format-go]');
-      assert.ok(window.document.querySelector('[role="alert"]')?.textContent?.includes(translations[language].studyActionFailed));
+      // One window for every way of taking a note out (NOT-13).
+      const choose = async (format: string) => act(async () => props(window.document.querySelector(`[data-note-format="${format}"]`)!).onChange({ target: { checked: true } }));
+      await choose('markdown');
+      assert.equal(window.document.querySelector('[data-word-options]'), null, 'Markdown has no page');
+      await click('[data-note-export-go]');
+      assert.ok(window.document.querySelector('[role="alert"]')?.textContent?.includes(translations[language].noteExportFailed));
       assert.ok(window.document.querySelector('[data-study-note="open"]'), 'Export failure keeps displayed data');
       exportFails = false;
-      await click('[data-notes-format-go]');
+      await click('[data-note-export-go]');
       assert.deepEqual(markdown, [['open'], ['open']]);
       assert.ok(window.document.querySelector('[data-notes-exported]'));
       await click('[data-screen-more-menu="notes"]');
       await click('[data-menu-action="export"]');
       await act(async () => props(window.document.querySelector('[data-notes-export-layout="file"]')!).onChange({ target: { checked: true } }));
+      assert.ok(window.document.querySelector('[data-word-options]'));
       await click('[data-notes-export-go]');
-      await act(async () => props(window.document.querySelector('[data-word-options]')!).onSubmit({ preventDefault() {} }));
       assert.deepEqual(word[0].ids, ['open']);
       assert.equal(word[0].lang, language);
       assert.ok(window.document.querySelector('[data-notes-word-exported]'));
       // Single-note export remains reachable in the editor menu independently of list filtering.
-      await act(async () => props(filter).onChange({ target: { value: 'all' } }));
+      await act(async () => props(need()).onChange({ target: { checked: false } }));
       await click('[data-study-note="closed"]');
       await click('[data-note-editor-pane] button[aria-haspopup="menu"]');
       await click('[data-menu-action="export"]');
-      const item = [...window.document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.trim() === translations[language].noteExportMarkdown)!;
-      assert.ok(item);
-      await act(async () => item.click());
-      await click('[data-notes-format-go]');
+      await choose('markdown');
+      await click('[data-note-export-go]');
       assert.deepEqual(markdown.at(-1), ['closed']);
       await click('[data-screen-more-menu="notes"]');
       await click('[data-menu-action="import"]');

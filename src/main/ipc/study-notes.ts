@@ -13,7 +13,7 @@ import { researchEditorAssets } from '../services/research-editor-assets';
 import { MAX_PICTURE_BYTES, pictureText, pictureTypeOf } from '../../shared/note-pictures';
 import { filedShots, shotsAsPictures } from '../../shared/lecture-note';
 import { LocalPictures, keepPictures, pictureIdOf, pictureSize, picturesOfNotes, type PictureFile } from '../services/note-pictures';
-import { wordLayout } from '../../shared/word-export';
+import { pageMargin, wordLayout } from '../../shared/word-export';
 import { translations } from '../../renderer/translations';
 import { exportNotesAsCsv, exportNotesAsLatex, importNotesFromMarkdown } from '../../shared/note-open-formats';
 import { importDocxXml, importNotesCsv, importPlainMarkdown, safeFolderName, type ImportedNote } from '../../shared/note-import';
@@ -314,7 +314,7 @@ export function registerStudyNotesIpc(): void {
   });
   // KEY-776: one note as a PDF, as the Editor exports a manuscript. The block editor's HTML is printed in a hidden
   // window that runs no script and has no bridge, at a path the user picks.
-  ipcMain.handle('study-notes:export-pdf', async (event, title: unknown, html: unknown, language: unknown) => {
+  ipcMain.handle('study-notes:export-pdf', async (event, title: unknown, html: unknown, language: unknown, layout?: unknown) => {
     authorize(event);
     if (typeof title !== 'string' || title.length > 1000 || typeof html !== 'string' || html.length > MAX_NOTE_HTML) throw new Error('invalid-request');
     const lang = language === 'ar' ? 'ar' : 'en';
@@ -327,8 +327,8 @@ export function registerStudyNotesIpc(): void {
     try {
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       win.webContents.on('will-navigate', navigation => navigation.preventDefault());
-      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(noteHtmlDocument(title, html, lang))}`);
-      const pdf = await win.webContents.printToPDF({ printBackground: true, pageSize: 'A4' });
+      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(noteHtmlDocument(title, html, lang, layout === undefined ? undefined : pageMargin(wordLayout(layout).margins)))}`);
+      const pdf = await win.webContents.printToPDF({ printBackground: true, pageSize: ({ a4: 'A4', letter: 'Letter', a5: 'A5' } as const)[wordLayout(layout).pageSize] });
       const file = choice.filePath.toLowerCase().endsWith('.pdf') ? choice.filePath : `${choice.filePath}.pdf`;
       await writeFile(file, pdf);
       return { file };

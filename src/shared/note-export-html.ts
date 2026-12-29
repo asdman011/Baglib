@@ -27,7 +27,8 @@ function bodyOf(html: string): string {
     .replace(/padding-left:/gu, 'padding-inline-start:');
 }
 
-export function noteHtmlDocument(title: string, html: string, lang: 'ar' | 'en'): string {
+/** `margin`: the room round a printed page. */
+export function noteHtmlDocument(title: string, html: string, lang: 'ar' | 'en', margin = '18mm'): string {
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const safeTitle = escapeHtml(title.trim() || (lang === 'ar' ? 'ملاحظة' : 'Note'));
   return `<!DOCTYPE html>
@@ -46,7 +47,7 @@ export function noteHtmlDocument(title: string, html: string, lang: 'ar' | 'en')
   td, th { border: 1px solid #cbd2d9; padding: 0.35em 0.6em; text-align: start; }
   pre, code { font-family: "IBM Plex Mono", Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
   .note-source { margin: 1.5em 0; text-align: center; } .note-passage { font-family: "Amiri", "Noto Naskh Arabic", serif; font-size: 1.5em; line-height: 2; margin: 0; text-align: center; } .note-from { margin: 0; color: #9a4508; text-align: center; }
-  @page { margin: 18mm; }
+  @page { margin: ${margin}; }
 </style>
 </head>
 <body>

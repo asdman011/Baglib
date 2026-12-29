@@ -13,6 +13,9 @@ export const WORD_MARGINS: Record<WordMargins, { top: number; bottom: number; si
   normal: { top: 1440, bottom: 1440, side: 1440 }, narrow: { top: 720, bottom: 720, side: 720 }, wide: { top: 1440, bottom: 1440, side: 2880 },
 };
 
+/** The same room round the page for a printed note, as CSS. */
+export const pageMargin = (margins: WordMargins): string => { const { top, bottom, side } = WORD_MARGINS[margins], cm = (twips: number) => `${(twips / 1440 * 2.54).toFixed(2)}cm`; return `${cm(top)} ${cm(side)} ${cm(bottom)}`; };
+
 /** A layout from untrusted input; anything unknown falls back to the default. */
 export function wordLayout(input: unknown): WordLayout {
   const value = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;

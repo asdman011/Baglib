@@ -20,15 +20,16 @@ export interface FilterChoice {
  * KEY-819, KEY-820: the order of a screen's list and everything that narrows it, behind the one button of its bar. A dot on
  * the button says that something is narrowed; what it is stands in words under the bar. `mark` names the screen in the page.
  */
-export function FilterMenu({ mark, choices, toggle, onClear, count = 0, children }: {
-  mark: string; choices: FilterChoice[]; toggle?: { label: string; checked: boolean; onChange: (value: boolean) => void }; onClear: () => void;
+export function FilterMenu({ mark, choices, checks = [], toggle, onClear, count = 0, children }: {
+  mark: string; choices: FilterChoice[];
+  /** Filters that are on or off, each with how many it would leave. */ checks?: { id: string; label: string; count: number; checked: boolean; onChange: (value: boolean) => void }[]; toggle?: { label: string; checked: boolean; onChange: (value: boolean) => void }; onClear: () => void;
   /** Filters that are in use and are not among the choices. */ count?: number;
   /** Under the choices; called with what closes the menu. */ children?: (close: () => void) => React.ReactNode;
 }) {
-  const { t } = useThemeLanguage();
+  const { t, lang } = useThemeLanguage();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
-  const used = count > 0 || choices.some(choice => choice.none !== undefined && choice.value !== choice.none);
+  const used = count > 0 || checks.some(check => check.checked) || choices.some(choice => choice.none !== undefined && choice.value !== choice.none);
   useEffect(() => {
     if (!open) return;
     const outside = (event: Event) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
@@ -46,6 +47,7 @@ export function FilterMenu({ mark, choices, toggle, onClear, count = 0, children
         <select id={`${mark}-filter-${choice.id}`} {...{ [`data-${mark}-filter`]: choice.id }} value={choice.value} onChange={event => choice.onChange(event.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface-raised px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus">
           {[...new Set(choice.options.map(option => option.group))].map(group => { const list = choice.options.filter(option => option.group === group).map(option => <option key={option.value} value={option.value}>{option.label}</option>); return group ? <optgroup key={group} label={group}>{list}</optgroup> : <React.Fragment key="">{list}</React.Fragment>; })}
         </select>{choice.after}</div>)}
+      {checks.length > 0 && <div className="border-t border-border pt-1.5">{checks.map(check => <label key={check.id} className={`flex min-h-9 cursor-pointer items-center gap-2.5 ${check.count || check.checked ? '' : 'text-text-muted'}`}><input type="checkbox" {...{ [`data-${mark}-filter-check`]: check.id }} checked={check.checked} disabled={!check.count && !check.checked} onChange={event => check.onChange(event.target.checked)} className="size-4 shrink-0 accent-[var(--color-primary)]" /><span className="min-w-0 flex-1">{check.label}</span><span className="shrink-0 text-xs tabular-nums text-text-muted">{check.count.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span></label>)}</div>}
       {toggle && <label className="flex min-h-9 cursor-pointer items-center gap-2 border-t border-border pt-2.5"><input type="checkbox" {...{ [`data-${mark}-show-empty`]: true }} checked={toggle.checked} onChange={event => toggle.onChange(event.target.checked)} />{toggle.label}</label>}
       {children?.(() => setOpen(false))}
       {used && <button type="button" {...{ [`data-${mark}-filters-clear`]: true }} onClick={onClear} className="h-9 rounded-lg px-2 text-text-muted hover:bg-text/6 hover:text-text">{t('notesFiltersClear')}</button>}

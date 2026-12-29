@@ -59,9 +59,11 @@ import { calculateHijriDate } from '../../../shared/athan-calculator';
 import { relationLabels } from '../../utils/relation-labels';
 import { searchCorpus } from '../../utils/corpus-lookup';
 import { collectionKeys } from '../../utils/sunnah-collections';
-import { studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
+import { isOnlySlash, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import { cardsFromLine } from '../../../shared/note-cards';
 import { useToast } from '../ui/Toast';
+import type { NoteExporters } from './NotesTransferDialog';
+import type { WordLayout } from '../../../shared/word-export';
 import { registerActiveNoteInserter } from '../../utils/active-note-insert';
 import { useAssistant } from '../context/AssistantContext';
 
@@ -73,8 +75,8 @@ export interface NoteEditorPaneProps {
   notes?: StudyNote[];
   initialContent?: string;
   onSaved?: (note?: StudyNote) => void;
-  onExportMarkdown?: () => void;
-  onExportWord?: () => void;
+  /** The notes log takes a note out by its own window (NOT-13); the open editor makes the PDF and the web page. */
+  exportersRef?: React.MutableRefObject<NoteExporters | null>;
   onBack?: () => void;
   showBack?: boolean;
   isPanelOpen?: boolean;
@@ -94,14 +96,14 @@ export interface NoteEditorPaneProps {
 }
 
 const DRAFT_KEY = 'dashboard.scratchpad.draft.v1';
+const BEGINS_WITH_HEADING = /^\s*#{1,6}[ \t]+\S/u;
 
 export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   note,
   notes: propNotes,
   initialContent,
   onSaved,
-  onExportMarkdown,
-  onExportWord,
+  exportersRef,
   onBack,
   showBack = false,
   isPanelOpen = true,
@@ -213,15 +215,21 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const exportPdf = async () => {
+  const exportPdf = async (layout?: WordLayout) => {
     const html = await exportedHtml();
     const api = window.electronAPI?.studyNotes?.exportPdf;
     if (html === null || !api) { showToast({ message: t('noteExportFailed'), type: 'danger' }); return; }
     try {
-      const done = await api(title, html, frameLang);
+      const done = await api(title, html, frameLang, layout);
       if (done) showToast({ message: t('noteExportPdfDone'), type: 'success' });
     } catch { showToast({ message: t('noteExportFailed'), type: 'danger' }); }
   };
+  useEffect(() => {
+    if (!exportersRef || !note || !useBlockSuite || preview) return;
+    const mine: NoteExporters = { pdf: layout => exportPdf(layout), html: () => exportHtml() };
+    exportersRef.current = mine;
+    return () => { if (exportersRef.current === mine) exportersRef.current = null; };
+  });
   const applyTemplate = async (index: number) => {
     const template = NOTE_TEMPLATES[index];
     setTemplatesOpen(false);
@@ -245,6 +253,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   /** A title that is only the note's first words, or its source, is not one the reader gave: it goes on being those, and is not written over them again. */
   const givenTitle = (value: string, text: string) => { const about = sourceOf(text); return !!value.trim() && !titleIsDerived(value, text, about ? [cite(about.target, about.label, { lang, t, books }), about.label] : [], about); };
   const [retitled, setTitled] = useState(false);
+  const [beganWithHeading] = useState(() => !!note && BEGINS_WITH_HEADING.test(note.content));
   // Compared with the note as it is kept, and not with what is being written in it.
   const titled = retitled || (note ? givenTitle(note.title, note.content) : !!title.trim());
   const [content, setContent] = useState(note?.content || initialContent || '');
@@ -352,7 +361,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const keeperRef = useRef(keeper);
   useEffect(() => { keeperRef.current = keeper; });
   // An empty new note is not a note yet.
-  const keepNow = () => { const value = currentValue(); if (note || savedNewRef.current || value.title || value.content.trim()) keeperRef.current.change(value); };
+  const keepNow = () => { const value = currentValue(); if (note || savedNewRef.current || value.title || value.content.trim() && !isOnlySlash(value.content)) keeperRef.current.change(value); };
   const keepNowRef = useRef(keepNow);
   useEffect(() => { keepNowRef.current = keepNow; });
   const inputsChange = [title, content, tagsInput, aliasesInput, workId].join('\u0000');
@@ -361,7 +370,7 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   // A new note is a draft until it is saved: kept at once, so that closing BagLib loses nothing.
   useEffect(() => {
     if (note || !isDirty) return;
-    const draft = { title, content, tagsInput, aliasesInput, workId, updatedAt: Date.now() };
+    const draft = !title.trim() && isOnlySlash(content) ? null : { title, content, tagsInput, aliasesInput, workId, updatedAt: Date.now() };
     const keep = () => { void window.electronAPI?.settings?.set(draftKey, draft).catch(() => {}); };
     const timer = setTimeout(keep, 400);
     return () => { clearTimeout(timer); };
@@ -371,13 +380,13 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   useEffect(() => () => {
     if (newDraftRef.current.note || !newDraftRef.current.dirty || savedNewRef.current) return;
     const fields = fieldsRef.current;
-    void window.electronAPI?.settings?.set(draftKey, { ...fields, content: contentRef.current, updatedAt: Date.now() }).catch(() => {});
+    void window.electronAPI?.settings?.set(draftKey, !fields.title.trim() && isOnlySlash(contentRef.current) ? null : { ...fields, content: contentRef.current, updatedAt: Date.now() }).catch(() => {});
   }, [draftKey]);
 
   const handleSave = async (): Promise<boolean> => {
     if (useBlockSuite) await quickNoteFrame.getMarkdown(slotRef.current);
     const value = currentValue();
-    if (!value.title && !value.content.trim()) return true;
+    if (!value.title && (!value.content.trim() || !note && !savedNewRef.current && isOnlySlash(value.content))) return true;
     keeper.change(value);
     const ok = await keeper.flush();
     if (ok) { setIsDirty(false); if (note) onSaved?.(); }
@@ -605,8 +614,6 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         { id: 'export-pdf', label: t('researchExportPdf'), icon: <FileDown size={15} />, onClick: () => void exportPdf() },
         { id: 'export-html', label: t('researchExportHtml'), icon: <Globe size={15} />, onClick: () => void exportHtml() },
       ] : []),
-      ...(onExportWord ? [{ id: 'export-word', label: t('noteExportWord'), icon: <FileType size={15} />, onClick: onExportWord }] : []),
-      ...(onExportMarkdown ? [{ id: 'export-markdown', label: t('noteExportMarkdown'), icon: <Download size={15} />, onClick: onExportMarkdown }] : []),
     ] : [],
     more: [
       { id: 'picture', label: t('noteAddPicture'), icon: <ImagePlus size={15} />, onClick: () => pictureInput.current?.click() },
@@ -622,6 +629,19 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
   const small = noteMode === 'edgeless' || scrolled;
   // A note that is only drawn has its name as its text (EditorBringIn): on the canvas that text is not seen, so its name is.
   const named = titled || (noteMode === 'edgeless' && content.trim() === title.trim());
+  // The heading a note begins with is its title: no empty line for one stands over it (NOT-20). A note that is being begun keeps its line.
+  const headed = beganWithHeading && !named && !about && BEGINS_WITH_HEADING.test(content);
+  const titleProps = {
+    value: named ? title : headed ? studyNoteHeading(content) : '',
+    dir: lineSide(title) === 'auto' ? dir : lineSide(title),
+    placeholder: t('noteTitle'), 'aria-label': t('noteTitle'), 'data-note-editor-title': true,
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setTitle(e.target.value.replace(/\s*\n\s*/gu, ' ')); setTitled(true); setIsDirty(true); },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void handleSave(); }
+      else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (useBlockSuite) quickNoteFrame.focusSlot(slotRef.current); }
+    },
+  };
+  const titleLook = 'min-w-0 bg-transparent font-display font-semibold text-main outline-none placeholder:text-muted/70';
   const quiet = 'rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
@@ -699,20 +719,9 @@ export const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         {/* What the note is called and what it is about. It is one line over the canvas, and while the text is scrolled. */}
         <section ref={headRef} data-note-head={small ? 'small' : 'full'} className={`mx-auto w-full shrink-0 px-5 sm:px-7 ${noteMode === 'edgeless' ? 'pb-2' : small ? 'max-w-[44rem] pb-2' : 'max-w-[44rem] pb-1 pt-4'}`}>
           <div className={small ? 'flex min-w-0 items-baseline gap-5' : ''}>
-            <input
-              type="text"
-              value={named ? title : ''}
-              dir={lineSide(title) === 'auto' ? dir : lineSide(title)}
-              placeholder={t('noteTitle')}
-              aria-label={t('noteTitle')}
-              onChange={(e) => { setTitle(e.target.value); setTitled(true); setIsDirty(true); }}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); void handleSave(); }
-                else if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (useBlockSuite) quickNoteFrame.focusSlot(slotRef.current); }
-              }}
-              data-note-editor-title
-              className={`min-w-0 bg-transparent font-display font-semibold text-main outline-none text-ellipsis placeholder:text-muted/70 ${small ? source ? 'w-2/5 shrink-0 text-lg' : 'w-full text-lg' : titled || !about ? 'w-full text-[1.9rem] leading-[1.45]' : 'w-full text-base leading-relaxed'}`}
-            />
+            {small ? <input type="text" {...titleProps} className={`${titleLook} text-ellipsis text-lg ${source ? 'w-2/5 shrink-0' : 'w-full'}`} />
+              // A long title goes on in the next line (NOT-16).
+              : !headed && <textarea rows={1} {...titleProps} className={`${titleLook} block w-full resize-none overflow-hidden [field-sizing:content] ${titled || !about ? 'text-[1.9rem] leading-[1.45]' : 'text-base leading-relaxed'}`} />}
             {small && about && <NotePassage small source={about} passage={passage} marked={marked} onOpen={() => openTarget(about.target)} />}
           </div>
           {!small && <div data-note-tags className="mt-1 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">

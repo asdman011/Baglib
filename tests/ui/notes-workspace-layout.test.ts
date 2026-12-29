@@ -235,7 +235,7 @@ test('Notes selection and stacked screen navigation (480px model)', async () => 
   });
 
   // Verify editor pane shows note 2 title
-  const titleInput = rootElement.querySelector('[data-note-editor-pane] input[type="text"]') as HTMLInputElement;
+  const titleInput = rootElement.querySelector('[data-note-editor-pane] [data-note-editor-title]') as HTMLInputElement;
   assert.ok(titleInput, 'Title input must exist');
   assert.equal(titleInput.value, 'مناهج المحدثين');
 
@@ -296,37 +296,11 @@ test('Notes workspace renders open-questions entry, and no knowledge graph butto
     );
   });
 
-  // 1. The filters are behind one button (KEY-819); one of them is 'questions'
-  await act(async () => { (rootElement.querySelector('[data-notes-filter-open]') as HTMLElement).click(); });
-  const filterSelect = rootElement.querySelector('[data-notes-list-pane] select') as HTMLSelectElement;
-  assert.ok(filterSelect, 'Filter select must exist');
-  const questionsOption = Array.from(filterSelect.options).find((o) => o.value === 'questions');
-  assert.ok(questionsOption, 'Open questions option must exist in filter select');
-
-  // Switch filter to questions
-  await act(async () => {
-    filterSelect.value = 'questions';
-    // linkedom select options
-    const opt = Array.from(filterSelect.options).find(o => o.value === 'questions');
-    if (opt) opt.selected = true;
-    const changeEvent = new win.Event('change', { bubbles: true });
-    Object.defineProperty(changeEvent, 'target', { value: filterSelect });
-    filterSelect.dispatchEvent(changeEvent);
-  });
-
-  // Verify KnowledgeTools is rendered in notes list
-  const toolsInList = rootElement.querySelector('[data-notes-list-pane] [data-knowledge-tools]');
-  assert.ok(toolsInList, 'KnowledgeTools must be rendered when questions filter is active');
-
-  // Switch filter back to all
-  await act(async () => {
-    filterSelect.value = 'all';
-    const opt = Array.from(filterSelect.options).find(o => o.value === 'all');
-    if (opt) opt.selected = true;
-    const changeEvent = new win.Event('change', { bubbles: true });
-    Object.defineProperty(changeEvent, 'target', { value: filterSelect });
-    filterSelect.dispatchEvent(changeEvent);
-  });
+  // 1. Open questions have their own window, in the menu of the screen (NOT-08); the list stays.
+  await act(async () => { (rootElement.querySelector('[data-screen-more-menu="notes"]') as HTMLElement).click(); });
+  await act(async () => { win.document.querySelector<HTMLElement>('[data-menu-action="questions"]')!.click(); });
+  assert.ok(win.document.querySelector('[data-knowledge-tools]'));
+  assert.ok(rootElement.querySelector('[data-study-note="note-2"]'));
 
   // 2. Select note-2 (which links to note-1)
   const noteItem2 = rootElement.querySelector('[data-study-note="note-2"]') as HTMLElement;

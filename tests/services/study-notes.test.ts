@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
 import { StudyNotesService } from '../../src/main/services/study-notes';
-import { matchesStudyQuery, studyBacklinks, studyLinks, studyLinkText, studyNoteHeading } from '../../src/shared/study-notes';
+import { isOnlySlash, matchesStudyQuery, studyBacklinks, studyLinks, studyLinkText, studyNoteHeading } from '../../src/shared/study-notes';
 
 test('personal study notes persist without library works; edits preserve references and creation date', () => {
   const db = new Database(':memory:');
@@ -109,4 +109,9 @@ test('KEY-715: a note written from a passage in the reader keeps a canvas too', 
   service.save({ id: 'from-note', title: 'من القارئ', content: 'نص', aliases: [], tags: [] });
   assert.equal(service.getCanvas('from-note')?.mode, 'edgeless');
   db.close();
+});
+
+test('NOT-18: a "/" that was given up is no note, anything more is', () => {
+  for (const text of ['/', '/quran', ' /حديث\n']) assert.equal(isOnlySlash(text), true, text);
+  for (const text of ['/quran mercy', 'and/or', '/a\nb', '//', '/1', '']) assert.equal(isOnlySlash(text), false, text);
 });

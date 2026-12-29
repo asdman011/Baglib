@@ -312,6 +312,9 @@ export function studyNoteHeading(content: string): string {
   return heading.replace(/[ \t]\^[A-Za-z0-9-]{1,64}[ \t]*$/u, '').replace(/<\/?(?:u|sup|sub|mark)>/giu, '').replace(/^#{1,6}\s*|^>\s*|^[*-]\s+/u, '').replace(/[*`]/gu, '').slice(0, 100);
 }
 
+/** What is left when a "/" was typed for the menu and given up: no note (NOT-18). */
+export const isOnlySlash = (content: string): boolean => /^\s*\/[\p{L}\p{M}]{0,24}\s*$/u.test(content);
+
 /** A plain-text preview for note lists: link labels instead of link markup, no paragraph anchors or Markdown marks. */
 export function studyNoteExcerpt(content: string, max = 240): string {
   const text = studyNoteLines(content).join(' ').replace(/\s+/gu, ' ').trim();

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_NOTE_FOLDERS, addNoteFolder, courseFolder, fileNote, noteFolderOf, noteFolderPath, notesFiling, readNoteFolders, removeNoteFolder, renameNoteFolder } from '../../src/shared/notes-filing';
+import { NO_NOTE_FOLDERS, addNoteFolder, courseFolder, fileNote, noteFolderOf, noteFolderPath, notesFiling, readNoteFolders, removeNoteFolder, renameNoteFolder, restoreNoteFolder } from '../../src/shared/notes-filing';
 import { childFolders, folderCounts, folderLabels, noteFolders, notePosition, notesInFolder } from '../../src/shared/notes-tree';
 import { readCertificates } from '../../src/main/services/courses/coursera-notes';
 import { PANELS, clampPanelWidth, isFreeEdge, panelEdgeX, readPanelWidths } from '../../src/renderer/components/layout/panel-resize-model';
@@ -82,4 +82,18 @@ test('KEY-511: panels are resized by their free edge, within limits, in both dir
   assert.deepEqual(readPanelWidths('{"a":200,"b":"x","c":-1}'), { a: 200 });
   assert.deepEqual(readPanelWidths('broken'), {});
   assert.equal(new Set(PANELS.map(panel => panel.id)).size, PANELS.length);
+});
+
+test('NOT-19: a deleted folder comes back with the folders and notes in it, and nothing else is changed', () => {
+  let state = addNoteFolder(addNoteFolder(addNoteFolder(NO_NOTE_FOLDERS, 'a', 'Words', null), 'b', 'Inside', 'a'), 'c', 'Other', null);
+  state = fileNote(fileNote(fileNote(state, 'n1', 'a', true), 'n2', 'b', true), 'n1', 'c', true);
+  const removed = removeNoteFolder(state, 'a');
+  assert.deepEqual(removed.folders.map(folder => folder.id), ['c']);
+  const later = fileNote(removed, 'n3', 'c', true);
+  const back = restoreNoteFolder(later, state, 'a');
+  assert.deepEqual(back.folders.map(folder => folder.id).sort(), ['a', 'b', 'c']);
+  assert.equal(back.folders.find(folder => folder.id === 'b')?.parent, 'a');
+  assert.deepEqual([...back.notes.n1].sort(), ['a', 'c']);
+  assert.deepEqual(back.notes.n2, ['b']);
+  assert.deepEqual(back.notes.n3, ['c']);
 });

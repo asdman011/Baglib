@@ -60,7 +60,7 @@ export function NoteRow({ note, selected, comments, when, book, position, total,
       </div>}
       <div className="flex items-baseline gap-2">
         {source && title && <PenLine data-note-mine role="img" aria-label={t('noteMyComment')} className="size-3.5 shrink-0 self-center text-muted" />}
-        <h4 dir={lineSide(title) === 'auto' ? dir : lineSide(title)} className="min-w-0 flex-1 truncate text-start text-[15px] font-bold leading-relaxed text-main">{title}</h4>
+        <h4 dir={lineSide(title) === 'auto' ? dir : lineSide(title)} className="min-w-0 flex-1 line-clamp-2 text-start text-[15px] font-bold leading-relaxed text-main">{title}</h4>
         {media.recordings > 0 && <span data-note-has="recording" className="inline-flex shrink-0 items-center gap-0.5 self-center text-xs text-muted"><Mic role="img" aria-label={t('noteHasRecording')} className="size-3.5" />{media.recordings > 1 ? media.recordings : ''}</span>}
         {media.pictures > 0 && <span data-note-has="picture" className="inline-flex shrink-0 items-center gap-0.5 self-center text-xs text-muted"><Picture role="img" aria-label={t('noteHasPicture')} className="size-3.5" />{media.pictures > 1 ? media.pictures : ''}</span>}
         {comments > 0 && <span data-note-open-comments className="inline-flex shrink-0 items-center gap-1 text-xs text-muted"><MessageSquare className="size-3" aria-hidden="true" />{comments}</span>}

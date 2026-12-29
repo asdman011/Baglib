@@ -8,6 +8,9 @@
 import React, { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { ChoiceCard } from '../knowledge/ChoiceCard';
+import { DEFAULT_WORD_LAYOUT, wordLayout, type WordLayout } from '../../../shared/word-export';
+import type { StudyNote } from '../../../shared/study-notes';
 import type { TranslationKey } from '../../translations';
 import { HAFS_SURAH_AYAH_COUNTS } from '../../../shared/quran-wird';
 
@@ -64,14 +67,88 @@ export function CanvasPagesNote({ result, t }: { result: CanvasPages; t: Transla
   </span>;
 }
 
-export function NotesExportDialog({ open, onClose, t, lang, folderTitle, ids, folders, onDone, onWord }: {
+const WORD_LAYOUT_KEY = 'baglib.wordLayout.v1';
+const savedWordLayout = (): WordLayout => { try { return wordLayout(JSON.parse(localStorage.getItem(WORD_LAYOUT_KEY) || 'null')); } catch { return DEFAULT_WORD_LAYOUT; } };
+const keepWordLayout = (layout: WordLayout) => { try { localStorage.setItem(WORD_LAYOUT_KEY, JSON.stringify(layout)); } catch {} };
+
+/** The page of a Word file or a PDF. */
+function PageOptions({ layout, onChange, contents, t }: { layout: WordLayout; onChange: (layout: WordLayout) => void; /** A list of contents can stand at the beginning. */ contents: boolean; t: Translate }) {
+  const select = 'h-10 w-full rounded-lg border border-border bg-surface-raised px-2.5 text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus';
+  return <div data-word-options className="space-y-3">
+    <div className="grid grid-cols-2 gap-3">
+      <label className="space-y-1 text-[13px] text-text-muted"><span className="block">{t('wordPageSize')}</span>
+        <select data-word-page value={layout.pageSize} onChange={event => onChange(wordLayout({ ...layout, pageSize: event.target.value }))} className={select}><option value="a4">A4</option><option value="letter">{t('wordPageLetter')}</option><option value="a5">A5</option></select></label>
+      <label className="space-y-1 text-[13px] text-text-muted"><span className="block">{t('wordMargins')}</span>
+        <select data-word-margins value={layout.margins} onChange={event => onChange(wordLayout({ ...layout, margins: event.target.value }))} className={select}><option value="normal">{t('wordMarginNormal')}</option><option value="narrow">{t('wordMarginNarrow')}</option><option value="wide">{t('wordMarginWide')}</option></select></label>
+    </div>
+    {contents && <label className="flex min-h-9 cursor-pointer items-center gap-2.5"><input type="checkbox" data-word-contents checked={layout.contents} onChange={event => onChange({ ...layout, contents: event.target.checked })} className="size-4 accent-[var(--color-primary)]" />{t('wordContents')}</label>}
+  </div>;
+}
+
+/** What only the editor that shows a note can make of it. */
+export interface NoteExporters { pdf: (layout: WordLayout) => Promise<void>; html: () => Promise<void> }
+type NoteFormat = 'word' | 'pdf' | 'html' | 'markdown' | 'csv' | 'latex';
+const MAIN_FORMATS = [['word', 'Word', 'noteAsWordHint'], ['pdf', 'PDF', 'noteAsPdfHint'], ['html', 'noteAsWeb', 'noteAsWebHint'], ['markdown', 'Markdown', 'noteAsMarkdownHint']] as const;
+const OTHER_FORMATS = [['csv', 'CSV', 'noteAsCsvHint'], ['latex', 'LaTeX', 'noteAsLatexHint']] as const;
+
+/** One window for every way of taking a note out (NOT-13): what it is for, and its page where it has one. */
+export function NoteExportDialog({ note, onClose, t, lang, exporters, onDone, onWordDone }: {
+  note: StudyNote | null; onClose: () => void; t: Translate; lang: 'ar' | 'en';
+  /** Null where notes are not shown in the editor that makes a PDF and a web page. */ exporters: React.RefObject<NoteExporters | null> | null;
+  onDone: (result: { folder: string; count: number } & CanvasPages) => void; onWordDone: (result: { file: string; count: number } & CanvasPages) => void;
+}) {
+  const [format, setFormat] = useState<NoteFormat>('word');
+  const [layout, setLayout] = useState(savedWordLayout);
+  const [canvas, setCanvas] = useState(savedCanvasChoice);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const ids = React.useMemo(() => note ? [note.id] : null, [note]);
+  const canvasCount = useCanvasNotes(ids, note !== null);
+  const close = () => { setFailed(false); onClose(); };
+  const go = async () => {
+    if (!note || busy) return;
+    setBusy(true); setFailed(false);
+    const pages = canvas && canvasCount ? lang : undefined;
+    try {
+      if (format === 'pdf' || format === 'html') {
+        const made = exporters?.current;
+        if (!made) throw new Error('note-not-open');
+        if (format === 'pdf') { keepWordLayout(layout); await made.pdf(layout); } else await made.html();
+        close();
+      } else if (format === 'word') {
+        keepWordLayout(layout);
+        const result = await window.electronAPI.studyNotes.exportWord([note.id], lang, layout, pages);
+        if (result) { onWordDone(result); close(); }
+      } else {
+        const result = await window.electronAPI.studyNotes.exportOpenFormat([note.id], format, pages);
+        if (result) { onDone(result); close(); }
+      }
+    } catch { setFailed(true); } finally { setBusy(false); }
+  };
+  const card = ([id, name, hint]: readonly [NoteFormat, string, TranslationKey]) => <ChoiceCard key={id} name="note-format" data-note-format={id} checked={format === id} onChoose={() => setFormat(id)} title={id === 'html' ? t('noteAsWeb') : name} hint={t(hint)} />;
+  return <Modal open={note !== null} onClose={() => { if (!busy) close(); }} title={t('noteExportTitle')}>
+    <div className="space-y-4 p-5 text-sm leading-relaxed" data-note-export-dialog>
+      {note?.title.trim() && <p dir="auto" className="-mt-2 truncate text-text-muted">{note.title}</p>}
+      <div role="radiogroup" aria-label={t('noteExportTitle')} className="space-y-2">{MAIN_FORMATS.filter(([id]) => exporters || id !== 'pdf' && id !== 'html').map(card)}</div>
+      <details data-note-other-formats><summary className="w-fit cursor-pointer rounded-md text-text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-focus">{t('noteOtherFormats')}</summary><div className="mt-2 space-y-2">{OTHER_FORMATS.map(card)}</div></details>
+      {(format === 'word' || format === 'pdf') && <PageOptions layout={layout} onChange={setLayout} contents={format === 'word'} t={t} />}
+      {format !== 'pdf' && format !== 'html' && <CanvasExportOption count={canvasCount} checked={canvas} onChange={setCanvas} t={t} />}
+      <p data-note-export-stays className="text-[13px] text-text-muted">{t('noteExportStays')}</p>
+      {failed && <p role="alert" className="text-danger">{t('noteExportFailed')}</p>}
+      <div className="flex justify-end gap-2"><Button variant="ghost" disabled={busy} onClick={close}>{t('cancel')}</Button><Button variant="primary" disabled={busy} onClick={() => void go()} data-note-export-go>{t('wordExportGo')}</Button></div>
+    </div>
+  </Modal>;
+}
+
+export function NotesExportDialog({ open, onClose, t, lang, folderTitle, ids, folders, onDone, onWordDone }: {
   open: boolean; onClose: () => void; t: Translate; lang: 'ar' | 'en'; folderTitle: string; ids: string[];
   /** Folder names for each note (relative to the open folder), for the folder-tree layout. */
   folders: Record<string, string[]>;
   onDone: (result: { folder: string; count: number } & CanvasPages) => void;
-  onWord: (canvas: boolean) => void;
+  onWordDone: (result: { file: string; count: number } & CanvasPages) => void;
 }) {
   const [layout, setLayout] = useState<'folders' | 'file'>('folders');
+  const [page, setPage] = useState(savedWordLayout);
   const [format, setFormat] = useState<'word' | 'csv' | 'latex'>('word');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -81,7 +158,12 @@ export function NotesExportDialog({ open, onClose, t, lang, folderTitle, ids, fo
     setBusy(true); setFailed(false);
     try {
       const pages = canvas && canvasCount ? lang : undefined;
-      if (layout === 'file' && format === 'word') { onWord(Boolean(pages)); onClose(); return; }
+      if (layout === 'file' && format === 'word') {
+        keepWordLayout(page);
+        const file = await window.electronAPI.studyNotes.exportWord(ids, lang, page, pages);
+        if (file) { onWordDone(file); onClose(); }
+        return;
+      }
       const result = layout === 'folders' ? await window.electronAPI.studyNotes.exportFolders(ids, folders, pages) : await window.electronAPI.studyNotes.exportOpenFormat(ids, format as 'csv' | 'latex', pages);
       if (result) { onDone(result); onClose(); }
     } catch { setFailed(true); } finally { setBusy(false); }
@@ -97,6 +179,7 @@ export function NotesExportDialog({ open, onClose, t, lang, folderTitle, ids, fo
         <select data-notes-export-format value={format} onChange={event => setFormat(event.target.value as typeof format)} className="rounded-lg border border-subtle bg-surface p-2 text-start">
           <option value="word">Word (.docx)</option><option value="csv">{t('notesFormatCsv')}</option><option value="latex">{t('notesFormatLatex')}</option>
         </select></label>}
+      {layout === 'file' && format === 'word' && <PageOptions layout={page} onChange={setPage} contents t={t} />}
       <CanvasExportOption count={canvasCount} checked={canvas} onChange={setCanvas} t={t} />
       {failed && <p role="alert" className="text-danger">{t('studyActionFailed')}</p>}
       <Button variant="primary" disabled={busy || !ids.length} onClick={() => void go()} data-notes-export-go>{t('wordExportGo')}</Button>

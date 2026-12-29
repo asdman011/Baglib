@@ -106,6 +106,14 @@ export function removeNoteFolder(state: NoteFoldersState, id: string): NoteFolde
   for (let before = 0; before !== gone.size;) { before = gone.size; for (const folder of state.folders) if (folder.parent && gone.has(folder.parent)) gone.add(folder.id); }
   return readNoteFolders({ folders: state.folders.filter(folder => !gone.has(folder.id)), notes: state.notes, order: state.order });
 }
+/** Puts back what `removeNoteFolder` took from `before`; whatever else was changed since then stays as it is. */
+export function restoreNoteFolder(state: NoteFoldersState, before: NoteFoldersState, id: string): NoteFoldersState {
+  const left = new Set(removeNoteFolder(before, id).folders.map(folder => folder.id)), have = new Set(state.folders.map(folder => folder.id));
+  const back = before.folders.filter(folder => !left.has(folder.id) && !have.has(folder.id)), ids = new Set(back.map(folder => folder.id));
+  const notes = { ...state.notes };
+  for (const [note, list] of Object.entries(before.notes)) { const mine = list.filter(folder => ids.has(folder)); if (mine.length) notes[note] = [...(notes[note] ?? []), ...mine]; }
+  return readNoteFolders({ folders: [...state.folders, ...back], notes, order: state.order });
+}
 export function fileNote(state: NoteFoldersState, note: string, folder: string, filed: boolean): NoteFoldersState {
   if (!state.folders.some(item => item.id === folder)) return state;
   const list = (state.notes[note] ?? []).filter(id => id !== folder);

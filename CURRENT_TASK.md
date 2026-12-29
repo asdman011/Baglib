@@ -1,3 +1,13 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-959: eight Notes suggestions
+
+**Screens:** BagLib 11 · Notes › Nothing found (`not-find-03`, NOT-10), Sort and filter (`not-find-05`, NOT-08), A folder is deleted (`not-fold-05`, NOT-19), One note as a Word file (`not-out-04`, NOT-13), Notes could not be read (`not-state-01`, NOT-11), A very long title, and 273 notes (`not-note-05`, NOT-16), A note with a table (`not-note-03`, NOT-20), Looking for “/qu” (`not-write-03`, NOT-18)
+
+- One filter button: "Every note", "Any tag", "Any book"…, and boxes with counts for a comment, a task or a link that is not finished. Open questions moved to the menu of the screen.
+- Nothing found is said once, with "Look everywhere" and "Clear"; the open note stays. Notes that cannot be read: one sentence in the list with "Try again".
+- One Export window for a note: Word, PDF, web page, Markdown, and other formats; page size and margins for Word and PDF. The box above the notes is gone; the export of all notes has the same page options.
+- A deleted folder can be brought back (`restoreNoteFolder`). A title goes on in the next line. A "/" that was given up is not kept as a note. A note that begins with a heading has no empty title line above it; the stored text is untouched.
+- Checked: tests of notes, filing, study notes, recovery and words pass; both type checks; the renderer built; every screen used live in English and Arabic, Word and A5 PDF files written (page 420 × 596 pt).
+- Not checked: the web page file goes through the download of the browser part and was not opened in the test.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-946, KEY-955: spaces in the Word copy of an Arabic PDF; the Review guide goes on after the first answer; the design of Review shows the new screens
 
 **Screens:** BagLib 07 · PDF tools › the finished Word file (`pdf-other-01`), PDF-21: the words stand apart, nothing else on the screen changed. BagLib 12 · Review: all changed screens (new pictures, "How it was" and "Now"; new pages for the filters and the card beside the list). BagLib 21 · First start and tours: the step "add" of the guide of Review.
