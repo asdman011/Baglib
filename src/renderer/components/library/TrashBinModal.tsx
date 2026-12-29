@@ -405,7 +405,7 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
                   type="button"
                   onClick={handleEmptyTrash}
                   disabled={actionLoading}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-danger-fill hover:bg-danger-fill/90 text-white text-xs font-bold shadow-lg cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                   <span>{t('emptyTrash')}</span>
@@ -437,7 +437,7 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
                   type="button"
                   onClick={() => handlePermanentlyDeleteSingle(confirmPermanentId)}
                   disabled={actionLoading}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-danger-fill hover:bg-danger-fill/90 text-white text-xs font-bold shadow-lg cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                   <span>{t('permanentlyDelete')}</span>
@@ -469,7 +469,7 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
                   type="button"
                   onClick={handlePermanentlyDeleteSelected}
                   disabled={actionLoading}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-lg shadow-red-600/30 cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-danger-fill hover:bg-danger-fill/90 text-white text-xs font-bold shadow-lg cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                   <span>{t('deletePermanentlyBtn')}</span>

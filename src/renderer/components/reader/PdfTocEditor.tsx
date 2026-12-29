@@ -412,7 +412,7 @@ export function PdfTocEditor({
         type="button"
         disabled={busy || !valid}
         onClick={handleApply}
-        className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
+        className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
       >
         {t('pdfTocApply')}
       </button>
@@ -448,7 +448,7 @@ export function PdfTocEditor({
                 type="button"
                 onClick={importJson}
                 disabled={!importJsonText.trim()}
-                className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-40 cursor-pointer"
+                className="px-4 py-1.5 rounded-lg bg-primary text-primary-contrast text-xs font-bold hover:bg-primary/90 disabled:opacity-40 cursor-pointer"
               >
                 {t('pdfTocImportAction')}
               </button>

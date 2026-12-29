@@ -291,7 +291,7 @@ export function QuranWirdSettingsModal({ isOpen, onClose, onSaved }: QuranWirdSe
               type="submit"
               disabled={isSaving}
               data-wird-settings-save
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2 font-bold cursor-pointer transition-all shadow-xs disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast px-5 py-2 font-bold cursor-pointer transition-all shadow-xs disabled:opacity-50"
             >
               <span>{t('save')}</span>
             </button>

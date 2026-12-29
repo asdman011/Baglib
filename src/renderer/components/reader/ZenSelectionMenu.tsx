@@ -410,7 +410,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                     setActiveTab('toolbar');
                     onClose();
                   }}
-                  className="px-3 py-1 rounded-lg bg-amber-500 text-white font-bold hover:bg-amber-600 cursor-pointer"
+                  className="px-3 py-1 rounded-lg bg-primary text-primary-contrast font-bold hover:bg-primary/90 cursor-pointer"
                 >
                   {t('zenSaveQuote')}
                 </button>
@@ -468,7 +468,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                   setActiveTab('toolbar');
                   onClose();
                 }}
-                className="px-3 py-1 rounded-lg bg-indigo-500 text-white font-bold hover:bg-indigo-600 disabled:opacity-40 cursor-pointer"
+                className="px-3 py-1 rounded-lg bg-primary text-primary-contrast font-bold hover:bg-primary/90 disabled:opacity-40 cursor-pointer"
               >
                 {t('zenSaveQuestion')}
               </button>

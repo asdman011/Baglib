@@ -44,7 +44,7 @@ export const RaqaiqWirdBanner: React.FC<RaqaiqWirdBannerProps> = ({ onEnable, on
         <button
           type="button"
           onClick={() => void onEnable()}
-          className="rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700 transition-colors cursor-pointer"
+          className="rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-contrast hover:bg-primary/90 transition-colors cursor-pointer"
         >
           {t('feedRaqaiqEnable')}
         </button>

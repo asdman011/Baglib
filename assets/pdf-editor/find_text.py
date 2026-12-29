@@ -8,8 +8,11 @@ import ctypes
 import functools
 import json
 import math
+import os
 import re
+import subprocess
 import sys
+import threading
 import unicodedata
 
 import pikepdf
@@ -21,6 +24,8 @@ from page_tools import WHOLE, Eraser
 from redact_pages import RedactionError, inherited, open_pdf, password, rotation_of, visible_box
 
 MAX_MARKS = 5000
+# A long file is read by several helpers at once, each its own pages (KEY-923).
+PAGES_EACH, HELPERS = 20, max(1, min(6, (os.cpu_count() or 2) // 2))
 FOLD = str.maketrans({"آ": "ا", "أ": "ا", "إ": "ا", "ٱ": "ا", "ى": "ي", "ک": "ك", "ی": "ي", "ھ": "ه", "ہ": "ه"})
 ARABIC = re.compile("[ء-يٮ-ۓݐ-ݿﭐ-﷿ﹰ-ﻼ]")
 LATIN = re.compile("[A-Za-z0-9٠-٩۰-۹]")
@@ -658,6 +663,53 @@ def pictured(page):
 
 
 def find(source, terms_file, report):
+    with open_pdf(source) as document:
+        count = len(document.pages)
+    parts = min(HELPERS, math.ceil(count / PAGES_EACH))
+    if parts < 2:
+        found = search(source, terms_file, 1, count)
+    else:
+        edges = [round(count * part / parts) for part in range(parts + 1)]
+        pages = [(first + 1, last) for first, last in zip(edges, edges[1:])]
+        files = [f"{report}.{part}" for part in range(parts)]
+        # A helper lives as long as the pipe it reads from: when this process is stopped, they all stop.
+        helpers = []
+        try:
+            for (first, last), file in zip(pages, files):
+                helpers.append(subprocess.Popen([sys.executable, *(["-I"] if sys.flags.isolated else []), os.path.abspath(__file__), source, terms_file, file, str(first), str(last)],
+                                                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
+            said = [None] * parts
+            def listen(at):
+                said[at] = helpers[at].stderr.read()
+            readers = [threading.Thread(target=listen, args=(at,), daemon=True) for at in range(parts)]
+            for reader in readers:
+                reader.start()
+            for reader in readers:
+                reader.join()
+            for at, helper in enumerate(helpers):
+                if helper.wait():
+                    sys.stderr.write(said[at].decode("utf8", "replace"))
+                    sys.exit(helper.returncode)
+        finally:
+            for helper in helpers:
+                if helper.poll() is None:
+                    helper.kill()
+        found = {"marks": [], "noText": [], "unsure": [], "limited": False}
+        for file in files:
+            with open(file, encoding="utf8") as handle:
+                part = json.load(handle)
+            for name in ("marks", "noText", "unsure"):
+                found[name] += part[name]
+            if part["limited"] or len(found["marks"]) > MAX_MARKS:
+                found["marks"], found["limited"] = found["marks"][:MAX_MARKS], True
+                break
+    no_text, unsure = found["noText"], found["unsure"]
+    with open(report, "w", encoding="utf8") as handle:
+        json.dump({"marks": found["marks"], "pages": count, "noText": no_text[:500], "noTextCount": len(no_text), "unsure": unsure[:500], "unsureCount": len(unsure), "limited": found["limited"]}, handle)
+
+
+def search(source, terms_file, first, last):
+    """What is found on these pages, counted from 1, the last one included."""
     with open(terms_file, encoding="utf8") as handle:
         terms = json.load(handle)
     cased = bool(terms.get("caseSensitive"))
@@ -673,12 +725,12 @@ def find(source, terms_file, report):
     marks, no_text, unsure, limited = [], [], [], False
     document = open_pdf(source)
     geometry = []
-    for page in document.pages:
+    for page in list(document.pages)[first - 1:last]:
         unit = inherited(page, "/UserUnit")
         geometry.append((visible_box(page), rotation_of(page), float(unit) if unit is not None else 1))
     reader = pypdfium2.PdfDocument(source, password=password() or None)
     try:
-        for number, (visible, rotation, unit) in enumerate(geometry, 1):
+        for number, (visible, rotation, unit) in enumerate(geometry, first):
             page = reader[number - 1]
             raw = characters(page)
             sides = [one_alef(signs) for signs in both_readings(document, document.pages[number - 1], raw)]
@@ -703,13 +755,25 @@ def find(source, terms_file, report):
     finally:
         reader.close()
         document.close()
+    return {"marks": marks, "noText": no_text, "unsure": unsure, "limited": limited}
+
+
+def helper(source, terms_file, report, first, last):
+    """One of several: it ends as soon as nobody holds the other end of its input any more."""
+    def watch():
+        sys.stdin.buffer.read()
+        os._exit(1)
+    threading.Thread(target=watch, daemon=True).start()
+    found = search(source, terms_file, int(first), int(last))
     with open(report, "w", encoding="utf8") as handle:
-        json.dump({"marks": marks, "pages": len(geometry), "noText": no_text[:500], "noTextCount": len(no_text), "unsure": unsure[:500], "unsureCount": len(unsure), "limited": limited}, handle)
+        json.dump(found, handle)
+    sys.stderr.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":
     try:
-        find(*sys.argv[1:4])
+        (helper if len(sys.argv) > 4 else find)(*sys.argv[1:6])
     except (RedactionError, pikepdf.PasswordError) as error:
         sys.stderr.write(f"BAGLIB_ERROR:{getattr(error, 'code', 'encrypted')}\n{error}\n")
         sys.exit(3)

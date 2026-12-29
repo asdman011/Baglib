@@ -194,7 +194,7 @@ export function ReaderToolDock({ prefs, onPrefs, tool, onTool, color, onColor, l
           <span className="size-4 rounded-full border border-black/15" style={{ backgroundColor: swatch }} aria-hidden="true" />
         </button>
         <IconButton size="sm" label={t(locked ? 'markupLockOn' : 'markupLockOff')} data-dock-lock aria-pressed={locked} onClick={onToggleLock}
-          className={locked ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'text-text hover:bg-canvas'}>
+          className={locked ? 'bg-primary text-primary-contrast hover:bg-primary/90' : 'text-text hover:bg-canvas'}>
           {locked ? <Lock size={15} aria-hidden="true" /> : <LockOpen size={15} aria-hidden="true" />}
         </IconButton>
         <Menu portal align="start" trigger={props => <IconButton {...props} size="sm" label={t('readerDockOptions')} data-dock-options className="text-text hover:bg-canvas"><MoreHorizontal size={16} /></IconButton>}

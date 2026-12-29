@@ -466,7 +466,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
             onClick={selectAll}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
               selectedIds.size > 0 && selectedIds.size === items.length
-                ? 'bg-emerald-600 text-white border-emerald-600'
+                ? 'bg-primary text-primary-contrast border-primary'
                 : isDark
                 ? 'border-[#2b303d] hover:bg-[#1f222b] text-[#a0a6b7]'
                 : 'border-[#cbd5e1] hover:bg-[#f1f5f9] text-[#475569]'
@@ -497,7 +497,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
               type="button"
               onClick={applySyntaxSelection}
               aria-label={t('pdfPageRangeSelection')}
-              className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all cursor-pointer shrink-0"
+              className="px-2 py-1 rounded-lg bg-primary hover:bg-primary/90 text-primary-contrast text-xs font-bold transition-all cursor-pointer shrink-0"
             >
               <Check size={13} />
             </button>
@@ -642,7 +642,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
             type="button"
             disabled={busy || items.length === 0}
             onClick={applyPlanChanges}
-            className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-contrast text-xs font-bold shadow-sm transition-all cursor-pointer disabled:opacity-40"
           >
             <Save size={14} />
             <span>{t('pdfPageEditorApplyChanges')}</span>
@@ -743,7 +743,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
                         type="button"
                         onClick={() => insertBlankPageAt(index)}
                         title={t('pdfPageEditorInsertBlankPageHere')}
-                        className="p-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                        className="p-1 rounded bg-primary hover:bg-primary/90 text-primary-contrast cursor-pointer"
                        aria-label={t('pdfPageEditorInsertBlankPageHere')}>
                         <Plus size={11} />
                       </button>
@@ -762,7 +762,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
                           });
                         }}
                         title={t('pdfPageEditorSplitHere')}
-                        className="p-1 rounded bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
+                        className="p-1 rounded bg-primary hover:bg-primary/90 text-primary-contrast cursor-pointer"
                        aria-label={t('pdfPageEditorSplitHere')}>
                         <Scissors size={11} />
                       </button>
@@ -873,7 +873,7 @@ export const PdfPageEditor = forwardRef<PdfPageEditorHandle, PdfPageEditorProps>
                             type="button"
                             onClick={() => onViewPage(item.page!)}
                             title={t('pdfPageEditorView')}
-                            className="p-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white cursor-pointer"
+                            className="p-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-contrast cursor-pointer"
                            aria-label={t('pdfPageEditorView')}>
                             <Eye size={13} />
                           </button>

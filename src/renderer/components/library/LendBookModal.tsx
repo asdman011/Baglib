@@ -304,7 +304,7 @@ const LendBookModalContent: React.FC<LendBookModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting || !borrowerName.trim()}
-              className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition-all flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast font-bold text-xs transition-all flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
             >
               <UserCheck className="w-4 h-4" />
               <span>{isSubmitting ? t('loanSaving') : t('confirmLend')}</span>

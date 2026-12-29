@@ -1142,7 +1142,7 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
       unsure = unread;
       // Inside a sequence, a file without such words simply goes on to the next step.
       if (!marks.length) {
-        if (!alone) return file.data;
+        if (!alone) return checked(file.data);
         const still = terms.useRegex ? [] : await wordsStillRead(file.data, words, { wholeWord: terms.wholeWordSearch, caseSensitive: terms.caseSensitive, password: context.password }, context.signal);
         if (still.length) throw Object.assign(new Error('redaction-unverified'), { pages: still });
         if (unsure.length) throw Object.assign(new Error('redaction-unverified'), { pages: unsure, noFallback: true });
@@ -1158,9 +1158,12 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
       }
       const written = items.filter(item => !pictured.has(item.place[0]));
       if (written.length) data = (await pageTool(context, 'cover', data, { items: written, color }))!;
+      // Both readers look at the finished file at the same time (KEY-923); what the first one says is told first.
+      const second = checked(data);
+      second.catch(() => {});
       const left = [...new Set((await find(data, 0)).marks.map(mark => mark.page))];
       if (left.length) throw Object.assign(new Error('redaction-unverified'), { pages: left });
-      return data;
+      return second;
     };
     // The same reader that missed a word misses it again, so another one looks at the finished file.
     const checked = async (data: Buffer) => {
@@ -1169,7 +1172,7 @@ export async function autoRedact(context: PageToolContext, step: EngineStep, fil
       return data;
     };
     let data: Buffer;
-    try { data = await checked(await places()); } catch (error) {
+    try { data = await places(); } catch (error) {
       if (context.signal.aborted || (error as { noFallback?: boolean }).noFallback || !['redaction-unverified', 'engine-stopped', 'engine-failed', 'unsupported'].includes((error as Error).message)) throw error;
       const second = await engine(step, [file]);
       // What it left behind is looked for as well: a word still there must never pass as removed.

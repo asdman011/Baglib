@@ -1001,7 +1001,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                     setShowConfirmDiscard(false);
                     onClose();
                   }}
-                  className="px-3.5 py-1.5 rounded-xl bg-red-500 text-white hover:bg-red-600 text-xs font-bold transition-all shadow-sm cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-danger-fill text-white hover:bg-danger-fill/90 text-xs font-bold transition-all shadow-sm cursor-pointer"
                 >
                   {t('discardAndClose')}
                 </button>
@@ -1321,7 +1321,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                       onClick={handleLocateAndRelink}
                       disabled={isRelinking || isDiscoveringFile}
                       aria-label={t('storageActionLocate')} title={t('storageActionLocate')}
-                      className="px-3 py-1.5 rounded-xl bg-amber-500 text-white font-bold flex items-center gap-1.5 hover:bg-amber-600 transition-all cursor-pointer shadow-sm text-xs disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-xl bg-primary text-primary-contrast font-bold flex items-center gap-1.5 hover:bg-primary/90 transition-all cursor-pointer shadow-sm text-xs disabled:opacity-50"
                     >
                       <MapPin className="w-3.5 h-3.5" />
                       <span>{t('storageActionLocate')}</span>
@@ -2378,7 +2378,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   type="button"
                   onClick={handleAddLending}
                   disabled={!newBorrower.trim()}
-                  className="px-4 py-2 rounded-xl bg-amber-500 text-white font-bold hover:bg-amber-600 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm text-xs disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-contrast font-bold hover:bg-primary/90 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm text-xs disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>{t('confirmLend')}</span>

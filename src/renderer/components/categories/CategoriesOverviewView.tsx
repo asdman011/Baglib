@@ -841,7 +841,7 @@ export const CategoriesOverviewView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleConfirmDeleteCategory}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800 transition-colors shadow-sm"
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-danger-fill text-white hover:bg-danger-fill/90 transition-colors shadow-sm"
               >
                 {t('confirmDeleteCategory')}
               </button>
@@ -947,7 +947,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 <button
                   type="submit"
                   disabled={!mergeTargetTagId}
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-700 text-white hover:bg-indigo-800 disabled:opacity-50 shadow-sm"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-primary-contrast hover:bg-primary/90 disabled:opacity-50 shadow-sm"
                 >
                   {t('mergeConfirm')}
                 </button>
@@ -981,7 +981,7 @@ export const CategoriesOverviewView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleDeleteTag}
-                className="px-5 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800 shadow-sm"
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-danger-fill text-white hover:bg-danger-fill/90 shadow-sm"
               >
                 {t('deleteTag')}
               </button>

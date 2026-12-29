@@ -263,7 +263,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
                       <div
                         className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-all ${
                           item.enabled
-                            ? 'bg-amber-500 border-amber-500 text-white'
+                            ? 'bg-primary border-primary text-primary-contrast'
                             : 'bg-canvas border-subtle text-transparent'
                         }`}
                       >
@@ -388,7 +388,7 @@ export const ProviderSettingsModal: React.FC<ProviderSettingsModalProps> = ({
               type="button"
               onClick={handleSave}
               disabled={saving || loading || loadFailed || !configs.length || sourceStatus.busy || sourceStatus.dirty}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition-all flex items-center gap-2 cursor-pointer shadow-sm shadow-amber-500/20 disabled:opacity-50"
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-primary-contrast transition-all flex items-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? '...' : t('providerSettingsSave')}</span>

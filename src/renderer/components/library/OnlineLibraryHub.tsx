@@ -812,7 +812,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                             className={`flex items-center gap-1 px-3 py-2 rounded-xl font-bold text-xs transition-all shadow-sm cursor-pointer ${
                               importedId === item.id
                                 ? 'bg-evergreen-500 text-white'
-                                : 'bg-amber-500 text-white hover:bg-amber-600'
+                                : 'bg-primary text-primary-contrast hover:bg-primary/90'
                             }`}
                           >
                             {importedId === item.id ? (
@@ -924,7 +924,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                       </a>
                       <button
                         onClick={() => handleImportOnlineItem(item, item.source)}
-                        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-500 text-white font-bold text-xs hover:bg-amber-600 transition-all shadow-sm cursor-pointer"
+                        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:bg-primary/90 transition-all shadow-sm cursor-pointer"
                       >
                         <PlusCircle className="w-3.5 h-3.5" />
                         <span>

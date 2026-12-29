@@ -318,7 +318,7 @@ export function PdfReflowModal({
               aria-label={isPlaying ? t('ttsPauseBtn') : t('ttsPlayBtn')}
               title={isPlaying ? t('ttsPauseBtn') : t('ttsPlayBtn')}
               onClick={togglePlay}
-              className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-500"
+              className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-contrast shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-focus"
             >
               {isPlaying ? <Pause size={14} /> : <Play size={14} />}
               <span>{isPlaying ? t('ttsPauseBtn') : t('ttsPlayBtn')}</span>

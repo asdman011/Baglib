@@ -158,7 +158,7 @@ export const BookFileMissingScreen: React.FC<BookFileMissingScreenProps> = ({
                 data-missing-file-remove-confirm
                 disabled={removing}
                 onClick={() => void handleConfirmRemove()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-danger-fill hover:bg-danger-fill/90 text-white px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
               >
                 {removing ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
                 <span>{t('readerMissingFileRemoveConfirmAction')}</span>

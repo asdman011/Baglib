@@ -24,7 +24,7 @@ export function SaveCloseDialog({ title, busy, onSave, onDiscard, onCancel, t }:
       <div className="flex flex-wrap justify-end gap-2 pt-1 text-sm">
         <button type="button" data-save-close-cancel onClick={onCancel} className="rounded-lg border border-subtle px-3 py-1.5 hover:bg-canvas">{t('saveCloseCancel')}</button>
         <button type="button" data-save-close-discard onClick={onDiscard} className="rounded-lg border border-subtle px-3 py-1.5 hover:bg-canvas">{t('saveCloseDiscard')}</button>
-        <button type="button" data-save-close-save autoFocus disabled={busy} onClick={onSave} className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white disabled:opacity-50">{busy ? t('saveStateSaving') : t('saveCloseSave')}</button>
+        <button type="button" data-save-close-save autoFocus disabled={busy} onClick={onSave} className="rounded-lg bg-primary px-3 py-1.5 font-semibold text-primary-contrast disabled:opacity-50">{busy ? t('saveStateSaving') : t('saveCloseSave')}</button>
       </div>
     </div></Modal>
   </div></Layer>;
@@ -149,7 +149,7 @@ export function ExportPdfDialog({ workId, pages, onClose, t, lang, dir }: { work
       </div>
       <footer className="flex justify-end gap-2 border-t border-subtle px-4 py-2">
         <button type="button" onClick={onClose} className="rounded-lg border border-subtle px-3 py-1.5 text-sm hover:bg-canvas">{t('close')}</button>
-        <button type="button" data-export-go disabled={busy} onClick={() => void run()} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? t('exportWorking') : t('exportGo')}</button>
+        <button type="button" data-export-go disabled={busy} onClick={() => void run()} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-contrast disabled:opacity-50">{busy ? t('exportWorking') : t('exportGo')}</button>
       </footer>
     </div></Modal>
   </div></Layer>;

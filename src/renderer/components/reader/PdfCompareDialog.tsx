@@ -78,7 +78,7 @@ export function PdfCompareDialog({ workId, onJump, onClose }: { workId: string; 
           </select>
         </label>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" data-compare-diacritics checked={ignoreDiacritics} onChange={event => { resetComparison(); setIgnoreDiacritics(event.target.checked); }} />{t('compareIgnoreDiacritics')}</label>
-        <button type="button" data-compare-run disabled={!other || busy} onClick={() => void run()} className="rounded-lg bg-amber-600 px-3 py-1.5 text-white disabled:opacity-40">{busy ? t('compareWorking') : t('compareRun')}</button>
+        <button type="button" data-compare-run disabled={!other || busy} onClick={() => void run()} className="rounded-lg bg-primary px-3 py-1.5 text-primary-contrast disabled:opacity-40">{busy ? t('compareWorking') : t('compareRun')}</button>
       </div>
       {!others.length && <p className="px-4 py-3 text-sm text-muted">{t('compareNoOther')}</p>}
       {error && <p role="alert" data-compare-error={error} className="px-4 py-3 text-sm text-danger">{t(error === 'no-file' ? 'compareNoFile' : error === 'encrypted' ? 'compareLocked' : error === 'busy' ? 'assistantErrorBusy' : 'compareFailed')}</p>}

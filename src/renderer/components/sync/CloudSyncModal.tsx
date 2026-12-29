@@ -576,7 +576,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
               )}
 
               <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-stone-200 dark:border-stone-800">
-                <button type="button" data-sync-save-cloud disabled={!savedCloud} onClick={() => void perform(handleSaveCloudConfig)} className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{t('syncSaveSettings')}</button>
+                <button type="button" data-sync-save-cloud disabled={!savedCloud} onClick={() => void perform(handleSaveCloudConfig)} className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-contrast disabled:opacity-50">{t('syncSaveSettings')}</button>
                 <button
                   onClick={() => void perform(handleTestCloud)}
                   disabled={isTestingCloud || !savedCloud || cloudConfig.provider === 'gdrive' || !!signIn && !hasSaved}
@@ -589,7 +589,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                 <button
                   onClick={() => void perform(handleBackupToCloud)}
                   disabled={isBackingUpCloud || !savedCloud || testOnly || !!signIn && !hasSaved}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-contrast hover:bg-primary/90 transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {isBackingUpCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
                   {t('cloudBackupNow')}
@@ -665,7 +665,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                 <button
                   onClick={() => void perform(handleCreateSnapshot)}
                   disabled={isCreatingSnapshot}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors flex items-center gap-2 shrink-0 disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-primary text-primary-contrast hover:bg-primary/90 transition-colors flex items-center gap-2 shrink-0 disabled:opacity-50"
                 >
                   {isCreatingSnapshot ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
                   {t('snapshotCreateBtn')}
@@ -726,7 +726,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({ isOpen, onClose,
                         <button
                           onClick={() => void perform(() => handleRestoreSnapshot(snap.fileName))}
                           disabled={isRestoring}
-                          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-600 text-white hover:bg-teal-700 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                          className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-primary-contrast hover:bg-primary/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
                         >
                           <DownloadCloud className="w-3.5 h-3.5" />
                           {t('snapshotRestore')}

@@ -617,7 +617,7 @@ export function TodayStudyPanel() {
               onClick={() => {
                 setViewMode('pathways');
               }}
-              className="flex items-center gap-1.5 rounded-lg bg-amber-600 text-white dark:bg-amber-500 dark:text-black font-semibold px-3 py-1.5 hover:opacity-90 cursor-pointer transition-opacity"
+              className="flex items-center gap-1.5 rounded-lg bg-primary text-primary-contrast font-semibold px-3 py-1.5 hover:opacity-90 cursor-pointer transition-opacity"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{t('todayPrereqHintRevisit', { prerequisite: prereqHints[0].weakestPrerequisite })}</span>
@@ -716,7 +716,7 @@ export function TodayStudyPanel() {
                       type="button"
                       data-today-step-open
                       onClick={() => void handleOpenStep(step)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 px-2.5 cursor-pointer shadow-xs transition-all"
+                      className="flex-1 flex items-center justify-center gap-1 rounded-lg bg-primary hover:bg-primary/90 text-primary-contrast font-bold py-1.5 px-2.5 cursor-pointer shadow-xs transition-all"
                     >
                       <Play className="h-3 w-3 fill-current" />
                       <span>{t('todayStepOpen')}</span>
@@ -918,7 +918,7 @@ export function TodayStudyPanel() {
                 )}
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 text-xs cursor-pointer shadow-sm transition-all"
+                  className="rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast font-bold py-2 px-4 text-xs cursor-pointer shadow-sm transition-all"
                 >
                   {t('todaySaveSettings')}
                 </button>

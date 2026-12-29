@@ -378,7 +378,7 @@ export const FeedSubscribeModal: React.FC<FeedSubscribeModalProps> = ({
                       setSelUrl(resolveResult.normalizedUrl);
                       setTab('selector');
                     }}
-                    className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                    className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-contrast cursor-pointer"
                   >
                     {t('feedTabSelector')}
                   </button>

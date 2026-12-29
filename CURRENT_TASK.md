@@ -1,3 +1,14 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-948, KEY-923: evergreen main buttons, faster removal of words
+
+**Screens:** BagLib 01 · Foundation › Where the app breaks them › Main buttons (`fnd-04`), FND-04 and FND-05; all screens with a main button that was orange, blue, purple, teal or bright green.
+**Screens:** none for KEY-923 (the same window, only faster).
+
+- User (29 December): build all open suggestions that need no decision, the important ones first; small ones by Antigravity.
+- KEY-948: 88 places in 48 components from amber/indigo/sky/purple/teal/emerald to `primary` + `primary-contrast`. New `danger-fill` (#991b1b, both themes) stands behind white words; `danger` stays for red words. Left on purpose: ribbon, count badges, finished wird, reading-order numbers, launcher tiles.
+- KEY-923: `find_text.py` splits files over 20 pages among up to 6 helper processes (they end when the parent's pipe closes); the second reader works at the same time as the repeated search. No check dropped. Search 11.2→3.5 s (359 pages), 4.5→2.2 s (69 pages), reports byte-identical on 4 real files. Whole removal: 8.0→5.3 s, 12.6→5.4 s, magazine 23.6→21.4 s (its words stand in pictures, the PDF engine does those).
+- KEY-949 created: identity per screen, PARKED by the user, not to be started or planned.
+- Checks: both type checks 0; 89 test files of the changed components 536 pass; PDF tests 60 pass, Python 13 pass. Not yet seen live; new pictures come with the next batch (designs marked late).
+
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-947: checks and the design tool no longer leave folders on drive C
 
 **Screens:** none (tests and the design tool only).

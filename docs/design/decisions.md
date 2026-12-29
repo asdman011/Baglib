@@ -4,6 +4,7 @@ Newest first. A suggestion that goes against one of these says so openly. Answer
 
 | Date | Decision | Where it is drawn or written |
 | --- | --- | --- |
+| 29 Dec 2026 | All open suggestions that need no decision may be built, the important ones first. A taste and an identity for each screen is parked (KEY-949): nobody starts on it, not even after version one, before a close look together with the user | [Suggestions](suggestions.md) |
 | 28 Dec 2026 | All designs live in `docs/design/`, and every agent uses the same outline and pictures | [README](README.md) |
 | 27 Dec 2026 | Sunnah: the narrators stay "coming soon" | [Sunnah](outlines/sunnah.md) |
 | 27 Dec 2026 | Adding material: one window; on the phone only the camera, page after page, the rest is done on the computer | [Add material](outlines/add.md), [Scan and paper books](outlines/scan.md) |

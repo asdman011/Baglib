@@ -415,7 +415,7 @@ function EmptyLibraryCard({ onAddBooks, className }: { onAddBooks: () => void; c
         type="button"
         data-today-add-first-book
         onClick={onAddBooks}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast hover:bg-primary/90 transition-colors focus-visible:outline-2 focus-visible:outline-focus cursor-pointer"
       >
         <Plus aria-hidden="true" className="size-4" />
         {t('todayEmptyLibraryAction')}

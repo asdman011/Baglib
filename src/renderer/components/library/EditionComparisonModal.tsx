@@ -374,7 +374,7 @@ export const EditionComparisonModal: React.FC<EditionComparisonModalProps> = ({
           <button
             onClick={handleApply}
             disabled={isApplying || !selectedCandidate || Object.values(selectedFieldKeys).filter(Boolean).length === 0}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-950/40 transition"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-semibold text-primary-contrast bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg transition"
           >
             {isApplying ? (
               <>

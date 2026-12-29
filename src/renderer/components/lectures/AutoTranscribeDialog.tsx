@@ -351,7 +351,7 @@ export function AutoTranscribeDialog({
                     type="button"
                     data-transcribe-open=""
                     onClick={() => onOpenTranscript(result.cues)}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white"
+                    className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-contrast"
                   >
                     {t('transcribeOpenTranscript')}
                   </button>
@@ -362,7 +362,7 @@ export function AutoTranscribeDialog({
                   type="button"
                   data-transcribe-start=""
                   onClick={() => void startTranscription()}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-semibold text-white"
+                  className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-contrast"
                 >
                   {t('transcribeStart')}
                 </button>

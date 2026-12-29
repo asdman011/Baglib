@@ -38,7 +38,7 @@ export function ExplainBack({target,label,initialCheck,onClose,onOpen}:{target:s
     <p>{t('explainBackIntro')}</p><button type="button" data-explain-source={target} onClick={()=>onOpen(target)} className="max-w-full break-all text-start underline" dir="auto">{label}</button>
     <label className="block">{t('explainBackSummary')}<textarea data-explain-summary dir="auto" value={summary} disabled={busy||Boolean(check)} maxLength={6000} rows={4} onChange={e=>setSummary(e.target.value)} className={field}/></label>
     {!check&&<>{!consent.local&&<label className="flex items-start gap-2"><input type="checkbox" checked={allowRemote} onChange={e=>{setAllowRemote(e.target.checked);void (e.target.checked?consent.allow():consent.revoke());}} disabled={busy} className="mt-2"/>{t('assistantAllowRemote')}</label>}
-    <button type="button" data-explain-check disabled={busy||!summary.trim()} onClick={()=>void run()} className="rounded-lg bg-amber-600 px-4 py-2 text-white disabled:opacity-40">{t(busy?'assistantWorking':'explainBackCheck')}</button></>}
+    <button type="button" data-explain-check disabled={busy||!summary.trim()} onClick={()=>void run()} className="rounded-lg bg-primary px-4 py-2 text-primary-contrast disabled:opacity-40">{t(busy?'assistantWorking':'explainBackCheck')}</button></>}
     {error&&<p role="alert" data-explain-error={error} className="rounded-lg bg-red-500/10 p-2">{t(errors[error]??'assistantErrorEngine')}</p>}
     {check&&<section className="space-y-3" aria-live="polite"><p className="rounded-lg bg-amber-500/10 p-2 font-semibold">{t('explainBackJudgment')}</p>
      {check.verdicts.map((v,i)=><article key={i} data-explain-claim={i} className="min-w-0 space-y-2 rounded-xl border border-subtle p-3 break-words">
@@ -49,7 +49,7 @@ export function ExplainBack({target,label,initialCheck,onClose,onOpen}:{target:s
       </select></label>
       <button type="button" data-explain-accept={i} disabled={busy||saved||decisions[i]!==null} onClick={()=>setDecisions(current=>current.map((value,index)=>index===i?v.status:value))} className="rounded-lg border border-subtle px-3 py-1.5 disabled:opacity-50">{t(decisions[i]===null?'explainBackAccept':'explainBackConfirmed')}</button>
      </article>)}
-     <button type="button" data-explain-save disabled={busy||saved||decisions.some(v=>v===null)} onClick={()=>void save()} className="rounded-lg bg-amber-600 px-4 py-2 text-white disabled:opacity-40">{t('explainBackSave')}</button>
+     <button type="button" data-explain-save disabled={busy||saved||decisions.some(v=>v===null)} onClick={()=>void save()} className="rounded-lg bg-primary px-4 py-2 text-primary-contrast disabled:opacity-40">{t('explainBackSave')}</button>
      {saved&&<p role="status" data-explain-saved>{t('explainBackSaved')}</p>}
     </section>}
    </div>

@@ -21,7 +21,7 @@ const variantStyles: Record<ButtonVariant, string> = {
   ghost:
     'text-primary-text hover:bg-primary/10 active:scale-[0.98] focus-visible:outline-focus',
   danger:
-    'bg-danger text-white hover:opacity-95 active:scale-[0.98] shadow-sm focus-visible:outline-danger',
+    'bg-danger-fill text-white hover:opacity-95 active:scale-[0.98] shadow-sm focus-visible:outline-danger',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

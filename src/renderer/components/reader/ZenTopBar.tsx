@@ -302,7 +302,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
               aria-label={isAutoScrolling ? t('autoScrollPause') : t('autoScrollPlay')}
               className={`p-1.5 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer ${
                 isAutoScrolling
-                  ? 'bg-emerald-500 text-white shadow-xs'
+                  ? 'bg-primary text-primary-contrast shadow-xs'
                   : 'text-muted hover:text-main'
               }`}
             >
@@ -352,7 +352,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
               title={t('autoCropMargins')}
               className={`p-1.5 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer ${
                 autoCropMargins
-                  ? 'bg-amber-500 text-white shadow-xs'
+                  ? 'bg-primary text-primary-contrast shadow-xs'
                   : 'text-muted hover:text-main hover:bg-surface'
               }`}
              aria-label={t('autoCropMargins')}>
@@ -435,7 +435,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
             title={t('pdfA11yCheck')}
             className={`p-1.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1 focus-visible:outline-2 focus-visible:outline-emerald-500 ${
               isAccessibilityOpen
-                ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                ? 'bg-primary text-primary-contrast border-primary shadow-sm'
                 : 'bg-canvas/80 border-subtle text-muted hover:text-main'
             }`}
           >

@@ -315,7 +315,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                   <button
                     onClick={() => { void handleBiometricPrompt(); }}
                     disabled={authenticating}
-                    className="w-full flex items-center justify-center gap-2.5 px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
+                    className="w-full flex items-center justify-center gap-2.5 px-4 py-3 bg-primary hover:bg-primary/90 text-primary-contrast rounded-xl font-medium shadow-md transition-all active:scale-[0.99] disabled:opacity-50"
                   >
                     <Fingerprint className="w-5 h-5" />
                     <span>
@@ -465,7 +465,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                   ) : (
                     <button
                       onClick={() => setIsSettingPin(true)}
-                      className="px-3 py-1.5 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm"
+                      className="px-3 py-1.5 text-xs font-medium text-primary-contrast bg-primary hover:bg-primary/90 rounded-lg shadow-sm"
                     >
                       {t.securitySetPinBtn}
                     </button>
@@ -492,7 +492,7 @@ export const AppLockModal: React.FC<AppLockModalProps> = ({
                     />
                     <button
                       onClick={handleSavePin}
-                      className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-medium"
+                      className="w-full py-2 bg-primary hover:bg-primary/90 text-primary-contrast rounded-lg text-xs font-medium"
                     >
                       {t.securitySavePin}
                     </button>

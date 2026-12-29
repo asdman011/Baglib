@@ -210,7 +210,7 @@ export const KhatmahDashboardModule: React.FC<KhatmahDashboardModuleProps> = ({
             type="button"
             disabled={khatmah.busy}
             onClick={handleQuickCreate30Day}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             {t('dashKhatmahStart30Day')}
@@ -318,7 +318,7 @@ export const KhatmahDashboardModule: React.FC<KhatmahDashboardModuleProps> = ({
                 data-khatmah-read-now
                 disabled={khatmah.busy}
                 onClick={handleReadTargetNow}
-                className="flex-1 py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                className="flex-1 py-2 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer disabled:opacity-40"
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 {t('dashKhatmahReadTargetNow')}

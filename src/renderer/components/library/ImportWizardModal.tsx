@@ -1200,7 +1200,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
                 type="button"
                 disabled={isScanningDuplicates || operationError}
                 onClick={handleStartImport}
-                className="px-6 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-40 shadow-md shadow-emerald-600/20 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 rounded-2xl bg-primary text-primary-contrast text-xs font-bold hover:bg-primary/90 disabled:opacity-40 shadow-md transition-all flex items-center gap-2 cursor-pointer"
               >
                 <span>{t('startImportBtn')}</span>
                 <ForwardArrow className="w-4 h-4" />

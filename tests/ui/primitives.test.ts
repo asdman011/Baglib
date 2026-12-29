@@ -120,8 +120,8 @@ test('Button and IconButton render with all variants, sizes and states', async (
   // Secondary has bg-surface
   assert.ok(buttons[1].className.includes('bg-surface'));
 
-  // Danger has bg-danger
-  assert.ok(buttons[2].className.includes('bg-danger'));
+  // Danger has the deep red that carries white words (FND-05)
+  assert.ok(buttons[2].className.includes('bg-danger-fill'));
 
   // Loading button has aria-busy and disabled
   assert.equal(buttons[4].getAttribute('aria-busy'), 'true');

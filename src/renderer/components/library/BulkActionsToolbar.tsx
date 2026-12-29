@@ -548,7 +548,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                 type="button"
                 disabled={isLoading}
                 onClick={handleConfirmDelete}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                className="flex items-center gap-2 px-4 py-2 bg-danger-fill hover:bg-danger-fill/90 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
               >
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{t('bulkDeleteBtn')}</span>
@@ -629,7 +629,7 @@ export const BulkActionsToolbar: React.FC<BulkActionsToolbarProps> = ({
                   type="button"
                   disabled={isLoading}
                   onClick={handleBulkEnrich}
-                  className="flex items-center gap-2 px-4 py-2 bg-sky-700 hover:bg-sky-800 disabled:opacity-50 text-white rounded-xl text-xs font-semibold shadow-sm transition-all"
+                  className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-contrast rounded-xl text-xs font-semibold shadow-sm transition-all"
                 >
                   {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{t('bulkStartDownload')}</span>

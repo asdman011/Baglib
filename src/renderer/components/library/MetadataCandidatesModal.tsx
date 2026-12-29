@@ -221,7 +221,7 @@ export const MetadataCandidatesModal: React.FC<MetadataCandidatesModalProps> = (
           <div
             className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
               isSelected
-                ? 'bg-amber-500 border-amber-500 text-white'
+                ? 'bg-primary border-primary text-primary-contrast'
                 : 'border-subtle bg-canvas text-transparent group-hover:border-amber-400'
             }`}
           >
@@ -288,7 +288,7 @@ export const MetadataCandidatesModal: React.FC<MetadataCandidatesModalProps> = (
 
             {/* Selected Pill if active */}
             {isSelected && (
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500 text-white">
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary text-primary-contrast">
                 {t('candidateSelectedBadge')}
               </span>
             )}
@@ -434,7 +434,7 @@ export const MetadataCandidatesModal: React.FC<MetadataCandidatesModalProps> = (
               onClick={handleProceedClick}
               className={`px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm ${
                 activeSelected
-                  ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-500/20'
+                  ? 'bg-primary hover:bg-primary/90 text-primary-contrast'
                   : 'bg-muted/30 text-muted cursor-not-allowed'
               }`}
             >

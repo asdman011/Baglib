@@ -505,7 +505,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               onClick={() => setActiveTab('duplicates')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                 activeTab === 'duplicates'
-                  ? 'bg-purple-600 text-white shadow-sm'
+                  ? 'bg-primary text-primary-contrast shadow-sm'
                   : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
@@ -516,7 +516,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               onClick={() => setActiveTab('healthy')}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                 activeTab === 'healthy'
-                  ? 'bg-emerald-600 text-white shadow-sm'
+                  ? 'bg-primary text-primary-contrast shadow-sm'
                   : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
@@ -898,7 +898,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                 <button
                   onClick={handleConfirmPrune}
                   disabled={isRepairing}
-                  className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition"
+                  className="px-4 py-1.5 rounded-lg bg-danger-fill hover:bg-danger-fill/90 text-white text-xs font-semibold shadow-sm transition"
                 >
                   {t('storageConfirmDelete')}
                 </button>

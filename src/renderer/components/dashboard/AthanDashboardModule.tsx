@@ -236,7 +236,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
             aria-expanded={settingsOpen}
             className={`p-2 rounded-xl border transition-colors cursor-pointer ${
               settingsOpen
-                ? 'bg-emerald-600 text-white border-emerald-600'
+                ? 'bg-primary text-primary-contrast border-primary'
                 : 'border-subtle bg-canvas hover:bg-surface text-main'
             }`}
            aria-label={tr.athanSettingsBtn}>
@@ -280,7 +280,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
         <div
           role="status"
           data-athan-active-window={activeWindow.prayer}
-          className="rounded-2xl bg-emerald-600 text-white px-4 py-3 flex items-center justify-between gap-3 shadow-md"
+          className="rounded-2xl bg-primary text-primary-contrast px-4 py-3 flex items-center justify-between gap-3 shadow-md"
         >
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-5 h-5 shrink-0" />
@@ -373,7 +373,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
               data-prayer-tile={p}
               className={`rounded-2xl p-3 border transition-all flex flex-col justify-between gap-2 ${
                 isActive
-                  ? 'bg-emerald-600 text-white border-emerald-500 shadow-md'
+                  ? 'bg-primary text-primary-contrast border-primary shadow-md'
                   : isNext
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-main'
                   : 'bg-canvas/60 border-subtle text-main'
@@ -521,7 +521,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                 onClick={() => void onUpdateSettings({ locationMode: mode })}
                 className={`py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer ${
                   settings.locationMode === mode
-                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    ? 'bg-primary text-primary-contrast border-primary'
                     : 'bg-surface border-subtle text-main'
                 }`}
               >
@@ -633,7 +633,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                     data-athan-mawaqit-sync
                     disabled={syncing}
                     onClick={() => void onSyncMawaqit(mawaqitSlugInput)}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-xl bg-primary text-primary-contrast font-bold cursor-pointer disabled:opacity-50"
                   >
                     {tr.athanMawaqitSyncBtn}
                   </button>
@@ -888,7 +888,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
             type="button"
             data-athan-dismiss-modal
             onClick={onDismissAlert}
-            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
             {tr.athanDismissModal}

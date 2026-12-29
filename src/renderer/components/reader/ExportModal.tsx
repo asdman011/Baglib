@@ -445,7 +445,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 type="button"
                 disabled={isSyncingAnki}
                 onClick={handleSyncToAnki}
-                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer text-xs shadow-sm"
+                className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer text-xs shadow-sm"
               >
                 <Zap className="w-4 h-4" />
                 <span>{isSyncingAnki ? 'Syncing...' : t('syncAnkiBtn')}</span>

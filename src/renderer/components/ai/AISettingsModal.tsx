@@ -582,7 +582,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
               type="button"
               onClick={handleSave}
               disabled={isLoading || saveSuccess}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-600/20 transition disabled:opacity-50"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-contrast shadow-md transition disabled:opacity-50"
             >
               {saveSuccess ? (
                 <Check className="w-3.5 h-3.5" />

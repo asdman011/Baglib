@@ -181,7 +181,7 @@ export function QuranTopicDrawer({
                       onClick={() => onSelectTopic(topic)}
                       className={`text-xs px-2.5 py-1 rounded-lg border transition-all ${
                         isActive
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                          ? 'bg-primary text-primary-contrast border-primary shadow-xs'
                           : 'bg-surface border-subtle text-text hover:bg-pale-sky-500/10'
                       }`}
                     >

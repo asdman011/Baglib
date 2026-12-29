@@ -297,7 +297,7 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
                     setFailed(false);
                     void onImportEmbedded(item).then(saved => { if (!saved) setFailed(true); }, () => setFailed(true)).finally(() => setImporting(false));
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-contrast hover:bg-primary/90 disabled:opacity-50"
                 >
                   <BookmarkPlus size={12} />
                   {t('markSaveToBaglib')}
@@ -349,7 +349,7 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
               type="submit"
               data-mark-save
               disabled={importing}
-              className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs text-white hover:bg-amber-700 disabled:opacity-50"
+              className="rounded-lg bg-primary px-3 py-1.5 text-xs text-primary-contrast hover:bg-primary/90 disabled:opacity-50"
             >
               {t('save')}
             </button>

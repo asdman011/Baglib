@@ -130,7 +130,7 @@ export function PersonalListsHub() {
                 {confirmDelete === l.id && (
                   <div className="flex items-center gap-2 px-2 pb-2 text-xs" role="alert">
                     <span className="flex-1 text-muted">{t('listsDeleteConfirm', { name: l.name })}</span>
-                    <button type="button" data-lists-delete-confirm onClick={() => { setConfirmDelete(null); if (selected === l.id) setSelected(STARRED_LIST_ID); guard(personalLists.remove(l.id)); }} className="rounded-lg bg-danger px-2 py-0.5 font-semibold text-white">{t('listsDelete')}</button>
+                    <button type="button" data-lists-delete-confirm onClick={() => { setConfirmDelete(null); if (selected === l.id) setSelected(STARRED_LIST_ID); guard(personalLists.remove(l.id)); }} className="rounded-lg bg-danger-fill px-2 py-0.5 font-semibold text-white">{t('listsDelete')}</button>
                     <button type="button" onClick={() => setConfirmDelete(null)} className="rounded-lg px-2 py-0.5 text-muted hover:bg-canvas">{t('cancel')}</button>
                   </div>
                 )}

@@ -736,7 +736,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     disabled={isEnrichingAll || isRescanning || stats.needsAttention === 0}
                     onClick={handleAutoEnrichAll}
                     title={t('autoEnrichAllDesc')}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-700 text-white font-bold text-xs hover:bg-amber-800 disabled:opacity-50 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:bg-primary/90 disabled:opacity-50 shadow-md transition-all cursor-pointer"
                    aria-label={t('autoEnrichAllDesc')}>
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{t('autoEnrichAll')}</span>
@@ -777,7 +777,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('needs_attention')}
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'needs_attention'
-                        ? 'bg-amber-700 text-white shadow-sm'
+                        ? 'bg-primary text-primary-contrast shadow-sm'
                         : 'bg-canvas border border-subtle text-amber-700 dark:text-amber-400 hover:text-main'
                     }`}
                   >
@@ -801,7 +801,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('missing_year')}
                     className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'missing_year'
-                        ? 'bg-amber-600 text-white shadow-sm'
+                        ? 'bg-primary text-primary-contrast shadow-sm'
                         : 'bg-canvas border border-subtle text-muted hover:text-main'
                     }`}
                   >
@@ -813,7 +813,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('missing_cover')}
                     className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'missing_cover'
-                        ? 'bg-purple-600 text-white shadow-sm'
+                        ? 'bg-primary text-primary-contrast shadow-sm'
                         : 'bg-canvas border border-subtle text-muted hover:text-main'
                     }`}
                   >
@@ -825,7 +825,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('clean')}
                     className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'clean'
-                        ? 'bg-emerald-600 text-white shadow-sm'
+                        ? 'bg-primary text-primary-contrast shadow-sm'
                         : 'bg-canvas border border-subtle text-muted hover:text-main'
                     }`}
                   >
@@ -1127,7 +1127,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                   type="button"
                   disabled={!selectedCandidate}
                   onClick={handleApproveCandidate}
-                  className="w-full py-3 rounded-2xl bg-emerald-700 text-white font-bold text-xs hover:bg-emerald-800 disabled:opacity-50 shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-primary text-primary-contrast font-bold text-xs hover:bg-primary/90 disabled:opacity-50 shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
                   <span>{t('approveAndNext')}</span>

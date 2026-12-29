@@ -343,7 +343,7 @@ export const DashboardQuranCard: React.FC = () => {
           type="button"
           data-dashboard-quran-open
           onClick={handleOpenReader}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-contrast px-3 py-1.5 text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
         >
           <span>{t('dashQuranCardOpenReader')}</span>
           <ArrowUpRight className={`size-3.5 ${dir === 'rtl' ? '-scale-x-100' : ''}`} aria-hidden="true" />

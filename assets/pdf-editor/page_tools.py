@@ -867,10 +867,10 @@ def cover(source, output, options):
         document.save(between, encryption=bool(document.is_encrypted))
     rendered, left_over = pypdfium2.PdfDocument(str(between), password=os.environ.get("BAGLIB_PDF_PASSWORD") or None), []
     for number, boxes in pages.items():
-        picture = rendered[number - 1].render(scale=3).to_numpy()[:, :, :3].astype(int)
+        picture = rendered[number - 1].render(scale=3).to_numpy()[:, :, :3]
         for left, top, right, bottom in boxes:
             # The outermost points belong to the neighbours; the box covers them, but no word is there.
-            area = picture[max(0, int(top * 3) + 3):int(bottom * 3) - 2, max(0, int(left * 3) + 3):int(right * 3) - 2]
+            area = picture[max(0, int(top * 3) + 3):int(bottom * 3) - 2, max(0, int(left * 3) + 3):int(right * 3) - 2].astype(int)
             # A few dark dots are the edge of a neighbour, such as a hyphen; the smallest letter leaves many more.
             if area.size and (numpy.abs(area - numpy.median(area.reshape(-1, 3), axis=0)).max(axis=2) > 40).sum() > 6:
                 left_over.append(number)

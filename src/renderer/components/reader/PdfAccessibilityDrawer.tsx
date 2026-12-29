@@ -213,7 +213,7 @@ export function PdfAccessibilityDrawer({
                   tabIndex={0}
                   data-pdf-reflow-button
                   onClick={onOpenReflow}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-500"
+                  className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-contrast shadow-sm hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-focus"
                 >
                   <Volume2 size={14} aria-hidden="true" />
                   <span>{t('pdfA11yReflowReader')}</span>
@@ -366,7 +366,7 @@ export function PdfAccessibilityDrawer({
                           data-save-title-button
                           disabled={fixing || !titleInput.trim()}
                           onClick={() => void handleFixTitle()}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-contrast hover:bg-primary/90 disabled:opacity-50"
                         >
                           {t('save')}
                         </button>
@@ -467,7 +467,7 @@ export function PdfAccessibilityDrawer({
                     data-run-verapdf
                     disabled={runningVera}
                     onClick={() => void runCheck(true)}
-                    className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-sky-500"
+                    className="rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-contrast hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     {runningVera ? t('pdfA11yVeraPdfRunning') : t('pdfA11yVeraPdfRun')}
                   </button>

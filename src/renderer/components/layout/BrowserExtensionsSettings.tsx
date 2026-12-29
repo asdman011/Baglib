@@ -579,7 +579,7 @@ export function BrowserExtensionsSettings() {
                 data-whole-app-confirm-enable
                 disabled={!wholeAppConfirmed}
                 onClick={() => void handleConfirmWholeApp()}
-                className="rounded-xl border border-amber-600/50 bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="rounded-xl border border-primary bg-primary px-3.5 py-2 text-xs font-semibold text-primary-contrast hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {t('browserExtensionsWholeAppConfirm')}
               </button>

@@ -96,7 +96,7 @@ export function ReaderMarkupBar({ color, onColor, locked, onToggleLock, onShowSh
     aria-label={t(locked ? 'markupLockOn' : 'markupLockOff')}
     title={t(locked ? 'markupLockOn' : 'markupLockOff')}
     onClick={onToggleLock}
-    className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${locked ? 'bg-emerald-600 text-white' : 'text-main hover:bg-canvas'}`}
+    className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${locked ? 'bg-primary text-primary-contrast' : 'text-main hover:bg-canvas'}`}
   >
     {locked ? <Lock size={12} aria-hidden="true" /> : <LockOpen size={12} aria-hidden="true" />}
     <span className={compact ? undefined : 'hidden xl:inline'}>{t('markupKeepOn')}</span>

@@ -90,7 +90,7 @@ export function useUnreadNotificationCount(): number {
 export function NotificationBadge({ count, className = '' }: { count: number; className?: string }) {
   const { lang } = useThemeLanguage();
   if (count <= 0) return null;
-  return <span data-notification-badge={count} aria-hidden="true" className={`pointer-events-none grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold leading-4 text-white tabular-nums shadow-sm ${className}`}>{count > 99 ? (99).toLocaleString(lang) + '+' : count.toLocaleString(lang)}</span>;
+  return <span data-notification-badge={count} aria-hidden="true" className={`pointer-events-none grid min-w-4 place-items-center rounded-full bg-danger-fill px-1 text-[10px] font-bold leading-4 text-white tabular-nums shadow-sm ${className}`}>{count > 99 ? (99).toLocaleString(lang) + '+' : count.toLocaleString(lang)}</span>;
 }
 
 /** The bell in the side navigation (the app launcher panel). */

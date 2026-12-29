@@ -66,7 +66,7 @@ export function CommentThreads({ id, onChanged, actor }: { id: string; onChanged
       <h4 className="font-semibold flex items-center gap-1"><MessageSquare size={14} aria-hidden="true" />{t('commentsTitle')}</h4>
       <span data-comment-open-count className="rounded-full bg-amber-500/15 px-2 text-[11px]">{t('commentsOpenCount', { count: open })}</span>
       <div role="group" aria-label={t('commentsFilterLabel')} className="ms-auto flex rounded-lg border border-subtle overflow-hidden">
-        {filters.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} data-comment-filter={item.id} onClick={() => setFilter(item.id)} className={`px-2 py-0.5 ${filter === item.id ? 'bg-amber-600 text-white' : 'hover:bg-canvas'}`}>{t(item.label)}</button>)}
+        {filters.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} data-comment-filter={item.id} onClick={() => setFilter(item.id)} className={`px-2 py-0.5 ${filter === item.id ? 'bg-primary text-primary-contrast' : 'hover:bg-canvas'}`}>{t(item.label)}</button>)}
       </div>
     </header>
     {failed && <p role="alert" className="leading-loose">{t('waveConflict')}</p>}
