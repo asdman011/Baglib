@@ -1,3 +1,14 @@
+### 2026-12-29 — Claude Code (Opus 5.6) with Antigravity (Gemini 4 Neon) — KEY-920, KEY-945, KEY-897: English words from PDFs are whole; right count of found places; fair comparison of Arabic editions
+
+**Screens:** BagLib 06 · Reader › Letters, light, easy reading › The easy reading view (`read-look-05`): whole words · BagLib 07 · PDF tools › Protect and sign › Remove words for good: find them (`pdf-safe-01`): the number of places · BagLib 07 · PDF tools › Several tools at once, comparing › The differences: Arabic editions saved from a browser.
+
+- **KEY-920** (written by Antigravity, reviewed and corrected by Claude). PDFs whose typesetter draws a dummy space after a ligature or a hyphen gave "fi rst", "diff erent", "sub- sequence". `src/shared/utils/pdf-page-text.ts` (`ltrLineText`, `rejoinSplitWords`), `src/main/pdf-text-worker.ts` (only candidate pages are read a second time), `src/main/services/search/book-indexer.ts` (`PDF_TEXT_VERSION` 6: books are indexed again once). Right-to-left lines go the same way as before.
+  - Review: the seven real PDFs read before and after. All Arabic ones identical. New Scientist: 1 word. "Why Lyrics Last": 212 of 254 pages, only spaces changed, about 600 different words. One wrong join found and repaired ("rebuffthe": in a stretched line the dummy space is wider), with a test.
+  - Left: a few words spaced by hand in the original ("fi  s h", one "off spri ng") stay as they are.
+- **KEY-945** (found while taking the new pictures). The message said "Places found: 4" where 240 boxes were made: the number of a place starts again on every page (since KEY-922). Nothing was missed or left uncovered. `countFoundPlaces` in `src/shared/redaction-plan.ts`, used by `PdfWorkstationTools.tsx`.
+- **KEY-897, second part.** Two Arabic editions saved from a web browser showed 82 differences where there are 3: the comparison lost letters that such a PDF names only beside the signs («تُعرض» read as «عرض»). New `src/main/services/pdf-editor/edition-text.ts`: such an edition is read by the library's own text reader; all others as before.
+- Checks: 4,176 tests of the whole suite passed with KEY-920 and KEY-945; after the KEY-897 part all PDF, text, index, compare and reader tests again; both type checks; renderer and main build. Live in Arabic (dark) and English (light) in throwaway profiles: 240 and 160 places counted, all four words of the Arabic page covered; exactly the 3 made differences shown.
+- No database change. Not checked: a comparison of two real browser-saved Arabic books.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: only touched screens get new pictures; who can change the artifacts
 
 **Screens:** BagLib 04 · Top bar, tabs and menus, BagLib 05 · Home, BagLib 10 · Poetry › Waiting, faults, sizes and settings › When the poems take very long (`byn-state-01`): pictures only, no change in the app.

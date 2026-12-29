@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspectPdfFile } from '../../src/main/services/pdf-editor/inspection';
 import { editionPageText } from '../../src/shared/utils/pdf-page-text';
+import { editionPages } from '../../src/main/services/pdf-editor/edition-text';
 import { compareEditions } from '../../src/shared/text-compare';
 
 // KEY-897: Compare two editions joined the pieces of an Arabic line in the order they are drawn, left to right, so the words
@@ -76,4 +77,23 @@ test('KEY-897: made-up pieces of an Arabic page are read in order, with the lett
   const raw = 'ﺍﷲ ﻗﺎﻝ';
   assert.equal(editionPageText(raw, content), 'قال الله');
   assert.equal(editionPageText('Knowledge', { items: [piece('Knowledge', 100)] }), 'Knowledge');
+});
+
+test('an Arabic edition saved from a browser is read by the library\'s own text reader, any other is not', async () => {
+  const MARK = '\n---PAGE_SPLIT_MARKER---\n';
+  const asked: string[] = [];
+  const edition = (producer: string, texts: string[], extracted: { text: string; numpages: number } | null) => editionPages('made-up.pdf', undefined,
+    async (_file, _password, _progress, _pages, readText) => ({ pages: texts.map((text, at) => ({ page: at + 1, width: 1, height: 1, rotation: 0, blocks: [], text: readText(text, { items: [] }, { Producer: producer }) || text })) }),
+    async () => { asked.push(producer); return extracted; });
+  const right = [{ page: 1, text: 'تعرض الصفحات' }, { page: 2, text: 'باب القياس' }];
+  const text = MARK + right.map(page => page.text).join(MARK);
+  assert.deepEqual(await edition('Skia/PDF m152', ['\u0000عرض الصفحات', 'باب القياس'], { text, numpages: 2 }), right);
+  assert.deepEqual(await edition('Skia/PDF m152', ['\u0000عرض الصفحات', 'باب القياس'], { text: text.slice(MARK.length), numpages: 2 }), right);
+  // Nothing came back, or another number of pages: the first reading stays.
+  assert.equal((await edition('Skia/PDF m152', ['عرض الصفحات'], null))[0].text, 'عرض الصفحات');
+  assert.equal((await edition('Skia/PDF m152', ['عرض الصفحات'], { text, numpages: 9 }))[0].text, 'عرض الصفحات');
+  asked.length = 0;
+  await edition('Adobe PDF Library', ['باب القياس'], { text, numpages: 2 });
+  await edition('Skia/PDF m152', ['Only English words'], { text, numpages: 2 });
+  assert.deepEqual(asked, []);
 });

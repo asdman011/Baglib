@@ -105,9 +105,127 @@ function once(line: Piece[]): Piece[] {
   return kept;
 }
 
+const LIGATURE_END = /(?:ffi|ffl|ff|fi|fl|[\ufb00-\ufb04])$/;
+const HYPHEN_END = /[A-Za-z]-$/;
+const INSIDE_SPLIT_CANDIDATE = /(?:(?:ffi|ffl|ff|fi|fl|[\ufb00-\ufb04]) +[a-z]|[A-Za-z]- +[A-Za-z])/;
+
+/** Typical ASCII space-run length per word gap in a justified run (pdf.js 1.10 emits 2+ spaces for wide Tw). */
+function spaceRunUnit(beforeStr: string, pieceStr: string): number {
+  const from = (s: string): number[] => [...s.trim().matchAll(/\S( +)\S/g)].map(m => m[1].length);
+  const counts = from(pieceStr);
+  const sample = counts.length > 0 ? counts : from(beforeStr);
+  if (sample.length === 0) return 1;
+  sample.sort((a, b) => a - b);
+  return sample[Math.floor(sample.length / 2)];
+}
+
+/**
+ * Joins a left-to-right line while removing dummy spaces that PDF typesetters place after a Latin ligature
+ * (ff, fi, fl, ffi, ffl) or a word-attached hyphen by backing up the text cursor (KEY-920):
+ * - pdf-parse (old pdf.js 1.10): negative x-overlap with leading spaces that only fill the overlap;
+ * - modern pdfjs-dist: tiny-width space-only item between visually touching pieces.
+ */
+function ltrLineText(line: Piece[]): string {
+  const out: string[] = [];
+  let text = '';
+  let before: Piece | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const piece = line[i];
+    const str = piece.str;
+
+    if (before && str.trim() === '' && piece.width < Math.min(before.size, piece.size) * 0.01) {
+      const next = line[i + 1];
+      if (next && next.str.trim() !== '' && !ONLY_MARKS.test(next.str)) {
+        const minSize = Math.min(before.size, next.size);
+        const visualGap = next.x - (before.x + before.width);
+        const isLig = LIGATURE_END.test(before.str) && /^[a-z]/.test(next.str);
+        const isHyph = HYPHEN_END.test(before.str) && /^[A-Za-z]/.test(next.str);
+        if ((isLig || isHyph) && visualGap < minSize * 0.08 && visualGap > -minSize * 0.5) continue;
+      }
+    }
+
+    let emitted = str;
+    let apart = false;
+    if (before && !ONLY_MARKS.test(str)) {
+      const minSize = Math.min(before.size, piece.size);
+      const gap = piece.x - (before.x + before.width);
+      const leadMatch = /^( +)(\S)/.exec(str);
+      if (leadMatch && piece.x >= before.x && gap < -minSize * 0.15 && gap >= -minSize * 1.2) {
+        const isLig = LIGATURE_END.test(before.str) && /^[a-z]/.test(leadMatch[2]);
+        const isHyph = HYPHEN_END.test(before.str) && /^[A-Za-z]/.test(leadMatch[2]);
+        if (isLig || isHyph) {
+          const leadSpaces = leadMatch[1].length;
+          // Rounded down: in a stretched line one space is wider than usual, and a space too many is still judged by rejoinSplitWords.
+          const overlapSpaces = Math.max(1, Math.floor(-gap / (minSize * 0.25) + 0.1));
+          const absorbed = overlapSpaces * spaceRunUnit(before.str, str);
+          emitted = leadSpaces <= absorbed ? str.slice(leadSpaces) : str.slice(absorbed);
+        }
+      }
+      if (!/\s$/u.test(text) && !/^\s/u.test(emitted)) {
+        const absGap = Math.max(before.x, piece.x) - Math.min(before.x + before.width, piece.x + piece.width);
+        apart = absGap > minSize * 0.25;
+      }
+    }
+
+    text += (apart ? ' ' : '') + emitted;
+    out.push((apart ? ' ' : '') + emitted);
+    if (!ONLY_MARKS.test(str) && str) before = piece;
+  }
+  return out.join('');
+}
+
 function lineText(line: Piece[]): string {
   const rtl = isRtlLine(line.map(piece => piece.str).join(''));
-  return readLine(line, rtl).map(({ piece, apart }) => (apart ? ' ' : '') + piece.str).join('');
+  if (!rtl) return ltrLineText(line);
+  return readLine(line, true).map(({ piece, apart }) => (apart ? ' ' : '') + piece.str).join('');
+}
+
+/**
+ * Whether raw pdf-parse items on a page may contain a zero-advance backspaced space after a Latin ligature or
+ * word-attached hyphen (inside a single piece, or at a negative-overlap piece boundary with leftover space) (KEY-920).
+ */
+export function hasSplitWordCandidate(items: readonly PdfTextItem[], pageText: string): boolean {
+  if (!INSIDE_SPLIT_CANDIDATE.test(pageText)) return false;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (INSIDE_SPLIT_CANDIDATE.test(item.str)) return true;
+    const prev = items[i - 1];
+    if (prev && Math.abs(prev.transform[5] - item.transform[5]) < 1) {
+      const size = Math.min(
+        Math.hypot(prev.transform[2], prev.transform[3]) || prev.height || 10,
+        Math.hypot(item.transform[2], item.transform[3]) || item.height || 10,
+      );
+      const gap = item.transform[4] - (prev.transform[4] + (prev.width ?? 0));
+      if (gap < -size * 0.15 && gap >= -size * 1.2 && (LIGATURE_END.test(prev.str) || HYPHEN_END.test(prev.str)) && /^ +\S/.test(item.str)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const hasWholeLatinWord = (text: string, word: string): boolean =>
+  new RegExp(`(?<![A-Za-z])${escapeRegExp(word)}(?![A-Za-z])`).test(text);
+
+/**
+ * Rejoins words split inside a single pdf-parse piece after a Latin ligature or same-line hyphen when the
+ * position-aware reader (`positionText`) confirms there is no visual gap between the parts (KEY-920).
+ */
+export function rejoinSplitWords(pageText: string, positionText: string): string {
+  let out = pageText.replace(/([A-Za-z]*(?:ffi|ffl|ff|fi|fl))( +)([a-z][A-Za-z]*)/g, (full, left: string, _sp: string, right: string) => {
+    const joined = left + right;
+    return hasWholeLatinWord(positionText, joined) ? joined : full;
+  });
+  let prev: string;
+  do {
+    prev = out;
+    out = out.replace(/([A-Za-z]+(?:-[A-Za-z]+)*-)( +)([A-Za-z]+)/g, (full, left: string, _sp: string, right: string) => {
+      const joined = left + right;
+      return hasWholeLatinWord(positionText, joined) ? joined : full;
+    });
+  } while (out !== prev);
+  return out;
 }
 
 /** The pieces of a line as they are read, and which of them stand apart from the piece before by a gap only. */

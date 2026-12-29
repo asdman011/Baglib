@@ -13,7 +13,7 @@ export function inspectionHtml(inspection: PdfInspection, language: 'ar' | 'en')
  * `readText`, when given, chooses the text of each fully read page from its raw text and what the PDF reader gives for it
  * (KEY-897: Compare two editions reads Arabic lines in reading order). Without it nothing changes.
  */
-export async function inspectPdfFile(filename: string, password: string | undefined, progress: (current: number, total: number) => void, selectedPages?: number[], readText?: (raw: string, content: { items: readonly unknown[] }) => string): Promise<PdfInspection> {
+export async function inspectPdfFile(filename: string, password: string | undefined, progress: (current: number, total: number) => void, selectedPages?: number[], readText?: (raw: string, content: { items: readonly unknown[] }, info: unknown) => string): Promise<PdfInspection> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loading = pdfjs.getDocument({ data: new Uint8Array(await readFile(filename)), password, isEvalSupported: false, enableXfa: false, useSystemFonts: false, verbosity: 0 });
   try {
@@ -26,6 +26,7 @@ export async function inspectPdfFile(filename: string, password: string | undefi
     if (permissions && !permissions.includes(pdfjs.PermissionFlag.COPY)) throw new Error('permission-denied');
     const fields = await document.getFieldObjects();
     const signatureFields = Object.values(fields || {}).flat().filter(field => 'type' in field && field.type === 'signature').length;
+    const info = readText ? (await document.getMetadata().catch(() => null))?.info : undefined;
     const pages: PdfInspectedPage[] = [];
     let characters = 0;
     let limited = false;
@@ -52,7 +53,7 @@ export async function inspectPdfFile(filename: string, password: string | undefi
         text.push(item.str); previous = position;
       }
       const raw = text.join('').trim();
-      pages.push({ page: number, width: viewport.width, height: viewport.height, rotation: page.rotate, text: readText && !limited ? readText(raw, content) : raw, blocks });
+      pages.push({ page: number, width: viewport.width, height: viewport.height, rotation: page.rotate, text: readText && !limited ? readText(raw, content, info) : raw, blocks });
       page.cleanup(); progress(pages.length, pageNumbers.length);
       if (limited || characters >= 2_000_000) break;
     }

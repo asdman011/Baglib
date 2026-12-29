@@ -3,6 +3,7 @@
 import { Button } from '../ui/Button';
 import { Tabs } from '../ui/Tabs';
 import React, { useEffect, useState } from 'react';
+import { countFoundPlaces } from '../../../shared/redaction-plan';
 import type { PdfFoundText, PdfAsset, PdfEditorAPI, PdfFeature, PdfInspection, PdfOperation, PdfSession, PdfJob } from '../../../shared/types/pdf-editor';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
@@ -643,7 +644,7 @@ export function PdfWorkstationTools({
 
                   {foundText && foundText.marks.length > 0 && (
                     <p role="status" data-redact-found={foundText.marks.length} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">
-                      {t('pdfRedactFound', { count: new Set(foundText.marks.map((mark, index) => mark.match ?? `box-${index}`)).size, pages: new Set(foundText.marks.map(mark => mark.page)).size })} {t('pdfRedactFoundLook')}
+                      {t('pdfRedactFound', { count: countFoundPlaces(foundText.marks), pages: new Set(foundText.marks.map(mark => mark.page)).size })} {t('pdfRedactFoundLook')}
                       {foundText.limited && ` ${t('pdfRedactFoundLimited')}`}
                       {foundText.noTextCount > 0 && ` ${t('pdfRedactNoText', { count: foundText.noTextCount, pages: pageRanges(foundText.noText, lang) })}`}
                       {unsurePages.length > 0 && ` ${t('pdfWordsUnsure', { pages: pageRanges(unsurePages, lang) })}`}

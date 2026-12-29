@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayRectToPageRect, engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionRect } from '../../src/shared/redaction-plan';
+import { countFoundPlaces, displayRectToPageRect, engineRedactionBoxes, planRedaction, redactedPhrases, type RedactionRect } from '../../src/shared/redaction-plan';
 
 const rect = (values: RedactionRect) => values.map(value => Math.round(value * 1000) / 1000);
 
@@ -98,4 +98,11 @@ test('validatePdfJob accepts find-text payloads including optional undefined fie
     },
   });
   assert.equal(validated.operation, 'find-text');
+});
+
+test('found places are counted by page: their numbers start again on every page', () => {
+  const page = (page: number) => [{ page, match: 0 }, { page, match: 0 }, { page, match: 1 }];
+  assert.equal(countFoundPlaces([...page(1), ...page(2), ...page(3)]), 6);
+  assert.equal(countFoundPlaces([{ page: 1 }, { page: 1 }]), 2);
+  assert.equal(countFoundPlaces([]), 0);
 });

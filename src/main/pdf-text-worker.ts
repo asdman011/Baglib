@@ -4,16 +4,11 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import pdfParse from 'pdf-parse';
-import { isArabicBackwards, isReadableText, isSavedFromBrowser, pdfPageText, plainLetters } from '../shared/utils/pdf-page-text';
+import { hasSplitWordCandidate, isArabicBackwards, isReadableText, isSavedFromBrowser, pdfPageText, plainLetters, rejoinSplitWords } from '../shared/utils/pdf-page-text';
 import { unmirrorBrackets } from '../shared/utils/rtl-line-order';
 import { getPdfPasswordError } from '../shared/pdf-password';
 
 const PAGE_MARK = '\n---PAGE_SPLIT_MARKER---\n';
-
-// Custom page renderer to accurately capture page boundaries
-function renderPageText(pageData: import('pdf-parse').PdfParsePage) {
-  return pageData.getTextContent().then((content: import('pdf-parse').PdfTextContent) => PAGE_MARK + plainLetters(pdfPageText(content.items)));
-}
 
 /** Read with the newer pdfjs-dist reader (supports passwords, AES-256, and Chromium /ActualText). */
 async function readWithPdfJs(data: Uint8Array, password?: string): Promise<{ pages: string[]; numpages: number; info: Record<string, unknown> }> {
@@ -42,6 +37,33 @@ async function readWithPdfJs(data: Uint8Array, password?: string): Promise<{ pag
     const meta = await document.getMetadata().catch(() => null);
     const info = meta?.info && typeof meta.info === 'object' ? (meta.info as Record<string, unknown>) : {};
     return { pages, numpages: document.numPages || 1, info };
+  } finally { await loading.destroy(); }
+}
+
+/** Read specific pages with the newer pdfjs-dist reader so position-based glyph advances resolve inside-piece spaces (KEY-920). */
+async function readPagesWithPdfJs(data: Uint8Array, pageNumbers: readonly number[]): Promise<Map<number, string>> {
+  asNodeProcess();
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const reader = path.join(__dirname, 'pdf-text-reader.mjs');
+  if (existsSync(reader)) pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(reader).href;
+  const loading = pdfjs.getDocument({
+    data,
+    isEvalSupported: false,
+    enableXfa: false,
+    useSystemFonts: false,
+    verbosity: 0,
+  });
+  try {
+    const document = await loading.promise;
+    const out = new Map<number, string>();
+    for (const number of pageNumbers) {
+      if (number < 1 || number > document.numPages) continue;
+      const page = await document.getPage(number);
+      const content = await page.getTextContent();
+      out.set(number, plainLetters(pdfPageText(content.items.flatMap(item => 'str' in item ? [item] : []))));
+      page.cleanup();
+    }
+    return out;
   } finally { await loading.destroy(); }
 }
 
@@ -74,8 +96,21 @@ async function extract(filename: string, password?: string) {
       warn.apply(console, args);
     };
     let parsed: import('pdf-parse').PdfParseResult | null = null;
+    const parsedPages: string[] = [];
+    const splitCandidatePages: number[] = [];
     try {
-      parsed = await pdfParse(new Uint8Array(data), { pagerender: renderPageText });
+      parsed = await pdfParse(new Uint8Array(data), {
+        pagerender: (pageData: import('pdf-parse').PdfParsePage) => {
+          const pageNumber = parsedPages.length + 1;
+          parsedPages.push('');
+          return pageData.getTextContent().then((content: import('pdf-parse').PdfTextContent) => {
+            const text = plainLetters(pdfPageText(content.items));
+            parsedPages[pageNumber - 1] = text;
+            if (hasSplitWordCandidate(content.items, text)) splitCandidatePages.push(pageNumber);
+            return PAGE_MARK + text;
+          });
+        },
+      });
     } catch (parseErr) {
       // Legacy pdf-parse fails on AES-256 and owner-only encrypted files; retry once with modern pdfjs-dist.
       const modern = await readWithPdfJs(new Uint8Array(data)).catch(modernErr => {
@@ -102,6 +137,24 @@ async function extract(filename: string, password?: string) {
       else if (isSavedFromBrowser(info) && /[\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufefc]/u.test(rawText)) {
         const pages = await newerPages(new Uint8Array(data)).catch(() => null);
         if (pages?.some(page => page.trim())) rawText = pages.map(page => PAGE_MARK + page).join('');
+      }
+      // KEY-920: old pdf.js 1.10 keeps zero-advance backspaced spaces inside a piece after ligatures and hyphens;
+      // verify only those candidate pages with modern pdfjs-dist positions.
+      else if (splitCandidatePages.length > 0) {
+        const modernByPage = await readPagesWithPdfJs(new Uint8Array(data), splitCandidatePages).catch(() => null);
+        if (modernByPage) {
+          let changed = false;
+          for (const pageNumber of splitCandidatePages) {
+            const modern = modernByPage.get(pageNumber);
+            if (!modern) continue;
+            const fixed = rejoinSplitWords(parsedPages[pageNumber - 1], modern);
+            if (fixed !== parsedPages[pageNumber - 1]) {
+              parsedPages[pageNumber - 1] = fixed;
+              changed = true;
+            }
+          }
+          if (changed) rawText = parsedPages.map(page => PAGE_MARK + page).join('');
+        }
       }
     }
   }

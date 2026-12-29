@@ -81,3 +81,7 @@ export function redactedPhrases(blocks: PlacedBlock[], boxes: { x: number; y: nu
   }
   return [...phrases];
 }
+
+/** How many places a search found: one place can have several boxes, and its number starts again on every page. */
+export const countFoundPlaces = (marks: readonly { page: number; match?: number }[]): number =>
+  new Set(marks.map((mark, index) => mark.match === undefined ? `box-${index}` : `${mark.page}:${mark.match}`)).size;
