@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { FIRST_BOOK_CHAPTERS, TOUR_IDS, mergeOnboarding, nextChapter, parseOnboardingPreferences, resolveOnboardingArrowDelta, welcomeDue } from '../../src/shared/onboarding';
 import { FIRST_BOOK_IDS, FIRST_BOOK_PAGE, FIRST_BOOK_PAGES, firstBookLang, firstBookPlace } from '../../src/shared/first-book';
-import { CHAPTER_DONE_BY, CHAPTER_NAMES, firstStepOf, NOTES_CHANGED, CARD_SAVED, pageOfStep, resumeStep, REVIEWED, TOUR_FOR_VIEW, TOUR_NAMES, TOURS } from '../../src/renderer/components/tours/tour-model';
+import { CHAPTER_DONE_BY, CHAPTER_NAMES, firstStepOf, nextToShow, NOTES_CHANGED, CARD_SAVED, pageOfStep, resumeStep, REVIEWED, TOUR_FOR_VIEW, TOUR_NAMES, TOURS } from '../../src/renderer/components/tours/tour-model';
 import { buildAppCommands } from '../../src/renderer/components/layout/command-items';
 import { materialKinds } from '../../src/shared/material-kinds';
 import { materialCountLabel } from '../../src/renderer/utils/book-count';
@@ -22,6 +22,15 @@ const source = (() => {
 const steps = TOUR_IDS.flatMap(tour => TOURS[tour].map(step => ({ tour, step })));
 
 describe('Guided tours (KEY-794)', () => {
+  it('goes on with the next step it can show, in the same part, and never says that something is missing', () => {
+    const cards = TOURS.cards, at = (id: string) => cards.findIndex(step => step.id === id);
+    assert.equal(cards[nextToShow(cards, at('add'), step => step.id === 'browse' || step.id === 'deck')].id, 'browse');
+    assert.equal(nextToShow(cards, at('add'), () => false), -1);
+    const book = TOURS.firstBook, recall = book.findIndex(step => step.id === 'recall');
+    assert.equal(nextToShow(book, recall, step => step.chapter === 'write'), -1);
+    for (const lang of ['en', 'ar'] as const) assert.doesNotMatch(translations[lang].tourLostBody, /isn't|not on|لم يعد|ليس/u);
+  });
+
   it('points only at things the screens really have', () => {
     for (const { tour, step } of steps) {
       const marks = [...step.target.marks ?? [], step.beside, 'mark' in step.end ? step.end.mark : undefined, 'without' in step.end ? step.end.without : undefined, step.fill?.into, step.unless && 'mark' in step.unless ? step.unless.mark : undefined].filter((mark): mark is string => Boolean(mark));

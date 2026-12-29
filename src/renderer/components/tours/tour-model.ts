@@ -35,7 +35,7 @@ export type TourEnd =
   | { by: 'event'; name: string }
   | { by: 'view'; view: WorkspaceViewMode };
 /** What the app does for the person when the step ends. */
-export type TourMove = { open: 'review' } | { open: 'book'; page: number };
+export type TourMove = { open: 'review' } | { open: 'book'; page: number } | { open: 'view'; view: WorkspaceViewMode };
 
 export interface TourStep {
   id: string;
@@ -195,6 +195,13 @@ export function pageOfStep(id: string): number {
   if (id === 'turn') return 1;
   const chapter = TOURS.firstBook.find(step => step.id === id)?.chapter ?? 'mark';
   return page[chapter];
+}
+/**
+ * What a step points at can be gone although the person is still on its screen: they did it already, or it is not needed
+ * there. The guide then goes on with the next step it can show, in the same part, and says nothing about it; -1 when there is none.
+ */
+export function nextToShow(steps: readonly TourStep[], from: number, canShow: (step: TourStep) => boolean): number {
+  return steps.findIndex((step, index) => index > from && step.chapter === steps[from].chapter && canShow(step));
 }
 /** A half-finished tour goes on from the start of its chapter: a menu that was open then is not open now. */
 export function resumeStep(at: string | undefined): string {

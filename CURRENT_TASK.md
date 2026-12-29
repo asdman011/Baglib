@@ -1,3 +1,9 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-960: a guide never says that something is not there
+
+**Screens:** BagLib 21 · First start and tours › Leaving and coming back › You went another way (`fst-lost`): "Go on with the guide?" with "Take me back".
+
+- On another screen, or away from the first book, the guide shows a calm card with "Take me back" and nothing to skip. On the same screen, a step whose thing is gone gives way to the next one that can be shown, after four seconds and not while a window is open. When nothing is left the guide ends quietly.
+- Checked: tours and words tests pass (18); both type checks; the renderer built; played live in English and Arabic (`guides=away`, `guides=cards`), all steps passed.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-959: eight Notes suggestions
 
 **Screens:** BagLib 11 · Notes › Nothing found (`not-find-03`, NOT-10), Sort and filter (`not-find-05`, NOT-08), A folder is deleted (`not-fold-05`, NOT-19), One note as a Word file (`not-out-04`, NOT-13), Notes could not be read (`not-state-01`, NOT-11), A very long title, and 273 notes (`not-note-05`, NOT-16), A note with a table (`not-note-03`, NOT-20), Looking for “/qu” (`not-write-03`, NOT-18)

@@ -173,8 +173,9 @@ export function TourHost({ ready }: { ready: boolean }) {
   };
   const onMove = useCallback((move: TourMove) => {
     if (move.open === 'review') requestRevisionIntent({ kind: 'review', deckId: null });
+    else if (move.open === 'view') setViewMode(move.view);
     else void openFirstBook(move.page);
-  }, [openFirstBook]);
+  }, [openFirstBook, setViewMode]);
   const onDone = useCallback((step: TourStep) => {
     const chapter = playing?.tour === 'firstBook' ? CHAPTER_DONE_BY[step.id] : undefined;
     if (chapter) void saveOnboarding({ tours: { chapters: { [chapter]: true } } });

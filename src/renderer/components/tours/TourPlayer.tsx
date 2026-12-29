@@ -9,9 +9,9 @@ import { Button } from '../ui';
 import { firstBookLang, firstBookPlace } from '../../../shared/first-book';
 import { FIRST_BOOK_CHAPTERS, resolveOnboardingArrowDelta, type TourId } from '../../../shared/onboarding';
 import { findMark, readerPage, visibleBox, type Box } from './tour-dom';
-import { CHAPTER_NAMES, chapterNumber, TOUR_NAMES, TOURS, viewOfTour, type TourMove, type TourStep } from './tour-model';
+import { CHAPTER_NAMES, chapterNumber, firstStepOf, nextToShow, pageOfStep, TOUR_NAMES, TOURS, viewOfTour, type TourMove, type TourStep } from './tour-model';
 
-const LOST_AFTER = 1600, WRITTEN_AFTER = 1100, LOOK_EVERY = 100;
+const LOST_AFTER = 1600, SKIP_AFTER = 4000, WRITTEN_AFTER = 1100, LOOK_EVERY = 100;
 /** How long a step waits for something that comes from the internet or is being unpacked, and how soon it says so. */
 const WAIT_AT_MOST = 240_000, SAY_WAITING_AFTER = 700;
 /** A press needs a moment to do its work before the next step looks for what it opened. */
@@ -131,7 +131,7 @@ function TourCard({ tour, step, index, lost, waiting, canGoBack, onNext, onBack,
         {!lost && step.tidy ? <Button size="sm" variant="secondary" data-tour-tidy onClick={onTidy}>{t('tourTidyDeck')}</Button> : null}
         {!lost && !waiting && step.fill && (!('without' in step.end) || !step.end.without || !findMark(step.end.without)) ? <Button size="sm" variant="secondary" data-tour-fill onClick={() => writeInto(step.fill!.into, t(step.fill!.text))}>{t(step.fill.label)}</Button> : null}
         {canGoBack && reads && !lost && !step.tidy ? <Button size="sm" variant="ghost" data-tour-back onClick={onBack} icon={<ArrowLeft className="size-3.5 rtl:rotate-180" />}>{t('tourBack')}</Button> : null}
-        {!reads || lost ? <button type="button" data-tour-skip onClick={onNext} className="ms-auto rounded-lg px-2 py-1 text-xs text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">{t('tourSkipStep')}</button> : null}
+        {!reads ? <button type="button" data-tour-skip onClick={onNext} className="ms-auto rounded-lg px-2 py-1 text-xs text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">{t('tourSkipStep')}</button> : null}
       </div>
     </div>
   );
@@ -216,9 +216,9 @@ export default function TourPlayer({ tour, startAt, onStep, onDone, onMove, onAd
       }
       if (!missingSince) { missingSince = Date.now(); return; }
       const missing = Date.now() - missingSince;
-      // The guide of a screen ends by itself when the person goes elsewhere.
-      if (home && view !== home && missing > LOST_AFTER) { over = true; live.current.onLeave(step); return; }
-      if (step.waiting && missing < WAIT_AT_MOST) {
+      // On another screen, or away from the page of the first book: the guide offers the way back.
+      const away = home ? view !== home : view !== 'cards' || step.chapter !== 'remember' || Boolean(step.target.page);
+      if (step.waiting && !(home && away) && missing < WAIT_AT_MOST) {
         if (missing > SAY_WAITING_AFTER) { last = null; setPlace(null); setWaiting(true); }
         return;
       }
@@ -226,6 +226,14 @@ export default function TourPlayer({ tour, startAt, onStep, onDone, onMove, onAd
       setWaiting(false);
       const back = step.retry ? steps.findIndex(entry => entry.id === step.retry) : -1;
       if (back >= 0) { over = true; show(back); return; }
+      if (!away) {
+        // A window over the screen: the guide waits until it is closed.
+        if (missing < SKIP_AFTER || findMark('[aria-modal="true"]')) { if (last) { last = null; setPlace(null); } return; }
+        const next = nextToShow(steps, index, entry => Boolean(locate(entry, workId)));
+        over = true;
+        if (next >= 0) show(next); else live.current.onLeave(step);
+        return;
+      }
       last = null;
       setPlace(null);
       setLost(true);
@@ -247,7 +255,7 @@ export default function TourPlayer({ tour, startAt, onStep, onDone, onMove, onAd
       if (end.by === 'event') window.removeEventListener(end.name, happened);
       document.removeEventListener('click', pressed, true); document.removeEventListener('change', changed, true);
     };
-  }, [forward, show, step, steps, tour]);
+  }, [forward, index, show, step, steps, tour]);
 
   // The framed line is brought into view once, when its step begins.
   const page = step.target.page ?? 0;
@@ -286,8 +294,17 @@ export default function TourPlayer({ tour, startAt, onStep, onDone, onMove, onAd
   }, [drags, page]);
 
   const find = () => {
-    if (step.chapter && tour === 'firstBook') live.current.onMove({ open: 'book', page: page || (step.id === 'turn' ? 1 : 0) });
-    else if (index > 0) { show(0); return; }
+    const home = viewOfTour(tour);
+    if (home) live.current.onMove({ open: 'view', view: home });
+    else if (page || step.id === 'turn') live.current.onMove({ open: 'book', page: page || 1 });
+    else {
+      // The step belongs to something that was open then: its part begins again.
+      const first = firstStepOf(step.chapter!);
+      live.current.onMove({ open: 'book', page: pageOfStep(first) });
+      show(steps.findIndex(entry => entry.id === first));
+    }
+    // The screen or the book needs a moment to open.
+    begun.current = false;
     setLost(false);
   };
   const card = <TourCard tour={tour} step={step} index={index} lost={lost} waiting={waiting} canGoBack={index > 0 && steps[index - 1].end.by === 'next' && !steps[index - 1].move}

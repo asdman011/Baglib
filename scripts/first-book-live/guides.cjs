@@ -255,6 +255,16 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
       await click('[data-tour-tidy]'); await ended('cards'); await pause(900);
       check('the example deck can be deleted', !(await js("window.electronAPI.knowledgeCards.deckTree().then(t => JSON.stringify(t).includes('baglib-example-deck'))"))); await shot('cards-tidied');
     },
+    /** Away from the screen: the guide offers the way back. Something gone on the screen itself: the next step, and no word about it. */
+    async away() {
+      const words = () => js("document.querySelector('[data-tour-card]').innerText");
+      await begin('notes-cards', 'cards'); await step('deck');
+      await place('library'); await until("!!document.querySelector('[data-tour-lost]')", 'the way back is offered', 6000); await shot('away');
+      check('it does not say that something is missing', !/isn.t|not on|لم يعد/.test(await words()), await words());
+      await click('[data-tour-find]'); await step('deck'); await shot('away-back');
+      await js("document.querySelector('[data-deck-open=baglib-example-deck]').style.display = 'none'"); await step('add'); await shot('skipped');
+      await click('[data-tour-close]');
+    },
     async sunnah() {
       await begin('sunnah', 'sunnah');
       await step('where'); await click('[data-tour-next]'); await step('scope');
