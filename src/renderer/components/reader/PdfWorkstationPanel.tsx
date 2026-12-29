@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ZoomIn,
   ZoomOut,
+  CheckCircle2,
   RotateCcw,
   RotateCw,
   History,
@@ -381,8 +382,8 @@ export function PdfWorkstationPanel({
   const [text, setText] = useState('');
   const openingPage = useRef(initialPage);
   const originalSession = useRef<string | null>(null);
-  const [saveMode, setSaveMode] = useState<'copy' | 'overwrite' | 'edition' | 'new-work'>('copy');
-  const effectiveSaveMode = (output?.outputs?.length || 0) > 1 && saveMode === 'overwrite' ? 'copy' : saveMode;
+  const [saveMode, setSaveMode] = useState<'edition' | 'new-work'>('new-work');
+  const stagedPdf = output?.outputs?.length === 1 && output.outputs[0].format === 'pdf';
   const [title, setTitle] = useState('');
   const isVersionHistoryOpen = activeOverlay === 'versions';
   const setIsVersionHistoryOpen = (open: boolean) => setActiveOverlay(current => setReaderOverlay(current, 'versions', open));
@@ -658,11 +659,12 @@ export function PdfWorkstationPanel({
               setPreview(null);
               setThumbnails({});
               if (result.data.operation === 'redact') setPictureMarks([]);
-              else if (result.data.operation !== 'edit-image' && result.data.operation !== 'create') {
+              // PDF-09: the tool stays open, with what was done and the save buttons at its foot. Only the pages' own screen closes.
+              else if (result.data.operation === 'organize') {
                 setMode('view');
                 setToolDirectoryOpen(true);
+                setPage(1);
               }
-              if (result.data.operation === 'organize') setPage(1);
             }
             if (Array.isArray(result.data.result?.thumbnails))
               setThumbnails(prev => ({
@@ -769,7 +771,6 @@ export function PdfWorkstationPanel({
     setPage(1);
     setError(null);
     setOutcome(undefined);
-    setSaveMode('copy');
   };
 
   const loadVersions = async () => {
@@ -797,8 +798,34 @@ export function PdfWorkstationPanel({
     }
   };
 
+  const undoChange = async () => {
+    if (!session || starting || job?.state === 'running') return;
+    setStarting(true);
+    try {
+      const res = await api().undoChange!(session.id);
+      if (res.ok === false) { setError(res.error); return; }
+      setOutput(res.data);
+      setWorkingFileUrl(res.data?.previewUrl || session.previewUrl || null);
+      setOutcome(undefined);
+      setJob(null);
+      setInspection(null);
+      setPreview(null);
+      requestedPreview.current = '';
+      setThumbnails({});
+      stagedLock.current = null;
+      setStagedLockJobId(null);
+      setQuickSaveFeedback(t('pdfChangeUndone'));
+      setTimeout(() => setQuickSaveFeedback(null), 3000);
+    } catch {
+      setError('storage');
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const handleUndo = async () => {
     if (starting || job?.state === 'running') return;
+    if (stagedPdf) { await undoChange(); return; }
     if (fileSave?.onUndoMark) {
       const undone = await fileSave.onUndoMark({ silentEmpty: Boolean(session) });
       if (undone) {
@@ -1049,11 +1076,27 @@ export function PdfWorkstationPanel({
     }
   };
 
+  const saveStaged = async (index: number, mode: 'copy' | 'overwrite' | 'edition' | 'new-work') => {
+    if (!output) return;
+    try {
+      const result = await saveStagedOutput(output, index, mode, title);
+      if (result.ok === false) { setError(result.error); return; }
+      setSaved(result.data.saved);
+      if (!result.data.session) return;
+      if (result.data.session.id !== session?.id) {
+        setSources([]);
+        switchSource(result.data.session);
+        setJob(null);
+      } else setSession(result.data.session);
+    } catch {
+      setError('storage');
+    }
+  };
+
   const handleQuickSave = async () => {
     if (!session) return;
     if ((output?.outputs?.length || 0) > 1) {
-      setSaveMode('copy');
-      setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+        setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
       setRevealedEdge('end');
       setQuickSaveFeedback(t('pdfChooseSplitOutput'));
       requestAnimationFrame(() => {
@@ -1067,7 +1110,6 @@ export function PdfWorkstationPanel({
       const willOverwrite = Boolean(session?.sha256 && output.outputs[0].format === 'pdf');
       // Before overwriting a book with a newly locked copy, direct the user to the panel warning first.
       if (willOverwrite && stagedLockJobId === output.id) {
-        setSaveMode('overwrite');
         setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
         setRevealedEdge('end');
         requestAnimationFrame(() => {
@@ -1102,6 +1144,11 @@ export function PdfWorkstationPanel({
     }
   };
   // Save problems (or a file changed outside BagLib) appear in the same feedback toast.
+  const stagedBusy = starting || job?.state === 'running';
+  const outcomeNotes = <>
+    {outcome?.notice && <p role="status" data-pdf-notice={outcome.notice} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{pdfNotice(t, lang, outcome.notice, outcome.noticePages)}</p>}
+    {outcome?.replaced !== undefined && <p role="status" data-pdf-replaced={outcome.replaced} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{t('pdfWordsReplaced', { count: outcome.replaced })}</p>}
+  </>;
   const saveNoticeText = fileSave?.notice ? t(fileSave.notice) : null;
 
   useEffect(() => {
@@ -1283,21 +1330,9 @@ export function PdfWorkstationPanel({
         saveDisabled: readOnly || !session || starting || job?.state === 'running',
         overflowItems: [
           {
-            id: 'menu-navigate',
-            label: t('readerMenuNavigate'),
-            icon: <BookOpen size={14} />,
-            children: [
-              { label: t('pdfNavFirst'), onClick: () => { setPage(1); if (!nativeReading) void start('preview', { page: 1 }); onPageChange?.(1); } },
-              { label: t('pdfNavPrevious'), disabled: page <= 1, onClick: () => { const previous = Math.max(1, page - 1); setPage(previous); if (!nativeReading) void start('preview', { page: previous }); onPageChange?.(previous); } },
-              { label: t('pdfNavNext'), disabled: page >= totalPages, onClick: () => { const next = Math.min(totalPages, page + 1); setPage(next); if (!nativeReading) void start('preview', { page: next }); onPageChange?.(next); } },
-              { label: t('pdfNavLast'), onClick: () => { setPage(totalPages); if (!nativeReading) void start('preview', { page: totalPages }); onPageChange?.(totalPages); } },
-            ],
-          },
-          {
             id: 'menu-document',
-            label: t('readerMenuDocument'),
-            icon: <FileDown size={14} />,
-            separator: true,
+            label: t('readerMenuFile'),
+            icon: <FileDown className="size-4" />,
             children: [
               ...(!readOnly && fileSave ? [{ label: t('exportPdfMenu'), onClick: fileSave.onExport }] : []),
               ...(readingActions?.onCompare ? [{ label: t('compareTitle'), icon: <GitCompare size={14} />, onClick: readingActions.onCompare }] : []),
@@ -1306,8 +1341,6 @@ export function PdfWorkstationPanel({
                 { label: t('pdfUndo'), icon: <RotateCcw size={14} />, separator: true, disabled: (!session && !workId) || starting || job?.state === 'running', onClick: () => { void handleUndo(); } },
                 ...(fileSave?.onRedoMark ? [{ label: t('pdfPageEditorRedo'), icon: <RotateCw size={14} />, disabled: !workId || starting || job?.state === 'running', onClick: () => { void handleRedo(); } }] : []),
                 { label: t('pdfVersionHistory'), icon: <History size={14} />, disabled: !session && !workId, onClick: () => { setIsVersionHistoryOpen(true); void loadVersions(); } },
-                { label: t('pdfA11yCheck'), icon: <ShieldCheck size={14} />, separator: true, onClick: () => setTool('accessibility') },
-                { label: t('pdfMoreToolsLink'), icon: <Cpu size={14} />, onClick: () => setIsToolsHubOpen(true) },
               ] : []),
               { label: t('pdfOriginalPageColors'), icon: <Moon size={14} />, separator: true, onClick: () => setTintPdfPages(value => !value) },
             ],
@@ -2435,80 +2468,7 @@ export function PdfWorkstationPanel({
             </div>
           )}
 
-          {outcome?.notice && (
-            <p role="status" data-pdf-notice={outcome.notice} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{pdfNotice(t, lang, outcome.notice, outcome.noticePages)}</p>
-          )}
-          {outcome?.replaced !== undefined && (
-            <p role="status" data-pdf-replaced={outcome.replaced} className="rounded-lg border border-border bg-surface p-2 text-xs leading-relaxed">{t('pdfWordsReplaced', { count: outcome.replaced })}</p>
-          )}
-
-          {/* Save Output Controls */}
-          {output?.outputs && (
-            <section ref={stagedOutputs} data-pdf-staged-outputs className="space-y-3 border-t border-border pt-3">
-              <p className="text-xs text-text-muted">{t('pdfStagedHint')}</p>
-              <label className="block text-xs space-y-1">
-                <span>{t('pdfSaveMode')}</span>
-                <select
-                  value={effectiveSaveMode}
-                  onChange={event => setSaveMode(event.target.value as typeof saveMode)}
-                  className="block w-full rounded border border-border bg-canvas p-2 text-xs"
-                >
-                  <option value="copy">{t('pdfSuiteSaveCopy')}</option>
-                  {output.output?.format === 'pdf' && (
-                    <>
-                      {session?.sha256 && <option value="overwrite">{t('pdfSafeSave')}</option>}
-                      {session?.workId && <option value="edition">{t('pdfSaveEdition')}</option>}
-                      <option value="new-work">{t('pdfSaveWork')}</option>
-                    </>
-                  )}
-                </select>
-              </label>
-              {(effectiveSaveMode === 'edition' || effectiveSaveMode === 'new-work') && (
-                <label className="block text-xs space-y-1">
-                  <span>{t('pdfDocumentTitle')}</span>
-                  <input
-                    dir="auto"
-                    value={title}
-                    onChange={event => setTitle(event.target.value)}
-                    className="block w-full rounded border border-border bg-canvas p-2 text-xs"
-                  />
-                </label>
-              )}
-              {effectiveSaveMode === 'overwrite' && <p className="text-xs text-text-muted">{t('pdfBackupWarning')}</p>}
-              {effectiveSaveMode === 'overwrite' && stagedLockJobId === output.id && (
-                <p role="note" data-pdf-lock-overwrite-warning className="rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs leading-relaxed text-text">
-                  {t('pdfLockOverwriteWarning')}
-                </p>
-              )}
-              {output.outputs.map((item, index) => (
-                <button
-                  type="button"
-                  key={item.filename}
-                  className="rounded-lg bg-primary text-white px-3 py-2 w-full text-xs font-semibold break-all hover:bg-primary transition-colors"
-                  disabled={starting || job?.state === 'running' || ((effectiveSaveMode === 'edition' || effectiveSaveMode === 'new-work') && !title.trim())}
-                  onClick={() => {
-                    void saveStagedOutput(output, index, effectiveSaveMode, title)
-                      .then(result => {
-                        if (result.ok === true) {
-                          setSaved(result.data.saved);
-                          if (result.data.session) {
-                            if (result.data.session.id !== session?.id) {
-                              setSources([]);
-                              switchSource(result.data.session);
-                              setJob(null);
-                            } else setSession(result.data.session);
-                          }
-                        } else setError(result.error);
-                      })
-                      .catch(() => setError('storage'));
-                  }}
-                >
-                  {t('pdfSaveOutput', { name: item.filename })}
-                </button>
-              ))}
-            </section>
-          )}
-
+          {!output?.outputs && outcomeNotes}
           {saved && <p role="status" className="text-xs text-primary-text font-bold">{t('pdfSuiteSaved')}</p>}
 
           <button
@@ -2519,6 +2479,44 @@ export function PdfWorkstationPanel({
           >
             {t('pdfMoreToolsLink')}
           </button>
+          {output?.outputs && (
+            <section ref={stagedOutputs} data-pdf-staged-outputs aria-label={t('pdfUnsavedPill')} className="sticky -bottom-3 z-10 -mx-3 -mb-3 mt-auto space-y-2 border-t border-border bg-surface-raised p-3 shadow-[0_-6px_16px_-8px_rgb(0_0_0/0.15)]">
+              <p role="status" className="flex items-start gap-2 text-sm font-semibold leading-relaxed text-primary-text">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span data-pdf-replaced={outcome?.replaced}>{outcome?.replaced !== undefined ? t('pdfWordsReplaced', { count: outcome.replaced }) : t('pdfToolNamedDone', { tool: t(featureKeys[output.operation as PdfCapability['feature']] ?? 'pdfUnsavedPill') })}</span>
+              </p>
+              {outcome?.notice && <p data-pdf-notice={outcome.notice} className="text-xs leading-relaxed text-text">{pdfNotice(t, lang, outcome.notice, outcome.noticePages)}</p>}
+              <p className="text-xs leading-relaxed text-text-muted">{t('pdfStagedHint')}</p>
+              {stagedPdf && session?.sha256 && stagedLockJobId === output.id && (
+                <p role="note" data-pdf-lock-overwrite-warning className="rounded-lg border border-warning/40 bg-warning/10 px-2.5 py-2 text-xs leading-relaxed text-text">
+                  {t('pdfLockOverwriteWarning')}
+                </p>
+              )}
+              {stagedPdf ? <>
+                {session?.sha256 && <Button data-pdf-save-here className="w-full gap-2" disabled={stagedBusy} onClick={() => void saveStaged(0, 'overwrite')}><Save className="size-4" aria-hidden="true" />{t('pdfSaveHere')}</Button>}
+                <Button data-pdf-save-copy variant={session?.sha256 ? 'secondary' : undefined} className="w-full" disabled={stagedBusy} onClick={() => void saveStaged(0, 'copy')}>{t('pdfSaveNewFile')}</Button>
+                <Button data-pdf-undo-change variant="ghost" size="sm" className="w-full gap-2" disabled={stagedBusy} onClick={() => void undoChange()}><RotateCcw className="size-4 rtl:-scale-x-100" aria-hidden="true" />{t('pdfUndoChange')}</Button>
+                {session?.sha256 && <p className="text-xs leading-relaxed text-text-muted">{t('pdfOldKept')}</p>}
+                <details className="text-xs">
+                  <summary className="cursor-pointer text-text-muted hover:text-text">{t('pdfSaveOtherWays')}</summary>
+                  <div className="space-y-2 pt-2">
+                    <label className="block space-y-1"><span>{t('pdfSaveMode')}</span>
+                      <select value={saveMode} onChange={event => setSaveMode(event.target.value as typeof saveMode)} className="block w-full rounded border border-border bg-canvas p-2">
+                        <option value="new-work">{t('pdfSaveWork')}</option>
+                        {session?.workId && <option value="edition">{t('pdfSaveEdition')}</option>}
+                      </select>
+                    </label>
+                    <label className="block space-y-1"><span>{t('pdfDocumentTitle')}</span>
+                      <input dir="auto" value={title} onChange={event => setTitle(event.target.value)} className="block w-full rounded border border-border bg-canvas p-2" />
+                    </label>
+                    <Button variant="secondary" size="sm" className="w-full" disabled={stagedBusy || !title.trim()} onClick={() => void saveStaged(0, session?.workId ? saveMode : 'new-work')}>{t('save')}</Button>
+                  </div>
+                </details>
+              </> : <div className="max-h-48 space-y-2 overflow-y-auto">{output.outputs.map((item, index) => (
+                <Button key={item.filename} variant="secondary" className="w-full break-all" disabled={stagedBusy} onClick={() => void saveStaged(index, 'copy')}>{t('pdfSaveOutput', { name: item.filename })}</Button>
+              ))}</div>}
+            </section>
+          )}
           </>}
         </aside>}
       </div>

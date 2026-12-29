@@ -421,7 +421,15 @@ export function QuranReaderView({ visible = true, onPlace, onGetMushaf }: { visi
   const juzAt = (number: number) => starts.juz.findLastIndex(start => start <= number) + 1;
   // A page can hold the end of one surah and the start of the next: the one that was opened is named.
   const surahNow = (mode !== 'arabic' ? verseAt?.surah : visibleVerse && page?.words.some(word => word.surah === visibleVerse.surah && word.ayah === visibleVerse.ayah) ? visibleVerse.surah : page?.surahStart) ?? 1;
-  const openSide = (side: QuranSide) => setView({ side: view.side === side ? null : side });
+  // QRN-04: beside the ayah window there is no room for the list as well. It closes while the window is open and comes back afterwards;
+  // whoever asks for it meanwhile gets it.
+  const [sideBesideWindow, setSideBesideWindow] = useState(false);
+  if (!verseWindow && sideBesideWindow) setSideBesideWindow(false);
+  const sideShown = verseWindow && !sideBesideWindow ? null : view.side;
+  const openSide = (side: QuranSide) => {
+    if (verseWindow) { setSideBesideWindow(!sideShown); if (!sideShown && !view.side) setView({ side }); return; }
+    setView({ side: view.side === side ? null : side });
+  };
   // In a narrow window the window about an ayah lies over the end of the text; the bar then stands at the other side.
   const start = dir === 'rtl' ? 'right' : 'left', barSide = narrow && verseWindow ? start : view.barSide ?? start;
   const pageScope = useMemo(() => {
@@ -464,7 +472,7 @@ export function QuranReaderView({ visible = true, onPlace, onGetMushaf }: { visi
   const barTitle = surahs.length > 0 ? verseName(surahNow) : t('navQuran');
   return <section ref={root} dir={dir} data-quran-reader data-quran-profile={profile} data-immersive={immersive || undefined} className={immersive ? 'fixed inset-0 z-[100] flex flex-col bg-canvas text-main overflow-hidden' : 'relative flex flex-col flex-1 min-h-0 min-w-0 h-full overflow-hidden text-main'} aria-label={t('quranRead')}>
     <ScreenBar data-quran-bar className="z-40"
-      name={<button type="button" data-quran-contents disabled={empty} aria-expanded={!empty && view.side !== null} title={t('quranContents')} onClick={() => openSide(view.side === 'juz' ? 'juz' : 'surahs')} className="-ms-2 inline-flex min-w-0 max-w-52 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 font-display text-xl font-semibold leading-relaxed hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-text/6 disabled:cursor-default disabled:hover:bg-transparent @max-2xl:max-w-32"><List className="size-4 shrink-0 text-muted" aria-hidden="true" /><span className="truncate">{barTitle}</span></button>}
+      name={<button type="button" data-quran-contents disabled={empty} aria-expanded={!empty && sideShown !== null} title={t('quranContents')} onClick={() => openSide(view.side === 'juz' ? 'juz' : 'surahs')} className="-ms-2 inline-flex min-w-0 max-w-52 shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 font-display text-xl font-semibold leading-relaxed hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-text/6 disabled:cursor-default disabled:hover:bg-transparent @max-2xl:max-w-32"><List className="size-4 shrink-0 text-muted" aria-hidden="true" /><span className="truncate">{barTitle}</span></button>}
       end={!empty ? <><QuranReadingModes mode={mode} onChange={changeMode} t={t} />
       <QuranWirdButton khatmah={khatmah} source={source} page={pageNumber} onOpenPage={(plan, number) => { if (mode !== 'arabic') changeMode('arabic'); navigationVersion.current++; if (plan.script !== selection.script) setSelection(readerProfileSelection(catalog.sources, plan.script)); setLayoutId(plan.layout); setInspected(null); setPageNumber(number); }} />
       </> : undefined}
@@ -478,7 +486,7 @@ export function QuranReaderView({ visible = true, onPlace, onGetMushaf }: { visi
     {error && <p role="alert" className="absolute top-16 inset-x-3 mx-auto z-50 flex w-fit max-w-[90%] items-center gap-2 rounded-xl bg-surface border border-red-500 p-3 text-sm">{t(error)}<button type="button" aria-label={t('close')} onClick={() => setError(null)}><X className="size-4" /></button></p>}
     {notice && <p role="status" className="sr-only">{t(notice)}</p>}
     <div ref={body} className={`relative flex min-h-0 flex-1 overflow-hidden ${mode === 'arabic' && !noMushaf ? 'bg-white dark:bg-zinc-950' : ''}`}>
-      {!empty && view.side && <QuranSideList side={view.side} onSide={side => setView({ side })} onClose={() => setView({ side: null })} surahs={surahs} surahPages={starts.surahs} juzPages={starts.juz} now={surahNow} page={pageNumber}
+      {!empty && sideShown && <QuranSideList side={sideShown} onSide={side => setView({ side })} onClose={() => { if (verseWindow) setSideBesideWindow(false); else setView({ side: null }); }} surahs={surahs} surahPages={starts.surahs} juzPages={starts.juz} now={surahNow} page={pageNumber}
         onGo={reference => { setInspected(null); jumpReference(reference); }} onSearchText={text => setSearchRequest(prev => ({ text, key: (prev?.key ?? 0) + 1 }))} lang={lang} t={t} />}
       {!empty && barFirst && side}
       <div className="relative min-w-0 flex-1">{noMushaf ? <div data-quran-no-mushaf className="flex h-full flex-col overflow-y-auto p-4"><FeatureNotice id="quran" /><div className="m-auto w-full max-w-md rounded-2xl border border-subtle bg-surface p-8 text-center text-main shadow-sm">

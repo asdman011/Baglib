@@ -165,6 +165,8 @@ export interface PdfEditorAPI {
   onSourceChanged(callback: (source: { workId: string | null; sourceId: string | null }) => void): () => void;
   listVersions?(sessionId: string): Promise<PdfResult<PdfVersionItem[]>>;
   restoreVersion?(sessionId: string, versionFilename: string): Promise<PdfResult<{ restored: boolean; session?: PdfSession }>>;
+  /** Takes back the last change that is not saved; returns the unsaved change before it, or null. */
+  undoChange?(sessionId: string): Promise<PdfResult<PdfJob | null>>;
   undoVersion?(sessionId: string): Promise<PdfResult<{ restored: boolean; session?: PdfSession }>>;
   deleteVersion?(sessionId: string, versionFilename: string): Promise<PdfResult<boolean>>;
   listPipelines?(): Promise<PdfResult<StirlingPipeline[]>>;

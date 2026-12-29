@@ -6,7 +6,7 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
 - **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-29, version 1798513556-5759
-- **The app has changed since; not shown here yet:** KEY-956: reading a whole scanned book shows the page, the time left and Stop
+- **The app has changed since; not shown here yet:** KEY-956: reading a whole scanned book shows the page, the time left and Stop; KEY-956: a tool stays open, with save and undo at its foot
 - **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.
@@ -95,7 +95,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it no
 
 ### PDF-09 · After every tool the panel jumps to the top, and “Save” is far below
 
-Confusing · Medium work · **Waiting for the user** · `pdf-write-02-now` `pdf-write-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `pdf-write-02-now` `pdf-write-02-better`
 
 - Now: The words have changed, and the panel shows the list of tools again. Whether it worked, and where to save, stands at its very end, about 5,000 pixels further down. Only the small “Unsaved changes” above tells you that something is waiting.
 - Change: The tool stays open. At its foot: what was done, that nothing is saved yet, and “Save in this book”, “Save as a new file…”, “Undo”.

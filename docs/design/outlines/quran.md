@@ -6,7 +6,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
 - **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-29, version 1798513209-11e3
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); subjects, options, no Mushaf, page errors, menu colours, word frequency, wird ring (KEY-951)
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); subjects, options, no Mushaf, page errors, menu colours, word frequency, wird ring (KEY-951); KEY-956: the surah list steps aside for the ayah window
 - **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.
@@ -39,7 +39,7 @@ Confusing · Medium work · **Waiting for the user** · `qrn-win-01-now` `qrn-wi
 
 ### QRN-04 · Comparing pushes the page out of sight
 
-Confusing · Medium work · **Waiting for the user** · `qrn-win-13-now` `qrn-win-13-better` `ar-qrn-win-13-now` `ar-qrn-win-13-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `qrn-win-13-now` `qrn-win-13-better` `ar-qrn-win-13-now` `ar-qrn-win-13-better`
 
 - Now: List, small bar, window: the page has no room left. Only the coloured names of the themes can be seen.
 - Change: The list of surahs closes when a second column opens, and comes back afterwards.

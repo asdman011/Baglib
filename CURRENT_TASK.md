@@ -1,3 +1,14 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: one exam window, a short reader menu, PDF tools that stay open, the surah list steps aside
+
+**Screens:** BagLib 14 · Pathways (`chk-exam-03`), PTH-03: one exam window with the plan day by day · BagLib 08 · Quran (`qrn-win-13`), QRN-04: the surah list closes beside the ayah window and comes back · BagLib 06 · Reader (`read-menu-01`), RDR-12: the "…" menu is one short list · BagLib 07 · PDF tools (`pdf-write-02`), PDF-09: the tool stays open, with save and undo at its foot
+
+- PTH-03: `CurriculumExamModal` is gone; `DeadlineFields.tsx` holds "Day by day". `getReplanPreview` takes a draft, so looking saves nothing.
+- PDF-09: `PdfEditorJobs.undoChange` takes back the last unsaved change only (`pdf-editor:undo-change`). The old Undo restored an earlier saved file even when an unsaved change was waiting.
+- Found on the way: after BagLib wrote a mark into the open PDF, every tool answered "source changed". `acceptOwnSave` accepts the file when its fingerprint is the one BagLib itself recorded; foreign changes are still refused.
+- Checks: both type checks, production build, 1,278 tests pass (all of tests/ui, the PDF services, the exam service). Live in English and Arabic: menu, bookmark on and off, numbering pages, foot, undo, surah list, exam window and plan.
+- Not seen live: the dates standing in Tasks after "Give the steps these dates" (service test only), the empty library's card, saving from the new foot (the save service itself is unchanged).
+- Designs path, quran, reader and pdf are marked late: new pictures and the artifacts are still to be sent.
+- Handover prompt rewritten: `docs/agents/Agent Prompt - Continue BagLib Suggestions.md`.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: repair of the message after a whole book was read
 
 **Screens:** BagLib 07 · PDF tools › Scanned pages › Read the whole book (`pdf-scan-07`): the message at the end.

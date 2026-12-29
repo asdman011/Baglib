@@ -1015,6 +1015,7 @@ export const API = {
     checkWatchedFolders: () => ipcRenderer.invoke('pdf-editor:processor:check-folders'),
     listVersions: (sessionId: string) => ipcRenderer.invoke('pdf-editor:versions:list', sessionId),
     restoreVersion: (sessionId: string, versionFilename: string) => ipcRenderer.invoke('pdf-editor:versions:restore', sessionId, versionFilename),
+    undoChange: (sessionId: string) => ipcRenderer.invoke('pdf-editor:undo-change', sessionId),
     undoVersion: (sessionId: string) => ipcRenderer.invoke('pdf-editor:versions:undo', sessionId),
     deleteVersion: (sessionId: string, versionFilename: string) => ipcRenderer.invoke('pdf-editor:versions:delete', sessionId, versionFilename),
     accessibilityCheck: (input: { path: string; runVeraPdf?: boolean }) => ipcRenderer.invoke('pdf-editor:accessibility-check', input),
@@ -1424,9 +1425,10 @@ export const API = {
       ipcRenderer.invoke('pathways:save-exam-config', config),
     previewReplan: (
       pathwayId: string,
-      lang: 'ar' | 'en'
+      lang: 'ar' | 'en',
+      draft?: unknown
     ): Promise<import('../shared/curriculum-exam').ReplanResult> =>
-      ipcRenderer.invoke('pathways:get-replan-preview', pathwayId, lang),
+      ipcRenderer.invoke('pathways:get-replan-preview', pathwayId, lang, draft),
     applyReplan: (pathwayId: string, schedule: { taskId: string; date: string }[]): Promise<void> =>
       ipcRenderer.invoke('pathways:apply-replan', pathwayId, schedule),
   },

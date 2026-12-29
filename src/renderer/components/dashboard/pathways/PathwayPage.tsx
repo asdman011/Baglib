@@ -5,12 +5,11 @@
 // the earlier stages fold away so the learner tests themself on the last one (testing and spacing research, see the plan).
 
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, CalendarDays, Check, ChevronDown, Edit3, Lock, Network, RefreshCw, Trash2, X } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, ChevronDown, Edit3, Lock, Network, Trash2, X } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button } from '../../ui';
 import { CoursePictureButton } from '../../courses/CoursePictureButton';
-import { CurriculumExamModal } from '../CurriculumExamModal';
 import { sourceOfStep } from './pathway-sources';
 import type { PathwayFocusEntry, PathwayStage } from '../../../../shared/pathway-focus';
 import type { CurriculumExamConfig } from '../../../../shared/curriculum-exam';
@@ -51,7 +50,6 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
   const dates = useDates();
   const deadlineText = useDeadlineText();
   const [deadlineOpen, setDeadlineOpen] = useState(false);
-  const [replanOpen, setReplanOpen] = useState(false);
   const [showAllStages, setShowAllStages] = useState(false);
   const api = window.electronAPI.pathways;
   const ordered = useMemo(() => [...pathway.items].sort((a, b) => a.sortOrder - b.sortOrder), [pathway.items]);
@@ -81,8 +79,7 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
   const totalSteps = Math.max(1, entry.total);
 
   return <div className="flex w-full min-w-0 flex-col gap-7" data-pathway-page={kind} data-pathway-title-id={pathway.id}>
-    <PathwayPageTop pathway={pathway} onBack={onBack} onRemoved={onRemoved} onTemplateSaved={onTemplateSaved}
-      extraMenu={research ? [] : [{ id: 'replan', label: t('pathwayExamReplanButton'), icon: <RefreshCw className="size-4" />, disabled: !config?.examDate, onClick: () => setReplanOpen(true) }]}>
+    <PathwayPageTop pathway={pathway} onBack={onBack} onRemoved={onRemoved} onTemplateSaved={onTemplateSaved}>
       <button type="button" className={topButton} data-pathway-exam-btn onClick={() => setDeadlineOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t(research ? 'pwDeadline' : 'pwExamSchedule')}</button>
     </PathwayPageTop>
 
@@ -139,8 +136,7 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
       <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} onAdded={sources.setStep} />
     </div>
 
-    <DeadlineDialog open={deadlineOpen} onClose={() => setDeadlineOpen(false)} kind={kind} pathwayId={pathway.id} config={config} outline={outline} stageCount={entry.stages.length} onSaved={actions.refresh} />
-    {!research && <CurriculumExamModal pathwayId={pathway.id} pathwayName={pathway.name} isOpen={replanOpen} onClose={() => setReplanOpen(false)} onPlanApplied={actions.refresh} />}
+    <DeadlineDialog open={deadlineOpen} onClose={() => setDeadlineOpen(false)} kind={kind} pathwayId={pathway.id} name={pathway.name} config={config} outline={outline} stageCount={entry.stages.length} onSaved={actions.refresh} />
   </div>;
 }
 

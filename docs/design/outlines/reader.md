@@ -6,7 +6,7 @@ Reading and marking PDF, EPUB and plain text.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-29, version 1798513335-4e2d
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956); KEY-956: found words coloured, named actions, whole-book reading
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956); KEY-956: found words coloured, named actions, whole-book reading; KEY-956: the … menu is one short list
 - **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.
@@ -103,7 +103,7 @@ Confusing · Small work · **Waiting for the user** · `read-look-01-now` `read-
 
 ### RDR-12 · The menu “…” hides the useful things behind five groups
 
-Confusing · Medium work · **Waiting for the user** · `read-menu-01-now` `read-menu-01-better` `ar-read-menu-01-now` `ar-read-menu-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-menu-01-now` `read-menu-01-better` `ar-read-menu-01-now` `ar-read-menu-01-better`
 
 - Now: Read aloud, bookmark and lists lie two steps deep, in a group called “Study & panels”. Around 40 entries stand in five groups. Many repeat what the bar already has: pages, size, the panel, PDF tools.
 - Change: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated.

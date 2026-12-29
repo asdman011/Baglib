@@ -67,6 +67,11 @@ test('PDF sessions bind work/edition/source, reject ambiguity and isolate job ow
     assert.equal(controller.status(10, job.id).state, 'completed');
     await writeFile(filename, makePagePdf(2, Buffer.alloc(0)));
     await assert.rejects(() => controller.start(10, { sessionId: session.id, operation: 'inspect', language: 'en' }), /source-changed/u);
+    // Marks that BagLib itself wrote into the open file do not stop the tools (KEY-956).
+    db.prepare("INSERT INTO material_save_state(source_id,file_sha256,updated_at) VALUES(?,?,'2026-12-29')").run(source.sourceId, await fileSha256(filename));
+    const after = await controller.start(10, { sessionId: session.id, operation: 'inspect', language: 'en' });
+    for (let i = 0; i < 100 && controller.status(10, after.id).state === 'running'; i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(controller.status(10, after.id).state, 'completed');
     await controller.close(10, session.id);
     works.addEditionToWork('pdf-work', { filePath: filename, digitalFormat: 'PDF' });
     await assert.rejects(() => resolvePdfSource(db, 'pdf-work'), /source-required/u);
@@ -130,6 +135,19 @@ test('restored PDF sessions abandon staged edits and expose a versioned active-s
     await complete('organize');
     const staged = await complete('inspect');
     assert.equal(staged.inspection?.totalPages, 2);
+    // PDF-09: a step back takes away the last unsaved change only, and the next tool works on what is left.
+    const first = inputs.at(-1);
+    await complete('organize');
+    assert.throws(() => controller.undoChange(11, session.id), /invalid-source/);
+    assert.equal(controller.undoChange(10, session.id)?.operation, 'organize');
+    await complete('inspect');
+    assert.equal(inputs.at(-1), first);
+    assert.equal(controller.undoChange(10, session.id), null);
+    assert.equal((await complete('inspect')).inspection?.totalPages, 1);
+    assert.equal(inputs.at(-1), source);
+    assert.throws(() => controller.undoChange(10, session.id), /invalid-request/);
+    await complete('organize');
+    await complete('inspect');
     assert.notEqual(inputs.at(-1), source);
     await writeFile(source, makePagePdf(3, Buffer.alloc(0)));
     const restoredHash = await fileSha256(source);

@@ -41,6 +41,11 @@ import {
   ZoomOut,
   AlignRight,
   AlignLeft,
+  ALargeSmall,
+  ChevronsDown,
+  Ellipsis,
+  Gauge,
+  ListPlus,
   Layers,
   Image as ImageIcon,
   SlidersHorizontal,
@@ -4169,7 +4174,6 @@ const SourceBookReader: React.FC = () => {
         focusMode={focusMode} onFocusMode={changeFocusMode} onReadingMode={() => { panels.close(); pdf?.closeTools(); setReadingMode(true); }} visible={!focusMode || isTopBarVisible || isSettingsOpen}
         onMouseEnter={() => { isTopBarHoveredRef.current = true; }} onMouseLeave={() => { isTopBarHoveredRef.current = false; }}
         ocrChip={ocrChip}
-        pathwayItem={pathwayItem}
         overflowItems={[
           ...(dockPrefs.hidden ? [{ id: 'reader-show-dock', label: t('readerDockShow'), onClick: () => setDockPrefs({ ...dockPrefs, hidden: false }) }] : []),
           ...(previousJumpPage !== null ? [{
@@ -4179,7 +4183,15 @@ const SourceBookReader: React.FC = () => {
               setPreviousJumpPage(null);
             },
           }] : []),
-          ...(pdf?.overflowItems ?? []),
+          // RDR-12: reading aids first, then keeping the page, then letters and the file.
+          { id: 'reader-read-aloud', label: t('ttsReadAloud'), icon: <Headphones className="size-4" />, onClick: () => startReadAloud() },
+          { id: 'reader-auto-scroll', label: t(isAutoScrolling ? 'autoScrollPause' : 'autoScrollPlay'), icon: <ChevronsDown className="size-4" />, onClick: handleToggleAutoScroll },
+          ...(!pdf && isAutoScrolling ? [{ label: `${t('autoScrollSpeed')} ${autoScrollSpeed}`, icon: <Gauge className="size-4" />, onClick: handleCycleAutoScrollSpeed }] : []),
+          ...(pdf?.onReflow || effectiveFormat === 'PDF' ? [{ id: 'reader-easy', label: t('readerEasyReading'), icon: <AlignLeft className="size-4" />, onClick: () => { if (pdf?.onReflow) pdf.onReflow(); else setIsReflowModalOpen(true); } }] : []),
+          { id: 'reader-bookmark', label: t(isCurrentPageBookmarked ? 'readerBookmarkRemove' : 'addBookmarkBtn'), icon: <Bookmark className={`size-4 ${isCurrentPageBookmarked ? 'fill-current' : ''}`} />, separator: true, onClick: () => { void handleToggleBookmark(); } },
+          { id: 'reader-add-page-to-list', label: t('listsAddPage'), icon: <ListPlus className="size-4" />, onClick: () => { const page = Math.max(1, readingPage); addPlaceToList({ kind: 'page', itemRef: bookStudyTarget(activeBook, page), label: t('readerStudyPage', { title: activeBook.title, page }) }); } },
+          ...(pathwayItem ? [pathwayItem] : []),
+          { id: 'reader-overflow-settings', label: t('readerMenuLetters'), icon: <ALargeSmall className="size-4" />, separator: true, onClick: handleToggleSettings },
           ...(bookModesty.filterActive ? [{
             id: 'menu-book-modesty',
             label: t(bookModesty.on ? 'readerModestyBookOff' : 'readerModestyBookOn'),
@@ -4190,36 +4202,17 @@ const SourceBookReader: React.FC = () => {
               else setShowPdfModestyNotice(false);
             },
           }] : []),
+          ...(pdf?.overflowItems ?? []),
           {
-            id: 'menu-study',
-            label: t('readerMenuStudy'),
-            icon: <Bookmark className="size-4" />,
-            separator: true,
+            id: 'menu-more',
+            label: t('readerMenuMore'),
+            icon: <Ellipsis className="size-4" />,
             children: [
-              { label: t('tableOfContents'), onClick: () => { pdf?.closeTools(); chrome.select('toc'); } },
-              { label: t('readerPanelMarks'), onClick: () => { pdf?.closeTools(); chrome.select('knowledge'); } },
-              { label: t('readerPanelNotes'), onClick: () => { pdf?.closeTools(); chrome.select('annotations'); } },
-              { label: t('addBookmarkBtn'), separator: true, onClick: () => { void handleToggleBookmark(); } },
-              { label: t('ttsReadAloud'), onClick: () => startReadAloud() },
-              { label: t(isAutoScrolling ? 'autoScrollPause' : 'autoScrollPlay'), onClick: handleToggleAutoScroll },
-              ...(!pdf ? [{ label: `${t('autoScrollSpeed')} ${autoScrollSpeed}`, onClick: handleCycleAutoScrollSpeed }] : []),
-              { id: 'reader-add-page-to-list', label: t('listsAddPage'), separator: true, onClick: () => { const page = Math.max(1, readingPage); addPlaceToList({ kind: 'page', itemRef: bookStudyTarget(activeBook, page), label: t('readerStudyPage', { title: activeBook.title, page }) }); } },
               { label: t('dictionaryLookupTitle'), onClick: () => { setDictionaryLookupWord(selectedText || ''); setIsDictionaryModalOpen(true); } },
-              { label: t('aiAssistantTitle'), onClick: handleToggleAIDrawer },
-            ],
-          },
-          {
-            id: 'menu-display',
-            label: t('readerMenuDisplay'),
-            icon: <SlidersHorizontal className="size-4" />,
-            separator: true,
-            children: [
-              { id: 'reader-overflow-settings', label: t('typographySettings'), onClick: handleToggleSettings },
-              { label: t('autoCropMargins'), onClick: () => setAutoCropMargins(previous => !previous) },
-              ...(!pdf && effectiveFormat === 'PDF' ? [{ label: t('fitPage'), onClick: () => setPdfFitMode(previous => previous === 'Fit' ? 'FitH' : 'Fit') }] : []),
+              { label: t('autoCropMargins'), separator: true, onClick: () => setAutoCropMargins(previous => !previous) },
               { label: t(readerDirection === 'rtl' ? 'readingDirectionRtl' : 'readingDirectionLtr'), onClick: () => { chosenDirectionRef.current = true; setReaderDirection(readerDirection === 'rtl' ? 'ltr' : 'rtl'); } },
               { label: t('pluginsTitle'), separator: true, onClick: () => setIsPluginsModalOpen(true) },
-              ...(!pdf && paginatedPages.length ? [{ label: t('readerSavePdf'), disabled: isSavingPdf, separator: true, onClick: () => { void handleSaveBookAsPdf(); } }] : []),
+              ...(!pdf && paginatedPages.length ? [{ label: t('readerSavePdf'), disabled: isSavingPdf, onClick: () => { void handleSaveBookAsPdf(); } }] : []),
             ],
           },
         ]} t={t} />

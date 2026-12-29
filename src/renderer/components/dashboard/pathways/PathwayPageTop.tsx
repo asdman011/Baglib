@@ -11,13 +11,12 @@ import { useRemoved } from './pathway-ui';
 import { templateFromPathway } from '../../../../shared/pathway-model';
 import type { PathwayDetail, PathwayTemplate, ReferenceFormat } from '../../../../shared/pathways';
 
-export function PathwayPageTop({ pathway, onBack, onRemoved, onTemplateSaved, children, extraMenu = [] }: {
+export function PathwayPageTop({ pathway, onBack, onRemoved, onTemplateSaved, children }: {
   pathway: PathwayDetail;
   onBack: () => void;
   onRemoved: () => void;
   onTemplateSaved: (template: PathwayTemplate) => void;
   children?: React.ReactNode;
-  extraMenu?: MenuItemProps[];
 }) {
   const { t, setViewMode } = useWorkspace();
   const { showToast } = useToast();
@@ -30,7 +29,6 @@ export function PathwayPageTop({ pathway, onBack, onRemoved, onTemplateSaved, ch
     void api.remove(pathway.id).then(key => removed(pathway.name, key, onRemoved)).catch(() => showToast({ message: t('pathwayError') }));
   };
   const items: MenuItemProps[] = [
-    ...extraMenu,
     { id: 'save-template', label: t('pathwaySaveAsMine'), icon: <Layers className="size-4" />, disabled: steps === 0, onClick: saveTemplate },
     { id: 'planner', label: t('pathwayOpenPlanner'), icon: <Calendar className="size-4" />, onClick: () => setViewMode('planner') },
     { id: 'export-bib', label: t('pathwayExportBib'), icon: <FileText className="size-4" />, onClick: () => exportAs('bibtex') },

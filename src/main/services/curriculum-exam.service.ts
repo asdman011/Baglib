@@ -82,11 +82,13 @@ export class CurriculumExamService {
     return validated;
   }
 
-  async getReplanPreview(pathwayId: string, lang: 'ar' | 'en' = 'en'): Promise<ReplanResult> {
+  /** `draft`: what is chosen in the window but not saved yet (KEY-956). Looking at the plan never saves anything. */
+  async getReplanPreview(pathwayId: string, lang: 'ar' | 'en' = 'en', draft?: unknown): Promise<ReplanResult> {
     this.assertPathway(pathwayId);
     // KEY-756: the re-plan aims at the next date; an earlier exam covers only its stages.
     const today = civilDate(new Date());
-    const stored = this.getExamConfig(pathwayId);
+    const saved = this.getExamConfig(pathwayId);
+    const stored = draft && typeof draft === 'object' ? validateExamConfig({ ...saved, ...(draft as Record<string, unknown>), pathwayId }) : saved;
     const nextDate = nextPathwayDate(stored, today);
     const config: CurriculumExamConfig = nextDate ? { ...stored, examDate: nextDate.date } : stored;
 

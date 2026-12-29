@@ -10,7 +10,7 @@ import { readerAssetUrl } from '../../../shared/utils/reader-asset-url';
 
 export interface PdfWorkerInput { filename: string; output: string; operation: PdfJobRequest['operation']; password?: string; language: 'ar' | 'en'; expectedHash: string; payload?: Record<string, unknown>; sources?: Record<string, { filename: string; sha256: string }>; assets?: Record<string, string> }
 export type PdfWorkerRunner = (input: PdfWorkerInput, signal: AbortSignal, progress: (current: number, total: number) => void) => Promise<PdfInspection | PdfEngineResult>;
-interface SessionRecord { owner: number; source: PdfSource; session: PdfSession; working?: { path: string; sha256: string } }
+interface SessionRecord { owner: number; source: PdfSource; session: PdfSession; working?: { path: string; sha256: string }; /** The changes not saved yet, oldest first (PDF-09). */ steps?: { path: string; sha256: string; jobId: string }[] }
 interface JobRecord { owner: number; job: PdfJob; controller: AbortController; directory: string; settled: Promise<void> }
 interface AssetRecord { owner: number; value: PdfAsset; filename: string }
 const formats = new Set(['pdf', 'docx', 'xlsx', 'pptx', 'html', 'json', 'txt', 'md', 'csv', 'zip']);
@@ -60,10 +60,30 @@ export class PdfEditorJobs {
     record.session.sha256 = sha256;
     if (record.source.path) record.session.previewUrl = `${readerAssetUrl(record.source.path)}?v=${sha256}`;
     if (resetWorking) record.working = undefined;
+    record.steps = undefined;
     return structuredClone(record.session);
+  }
+  /** PDF-09: takes back the last change that is not saved yet, and returns the one before it, if there is one. The book's file is not touched. */
+  undoChange(owner: number, id: string): PdfJob | null {
+    const record = this.session(owner, id);
+    if ([...this.jobs.values()].some(item => item.job.state === 'running' && item.job.sessionId === id)) throw new Error('busy');
+    if (!record.steps?.length) throw new Error('invalid-request');
+    record.steps.pop();
+    const before = record.steps.at(-1);
+    record.working = before && { path: before.path, sha256: before.sha256 };
+    return before ? this.status(owner, before.jobId) : null;
   }
   private ownedJob(owner: number, id: string): JobRecord {
     const record = this.jobs.get(id); if (!record || record.owner !== owner) throw new Error('invalid-request'); return record;
+  }
+  /** BagLib wrote the person's marks into this file while it was open here: that is no foreign change, so the tools carry on with the new file. */
+  async acceptOwnSave(owner: number, id: string): Promise<void> {
+    const { source, session } = this.session(owner, id);
+    if (!source.path || !source.sourceId) return;
+    const row = this.db.prepare('SELECT file_sha256 sha FROM material_save_state WHERE source_id=?').get(source.sourceId) as { sha: string | null } | undefined;
+    if (!row?.sha || row.sha === session.sha256 || await fileSha256(source.path) !== row.sha) return;
+    source.sha256 = session.sha256 = row.sha;
+    session.previewUrl = `${readerAssetUrl(source.path)}?v=${row.sha}`;
   }
   private async current(record: SessionRecord): Promise<PdfSource> {
     const current = record.source.workId && record.source.sourceId ? await resolvePdfSource(this.db, record.source.workId, record.source.sourceId) : record.source;
@@ -72,6 +92,7 @@ export class PdfEditorJobs {
   }
   async start(owner: number, unknownInput: unknown): Promise<PdfJob> {
     const input: PdfJobRequest = validatePdfJob(unknownInput), source = this.session(owner, input.sessionId);
+    await this.acceptOwnSave(owner, input.sessionId);
     if ([...this.jobs.values()].filter(record => record.job.state === 'running').length >= 2 || [...this.jobs.values()].some(record => record.job.state === 'running' && record.job.sessionId === input.sessionId) || this.jobs.size >= 128) throw new Error('busy');
     const action = input.operation === 'saved-action' ? validatePdfAction(input.payload?.action) : null;
     const current = await this.current(source);
@@ -114,7 +135,10 @@ export class PdfEditorJobs {
         }
         if (outputs.length) {
           job.outputs = outputs; job.output = outputs[0];
-          if (outputs.length === 1 && outputs[0].format === 'pdf') source.working = { path: path.join(directory, outputs[0].filename), sha256: outputs[0].sha256 };
+          if (outputs.length === 1 && outputs[0].format === 'pdf') {
+            source.working = { path: path.join(directory, outputs[0].filename), sha256: outputs[0].sha256 };
+            (source.steps ??= []).push({ ...source.working, jobId: job.id });
+          }
         }
       }
       if (!controller.signal.aborted) job.state = 'completed';

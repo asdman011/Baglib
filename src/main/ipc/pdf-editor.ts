@@ -22,7 +22,7 @@ import { pdfViewOptimizer } from '../services/pdf-editor/view-cache-runtime';
 import { stirlingInspection, type PdfEngineTools } from '../services/pdf-editor/python';
 import { runStirlingPdf, defaultStirlingSidecar, resolveStirlingEndpoint } from '../services/pdf-editor/stirling';
 import { SqliteWorkRepository } from '../database/repositories/work.repository';
-import type { PdfSaveRequest } from '../../shared/types/pdf-editor';
+import type { PdfJob, PdfSaveRequest } from '../../shared/types/pdf-editor';
 import { PdfAudit } from '../services/pdf-editor/audit';
 import { runAccessibilityCheck, fixAccessibilityMetadata, saveAccessibilityFix } from '../services/pdf-editor/accessibility';
 import { settingsRepository } from '../database/repositories/settings.repository';
@@ -149,13 +149,14 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
     return rows.map(row => ({ id: row.id, filename: path.basename(row.filename) }));
   }));
   ipcMain.handle('pdf-editor:start', (event, input) => result(event, owner => controller().start(owner, input)));
-  ipcMain.handle('pdf-editor:status', (event, id) => result(event, async owner => {
-    const job = controller().status(owner, id);
-    if (job.state === 'completed' && job.outputs?.length === 1 && job.outputs[0].format === 'pdf') {
-      const output = await controller().output(owner, id);
-      job.previewUrl = readerAssetUrl(output.filename);
-    }
+  const withPreview = async (owner: number, job: PdfJob) => {
+    if (job.state === 'completed' && job.outputs?.length === 1 && job.outputs[0].format === 'pdf') job.previewUrl = readerAssetUrl((await controller().output(owner, job.id)).filename);
     return job;
+  };
+  ipcMain.handle('pdf-editor:status', (event, id) => result(event, owner => withPreview(owner, controller().status(owner, id))));
+  ipcMain.handle('pdf-editor:undo-change', (event, id) => result(event, async owner => {
+    const before = controller().undoChange(owner, id);
+    return before && withPreview(owner, before);
   }));
   ipcMain.handle('pdf-editor:cancel', (event, id) => result(event, owner => { controller().cancel(owner, id); return null; }));
   ipcMain.handle('pdf-editor:close', (event, id) => result(event, async owner => { await controller().close(owner, id); return null; }));
@@ -202,6 +203,7 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
   const save = async (event: IpcMainInvokeEvent, owner: number, input: PdfSaveRequest) => {
     if (!input || !['copy', 'overwrite', 'edition', 'new-work'].includes(input.mode)) throw new Error('invalid-request');
     const output = await controller().output(owner, input.jobId, input.outputIndex);
+    if (input.mode === 'overwrite') await controller().acceptOwnSave(owner, output.job.sessionId);
     const source = controller().source(owner, output.job.sessionId);
     if (input.mode === 'overwrite') {
       if (!source.path || output.format !== 'pdf') throw new Error('invalid-request');

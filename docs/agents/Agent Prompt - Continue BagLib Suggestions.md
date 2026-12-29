@@ -25,7 +25,9 @@ BagLib is drawn in 28 designs: every screen as it is now, in English and Arabic,
 
 - On this computer everything is in `docs/design/`: `outlines/<key>.md` (the words), `canvases/<key>` and `previews/<key>` (the pages and pictures, never in Git), `designs.json` (links, versions, the user's answers).
 - `node docs/design/tools/design.mjs find SUN-04` prints the words and the paths of the pictures. **Look at the pictures**: those ending in `-better` show what to build, and the design is followed exactly.
-- The same pages are artifacts on claude.ai (links below). They are private to the account that made them. **If your account cannot open or change them, that is expected**: use the local copies, and after a change run `design.mjs tosend <key> "what changed (KEY-…, agent)"` and say in the handoff that the artifact is still to be sent. Do not make new copies of them.
+- The same pages are artifacts on claude.ai (links below). Those of 00 to 21 are private to the account that made them. "One note box" is also open to anyone with this link: https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg. **Try the link first.** If it opens, you see exactly what the user sees. If it does not, that is expected: say so once, and use the local copy.
+- **The local copy is complete** (checked 29 December): every page with its words, pictures and links. All 73,638 links between pages and designs have their target. A page links to the next one with `href="<page>.dc.html"` inside a design, and with the artifact's address (`#artboard-…` or `#page-…`) to another design: find the key by that address in `designs.json` and open the same page in `canvases/<that key>/`. To see a page, look at its picture in `previews/<key>/`; a `.dc.html` opened by itself in a browser does not draw, because the drawing program belongs to the artifact.
+- After a change to a design you cannot send: run `design.mjs tosend <key> "what changed (KEY-…, agent)"` and say in the handoff that the artifact is still to be sent. Do not make new copies of the artifacts.
 - If you are signed in to the account that owns them: `get_artifact`, then in `docs/agent-ops/design-atlas` run `bash tools/list.sh <key>`, send that list with `publish_files` (mode patch, base_version, one call at a time per artifact, at most 256 files, everything under `project/`). Then `design.mjs done <key> <version>`, `save <key>`, `check`, and in the atlas folder `node tools/files.mjs ../../design/canvases/<key> sent`. If the online version is newer than the record, read it first: the user may have changed it.
 - New pictures only of the screens a change really touched, never of a whole area. A new window or feature gets its own page (`docs/design/pages/<key>.json`, `design.mjs page <key>`), with a real picture in both languages.
 - Several designs are marked late: `design.mjs check` names them. Retake the touched screens once at the end of a batch, not after each change.
@@ -62,18 +64,27 @@ BagLib is drawn in 28 designs: every screen as it is now, in English and Arabic,
 | C Reader layout options | `reader-layouts` | https://claude.ai/artifact/8z7LrSmaLkMhh9Vf92zD8h |
 | D Pathways, first redesign | `pathways-first` | https://claude.ai/artifact/MHg4A1NsZbhvtv4T16wMtQ |
 
-## Where it stands
+## Where it stands (29 December 2026, afternoon)
 
-Use `answers` in `docs/design/designs.json` and `git log` as the truth. On 29 December, done and pushed: evergreen is the one main button and delete is deep red (KEY-948: FND-04, FND-05), words leave long PDFs two to four times faster (KEY-923), a link to a person in a note opens a small window (KEY-868).
+The work stopped at a clean point: everything below "Done" is tested, seen live in English and Arabic unless it says otherwise, committed and pushed. Saving from the new foot of a PDF tool was not pressed live. **Do not check or build it again.** `answers` in `docs/design/designs.json` names every suggestion that is built.
 
-**Running in Antigravity when this was written:** KEY-950 (small ones of Home and Tasks), KEY-951 (small ones of the Quran). Their reports land in `docs/agent-ops/reports/KEY-950.md` and `KEY-951.md`. Their changes are not committed: read the diff, test, look at it live, write the answers, commit, Jira Done. If a report is missing and nothing changes any more, continue the run or finish it yourself.
+**Done**
+- KEY-948 (evergreen main button, deep red delete), KEY-923 (removing words from long PDFs is faster), KEY-952 (everything with the keyboard; press ?), KEY-950 and KEY-951 (small ones of Home, Tasks, Quran), KEY-953 and KEY-954 (39 small ones in the Library, Add material, Sunnah, Poetry).
+- KEY-956, the important ones: RDR-07, 09, 12, 24 · PTH-03, 04 · TSK-01, 03 · PDF-09, 20 · QRN-04 · HOM-05 · LEC-01 · FST-03, 05, 06.
+- Found and repaired on the way: PDF tools no longer refuse to work after BagLib has written a mark into the same open file; "Undo" of an unsaved change no longer goes back to an older saved file.
 
-**Still to do**
-1. KEY-946 (PDF-21): words that belong apart are joined in the Word copy and the easy reading view. `editionPages` in `src/main/services/pdf-editor/edition-text.ts` and `src/shared/utils/pdf-page-text.ts` already give the right spaces; the converter in `stirling.ts` (export-docx) and the reading view do not use them. The test book had 80 of 240 lines joined.
-2. KEY-952: everything with the keyboard alone. All shortcuts live in `src/renderer/components/actions/shortcuts.ts`; the list (press ?) is drawn from it.
-3. The important suggestions, for Claude: RDR-07, 09, 12, 24 · PDF-09, 10, 20 · QRN-03, 04, 06 · SUN-02, 03, 06 · BYN-04, 05 · NOT-03, 07 · REV-03, 04, 05, 07, 08, 11, 14 · LEC-01 · PTH-03, 04 · TSK-01, 03, 06 · STA-02 to 04 · FED-05 to 07 · SEA-05, 07, 08 · PRA-03, 08 · SET-02 to 04 · FST-03, 05, 06 · HOM-05.
-4. The small ones, for Antigravity, one area at a time and at most two areas together: Library and Add material (LIB-03, 06, 08, 09, 10, 12, 17, 18, 20, 21, 24 to 27; ADD-01 to 06, 08) · Notes and Review (NOT-08, 10, 11, 13, 16, 18, 19, 20; REV-06, 10, 12, 15 to 19) · Sunnah and Poetry (SUN-04, 05, 07, 09, 11, 13, 15, 17, 18, 19; BYN-03, 07, 09, 10, 11, 13, 14, 15, 17) · Lectures and Pathways · Feed, Search, Prayer, Settings, First start and Top bar.
-5. The rest of `suggestions.md`, medium ones first where the user would notice them most.
+**Not looked at live yet** (tests pass): the card that an empty library shows (FST-06: the test profile still held two sample books), and that the steps of a pathway really stand on their days in Tasks after "Give the steps these dates".
+
+**Still to do, in this order**
+1. **KEY-946** (PDF-21): words that belong apart are joined in the Word copy and in easy reading. `editionPages` (`src/main/services/pdf-editor/edition-text.ts`) and `src/shared/utils/pdf-page-text.ts` already read the right spaces and the comparison uses them. The converter (`export-docx`, about line 2041 of `stirling.ts`) and `PdfReflowModal` do not. Wanted: easy reading uses the same reading; the finished .docx gets missing spaces back only where the letters match exactly, never a changed letter; English files stay byte for byte the same; no noticeable slowdown. Measure the joined lines of the Arabic test book before (80 of 240) and after. `.baglib-data/key946-tmp` holds earlier probes: delete it when this is done.
+2. **KEY-868** (a link to a person opens a small window) is committed, but not looked at live and has no page: look at it in both languages, then add its page and pictures to the Notes design (`docs/design/pages/notes.json`, `design.mjs page notes`), then Jira Done.
+3. **KEY-955**, small ones of Review: REV-11, 04, 03, 06, 05, 14, 08, 10, 12, 15 to 19. The brief is `docs/agent-ops/reports/KEY-955.antigravity.prompt.txt`. Nothing is edited yet. Neon's quota comes back about 18:00.
+4. **The designs are late**: `design.mjs check` names 18. Take new pictures of the touched screens only, both languages, then send the artifacts (or mark them `tosend`).
+5. More for Antigravity, one area at a time: Notes (NOT-08, 10, 11, 13, 16, 18, 19, 20) · Feed, Search, Prayer (FED-05, 06, SEA-07, 08, PRA-08 and the small ones) · Lectures and Pathways · Settings, Statistics, First start, Top bar.
+6. Medium ones for Claude: QRN-03, 06 · SUN-02, 03, 06 · BYN-04, 05 · NOT-03, 07 · STA-02, 04 · PRA-03 · SET-02.
+7. **After the release** (large rebuilds, a risk the day before): REV-07, STA-03, TSK-06, SET-03, 04, PDF-10, SEA-05, FED-07.
+
+**The test kit**: `bash docs/agent-ops/build-staged.sh` builds what is staged into `.baglib-data/atlas-app`; `restart.sh` in the kit starts two hidden copies. For PDF tools set `BAGLIB_PDF_PYTHON`, `BAGLIB_OCR_PYTHON` (the `venv` python) and `BAGLIB_STIRLING_JAR` (`.baglib-data/pdf-engine/stirling/Stirling-PDF-server.jar`), and copy `java`, `poppler`, `tesseract`, `tessdata`, `ocr-best` and `ghostscript` from `.baglib-data/pdf-engine` into the same place in `atlas-app`. Both were deleted at the end of the last session.
 
 **Wait for the user (never build these on your own):** RDR-25 (three reading aids without a button) · PDF-14 (the second kind of notes) · PRA-06 (four things nobody can reach) · FND-10 (Baglib or BagLib) · anything against `decisions.md` · any new dependency or download · KEY-873 (the user presses the test links).
 **Parked:** KEY-949, an identity for every screen. The user: "make it for later. Like don't ever start on it or think about it right now. Not even after version one until we like have a very close look."

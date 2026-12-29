@@ -371,6 +371,16 @@ describe('Curriculum Exam & Adaptive Re-planning (KEY-285)', () => {
       assert.equal(row, undefined, 'Exam settings must be cleaned up on pathway deletion');
     });
 
+    it('makes the plan from a choice that is not saved yet, and saves nothing (KEY-956)', async () => {
+      db.prepare("INSERT INTO collection (id, name, description, collection_type) VALUES ('p1', 'Stats', '', 'curriculum')").run();
+      db.prepare("INSERT INTO pathway_item (id, collection_id, section, kind, reference, title, created_at) VALUES ('i1', 'p1', 'S1', 'step', '', 'Step 1', '2026-01-01')").run();
+      const examDate = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+      assert.equal((await service.getReplanPreview('p1', 'en')).suggestedSchedule.length, 0);
+      const plan = await service.getReplanPreview('p1', 'en', { examDate, availableMinutesPerDay: { 0: 60, 1: 60, 2: 60, 3: 60, 4: 60, 5: 0, 6: 60 }, finalReview: false, milestones: [] });
+      assert.equal(plan.suggestedSchedule.length, 1);
+      assert.equal(service.getExamConfig('p1').examDate, null);
+    });
+
     it('applies confirmed re-plan schedule to study_task rows', async () => {
       db.prepare("INSERT INTO collection (id, name, description, collection_type) VALUES ('p1', 'Stats', '', 'curriculum')").run();
 

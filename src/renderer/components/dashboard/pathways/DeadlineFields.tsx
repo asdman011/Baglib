@@ -3,12 +3,12 @@
 // field; study days with Friday off by default; the last stage kept for final review; and a fit check before saving.
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { ChevronDown, Pin, Plus, X } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { Button, Modal } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { DEADLINE_PRESETS, planFit, presetDate, type DeadlinePresetId } from '../../../../shared/pathway-focus';
-import { DEFAULT_WEEKDAY_MINUTES, DEFAULT_STUDY_DAY_MINUTES, MAX_MILESTONES, type CurriculumExamConfig, type PathwayMilestone } from '../../../../shared/curriculum-exam';
+import { DEFAULT_WEEKDAY_MINUTES, DEFAULT_STUDY_DAY_MINUTES, MAX_MILESTONES, type CurriculumExamConfig, type PathwayMilestone, type ReplanResult } from '../../../../shared/curriculum-exam';
 import { addCivilDays, civilDate, parseCivilDate } from '../../../../shared/study-planner';
 import type { PathwayKind } from '../../../../shared/pathways';
 import type { TranslationKey } from '../../../translations';
@@ -37,7 +37,9 @@ const newMilestoneId = () => `m${Date.now().toString(36)}${Math.random().toStrin
 const WEEK = [6, 0, 1, 2, 3, 4, 5];
 const PRESET_LABEL: Record<DeadlinePresetId, TranslationKey> = { none: 'pwPresetNone', twoWeeks: 'pwPresetTwoWeeks', month: 'pwPresetMonth', threeMonths: 'pwPresetThreeMonths' };
 
-export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
+export function DeadlineFields({ kind, value, onChange, outline, stageCount, children }: {
+  /** Shown below the sentence that says whether it fits. */
+  children?: React.ReactNode;
   kind: PathwayKind;
   value: DeadlineValue;
   onChange: (next: DeadlineValue) => void;
@@ -91,6 +93,7 @@ export function DeadlineFields({ kind, value, onChange, outline, stageCount }: {
           : fit.fits ? `${t('pwFits', { steps: dates.number(fit.steps), days: dates.number(fit.studyDays) })}${fit.reviewStart ? ` ${t('pwFitsReview', { date: dates.short(fit.reviewStart) })}` : ''}`
           : t('pwTooTight', { steps: dates.number(fit.steps), days: dates.number(fit.studyDays) })}
       </p>}
+      {children}
     </>}
   </fieldset>;
 }
@@ -135,31 +138,86 @@ function Milestones({ kind, value, onChange, stages }: { kind: PathwayKind; valu
   </div>;
 }
 
-export async function saveDeadline(pathwayId: string, value: DeadlineValue): Promise<CurriculumExamConfig | null> {
+const deadlineConfig = (value: DeadlineValue) => {
   // An earlier date with no day picked is left out; with no main date there are no earlier ones either.
   const milestones = value.date ? value.milestones.filter(row => row.date).map(row => ({ id: row.id, label: row.label.trim(), date: row.date, ...(row.untilStage ? { untilStage: row.untilStage } : {}) })) : [];
-  return await window.electronAPI.pathwayExam?.saveConfig?.({ pathwayId, examDate: value.date, availableMinutesPerDay: value.minutes, finalReview: value.finalReview, milestones }) ?? null;
+  return { examDate: value.date, availableMinutesPerDay: value.minutes, finalReview: value.finalReview, milestones };
+};
+
+export async function saveDeadline(pathwayId: string, value: DeadlineValue): Promise<CurriculumExamConfig | null> {
+  return await window.electronAPI.pathwayExam?.saveConfig?.({ pathwayId, ...deadlineConfig(value) }) ?? null;
+}
+
+/** KEY-956 (PTH-03): the plan day by day, made from what is chosen now; nothing is saved by looking at it. */
+function DayByDay({ pathwayId, value, plan, onPlan, write, onWrite }: {
+  pathwayId: string; value: DeadlineValue; plan: ReplanResult | null; onPlan: (plan: ReplanResult | null) => void; write: boolean; onWrite: (write: boolean) => void;
+}) {
+  const { t, lang } = useThemeLanguage();
+  const dates = useDates();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      void window.electronAPI.pathwayExam.previewReplan(pathwayId, lang, deadlineConfig(value)).then(made => { if (alive) onPlan(made); }, () => { if (alive) onPlan(null); });
+    }, 150);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [open, pathwayId, lang, value, onPlan]);
+  const rows = plan?.suggestedSchedule ?? [];
+  return <div data-deadline-days className="flex flex-col gap-2">
+    <button type="button" aria-expanded={open} data-deadline-days-toggle onClick={() => { if (open) onWrite(false); setOpen(!open); }} className="inline-flex min-h-9 items-center gap-2 self-start rounded-lg px-1 text-sm font-semibold hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus">
+      <ChevronDown className={`size-4 ${open ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />{t('pwDayByDay')}
+    </button>
+    {open && plan && <>
+      {rows.length > 0 && <ul className="max-h-56 divide-y divide-border overflow-y-auto rounded-xl border border-border text-sm">
+        {rows.map(row => <li key={row.itemId} data-deadline-day-row className="flex items-center justify-between gap-3 px-3.5 py-2">
+          <span dir="auto" className="min-w-0 truncate">{row.title}</span>
+          <span className="flex shrink-0 items-center gap-1.5 text-text-muted">{row.isPinnedDate && <Pin className="size-3.5" role="img" aria-label={t('pathwayExamPinnedDate')} />}{dates.short(row.suggestedDate)}</span>
+        </li>)}
+      </ul>}
+      {!plan.fits && plan.droppedOrShortenedSuggestions.length > 0 && <div className="text-sm leading-relaxed text-text-muted"><p>{t('pathwayExamDropSuggestionsTitle')}</p>
+        <ul className="list-disc ps-5">{plan.droppedOrShortenedSuggestions.map(row => <li key={row.section}>{t(row.reason === 'already_mastered' ? 'pathwayExamDropMastered' : 'pathwayExamDropProficient', { section: row.section })}</li>)}</ul></div>}
+      {rows.some(row => row.taskId) && <label className="flex items-start gap-2.5 text-sm leading-relaxed">
+        <input type="checkbox" data-deadline-days-write checked={write} onChange={event => onWrite(event.target.checked)} className="mt-1 size-5 shrink-0 accent-[var(--color-primary)]" />
+        <span><strong>{t('pwWriteDays')}</strong> {t('pwWriteDaysHint')}</span>
+      </label>}
+    </>}
+  </div>;
 }
 
 /** The date of an existing pathway, changed from its own page. */
-export function DeadlineDialog({ open, onClose, kind, pathwayId, config, outline, stageCount, onSaved }: {
-  open: boolean; onClose: () => void; kind: PathwayKind; pathwayId: string; config: CurriculumExamConfig | null;
+export function DeadlineDialog({ open, onClose, kind, pathwayId, name, config, outline, stageCount, onSaved }: {
+  open: boolean; onClose: () => void; kind: PathwayKind; pathwayId: string; name: string; config: CurriculumExamConfig | null;
   outline: { section: string }[]; stageCount: number; onSaved: () => void;
 }) {
-  const { t, dir } = useThemeLanguage();
+  const { t, dir, lang } = useThemeLanguage();
   const { showToast } = useToast();
   const [value, setValue] = useState<DeadlineValue>(() => deadlineFromConfig(config));
-  useEffect(() => { if (open) setValue(deadlineFromConfig(config)); }, [open, config]);
+  const [plan, setPlan] = useState<ReplanResult | null>(null), [write, setWrite] = useState(false);
+  useEffect(() => { if (open) { setValue(deadlineFromConfig(config)); setPlan(null); setWrite(false); } }, [open, config]);
   if (!open) return null;
   const save = async () => {
-    try { await saveDeadline(pathwayId, value); showToast({ message: t('pwDeadlineSaved') }); onSaved(); onClose(); }
-    catch { showToast({ message: t('pathwayError') }); }
+    try {
+      await saveDeadline(pathwayId, value);
+      // Made once more from what was just saved, so the steps never get dates of an older choice.
+      if (write && value.date) {
+        const made = await window.electronAPI.pathwayExam.previewReplan(pathwayId, lang);
+        await window.electronAPI.pathwayExam.applyReplan(pathwayId, made.suggestedSchedule.filter(row => row.taskId).map(row => ({ taskId: row.taskId, date: row.suggestedDate })));
+      }
+      showToast({ message: t('pwDeadlineSaved') }); onSaved(); onClose();
+    } catch { showToast({ message: t('pathwayError') }); }
   };
   return <Modal asChild open onClose={onClose} label={t(kind === 'research' ? 'pwDeadline' : 'pwDeadlineLegend')}>
     <div dir={dir} data-pathway-deadline-dialog className="fixed inset-0 z-[200] flex items-start justify-center overflow-auto bg-black/40 p-4 pt-[10vh] outline-none"
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="w-full max-w-xl space-y-5 rounded-2xl bg-surface p-6 shadow-xl">
-        <DeadlineFields kind={kind} value={value} onChange={setValue} outline={outline} stageCount={stageCount} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0"><h2 className="font-display text-xl font-bold">{t(kind === 'research' ? 'pwDeadline' : 'pwExamSchedule')}</h2><p dir="auto" className="truncate text-sm text-text-muted">{name}</p></div>
+          <button type="button" onClick={onClose} aria-label={t('close')} title={t('close')} className="grid size-9 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-surface-hover hover:text-text"><X className="size-5" aria-hidden="true" /></button>
+        </div>
+        <DeadlineFields kind={kind} value={value} onChange={setValue} outline={outline} stageCount={stageCount}>
+          {kind === 'curriculum' && outline.length > 0 && <DayByDay pathwayId={pathwayId} value={value} plan={plan} onPlan={setPlan} write={write} onWrite={setWrite} />}
+        </DeadlineFields>
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           <Button variant="ghost" onClick={onClose}>{t('cancel')}</Button>
           <Button data-deadline-save onClick={() => void save()}>{t('save')}</Button>

@@ -72,13 +72,13 @@ for (const language of ['ar', 'en'] as const) {
               onTools: () => {},
               overflowItems: [
                 {
-                  id: 'menu-navigate',
-                  label: t('readerMenuNavigate'),
-                  children: [{ label: t('pdfNavFirst'), onClick: () => {} }],
+                  id: 'reader-read-aloud',
+                  label: t('ttsReadAloud'),
+                  onClick: () => {},
                 },
                 {
                   id: 'menu-document',
-                  label: t('readerMenuDocument'),
+                  label: t('readerMenuFile'),
                   children: [{ label: t('exportPdfMenu'), onClick: () => {} }],
                 },
               ],
@@ -103,9 +103,9 @@ for (const language of ['ar', 'en'] as const) {
 
       const menuItems = Array.from(window.document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'));
       const labels = menuItems.map((el) => el.textContent?.trim() || '');
-      assert.ok(labels.some((text) => text.includes(t('readerMenuView'))), 'View & layout group present');
-      assert.ok(labels.some((text) => text.includes(t('readerMenuNavigate'))), 'Navigate group present');
-      assert.ok(labels.some((text) => text.includes(t('readerMenuDocument'))), 'Document & PDF tools group present');
+      assert.ok(labels.some((text) => text.includes(t('readerMenuView'))), 'on a narrow bar, page view and size are in the menu');
+      assert.ok(labels.some((text) => text.includes(t('ttsReadAloud'))), 'Read aloud stands in the menu itself');
+      assert.ok(labels.some((text) => text.includes(t('readerMenuFile'))), 'the file has one group');
       assert.ok(menuItems.length <= 5, `Top-level overflow menu should be compact (got ${menuItems.length})`);
     } finally {
       await act(async () => root.unmount());

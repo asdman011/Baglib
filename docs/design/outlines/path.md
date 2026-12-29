@@ -6,7 +6,7 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 
 - **State:** approved and built; new suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R (private to the user) · saved 2026-12-28, version 1798490479-4156
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: removing a step, stage or pathway says its name and offers Undo
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: removing a step, stage or pathway says its name and offers Undo; KEY-956: one exam window with the plan day by day
 - **Pictures:** 218. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The draft plan by an AI, an organisation account, writing files, choosing a picture, a touch screen, Coursera with an account (tried earlier)
@@ -31,7 +31,7 @@ Confusing · Small work · **Waiting for the user** · `chk-cour-01-now` `chk-co
 
 ### PTH-03 · Two windows for the same exam
 
-Confusing · Medium work · **Waiting for the user** · `chk-exam-03-now` `chk-exam-03-better` `ar-chk-exam-03-now` `ar-chk-exam-03-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-exam-03-now` `chk-exam-03-better` `ar-chk-exam-03-now` `ar-chk-exam-03-better`
 
 - Now: The older one, “Exam Date & Adaptive Re-planning”, asks for minutes of each day, has blue buttons, a date in small typewriter letters and two buttons that save. What you change here also changes the other window.
 - Change: One window. The only thing the old one had alone, the plan day by day, folds out below the sentence “It fits”.

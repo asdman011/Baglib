@@ -153,8 +153,8 @@ export function registerPathwayIpc(): void {
   ipcMain.handle('pathways:save-exam-config', (event, config: unknown) =>
     examService(event).saveExamConfig(config)
   );
-  ipcMain.handle('pathways:get-replan-preview', (event, id: unknown, lang: unknown) =>
-    examService(event).getReplanPreview(pathwayId(id), lang === 'ar' ? 'ar' : 'en')
+  ipcMain.handle('pathways:get-replan-preview', (event, id: unknown, lang: unknown, draft: unknown) =>
+    examService(event).getReplanPreview(pathwayId(id), lang === 'ar' ? 'ar' : 'en', draft)
   );
   ipcMain.handle('pathways:apply-replan', (event, id: unknown, schedule: unknown) =>
     examService(event).applyReplan(pathwayId(id), schedule as { taskId: string; date: string }[])

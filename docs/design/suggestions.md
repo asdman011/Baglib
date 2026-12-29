@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-188 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+184 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (103)
+## Confusing (99)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **FND-09** · Small · Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app. [Foundation](outlines/foundation.md)
@@ -21,9 +21,7 @@
 - **RDR-08** · Medium · The same marks stand in two lists with two designs. [Reader](outlines/reader.md)
 - **RDR-10** · Small · The window “Reader Plugins” shows program code. [Reader](outlines/reader.md)
 - **RDR-11** · Small · In a PDF most of the text settings do nothing. [Reader](outlines/reader.md)
-- **RDR-12** · Medium · The menu “…” hides the useful things behind five groups. [Reader](outlines/reader.md)
 - **RDR-13** · Medium · “Fit Entire Page” changes nothing you can see in an EPUB. [Reader](outlines/reader.md)
-- **PDF-09** · Medium · After every tool the panel jumps to the top, and “Save” is far below. [PDF tools](outlines/pdf.md)
 - **PDF-10** · Medium · The same tools stand in two places, sorted and named differently. [PDF tools](outlines/pdf.md)
 - **PDF-11** · Medium · Reading the text of a scan asks for knowledge of the machine. [PDF tools](outlines/pdf.md)
 - **PDF-12** · Small · Four tools in the large window only say “Close this window”. [PDF tools](outlines/pdf.md)
@@ -33,7 +31,6 @@
 - **PDF-19** · Medium · The screen speaks to programmers. [PDF tools](outlines/pdf.md)
 - **PDF-23** · Medium · The form for a summary has eight fields. [PDF tools](outlines/pdf.md)
 - **QRN-03** · Medium · Nine parts, and only four can be seen. [Quran](outlines/quran.md)
-- **QRN-04** · Medium · Comparing pushes the page out of sight. [Quran](outlines/quran.md)
 - **QRN-06** · Medium · Long lists of numbers in place of ayahs. [Quran](outlines/quran.md)
 - **QRN-08** · Large · The page for books speaks to programmers. [Quran](outlines/quran.md)
 - **QRN-13** · Medium · A new khatmah asks in another way than the wird. [Quran](outlines/quran.md)
@@ -76,7 +73,6 @@
 - **LEC-11** · Small · A lecture cannot get another name. [Lectures](outlines/lectures.md)
 - **PTH-01** · Small · A pathway cannot get another name. [Pathways](outlines/path.md)
 - **PTH-02** · Small · Without internet there is only a white page. [Pathways](outlines/path.md)
-- **PTH-03** · Medium · Two windows for the same exam. [Pathways](outlines/path.md)
 - **PTH-05** · Small · Changing a stage or a step is hidden behind the right button. [Pathways](outlines/path.md)
 - **PTH-09** · Small · After the exam nothing changes. [Pathways](outlines/path.md)
 - **PTH-12** · Small · What you search for appears below the edge. [Pathways](outlines/path.md)
@@ -201,7 +197,7 @@
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (134)
+## Answered, repaired or recorded as a bug (138)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -253,6 +249,7 @@
 - **RDR-06** · In some Arabic PDFs the search says that a word is not there, although you see it. Repaired on 28 December 2026; the picture shows it now [Reader](outlines/reader.md)
 - **RDR-07** · The found word is not marked on the page. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
 - **RDR-09** · The bar at selected words has 17 pictures without a word. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
+- **RDR-12** · The menu “…” hides the useful things behind five groups. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
 - **RDR-24** · Copying the source invents an edition. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
 - **PDF-01** · Arabic words that you removed “for good” are still in the file. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **PDF-02** · The first pages are covered, and there is no clear way out. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
@@ -262,11 +259,13 @@
 - **PDF-06** · Replacing Arabic words changes some places and leaves others, without a word. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **PDF-07** · Two buttons are white on white. Repaired on 28 December 2026 (KEY-896) [PDF tools](outlines/pdf.md)
 - **PDF-08** · Comparing two Arabic editions shows the words backwards. Repaired on 29 December 2026 (KEY-897) [PDF tools](outlines/pdf.md)
+- **PDF-09** · After every tool the panel jumps to the top, and “Save” is far below. Built on 29 December 2026 (KEY-956) [PDF tools](outlines/pdf.md)
 - **PDF-20** · Reading a whole book cannot be stopped. Built on 29 December 2026 (KEY-956) [PDF tools](outlines/pdf.md)
 - **PDF-21** · In some Arabic PDFs words run together in the new file. Noted with the bug KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **QRN-01** · The hadiths listed do not hold the words of the ayah. Repaired on 28 December 2026 (KEY-900) [Quran](outlines/quran.md)
 - **QRN-02** · The ayah being recited is the hardest one to read. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
+- **QRN-04** · Comparing pushes the page out of sight. Built on 29 December 2026 (KEY-956) [Quran](outlines/quran.md)
 - **QRN-05** · “Search all topics” first says that there are none. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
 - **QRN-09** · The settings describe things that are gone. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
 - **QRN-10** · Without a Mushaf there is no button to get one. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
@@ -306,6 +305,7 @@
 - **REV-01** · What you typed is never compared. Repaired on 28 December 2026 (KEY-918) [Review](outlines/review.md)
 - **REV-02** · The list shows code in place of the text. Repaired on 28 December 2026 (KEY-919) [Review](outlines/review.md)
 - **LEC-01** · The text has mistakes, and you can neither know nor correct them. Built on 29 December 2026 (KEY-956) [Lectures](outlines/lectures.md)
+- **PTH-03** · Two windows for the same exam. Built on 29 December 2026 (KEY-956) [Pathways](outlines/path.md)
 - **PTH-04** · Deleting has no way back. Built on 29 December 2026 (KEY-956) [Pathways](outlines/path.md)
 - **TSK-01** · The steps of a pathway push your own tasks away. Built on 29 December 2026 (KEY-956) [Tasks](outlines/tasks.md)
 - **TSK-02** · The window of a list speaks about tasks. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)

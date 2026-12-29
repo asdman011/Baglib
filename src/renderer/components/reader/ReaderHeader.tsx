@@ -48,13 +48,12 @@ export interface ReaderHeaderProps {
   /** KEY-857: how far one is in the pathway step this book is read for. */
   stepCircle?: React.ReactNode;
   /** KEY-862: "Add to pathway", second in the menu. */
-  pathwayItem?: MenuItemProps | null;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
 export function ReaderHeader({ title, author, format, dir, page, total, onPage, viewMode, onViewMode, zoom = 100, onZoom, onFit, onReflow, zoomRange = [MIN_ZOOM, MAX_ZOOM], fitMode, onFitMode,
   onClose, onPanel, panelOpen, onSearch, onTools, onOpenTools, toolsSection, onConvertToPdf, converting = false, dockShown, onToggleDock, onSave, saveState = 'recorded', saveLabel, saveDisabled,
-  focusMode = false, onFocusMode, onReadingMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, stepCircle, pathwayItem, t }: ReaderHeaderProps) {
+  focusMode = false, onFocusMode, onReadingMode, visible = true, onMouseEnter, onMouseLeave, markupBar, overflowItems = [], ocrChip, stepCircle, t }: ReaderHeaderProps) {
   const [hasFocus, setHasFocus] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -138,8 +137,10 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
   }, []);
   const number = (value: number) => formatReaderNumber(value, dir === 'rtl' ? 'ar' : 'en');
   const modes = [ ['single', 'viewModeSingle'], ['two-column', 'viewModeTwoColumn'], ['scrolled', 'viewModeScrolled'] ] as const;
-  const overflow: MenuItemProps[] = [
-    {
+  // RDR-12: one short list. What stands on the bar is not repeated here, except on a narrow bar, which leaves page view and size out.
+  const overflow = (): MenuItemProps[] => [
+    ...overflowItems,
+    ...((headerRef.current?.clientWidth ?? 0) < 1040 ? [{
       id: 'menu-view',
       label: t('readerMenuView'),
       icon: <Eye className="size-4" />,
@@ -147,11 +148,8 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
         ...modes.map(([mode, label]) => ({ label: t(label), onClick: () => onViewMode(mode) })),
         ...(onFitMode ? [{ label: t('fitPage'), separator: true, onClick: () => onFitMode('page') }, { label: t('readerFitWidth'), onClick: () => onFitMode('width') }] : onFit ? [{ label: t('fitPage'), separator: true, onClick: onFit }] : []),
         ...(onZoom ? [{ label: t('quranZoomIn'), icon: <ZoomIn className="size-4" />, separator: true, onClick: () => zoomTo(1) }, { label: t('quranZoomOut'), icon: <ZoomOut className="size-4" />, onClick: () => zoomTo(-1) }] : []),
-        ...(onReflow ? [{ label: t('pdfA11yReflowReader'), separator: true, onClick: onReflow }] : []),
       ],
-    },
-    ...(pathwayItem ? [pathwayItem] : []),
-    ...overflowItems,
+    }] : []),
     {
       id: 'screen-settings',
       label: t('settingsForThisScreen'),
@@ -302,7 +300,7 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
           className={`shrink-0 ${dockShown ? 'bg-primary/15 text-primary-text' : ''}`}><PencilRuler className="size-4" /></IconButton>}
         {onReadingMode && !focusMode && <IconButton size="sm" label={t('readerReadingMode')} data-reader-reading-mode onClick={event => { event.currentTarget.blur(); onReadingMode(); }} className="shrink-0"><BookOpenText className="size-4" /></IconButton>}
         {onFocusMode && <Button size="sm" variant="ghost" aria-label={t('zenModePurePage')} title={`${t('zenModePurePage')} (F11)`} aria-keyshortcuts="F11" aria-pressed={focusMode} data-reader-focus-toggle onClick={event => { event.currentTarget.blur(); setPinned(false); setPeek(false); onFocusMode(!focusMode); }} className="shrink-0 gap-1.5 px-2 text-xs"><Maximize2 className="size-4" /><span className="hidden @min-[1180px]:inline">{t('zenModePurePage')}</span></Button>}
-        <Menu portal align="end" trigger={props => <IconButton {...props} size="sm" label={t('pdfHeaderMore')} data-pdf-header-more className="shrink-0"><MoreHorizontal className="size-4" /></IconButton>} items={overflow} className="max-h-[75vh] overflow-y-auto" />
+        <Menu portal align="end" trigger={props => <IconButton {...props} size="sm" label={t('pdfHeaderMore')} data-pdf-header-more className="shrink-0"><MoreHorizontal className="size-4" /></IconButton>} items={[]} onOpenMenu={overflow} className="max-h-[75vh] overflow-y-auto" />
       </div>
     </header>
   </>;
