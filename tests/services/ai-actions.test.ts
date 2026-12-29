@@ -798,7 +798,7 @@ test('KEY-448: callModelWithTools supports native Gemini and Claude tool calling
     ...REMOTE_OPENAI_SETTINGS,
     provider: 'claude',
     claudeApiKey: 'sk-ant-test-key',
-    claudeModel: 'claude-3-5-sonnet-20241022',
+    claudeModel: 'claude-sonnet-5-6',
   };
 
   // 2. Gemini: single functionCall (ignoring thought parts)

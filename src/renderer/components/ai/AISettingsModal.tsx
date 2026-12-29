@@ -28,6 +28,7 @@ import {
   type AiLearningMode,
   type AiLearningModule,
 } from '../../../shared/ai-learning-mode';
+import { CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL, claudeModelName } from '../../../shared/claude-models';
 import { translationDestination } from '../../../shared/translation-privacy';
 import type { TranslationKey } from '../../translations';
 import { CustomProviderFields } from './CustomProviderFields';
@@ -60,7 +61,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
     ollamaEndpoint: 'http://127.0.0.1:11434',
     ollamaModel: 'llama3.2',
     geminiModel: 'gemini-flash-lite-latest',
-    claudeModel: 'claude-3-5-sonnet-20241022',
+    claudeModel: DEFAULT_CLAUDE_MODEL,
     translationProvider: 'llm',
     targetLanguage: 'ar',
     learningModes: normalizeLearningModes(),
@@ -80,7 +81,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       let alive = true;
-      void window.electronAPI.ai.getSettings().then(loaded => { if (alive && loaded) setSettings(loaded); }).catch(console.warn).finally(() => { if (alive) setIsLoading(false); });
+      void window.electronAPI.ai.getSettings().then(loaded => { if (alive && loaded) setSettings({ ...loaded, claudeModel: claudeModelName(loaded.claudeModel) }); }).catch(console.warn).finally(() => { if (alive) setIsLoading(false); });
       return () => { alive = false; };
     }
   }, [isOpen]);
@@ -116,7 +117,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
     try {
       const windowAPI = (window).electronAPI;
       if (windowAPI?.ai?.saveSettings) {
-        await windowAPI.ai.saveSettings(settings);
+        await windowAPI.ai.saveSettings({ ...settings, claudeModel: claudeModelName(settings.claudeModel) });
         window.dispatchEvent(new Event('baglib:ai-settings-changed'));
       }
       setSaveSuccess(true);
@@ -328,11 +329,15 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                   </label>
                   <input
                     type="text"
-                    value={settings.claudeModel || 'claude-3-5-sonnet-20241022'}
+                    value={settings.claudeModel ?? DEFAULT_CLAUDE_MODEL}
                     onChange={(e) => setSettings({ ...settings, claudeModel: e.target.value })}
-                    placeholder="claude-3-5-sonnet-20241022, claude-3-5-haiku-20241022"
+                    placeholder={DEFAULT_CLAUDE_MODEL}
+                    list="baglib-claude-models"
                     className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
                   />
+                  <datalist id="baglib-claude-models">
+                    {CLAUDE_MODELS.map((model) => <option key={model} value={model} />)}
+                  </datalist>
                 </div>
               </>
             )}

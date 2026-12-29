@@ -2,6 +2,7 @@ import { validateAiResearchInput } from '../../../shared/ai-research-input';
 import { translationDestination } from '../../../shared/translation-privacy';
 import { hasRemoteConsent } from '../../../shared/ai-consent';
 import { applyHintsPrompt, normalizeLearningModes, resolveLearningMode } from '../../../shared/ai-learning-mode';
+import { DEFAULT_CLAUDE_MODEL, claudeModelName } from '../../../shared/claude-models';
 import { markUnsourcedStatements } from '../../../shared/cited-answer';
 import { parseAnswerCitations, type ResearchAiSource } from '../../../shared/research-ai';
 /**
@@ -40,7 +41,7 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
   ollamaEndpoint: 'http://127.0.0.1:11434',
   ollamaModel: 'llama3.2',
   geminiModel: 'gemini-flash-lite-latest',
-  claudeModel: 'claude-3-5-sonnet-20241022',
+  claudeModel: DEFAULT_CLAUDE_MODEL,
   translationProvider: 'llm',
   targetLanguage: 'ar',
   googlePublicTranslation: false,
@@ -84,6 +85,7 @@ export class AIResearchService {
       return {
         ...DEFAULT_AI_SETTINGS,
         ...(stored || {}),
+        claudeModel: claudeModelName(stored?.claudeModel),
         learningModes: normalizeLearningModes(stored?.learningModes),
       };
     } catch (err) {

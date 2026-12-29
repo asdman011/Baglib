@@ -6552,7 +6552,7 @@ export const enTranslations = {
     aiLoadModels: "Load models",
     aiModelsLoaded: "Chat models available: {count}. Pick one.",
     aiModelsFailed: "Could not load models: {message}",
-    aiErrorModel: "This model can't chat on this service: it is not a chat model (a safety classifier, text-to-speech or transcription model), or it is not available. Choose a chat model in AI settings; \"Load models\" lists them.",
+    aiErrorModel: "This model name is unknown or cannot chat on this service. Choose one from the list in AI settings.",
     aiErrorTerms: "The service requires accepting this model's terms on its website first. Accept them there, or choose another model.",
     aiModelNotChat: "This doesn't look like a chat model (a safety classifier, text-to-speech or transcription model), so it can't answer questions. Pick one from \"Load models\".",
     aiErrorTooLarge: "The request is larger than this model's limits (tokens per minute). Attach fewer sources, or choose a model or provider with higher limits.",

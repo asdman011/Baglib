@@ -1,3 +1,11 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-941: Claude as the assistant works again
+
+- Implemented by Antigravity (Gemini Neon High), reviewed and completed by Claude Code. Files: `src/shared/claude-models.ts` (new), `src/main/services/ai/{ai-provider.service,ai-research.service,voice-transcript-cleanup.service,actions/tool-calling}.ts`, `src/renderer/components/ai/AISettingsModal.tsx`, `src/renderer/locales/{en,ar}.ts` (`aiErrorModel`), `tests/services/{ai-actions,claude-models-key941}.test.ts`.
+- One list of current models (`claude-sonnet-5-6` default, haiku, opus) offered in the field; a retired name in the saved settings is read as the default; a newer typed name stays. Requests no longer send `temperature`; text is joined over all text blocks; a declined answer is said in plain words. The connection test says wrong key, unknown model, limit or busy instead of "HTTP 404", and no longer counts a 400 as success.
+- Review correction: a chat request may now take three minutes (was one), because answers may be four times as long.
+- Checks: both type checks 0; 151 tests of assistant, provider, transcript, plain words and translation keys pass; renderer and main build ok; live in English light and Arabic dark on made-up data: a retired name saved before is shown and read back as the current one.
+- Not checked: a real key against the service (tests use a made-up answer).
+- Design: Settings SET-01 marked repaired with new pictures. No database change, no dependency.
 ### 2026-12-29 — Antigravity (gemini-4-neon-high), reviewed and completed by Claude Code (Opus 5.6) — KEY-939: right prayer times for every town
 
 - Before: typing another town kept the coordinates of Makkah under the new name, and the default height of 277 m made Maghrib three minutes late everywhere.

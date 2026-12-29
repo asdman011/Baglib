@@ -1,6 +1,7 @@
 import { aiPrivacyError, isLocalAi } from '../../../shared/ai-consent';
 import { AiOperationError, aiOperationErrorCode, connectionRefused, type AiOperationErrorCode } from '../../../shared/ai-errors';
 import { AI_SCHOLARLY_POLICY } from '../../../shared/ai-principles';
+import { claudeModelName, claudeRefusalMessage, extractClaudeText } from '../../../shared/claude-models';
 import { errorMessage } from '../../../shared/errors';
 import { chatModelIds, customProviderSettings, normaliseBaseUrl } from '../../../shared/ai-providers';
 /**
@@ -466,15 +467,33 @@ export class AIProviderService {
   // Anthropic Claude
   // ==========================================
 
+  private claudeErrorType(body: string): string {
+    try {
+      const parsed = JSON.parse(body) as { error?: { type?: unknown } };
+      return typeof parsed.error?.type === 'string' ? parsed.error.type : '';
+    } catch {
+      return '';
+    }
+  }
+
+  private inferClaudeLanguage(request: ChatCompletionRequest): 'ar' | 'en' {
+    if (/\b(?:reply|respond|answer|write)\s+in\s+arabic\b/i.test(request.systemPrompt)) return 'ar';
+    if (/\b(?:reply|respond|answer|write)\s+in\s+english\b/i.test(request.systemPrompt)) return 'en';
+    if (/[\u0600-\u06FF]/.test(request.userPrompt)) return 'ar';
+    return 'en';
+  }
+
   private async healthCheckClaude(settings: AISettings): Promise<HealthCheckResult> {
     const apiKey = settings.claudeApiKey || settings.apiKey || '';
     if (!apiKey) {
       return {
         success: false,
+        code: 'provider-auth',
         message: 'Anthropic Claude API key is missing.',
       };
     }
 
+    const model = claudeModelName(settings.claudeModel);
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
 
@@ -490,17 +509,48 @@ export class AIProviderService {
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: settings.claudeModel || 'claude-3-5-sonnet-20241022',
-          max_tokens: 10,
+          model,
+          max_tokens: 1000,
           messages: [{ role: 'user', content: 'ping' }],
         }),
       });
       clearTimeout(timeout);
 
-      if (!res.ok && res.status !== 400) {
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        const errorType = this.claudeErrorType(body);
+        if (res.status === 401 || res.status === 403 || errorType === 'authentication_error' || errorType === 'permission_error') {
+          return {
+            success: false,
+            code: 'provider-auth',
+            message: 'API key was not accepted',
+          };
+        }
+        if (res.status === 404 && (errorType === 'not_found_error' || /\bnot_found_error\b/i.test(body))) {
+          return {
+            success: false,
+            code: 'provider-model',
+            message: 'unknown model',
+          };
+        }
+        if (res.status === 429 || errorType === 'rate_limit_error') {
+          return {
+            success: false,
+            code: 'provider-quota',
+            message: 'rate limit',
+          };
+        }
+        if (res.status >= 500 || errorType === 'overloaded_error' || errorType === 'api_error') {
+          return {
+            success: false,
+            code: 'provider-busy',
+            message: 'overloaded',
+          };
+        }
         return {
           success: false,
-          message: `Anthropic API returned HTTP ${res.status}: ${res.statusText}`,
+          code: aiOperationErrorCode(new Error(body)),
+          message: `Anthropic API request failed (${res.status})`,
         };
       }
 
@@ -512,6 +562,7 @@ export class AIProviderService {
       clearTimeout(timeout);
       return {
         success: false,
+        code: aiOperationErrorCode(err),
         message: `Claude connection failed: ${errorMessage(err)}`,
       };
     }
@@ -522,11 +573,12 @@ export class AIProviderService {
     settings: AISettings
   ): Promise<string> {
     const apiKey = settings.claudeApiKey || settings.apiKey || '';
-    const model = settings.claudeModel || 'claude-3-5-sonnet-20241022';
-    const temp = request.temperature ?? settings.temperature ?? 0.7;
+    if (!apiKey) throw new AiOperationError('provider-auth');
+    const model = claudeModelName(settings.claudeModel);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
+    // Current Claude models think before they answer, and answers may be longer than before (KEY-941).
+    const timeout = setTimeout(() => controller.abort(), 180000);
 
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -540,27 +592,45 @@ export class AIProviderService {
         signal: controller.signal,
         body: JSON.stringify({
           model,
-          max_tokens: 4096,
+          max_tokens: 16000,
           system: request.systemPrompt,
           messages: [{ role: 'user', content: request.userPrompt }],
-          temperature: temp,
         }),
       });
       clearTimeout(timeout);
 
       if (!res.ok) {
         const text = await res.text().catch(() => '');
+        const errorType = this.claudeErrorType(text);
+        if (res.status === 401 || res.status === 403 || errorType === 'authentication_error' || errorType === 'permission_error') {
+          throw new AiOperationError('provider-auth');
+        }
+        if (res.status === 404 && (errorType === 'not_found_error' || /\bnot_found_error\b/i.test(text))) {
+          throw new AiOperationError('provider-model');
+        }
+        if (res.status === 429 || errorType === 'rate_limit_error') {
+          throw new AiOperationError('provider-quota');
+        }
+        if (res.status >= 500 || errorType === 'overloaded_error' || errorType === 'api_error') {
+          throw new AiOperationError('provider-busy');
+        }
         throw new Error(`Claude API error (${res.status}): ${text || res.statusText}`);
       }
 
       const data = await res.json() as {
-        content?: Array<{ type: string; text?: string }>;
+        content?: Array<{ type?: unknown; text?: unknown }>;
+        stop_reason?: unknown;
       };
 
-      return data.content?.[0]?.text || '';
+      if (data.stop_reason === 'refusal') {
+        return claudeRefusalMessage(this.inferClaudeLanguage(request));
+      }
+
+      return extractClaudeText(data.content);
     } catch (err: unknown) {
       clearTimeout(timeout);
-      throw new Error(`Claude request failed: ${errorMessage(err)}`);
+      if (err instanceof AiOperationError) throw err;
+      throw new Error(`Claude request failed: ${errorMessage(err)}`, { cause: err });
     }
   }
 }

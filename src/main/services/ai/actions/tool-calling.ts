@@ -7,6 +7,7 @@
  */
 import { AI_SCHOLARLY_POLICY } from '../../../../shared/ai-principles';
 import { customProviderSettings, normaliseBaseUrl } from '../../../../shared/ai-providers';
+import { claudeModelName, claudeRefusalMessage } from '../../../../shared/claude-models';
 import { errorMessage } from '../../../../shared/errors';
 import { AI_ACTION_TOOLS, formatExecutedActionsBlock, type AiActionPlanRequest } from '../../../../shared/ai-actions';
 import type { AISettings } from '../../../../shared/types/ai';
@@ -200,9 +201,16 @@ function extractGeminiResult(data: {
   return { ok: true, kind: 'message', text };
 }
 
-function extractClaudeResult(data: {
-  content?: Array<{ type?: unknown; id?: unknown; name?: unknown; input?: unknown; text?: unknown }>;
-}): ToolCallingResult {
+function extractClaudeResult(
+  data: {
+    content?: Array<{ type?: unknown; id?: unknown; name?: unknown; input?: unknown; text?: unknown }>;
+    stop_reason?: unknown;
+  },
+  language: 'ar' | 'en' = 'en'
+): ToolCallingResult {
+  if (data.stop_reason === 'refusal') {
+    return { ok: true, kind: 'message', text: claudeRefusalMessage(language) };
+  }
   const blocks = Array.isArray(data.content) ? data.content : [];
   const calls: RawToolCall[] = [];
   const textParts: string[] = [];
@@ -274,7 +282,7 @@ export async function callModelWithTools(
       if (!apiKey) {
         return { ok: false, error: 'provider-error', detail: 'Anthropic Claude API key is missing.' };
       }
-      const model = settings.claudeModel || 'claude-3-5-sonnet-20241022';
+      const model = claudeModelName(settings.claudeModel);
       const res = await fetchFn('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         redirect: 'error',
@@ -286,10 +294,9 @@ export async function callModelWithTools(
         signal: controller.signal,
         body: JSON.stringify({
           model,
-          max_tokens: 4096,
+          max_tokens: 16000,
           system: systemPrompt,
           messages: [{ role: 'user', content: userPrompt }],
-          temperature: settings.temperature ?? 0.3,
           tools: toClaudeTools(),
           tool_choice: { type: 'auto' },
         }),
@@ -302,7 +309,7 @@ export async function callModelWithTools(
         return { ok: false, error: 'provider-error', detail: `Claude HTTP ${res.status}: ${text || res.statusText}`.slice(0, 300) };
       }
       const data = (await res.json()) as Parameters<typeof extractClaudeResult>[0];
-      return extractClaudeResult(data);
+      return extractClaudeResult(data, request.language === 'ar' ? 'ar' : 'en');
     }
 
     if (provider === 'ollama') {

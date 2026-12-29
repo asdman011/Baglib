@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { aiConsentEndpoint, hasRemoteConsent, isLocalAi, remoteConsentKey } from '../../../shared/ai-consent';
 import { aiOperationErrorCode } from '../../../shared/ai-errors';
 import { customProviderName } from '../../../shared/ai-providers';
+import { claudeModelName } from '../../../shared/claude-models';
 import { providerReady } from '../../../shared/research-ai';
 import type { AISettings } from '../../../shared/types/ai';
 import { isValidVoiceId, type VoiceNoteRecord, type VoiceTranscriptCue } from '../../../shared/voice-notes';
@@ -34,7 +35,7 @@ function resolveModelName(settings: AISettings): string {
     case 'gemini':
       return geminiModelName(settings.geminiModel);
     case 'claude':
-      return settings.claudeModel || 'claude-3-5-sonnet-20241022';
+      return claudeModelName(settings.claudeModel);
     case 'custom':
       return settings.customModel || settings.model || '';
     case 'openai':
