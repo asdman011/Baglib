@@ -15,7 +15,8 @@ import { formatPassageWithAnnotations } from '../../utils/share-with-annotations
 import { requestAssistant } from '../ai/AssistantContext';
 import { openExplainBack } from '../ai/ExplainBackModal';
 import { openAyahMemorise } from '../knowledge/MemoriseModal';
-import { addPassageToSrs, linkPassageToNote, openPassageComment, passageNote, sharePassage } from '../actions/passage-actions';
+import { linkPassageToNote, openPassageComment, passageNote, sharePassage } from '../actions/passage-actions';
+import { useToastOptional } from '../ui/Toast';
 import { QuranAyahDeckDialog } from './QuranAyahDeckDialog';
 import { QuranListChooser, QuranPlaceChooser, QuranPopover, type ListPick } from './QuranChoosers';
 import { quranAyahMenu, type AyahActions, type AyahExtra, type AyahPick, type Point } from './quran-ayah-menu';
@@ -31,15 +32,16 @@ const EXTRA_ORDER: readonly AyahExtra[] = ['word', 'plain', 'share', 'link', 'ca
  * KEY-817: what can be done with an ayah, once for the whole Quran screen: the Mushaf, Verse by verse, the word's button, the
  * lists and the window about an ayah all use these, so a thing has one name and does the same everywhere.
  */
-export function useAyahActions({ profile, script, tafsir, surahs, visible, highlights, places, canPlay, onRecite, onMore, onCopied, onError, lang, dir, t }: {
+export function useAyahActions({ profile, script, tafsir, surahs, visible, highlights, places, canPlay, onRecite, onMore, onCopied, onShowCards, onError, lang, dir, t }: {
   profile: 'hafs' | 'warsh'; script: string; tafsir: string; surahs: readonly Surah[];
   /** The ayahs on screen, to know which of them are in a list. */
   visible: readonly { surah: number; ayah: number }[];
   highlights: readonly PassageHighlight[]; places: ReturnType<typeof useQuranPlaces>; canPlay: boolean;
-  onRecite: (pick: AyahPick, kind?: ReciteKind, fromWord?: boolean) => void; onMore: (pick: AyahPick, tab?: VerseTab) => void; onCopied: (text: string) => void; onError: () => void;
+  onRecite: (pick: AyahPick, kind?: ReciteKind, fromWord?: boolean) => void; onMore: (pick: AyahPick, tab?: VerseTab) => void; onCopied: (text: string) => void; onShowCards?: () => void; onError: () => void;
   lang: 'ar' | 'en'; dir: 'rtl' | 'ltr'; t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const highlightActions = usePassageHighlightActions();
+  const toast = useToastOptional();
   const [chooser, setChooser] = useState<{ kind: 'lists' | 'place'; pick: AyahPick; at: Point } | null>(null);
   const [reading, setReading] = useState<{ notes: QuranNoteMark[]; at: Point } | null>(null);
   const [deck, setDeck] = useState<{ surah: number; ayah: number } | null>(null);
@@ -94,9 +96,51 @@ export function useAyahActions({ profile, script, tafsir, surahs, visible, highl
       const reference = quranReferenceLabel({ surah: pick.surah, from: pick.ayah, to: pick.ayah }, lang);
       switch (id) {
         case 'plain': return guard(formatted(pick, true).then(onCopied));
-        case 'share': return guard(formatted(pick).then(sharePassage));
+        case 'share': return (async () => {
+          let text = '';
+          try {
+            text = await formatted(pick);
+          } catch {
+            onError();
+            return;
+          }
+          try {
+            await sharePassage(text);
+          } catch {
+            // QRN-22: sharing failure is not a broken install; offer to copy and auto-dismiss.
+            if (toast) {
+              toast.showToast({
+                type: 'warning',
+                duration: 7000,
+                message: t('quranShareFailedTitle'),
+                wide: { detail: t('quranShareFailedDetail') },
+                action: { label: t('quranShareCopyInstead'), onClick: () => onCopied(text) },
+              });
+            }
+          }
+        })();
         case 'link': return linkPassageToNote(target(pick), reference);
-        case 'cards': return guard(textOf(pick).then(text => addPassageToSrs({ text, sourceKind: 'quran', sourceRef: target(pick), sourceLabel: reference, language: lang })));
+        case 'cards': return guard((async () => {
+          const text = await textOf(pick);
+          const card = await window.electronAPI.knowledgeCards.save({
+            front: reference,
+            back: text,
+            sourceKind: 'quran',
+            sourceRef: target(pick),
+            sourceLabel: reference,
+            language: lang,
+          });
+          await window.electronAPI.knowledgeCards.setMemorizing(card.id, true);
+          try { window.dispatchEvent(new window.CustomEvent('baglib:knowledge-card-saved')); } catch { /* ignore */ }
+          // QRN-16: name the ayah card and where it went, with a "Show" action to open Review.
+          toast?.showToast({
+            type: 'success',
+            duration: 6000,
+            message: t('quranCardCreated', { ayah: reference }),
+            wide: { detail: t('quranCardInReview') },
+            action: onShowCards ? { label: t('quranCardShow'), onClick: onShowCards } : undefined,
+          });
+        })());
         case 'explain': return guard(textOf(pick).then(sourceText => openExplainBack({ kind: 'ayah', target: target(pick), label: reference, sourceText })));
         case 'assistant': return requestAssistant({ sources: [{ target: target(pick), label: reference }] });
         case 'manuscript': return guard(textOf(pick).then(text => requestSendToManuscript(createQuranAyahPayload({ profile, surah: pick.surah, ayah: pick.ayah, surahName: nameOf(pick.surah), text }))));

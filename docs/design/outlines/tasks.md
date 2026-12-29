@@ -6,6 +6,7 @@ My Day, the lists, one task, reminders, the calendar and the small window.
 
 - **State:** drawn; suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/7EGs494q4Ui3Vf3R6Vx2m5 (private to the user) · saved 2026-12-28, version 1798490634-4ed5
+- **The app has changed since; not shown here yet:** deleting with Undo, searching, dates, lists, the small timer, the name Tasks (KEY-950)
 - **Pictures:** 99. A name in `this form` is a picture: `docs/design/previews/tasks/<name>.webp`. Its page is `docs/design/canvases/tasks/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A reminder at its hour, printing and copying a list, dragging, reminders while BagLib is closed, a touch screen, everything with the keyboard alone
@@ -22,7 +23,7 @@ Confusing · Medium work · **Waiting for the user** · `tsk-path-01-now` `tsk-p
 
 ### TSK-02 · The window of a list speaks about tasks
 
-Confusing · Small work · **Waiting for the user** · `tsk-list-04-now` `tsk-list-04-better` `ar-tsk-list-04-now` `ar-tsk-list-04-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-list-04-now` `tsk-list-04-better` `ar-tsk-list-04-now` `ar-tsk-list-04-better`
 
 - Now: “Save task” saves the list, and “Delete task” deletes the whole list. The place in the row is a number that you must guess. When you delete, the question does not say that the tasks move to “Tasks”.
 - Change: “Save list”, “Delete list…”, and the question says what happens to its tasks. You drag a list to its place.
@@ -46,7 +47,7 @@ Confusing · Large work · **Waiting for the user** · `tsk-cal-01-now` `tsk-cal
 
 ### TSK-07 · Deleting cannot be taken back
 
-Confusing · Small work · **Waiting for the user** · `tsk-task-06-now` `tsk-task-06-better` `ar-tsk-task-06-now` `ar-tsk-task-06-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-task-06-now` `tsk-task-06-better` `ar-tsk-task-06-now` `ar-tsk-task-06-better`
 
 - Now: A grey window of the system asks first. Then “Item removed.”, and the task is gone for good, with its steps and its note.
 - Change: No question. “… is deleted” with “Undo”, as in the Library.
@@ -54,7 +55,7 @@ Confusing · Small work · **Waiting for the user** · `tsk-task-06-now` `tsk-ta
 
 ### TSK-04 · Dates are figures, and the stars do not stand in one line
 
-Untidy · Small work · **Waiting for the user** · `tsk-day-01-now` `tsk-day-01-better` `ar-tsk-day-01-now` `ar-tsk-day-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-day-01-now` `tsk-day-01-better` `ar-tsk-day-01-now` `ar-tsk-day-01-better`
 
 - Now: “Dec 28, 2026” is today, but nothing says so. The star of the first row stands further out than the others. Sometimes the two signs under a name have no words.
 - Change: Today, Tomorrow, Thursday, “4 days late”. One place for the star.
@@ -62,7 +63,7 @@ Untidy · Small work · **Waiting for the user** · `tsk-day-01-now` `tsk-day-01
 
 ### TSK-05 · The line for a new task lies on the last tasks
 
-Untidy · Small work · **Waiting for the user** · `tsk-min-01-now` `tsk-min-01-better` `ar-tsk-min-01-now` `ar-tsk-min-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-min-01-now` `tsk-min-01-better` `ar-tsk-min-01-now` `ar-tsk-min-01-better`
 
 - Now: The last rows stand half under “Add a task”, and the assistant’s button covers a star.
 - Change: The line has a place of its own under the list.
@@ -70,7 +71,7 @@ Untidy · Small work · **Waiting for the user** · `tsk-min-01-now` `tsk-min-01
 
 ### TSK-08 · One screen, two names
 
-Untidy · Small work · **Waiting for the user** · `tsk-day-01-now` `tsk-day-01-better` `ar-tsk-day-01-now` `ar-tsk-day-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-day-01-now` `tsk-day-01-better` `ar-tsk-day-01-now` `ar-tsk-day-01-better`
 
 - Now: The list of all places calls it “Planner”, the assistant and other screens call it “Tasks”.
 - Change: “Tasks” everywhere.
@@ -86,7 +87,7 @@ Untidy · Small work · **Waiting for the user** · `tsk-list-03-now` `tsk-list-
 
 ### TSK-11 · A joke in place of an answer
 
-Untidy · Small work · **Waiting for the user** · `tsk-list-11-now` `tsk-list-11-better` `ar-tsk-list-11-now` `ar-tsk-list-11-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-list-11-now` `tsk-list-11-better` `ar-tsk-list-11-now` `ar-tsk-list-11-better`
 
 - Now: “We searched high and low but couldn’t find what you’re looking for.” It does not name your word.
 - Change: Your word, and one press to add it as a task.
@@ -94,7 +95,7 @@ Untidy · Small work · **Waiting for the user** · `tsk-list-11-now` `tsk-list-
 
 ### TSK-09 · The timer waits without saying why
 
-Idea · Small work · **Waiting for the user** · `tsk-mini-02-now` `tsk-mini-02-better` `ar-tsk-mini-02-now` `ar-tsk-mini-02-better`
+Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-mini-02-now` `tsk-mini-02-better` `ar-tsk-mini-02-now` `ar-tsk-mini-02-better`
 
 - Now: “Start” is grey until a task is chosen, and nothing says so. It only counts up.
 - Change: Today’s tasks stand there to be chosen, also “nothing from the list”, and 15, 25 or 50 minutes.

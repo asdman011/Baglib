@@ -9,6 +9,7 @@ import { studyLinkWords } from '../../utils/study-link-words';
 import { DEFAULT_PLANNER_PREFERENCES, DEFAULT_TASK_LIST, MAX_TASK_STEPS, civilDate, currentOccurrence, daysBetweenCivilDates, referenceTaskSubject, type PlannerPreferences, type StudyTask, type StudyTaskInput, type TaskList, type TaskStep } from '../../../shared/study-planner';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { playPlannerCompletionSound } from './planner-sound';
+import { restoreDeletedTask } from './planner-helpers';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
 const row = 'flex items-center gap-2 rounded-lg border border-subtle bg-surface px-3 py-2 text-sm';
@@ -48,12 +49,13 @@ function relativeCreatedTime(createdAt: string, lang: string): string {
  * Shared by the planner's side pane and the dashboard calendar (KEY-466), which opens a task in place.
  * Remount it (via `key`) to load another task or a newer version of the same one.
  */
-export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, onClose, className = '', studiedSeconds, staleCount = 0, onSkipAll, prefs = DEFAULT_PLANNER_PREFERENCES, onPromoteStep }: {
+export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, onDeleteTask, onClose, className = '', studiedSeconds, staleCount = 0, onSkipAll, prefs = DEFAULT_PLANNER_PREFERENCES, onPromoteStep }: {
   task: StudyTask;
   lists: TaskList[];
   subjects: string[];
   onSaved: (task: StudyTask) => void | Promise<void>;
   onDeleted: () => void | Promise<void>;
+  onDeleteTask?: (task: StudyTask) => void | Promise<void>;
   onClose: () => void;
   className?: string;
   /** Logged study time for this task (KEY-469 timer). */
@@ -346,7 +348,44 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
           ? t('plannerCompletedToday')
           : t('plannerCompletedOn', { date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(completedDate + 'T12:00:00')) }))
         : t('plannerCreatedAgo', { time: relativeCreatedTime(task.createdAt, lang) })}</span>
-      <button type="button" data-planner-detail-delete aria-label={t('plannerDeleteTask')} title={t('plannerDeleteTask')} className="rounded-lg p-1.5 text-red-500 hover:bg-surface-hover" onClick={() => { if (!prefs.confirmBeforeDeleting || window.confirm(t('plannerDeleteConfirm'))) void perform(async () => { await window.electronAPI.planner.remove(details.id!, details.expectedUpdatedAt!); showToast({ message: t('feedbackRemoved') }); announcePlannerChange(); await onDeleted(); }); }}><Trash2 size={15} aria-hidden /></button>
+      <button type="button" data-planner-detail-delete aria-label={t('plannerDeleteTask')} title={t('plannerDeleteTask')} className="rounded-lg p-1.5 text-danger hover:bg-surface-hover cursor-pointer" onClick={() => {
+        if (saveTimerRef.current) { clearTimeout(saveTimerRef.current); saveTimerRef.current = null; }
+        dirtyRef.current = false;
+        const latest = latestRef.current;
+        const snapshot: StudyTask = {
+          ...task,
+          ...latest,
+          id: task.id,
+          updatedAt: latest.expectedUpdatedAt || task.updatedAt,
+          references: latest.references.map(ref => ({ ...ref })),
+          steps: (latest.steps ?? task.steps ?? []).map(step => ({ ...step })),
+        };
+        if (onDeleteTask) {
+          void onDeleteTask(snapshot);
+          return;
+        }
+        void perform(async () => {
+          await window.electronAPI.planner.remove(snapshot.id, snapshot.updatedAt);
+          showToast({
+            message: t('plannerTaskDeletedToast', { title: snapshot.title }),
+            type: 'success',
+            duration: 8000,
+            action: {
+              label: t('undo'),
+              onClick: async () => {
+                await restoreDeletedTask(window.electronAPI.planner, snapshot);
+                announcePlannerChange();
+                showToast({
+                  message: t('plannerTaskRestoredToast', { title: snapshot.title }),
+                  type: 'success',
+                });
+              },
+            },
+          });
+          announcePlannerChange();
+          await onDeleted();
+        });
+      }}><Trash2 size={15} aria-hidden /></button>
     </footer>
   </aside>;
 }

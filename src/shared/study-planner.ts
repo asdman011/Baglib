@@ -75,6 +75,8 @@ export interface PlannerAPI {
   renameGroup(name: string, nextName: string | null): Promise<void>;
   save(input: StudyTaskInput): Promise<StudyTask>;
   remove(id: string, expectedUpdatedAt: string): Promise<void>;
+  /** Brings back a task deleted since the app started, exactly as it was. */
+  restore(id: string): Promise<StudyTask>;
   /** KEY-469: record a finished timer session; returns the task's total seconds. */
   logTime(input: { taskId: string | null; startedAt: string; endedAt: string }): Promise<{ log: StudyTimeLog; totalSeconds: number }>;
   /** KEY-469: total logged seconds per task id. */
@@ -254,7 +256,6 @@ export const PLANNER_PREFS_KEY = 'planner.prefs.v1';
 export interface PlannerPreferences {
   addNewTasksOnTop: boolean;
   moveStarredToTop: boolean;
-  confirmBeforeDeleting: boolean;
   playCompletionSound: boolean;
   recognizeDatesInTitles: boolean;
   removeDatesFromTitles: boolean;
@@ -265,7 +266,6 @@ export interface PlannerPreferences {
 export const DEFAULT_PLANNER_PREFERENCES: PlannerPreferences = {
   addNewTasksOnTop: true,
   moveStarredToTop: true,
-  confirmBeforeDeleting: true,
   playCompletionSound: false,
   recognizeDatesInTitles: true,
   removeDatesFromTitles: false,
@@ -279,7 +279,6 @@ export function parsePlannerPreferences(raw: unknown): PlannerPreferences {
   return {
     addNewTasksOnTop: typeof record.addNewTasksOnTop === 'boolean' ? record.addNewTasksOnTop : DEFAULT_PLANNER_PREFERENCES.addNewTasksOnTop,
     moveStarredToTop: typeof record.moveStarredToTop === 'boolean' ? record.moveStarredToTop : DEFAULT_PLANNER_PREFERENCES.moveStarredToTop,
-    confirmBeforeDeleting: typeof record.confirmBeforeDeleting === 'boolean' ? record.confirmBeforeDeleting : DEFAULT_PLANNER_PREFERENCES.confirmBeforeDeleting,
     playCompletionSound: typeof record.playCompletionSound === 'boolean' ? record.playCompletionSound : DEFAULT_PLANNER_PREFERENCES.playCompletionSound,
     recognizeDatesInTitles: typeof record.recognizeDatesInTitles === 'boolean' ? record.recognizeDatesInTitles : DEFAULT_PLANNER_PREFERENCES.recognizeDatesInTitles,
     removeDatesFromTitles: typeof record.removeDatesFromTitles === 'boolean' ? record.removeDatesFromTitles : DEFAULT_PLANNER_PREFERENCES.removeDatesFromTitles,

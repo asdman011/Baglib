@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import type { QuranAyahTheme, QuranMushafPage } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { wordInRange, type PassageHighlightColor, type WordRef } from '../../../shared/passage-highlights';
@@ -24,8 +25,8 @@ import { placesOnPage, type QuranPlaceMark } from './useQuranPlaces';
 type Reference = { surah: number; ayah: number; word?: number; wordText?: string; range?: { start: WordRef; end: WordRef } };
 
 /** The Mushaf: the pages, what is marked on them, and the bar and the menu of what is chosen. */
-export function QuranMushafWorkspace({ pages, page, onPage, total, layout, metadata, selection, surahs, t, lang, dir, view, onZoom, selected, onSelect, glow, activeAudio, actions, menu, onMenu, word, highlights, notes, onOpenNotes, places, onOpenPlaces, labelOf, onOpenVerse }: {
-  pages: ReadonlyMap<number, QuranMushafPage>; page: number; onPage: (page: number) => void; total: number; layout?: string;
+export function QuranMushafWorkspace({ pages, failedPages, onRetryPage, onGetMushaf, page, onPage, total, layout, metadata, selection, surahs, t, lang, dir, view, onZoom, selected, onSelect, glow, activeAudio, actions, menu, onMenu, word, highlights, notes, onOpenNotes, places, onOpenPlaces, labelOf, onOpenVerse }: {
+  pages: ReadonlyMap<number, QuranMushafPage>; failedPages?: ReadonlySet<number>; onRetryPage?: (page: number) => void; onGetMushaf?: () => void; page: number; onPage: (page: number) => void; total: number; layout?: string;
   selection: Selection; metadata: Metadata; surahs: { number: number; count: number; arabic?: string; name?: string }[]; lang: 'ar' | 'en'; dir: 'rtl' | 'ltr';
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
   view: Pick<QuranViewPrefs, 'themes' | 'zoom' | 'floating'>; onZoom: (step: 1 | -1) => void;
@@ -86,6 +87,17 @@ export function QuranMushafWorkspace({ pages, page, onPage, total, layout, metad
         themes={extra?.themes} notes={extra?.notes} onOpenNotes={onOpenNotes} places={extra?.places} onOpenPlaces={onOpenPlaces} glow={idle ? null : glow}
         selectedAyah={idle ? null : selected} onSelectAyah={select} onHoverWord={hoverWord}
         onContextAyah={(reference, at) => { forget(); setChosen(null); setMenu({ pick: pickOf(reference), at, page }); }} onExploreAyah={reference => onOpenVerse(pickOf(reference), 'meanings')} />
+        : !idle && failedPages?.has(number) ? <div dir={dir} role="alert" data-quran-page-error={number} className="mx-auto flex min-h-[24rem] w-full max-w-md items-center justify-center px-4 py-8">
+          <div className="w-full rounded-2xl border border-subtle bg-surface p-8 text-center text-main shadow-sm">
+            <AlertTriangle className="mx-auto mb-3 size-7 text-main" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold leading-relaxed">{t('quranPageErrorTitle')}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{t('quranPageErrorBody')}</p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {onRetryPage && <button type="button" data-quran-page-retry onClick={() => onRetryPage(number)} className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"><RefreshCw className="size-4" aria-hidden="true" />{t('quranPageTryAgain')}</button>}
+              {onGetMushaf && <button type="button" data-quran-page-get-mushaf onClick={onGetMushaf} className="cursor-pointer rounded-xl px-3 py-2 text-sm font-medium text-main hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus">{t('quranGetMushafAgain')}</button>}
+            </div>
+          </div>
+        </div>
         : <div className="mx-auto text-main" style={{ width }}><QuranPageSkeleton /></div>;
     }} />
     {chosen && !opened && <QuranAyahBar at={chosen.at} label={labelOf(chosen.pick)} t={t} marked={actions.marked(chosen.pick)} saved={actions.isSaved(chosen.pick)}

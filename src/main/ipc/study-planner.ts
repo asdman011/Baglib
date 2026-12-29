@@ -50,6 +50,7 @@ export function registerStudyPlannerIpc(): void {
   ipcMain.handle('study-planner:list', event => repository(event).list());
   ipcMain.handle('study-planner:save', (event, input: unknown) => repository(event).save(validateTask(input)));
   ipcMain.handle('study-planner:remove', (event, id: string, expected: string) => repository(event).remove(id, expected));
+  ipcMain.handle('study-planner:restore', (event, id: string) => repository(event).restore(id));
   // KEY-469: study-time log for the task timer.
   ipcMain.handle('study-planner:log-time', (event, input: { taskId: string | null; startedAt: string; endedAt: string }) => {
     const result = repository(event).logTime(input);

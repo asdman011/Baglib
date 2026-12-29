@@ -33,6 +33,9 @@ import { consumeSourceSearch, SOURCE_SEARCH_EVENT } from '../../utils/source-sea
 import { FeaturesSettings } from '../features/FeaturesSettings';
 import { useAddons } from '../features/useAddons';
 import { QuranOnlineSwitch } from '../quran/QuranOnline';
+import { KHATMAH_CHANGED_EVENT } from '../../hooks/useKhatmah';
+import { QURAN_ONLINE_SETTING } from '../../../shared/quran-online';
+import type { KhatmahPlan } from '../../../shared/types/khatmah';
 import { StudyRhythmSettings } from '../dashboard/StudyRhythm';
 import { TODAY_HADITH_SHARH_GROUPED_KEY, TODAY_HADITH_SHARH_KEY } from '../../../shared/today-focus';
 import {
@@ -58,6 +61,7 @@ const AI = React.lazy(() => import('../ai/AISettingsModal').then(module => ({ de
 const Lock = React.lazy(() => import('../security/AppLockModal').then(module => ({ default: module.AppLockModal })));
 const Plugins = React.lazy(() => import('../plugins/ReaderPluginsModal').then(module => ({ default: module.ReaderPluginsModal })));
 const Wird = React.lazy(() => import('../quran/QuranWird').then(module => ({ default: module.WirdSettingsModal })));
+const QuranBooks = React.lazy(() => import('../quran/QuranView').then(module => ({ default: module.QuranResourceView })));
 // KEY-597: the Dictionaries panel lost its place in the 2026-12-03 cards redesign; it lives here now.
 const Dictionaries = React.lazy(() => import('../knowledge/DictionariesPanel').then(module => ({ default: module.DictionariesPanel })));
 const NotificationPrefs = React.lazy(() => import('./NotificationSettings').then(module => ({ default: module.NotificationSettings })));
@@ -76,7 +80,6 @@ const INLINE_BOOLEAN_SETTINGS: Record<string, { settingKey: string; fallback: bo
 const INLINE_PLANNER_PREF_SETTINGS: Record<string, keyof PlannerPreferences> = {
   plannerAddNewOnTop: 'addNewTasksOnTop',
   plannerMoveStarredToTop: 'moveStarredToTop',
-  plannerConfirmBeforeDeleting: 'confirmBeforeDeleting',
   plannerPlayCompletionSound: 'playCompletionSound',
   plannerRecognizeDates: 'recognizeDatesInTitles',
   plannerRemoveDates: 'removeDatesFromTitles',
@@ -93,6 +96,131 @@ function QuranOnlineSettings() {
     return () => { alive = false; };
   }, []);
   return enabled === null ? <p role="status">{t('loading')}</p> : <QuranOnlineSwitch enabled={enabled} onChange={setEnabled} t={t} />;
+}
+
+/** QRN-09: inline switch for quran.ai directly in Settings > Quran. */
+function QuranOnlineInlineSwitch({ label }: { label: string }) {
+  const { t } = useThemeLanguage();
+  const [value, setValue] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const onlineApi = typeof window !== 'undefined' ? window.electronAPI?.quranOnline : undefined;
+    if (!onlineApi?.state) {
+      setBusy(false);
+      return;
+    }
+    void onlineApi.state().then(
+      result => {
+        if (alive) {
+          setValue(Boolean(result.ok && result.data));
+          setBusy(false);
+        }
+      },
+      () => {
+        if (alive) {
+          setValue(false);
+          setBusy(false);
+        }
+      },
+    );
+    return () => { alive = false; };
+  }, []);
+
+  const toggle = async () => {
+    const onlineApi = window.electronAPI?.quranOnline;
+    if (!onlineApi?.setEnabled) return;
+    const next = !value;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await onlineApi.setEnabled(next);
+      if (!result.ok) throw new Error();
+      setValue(result.data);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={value}
+        aria-label={label}
+        disabled={busy}
+        data-settings-entry="quranOnline"
+        data-settings-switch={QURAN_ONLINE_SETTING}
+        onClick={() => void toggle()}
+        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 ${
+          value ? 'border-primary bg-primary' : 'border-subtle bg-canvas'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none inline-block size-4 rounded-full bg-white shadow-xs transition-transform ${
+            value ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-1 rtl:-translate-x-1'
+          }`}
+        />
+      </button>
+      {failed && <p role="alert" className="text-[11px] text-danger">{t('quranOnlineFailed')}</p>}
+    </div>
+  );
+}
+
+/** QRN-09: live summary of how the daily wird is currently set. */
+function QuranWirdSummary({ fallback }: { fallback: string }) {
+  const { t, lang } = useThemeLanguage();
+  const [plan, setPlan] = useState<KhatmahPlan | null | undefined>(undefined);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      const khatmahList = typeof window !== 'undefined' ? window.electronAPI?.quran?.khatmahList : undefined;
+      if (!khatmahList) {
+        if (alive) setPlan(undefined);
+        return;
+      }
+      void khatmahList().then(
+        result => {
+          if (alive) setPlan(result.ok ? (result.data.plans.find(item => item.daily) ?? null) : undefined);
+        },
+        () => { if (alive) setPlan(undefined); },
+      );
+    };
+    load();
+    window.addEventListener(KHATMAH_CHANGED_EVENT, load);
+    return () => {
+      alive = false;
+      window.removeEventListener(KHATMAH_CHANGED_EVENT, load);
+    };
+  }, []);
+
+  if (plan === undefined) return <>{fallback}</>;
+  if (plan === null) return <>{t('settingWirdNotSet')}</>;
+  if (plan.paused) return <>{t('settingWirdPaused')}</>;
+  const days = plan.goal ?? plan.durationDays;
+  const formattedDays = new Intl.NumberFormat(lang).format(days);
+  const duration = days === 1
+    ? t('settingWirdDaysOne')
+    : days === 2
+      ? t('settingWirdDaysTwo')
+      : days <= 10
+        ? t('settingWirdDaysFew', { days: formattedDays })
+        : t('settingWirdDaysMany', { days: formattedDays });
+  const reminder = !plan.reminder.enabled
+    ? t('settingWirdReminderOff')
+    : plan.reminder.each
+      ? t('settingWirdReminderEach')
+      : plan.reminder.prayer
+        ? t('settingWirdReminderFajr')
+        : t('settingWirdReminderAt', { time: plan.reminder.time });
+  return <>{t('settingWirdSummary', { duration, reminder })}</>;
 }
 
 function PreferenceToggle({ settingKey, fallback }: { settingKey: string; fallback: boolean }) {
@@ -770,10 +898,18 @@ export function SettingsDirectory({
         }
         return;
       }
+      case 'quran':
+        if (standalone) {
+          setPanel('quranBooks');
+          return;
+        }
+        try { sessionStorage.setItem('baglib.quran.open-place', 'resources'); } catch { /* ignore */ }
+        try { window.dispatchEvent(new window.CustomEvent('baglib:quran-place', { detail: 'resources' })); } catch { /* ignore */ }
+        dispatchMain({ type: 'open-view', view: 'quran' }, () => setViewMode('quran'));
+        return;
       case 'library':
       case 'dashboard':
       case 'notes':
-      case 'quran':
       case 'sunnah':
       case 'pathways':
         dispatchMain({ type: 'open-view', view: action }, () => setViewMode(action));
@@ -822,6 +958,33 @@ export function SettingsDirectory({
     }
     if (entry.id === 'transcribeRecordings') return <TranscribeRecordingsSwitch label={t(entry.label)} />;
     if (entry.id === 'transcribeLectures') return <TranscribeLecturesChoice label={t(entry.label)} />;
+    if (entry.id === 'quranOnline') return <QuranOnlineInlineSwitch label={t(entry.label)} />;
+    if (entry.id === 'wird') {
+      return (
+        <Button
+          size="sm"
+          variant="secondary"
+          data-settings-entry={entry.id}
+          data-settings-keys={entry.keys.join(' ')}
+          onClick={() => void open(entry.action)}
+        >
+          {t('settingWirdChange')}
+        </Button>
+      );
+    }
+    if (entry.id === 'quran') {
+      return (
+        <Button
+          size="sm"
+          variant="secondary"
+          data-settings-entry={entry.id}
+          data-settings-keys={entry.keys.join(' ')}
+          onClick={() => void open(entry.action)}
+        >
+          {t('settingBooksOpen')}
+        </Button>
+      );
+    }
     const plannerPrefKey = INLINE_PLANNER_PREF_SETTINGS[entry.id];
     if (plannerPrefKey) {
       return (
@@ -987,7 +1150,7 @@ export function SettingsDirectory({
                       {t(entry.label)}
                     </div>
                     <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                      {t(entry.description)}
+                      {entry.id === 'wird' ? <QuranWirdSummary fallback={t(entry.description)} /> : t(entry.description)}
                     </p>
                   </div>
                   <div className="shrink-0">
@@ -1009,20 +1172,20 @@ export function SettingsDirectory({
           {panel === 'ai' && <AI {...modalProps} t={t} />}
           {panel === 'lock' && <Lock {...modalProps} lang={lang} />}
           {panel === 'plugins' && <Plugins {...modalProps} lang={lang} />}
-          {panel === 'wird' && <Wird {...modalProps} />}
+          {panel === 'wird' && <Wird isOpen onClose={() => { close(); try { window.dispatchEvent(new window.Event(KHATMAH_CHANGED_EVENT)); } catch { /* ignore */ } }} />}
           {[
             'theme', 'language', 'advanced', 'browserExtensions', 'saving', 'rhythm', 'packs',
             'folder', 'reader', 'honorifics', 'quoteInline', 'questions', 'rss', 'feedCleanup', 'feedReaderBlur',
             'feedRssHub', 'feedSourceList', 'modestyFilter', 'appStorage', 'prayer',
-            'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline',
+            'searchProviders', 'srsRollover', 'bookFinished', 'workspace', 'quranOnline', 'quranBooks',
             'features', 'dictionaries', 'dataExport', 'notifications', 'todayHadithSharh',
             'todayHadithSharhGrouped',
           ].includes(panel || '') && (
             <Modal
               open
               onClose={close}
-              size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' ? 'xl' : undefined}
-              title={t(selected?.label || 'settingReader')}
+              size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' || panel === 'quranBooks' ? 'xl' : undefined}
+              title={panel === 'quranBooks' ? t('settingProfile') : t(selected?.label || 'settingReader')}
             >
               {panel === 'theme' && (
                 <div data-settings-theme-panel className="space-y-4">
@@ -1052,6 +1215,7 @@ export function SettingsDirectory({
               )}
               {panel === 'workspace' && <WorkspaceRestoreSettings />}
               {panel === 'quranOnline' && <QuranOnlineSettings />}
+              {panel === 'quranBooks' && <div className="h-[65dvh] flex flex-col"><QuranBooks /></div>}
               {panel === 'features' && <FeaturesSettings />}
               {panel === 'dictionaries' && <Dictionaries open />}
               {panel === 'dataExport' && <ExportData />}

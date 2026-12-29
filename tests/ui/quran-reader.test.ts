@@ -109,7 +109,7 @@ for (const lang of ['ar', 'en'] as const) {
     assert.ok(html.includes(translations[lang].quranAudioPause));
   });
 
-  test(`QuranMushafView renders dynamic CSS rules for active audio ayah and word segment in ${lang}`, () => {
+  test(`QuranMushafView keeps normal ink colour for active audio ayah and word in ${lang}`, () => {
     const dir = lang === 'ar' ? 'rtl' : 'ltr';
     const translate = (key: TranslationKey, params?: Record<string, string | number>) => Object.entries(params || {}).reduce((text, [name, value]) => text.replace(`{${name}}`, String(value)), translations[lang][key]);
     const html = renderToStaticMarkup(createElement(QuranMushafView, {
@@ -122,10 +122,10 @@ for (const lang of ['ar', 'en'] as const) {
       activeAudio: { surah: 1, ayah: 1, isPlaying: true, activeWordIndex: 1 },
       onSelectAyah() {},
     }));
-    assert.ok(html.includes('data-baglib-audio-word'));
-    assert.ok(html.includes('#059669'));
-    assert.ok(html.includes('#d97706'));
-    assert.ok(html.includes('data-baglib-playing'));
+    // QRN-02: letters stay normal ink (currentColor), never pale green or orange.
+    assert.ok(html.includes('[data-baglib-playing] path { fill:currentColor; }'));
+    assert.ok(html.includes('[data-baglib-audio-word] path { fill:currentColor; }'));
+    assert.ok(!html.includes('[data-baglib-audio-word] path { fill:#d97706'));
   });
 }
 

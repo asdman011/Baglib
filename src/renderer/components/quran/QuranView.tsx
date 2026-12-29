@@ -108,10 +108,15 @@ export function QuranLibraryPanel({ library, t, lang, tab, onDownload, onImport,
   </div>;
 }
 
-export function QuranResourceView() {
+export function QuranResourceView({ requestedTab }: { requestedTab?: { tab: Tab; key: number } | null } = {}) {
   const { t, lang, dir } = useThemeLanguage();
   const [library, setLibrary] = useState<QuranLibrary>(empty);
-  const [tab, setTab] = useState<Tab>('all');
+  const [tab, setTab] = useState<Tab>(requestedTab?.tab ?? 'all');
+  const [lastRequestedKey, setLastRequestedKey] = useState(requestedTab?.key ?? 0);
+  if (requestedTab && requestedTab.key !== lastRequestedKey) {
+    setLastRequestedKey(requestedTab.key);
+    setTab(requestedTab.tab);
+  }
   const [category, setCategory] = useState<QuranCategory | 'all'>('tafsir'); // most come here for a book to read
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [readableIds, setReadableIds] = useState<string[]>([]);
@@ -191,23 +196,51 @@ export function QuranView() {
   const tab = useOptionalTab();
   const tabRef = useRef(tab);
   useEffect(() => { tabRef.current = tab; }, [tab]);
-  const [view, setView] = useState<'reader' | 'resources' | 'khatmah' | 'frequency'>('reader');
+  const [view, setView] = useState<'reader' | 'resources' | 'khatmah' | 'frequency'>(() => {
+    try {
+      const pending = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('baglib.quran.open-place') : null;
+      if (pending === 'resources' || pending === 'khatmah' || pending === 'frequency') {
+        sessionStorage.removeItem('baglib.quran.open-place');
+        return pending;
+      }
+    } catch { /* ignore storage errors */ }
+    return 'reader';
+  });
+  const [resourcesTab, setResourcesTab] = useState<{ tab: Tab; key: number } | null>(null);
   useEffect(() => {
     const open = (event: Event) => {
       if (!isTabEventTarget(tabRef.current, event)) return;
       setView('reader');
     };
+    const openPlace = (event: Event) => {
+      const place = (event as CustomEvent<string>).detail;
+      if (place === 'resources' || place === 'khatmah' || place === 'frequency' || place === 'reader') {
+        setView(place);
+      }
+    };
     window.addEventListener(QURAN_OPEN_EVENT, open);
-    return () => window.removeEventListener(QURAN_OPEN_EVENT, open);
+    window.addEventListener('baglib:quran-place', openPlace);
+    return () => {
+      window.removeEventListener(QURAN_OPEN_EVENT, open);
+      window.removeEventListener('baglib:quran-place', openPlace);
+    };
   }, []);
-  const title = { reader: 'quranRead', resources: 'quranResources', khatmah: 'khatmahTitle', frequency: 'quranFrequencyTitle' } as const;
+  const handleGetMushaf = useCallback(() => {
+    const bundle = quranResourceBundles.find(item => item.id === 'hafs-reader');
+    if (bundle && window.electronAPI?.quran?.downloadBatch) {
+      void window.electronAPI.quran.downloadBatch([...bundle.resources]).catch(() => {});
+      setResourcesTab(prev => ({ tab: 'downloads', key: (prev?.key ?? 0) + 1 }));
+    }
+    setView('resources');
+  }, []);
+  const title = { reader: 'quranRead', resources: 'settingProfile', khatmah: 'khatmahTitle', frequency: 'quranFrequencyTitle' } as const;
   return <div dir={dir} className="flex-1 min-h-0 min-w-0 flex flex-col">
     {view !== 'reader' && <nav aria-label={t('navQuran')} className="flex shrink-0 items-center gap-3 border-b border-subtle bg-surface px-3 py-2">
       <button type="button" data-quran-view="reader" onClick={() => setView('reader')} className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-subtle px-3 py-1.5 text-sm leading-relaxed hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus"><ChevronLeft className="size-4 rtl:rotate-180" aria-hidden="true" />{t('navQuran')}</button>
       <h1 data-quran-view-title={view} className="text-sm font-bold leading-relaxed">{t(title[view])}</h1>
     </nav>}
-    <div className={`${view === 'reader' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranReaderView visible={view === 'reader'} onPlace={setView} /></div>
-    <div data-quran-resources className={`${view === 'resources' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranResourceView /></div>
+    <div className={`${view === 'reader' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranReaderView visible={view === 'reader'} onPlace={setView} onGetMushaf={handleGetMushaf} /></div>
+    <div data-quran-resources className={`${view === 'resources' ? 'flex' : 'hidden'} flex-1 min-h-0 min-w-0`}><QuranResourceView requestedTab={resourcesTab} /></div>
     {view === 'khatmah' && <QuranKhatmah />}
     {view === 'frequency' && <QuranFrequencyPanel />}
   </div>;

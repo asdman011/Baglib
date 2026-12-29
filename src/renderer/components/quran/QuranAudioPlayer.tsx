@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronDown, Download, Pause, Play, Repeat, SkipBack, Ski
 import type { QuranReaderSource } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { RECITE_GAPS, RECITE_SPEEDS, RECITE_TIMES, type ReciteAyah, type ReciteKind } from '../../../shared/quran-recite';
-import { quranResourceName } from '../../../shared/quran-resource-names';
+import { quranChoiceLabel } from './quran-choice-labels';
 import { useRecitation, type QuranAudioState, type ReciteRequest } from './useRecitation';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -72,7 +72,7 @@ export function QuranAudioPlayer({ request, surahs, reciters, activeReciterId, o
       <button type="button" data-player-next disabled={!recitation.canMove(1)} onClick={() => recitation.move(1)} title={t('quranAudioNext')} aria-label={t('quranAudioNext')} className={button}><SkipForward className="size-4.5 rtl:rotate-180" /></button>
       <div className="min-w-0 flex-1 px-1" aria-live="polite">
         <p data-player-now className="truncate text-sm font-semibold leading-relaxed"><bdi>{place(at)}</bdi></p>
-        <p data-player-status className="truncate text-xs leading-relaxed text-muted">{recitation.failed ? <span role="alert" className="text-danger">{t('quranPlayerFailed')}</span> : recitation.ended ? t('quranPlayerDone') : recitation.waiting ? t('quranPlayerWaiting') : <>{quranResourceName(reciters.find(item => item.id === activeReciterId) ?? { title: '' } as QuranReaderSource, lang)}</>}</p>
+        <p data-player-status className="truncate text-xs leading-relaxed text-muted">{recitation.failed ? <span role="alert" className="text-danger">{t('quranPlayerFailed')}</span> : recitation.ended ? t('quranPlayerDone') : recitation.waiting ? t('quranPlayerWaiting') : <>{quranChoiceLabel(reciters.find(item => item.id === activeReciterId) ?? { title: '' } as QuranReaderSource, lang)}</>}</p>
       </div>
       <button type="button" data-player-what {...opens('what')} title={t('quranReciteWhat')} className={`${chip} max-w-64 max-sm:hidden`}><span className="truncate">{what}</span><ChevronDown className="size-3.5 shrink-0" aria-hidden="true" /></button>
       <button type="button" data-player-repeat {...opens('repeat')} title={t('quranRepeatTitle')} className={`${chip} ${plan.times === 1 ? '' : 'border-primary text-primary-text'}`}><Repeat className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate max-md:hidden" data-player-repeat-status>{repeating}</span></button>
@@ -88,7 +88,7 @@ export function QuranAudioPlayer({ request, surahs, reciters, activeReciterId, o
       <Choice name="gap" label={t('quranAudioGapDuration')} value={habits.gap} options={RECITE_GAPS.map(value => ({ value, label: value ? t('quranAudioGapSeconds', { seconds: number(value) }) : t('quranAudioGapNone') }))} onChange={recitation.setGap} />
     </div></Panel>
     <Panel name="more" open={panel === 'more'} onClose={() => setPanel(null)} label={t('quranPlayerMore')}><div className="space-y-3">
-      <label className="block space-y-1.5"><span className="text-xs font-semibold text-muted">{t('quranAudioReciter')}</span><select data-player-reciter value={activeReciterId} onChange={event => onSelectReciter(event.target.value)} className="w-full rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm">{reciters.map(item => <option key={item.id} value={item.id}>{quranResourceName(item, lang)}</option>)}</select></label>
+      <label className="block space-y-1.5"><span className="text-xs font-semibold text-muted">{t('quranAudioReciter')}</span><select data-player-reciter value={activeReciterId} onChange={event => onSelectReciter(event.target.value)} className="w-full rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm">{reciters.map(item => <option key={item.id} value={item.id}>{quranChoiceLabel(item, lang)}</option>)}</select></label>
       <Choice name="speed" label={t('quranAudioSpeed')} value={habits.speed} options={RECITE_SPEEDS.map(value => ({ value, label: `${new Intl.NumberFormat(lang).format(value)}×` }))} onChange={recitation.setSpeed} />
       <SleepTimer onEnd={() => void recitation.pause()} number={number} t={t} />
       <div className="flex items-center gap-2"><button type="button" onClick={() => recitation.setVolume(recitation.volume ? 0 : 1)} title={t('islamicMute')} aria-label={t('islamicMute')} aria-pressed={!recitation.volume} className={button}>{recitation.volume ? <Volume2 className="size-4.5" /> : <VolumeX className="size-4.5" />}</button><input type="range" min={0} max={1} step={.05} value={recitation.volume} onChange={event => recitation.setVolume(Number(event.target.value))} aria-label={t('islamicVolume')} className="min-w-0 flex-1 cursor-pointer accent-primary" /></div>

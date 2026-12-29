@@ -6,6 +6,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
 - **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-29, version 1798513209-11e3
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); subjects, options, no Mushaf, page errors, menu colours, word frequency, wird ring (KEY-951)
 - **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.
@@ -22,7 +23,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-900)** · `qrn-win-1
 
 ### QRN-02 · The ayah being recited is the hardest one to read
 
-Confusing · Small work · **Waiting for the user** · `qrn-rec-01-now` `qrn-rec-01-better` `ar-qrn-rec-01-now` `ar-qrn-rec-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-rec-01-now` `qrn-rec-01-better` `ar-qrn-rec-01-now` `ar-qrn-rec-01-better`
 
 - Now: Its letters turn pale green on green: 2.9 to 1 at best, and 3.8 at night. The word being said is orange on green. All other ayahs are black on white.
 - Change: The letters stay black. Only the ground is green, and the word gets a line under it.
@@ -46,7 +47,7 @@ Confusing · Medium work · **Waiting for the user** · `qrn-win-13-now` `qrn-wi
 
 ### QRN-05 · “Search all topics” first says that there are none
 
-Confusing · Small work · **Waiting for the user** · `qrn-win-07-now` `qrn-win-07-better` `ar-qrn-win-07-now` `ar-qrn-win-07-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-win-07-now` `qrn-win-07-better` `ar-qrn-win-07-now` `ar-qrn-win-07-better`
 
 - Now: The part before it just listed four. The title stands twice.
 - Change: Show all subjects with their numbers, and the search above.
@@ -70,7 +71,7 @@ Confusing · Large work · **Waiting for the user** · `qrn-book-01-now` `qrn-bo
 
 ### QRN-10 · Without a Mushaf there is no button to get one
 
-Confusing · Small work · **Waiting for the user** · `qrn-state-01-now` `qrn-state-01-better` `ar-qrn-state-01-now` `ar-qrn-state-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-state-01-now` `qrn-state-01-better` `ar-qrn-state-01-now` `ar-qrn-state-01-better`
 
 - Now: “Please install the Mushaf Layout package to enable Mushaf View.” The surah is called “Surah 1”, and the list is empty.
 - Change: One sentence and one button: get the Mushaf.
@@ -78,7 +79,7 @@ Confusing · Small work · **Waiting for the user** · `qrn-state-01-now` `qrn-s
 
 ### QRN-11 · When a page cannot be read, grey lines stay for ever
 
-Confusing · Small work · **Waiting for the user** · `qrn-state-02-now` `qrn-state-02-better` `ar-qrn-state-02-now` `ar-qrn-state-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-state-02-now` `qrn-state-02-better` `ar-qrn-state-02-now` `ar-qrn-state-02-better`
 
 - Now: It looks as if it were still loading. The message speaks of free space and permissions.
 - Change: Say that this page could not be read, that your marks are safe, and offer to try again.
@@ -86,7 +87,7 @@ Confusing · Small work · **Waiting for the user** · `qrn-state-02-now` `qrn-s
 
 ### QRN-12 · The message about your wird lies on the name of the surah
 
-Confusing · Small work · **Waiting for the user** · `qrn-wird-03-now` `qrn-wird-03-better` `ar-qrn-wird-03-now` `ar-qrn-wird-03-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-wird-03-now` `qrn-wird-03-better` `ar-qrn-wird-03-now` `ar-qrn-wird-03-better`
 
 - Now: It covers the name, the list and the way back. It also comes when the wird is already finished.
 - Change: In the Quran itself no message is needed: the button of the wird gets a ring for a moment. None at all when it is finished.
@@ -110,7 +111,7 @@ Confusing · Medium work · **Waiting for the user** · `qrn-win-03-now` `qrn-wi
 
 ### QRN-16 · After making a card it says only “Action completed”
 
-Confusing · Small work · **Waiting for the user** · `qrn-ayah-08-now` `qrn-ayah-08-better` `ar-qrn-ayah-08-now` `ar-qrn-ayah-08-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-ayah-08-now` `qrn-ayah-08-better` `ar-qrn-ayah-08-now` `ar-qrn-ayah-08-better`
 
 - Now: It does not say what was made or where it went.
 - Change: “Al-Baqarah 11 is now a card”, with “Show”.
@@ -118,7 +119,7 @@ Confusing · Small work · **Waiting for the user** · `qrn-ayah-08-now` `qrn-ay
 
 ### QRN-22 · When sharing fails it speaks of installing
 
-Confusing · Small work · **Waiting for the user** · `qrn-ayah-12-now` `qrn-ayah-12-better` `ar-qrn-ayah-12-now` `ar-qrn-ayah-12-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-ayah-12-now` `qrn-ayah-12-better` `ar-qrn-ayah-12-now` `ar-qrn-ayah-12-better`
 
 - Now: “Could not load this data. Check installation and resource compatibility.” It has nothing to do with that. It also stays until you close it.
 - Change: Say that the ayah was not shared, offer to copy it, and go away by itself.
@@ -134,7 +135,7 @@ Untidy · Medium work · **Waiting for the user** · `qrn-mark-12-now` `qrn-mark
 
 ### QRN-09 · The settings describe things that are gone
 
-Untidy · Small work · **Waiting for the user** · `qrn-book-09-now` `qrn-book-09-better` `ar-qrn-book-09-now` `ar-qrn-book-09-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-book-09-now` `qrn-book-09-better` `ar-qrn-book-09-now` `ar-qrn-book-09-better`
 
 - Now: “Hafs or Warsh” and “rest days”: you decided for Hafs only, and for a wird every day. “Configure” of the first line only brings the Quran to the front.
 - Change: Three lines that say how it is set now: wird, books, quran.ai with a switch.
@@ -142,7 +143,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-book-09-now` `qrn-book-
 
 ### QRN-14 · An empty column when no surah has that name
 
-Untidy · Small work · **Waiting for the user** · `qrn-go-04-now` `qrn-go-04-better` `ar-qrn-go-04-now` `ar-qrn-go-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-go-04-now` `qrn-go-04-better` `ar-qrn-go-04-now` `ar-qrn-go-04-better`
 
 - Now: The list is simply empty.
 - Change: Say so, and offer to look in the text of the Quran.
@@ -150,7 +151,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-go-04-now` `qrn-go-04-b
 
 ### QRN-17 · The five colours stand twice
 
-Untidy · Small work · **Waiting for the user** · `qrn-ayah-04-now` `qrn-ayah-04-better` `ar-qrn-ayah-04-now` `ar-qrn-ayah-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-ayah-04-now` `qrn-ayah-04-better` `ar-qrn-ayah-04-now` `ar-qrn-ayah-04-better`
 
 - Now: The colours are on the line already. Pointing at it opens a second menu with their names.
 - Change: Only the five colours on the line. The name shows when you point at one.
@@ -158,7 +159,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-ayah-04-now` `qrn-ayah-
 
 ### QRN-18 · The page of word counts has two rows of tools
 
-Untidy · Small work · **Waiting for the user** · `qrn-book-06-now` `qrn-book-06-better` `ar-qrn-book-06-now` `ar-qrn-book-06-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-book-06-now` `qrn-book-06-better` `ar-qrn-book-06-now` `ar-qrn-book-06-better`
 
 - Now: The button for cards stands alone above the search, and in English the search begins at the wrong side.
 - Change: One row: search, roots or words, cards.
@@ -166,7 +167,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-book-06-now` `qrn-book-
 
 ### QRN-19 · “Arabic” for the themes is grey and nothing says why
 
-Untidy · Small work · **Waiting for the user** · `qrn-read-04-now` `qrn-read-04-better` `ar-qrn-read-04-now` `ar-qrn-read-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-read-04-now` `qrn-read-04-better` `ar-qrn-read-04-now` `ar-qrn-read-04-better`
 
 - Now: “Themes in: English, Arabic”, and Arabic is grey. That it comes later is only told to a screen reader.
 - Change: One line under the switch: “Written in English. Arabic comes later.” Plain names for the rest.
@@ -174,7 +175,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-read-04-now` `qrn-read-
 
 ### QRN-20 · The choices have the names of files
 
-Untidy · Small work · **Waiting for the user** · `qrn-read-13-now` `qrn-read-13-better` `ar-qrn-read-13-now` `ar-qrn-read-13-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-read-13-now` `qrn-read-13-better` `ar-qrn-read-13-now` `ar-qrn-read-13-better`
 
 - Now: “Ligature Basd SVG Mushaf”, “English wbw transliteration”. The names are cut off as well.
 - Change: Names a reader knows: Madinah Mushaf, Al-Husary, English.

@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BarChart3, ChevronRight, Copy, GalleryHorizontal, Info, Languages, Layers, Library, ListTree, Maximize2, Minimize2, MoreHorizontal, Settings, Target, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
-import { Hint } from './QuranPageMarks';
 
 export interface QuranChoice { id: string; label: TranslationKey; value: string; options: { value: string; label: string }[]; /** May be turned off. */ off?: boolean; onChange: (value: string) => void }
 export type QuranPlace = 'khatmah' | 'frequency' | 'resources';
@@ -36,36 +35,34 @@ export function QuranOptions({ themes, onThemes, floating, onFloating, onLists, 
   const title = (label: TranslationKey) => <h3 className="px-2.5 pb-1 text-xs font-semibold text-muted">{t(label)}</h3>;
   return <div ref={root} className="relative shrink-0">
     <button ref={trigger} type="button" data-quran-options aria-haspopup="dialog" aria-expanded={open} title={t('quranMore')} aria-label={t('quranMore')} onClick={() => setOpen(shown => !shown)} className="cursor-pointer rounded-lg p-2 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus aria-expanded:bg-canvas aria-expanded:text-main"><MoreHorizontal className="size-4.5" /></button>
-    {open && <div role="dialog" aria-label={t('quranMore')} data-quran-options-panel className="absolute end-0 top-full z-50 mt-2 max-h-[min(38rem,75dvh)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface p-2 text-main shadow-xl">
+    {open && <div role="dialog" aria-label={t('quranMore')} data-quran-options-panel className="absolute end-0 top-full z-50 mt-2 max-h-[min(38rem,75dvh)] w-[21.5rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface p-2 text-main shadow-xl">
       <section className="pb-2">{title('quranOptionsPage')}
-        {themes !== undefined && row('themes', Layers, 'quranThemes', () => onThemes(!themes), themes)}
-        {themes !== undefined && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-2"><Languages className="size-4 shrink-0 text-muted" aria-hidden="true" /><span id="quran-themes-in-label" className="min-w-24 flex-1 text-sm leading-relaxed">{t('quranThemesIn')}</span>
-          {/* The Arabic titles wait for a scholar (KEY-834): the choice is there, greyed, and says so. */}
-          <div role="radiogroup" aria-labelledby="quran-themes-in-label" data-quran-themes-in-choice="en" className="flex rounded-lg bg-canvas p-0.5 text-xs">
-            <button type="button" role="radio" aria-checked="true" data-quran-themes-in="en" className="rounded-md bg-surface px-2 py-1 font-semibold text-main shadow-sm focus-visible:outline-2 focus-visible:outline-focus">{t('quranMeaningEnglish')}</button>
-            <Hint text={t('quranThemesArabicSoon')}>{events => <button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-label={`${t('quranMeaningArabic')}: ${t('quranThemesArabicSoon')}`} data-quran-themes-in="ar" {...events} className="cursor-not-allowed rounded-md px-2 py-1 text-muted opacity-50 focus-visible:outline-2 focus-visible:outline-focus">{t('quranMeaningArabic')}</button>}</Hint>
-          </div>
-        </div>}
+        {themes !== undefined && <>
+          {row('themes', Layers, 'quranThemes', () => onThemes(!themes), themes)}
+          {/* QRN-19: plain visible line under the themes switch instead of a greyed-out Arabic radio button. */}
+          <p data-quran-themes-note className="px-2.5 pb-1.5 ps-9 text-xs leading-relaxed text-muted">{t('quranThemesEnglishNote')}</p>
+        </>}
         {floating !== undefined && row('floating', GalleryHorizontal, 'quranFloatingPages', () => onFloating(!floating), floating)}
-        {row('fullscreen', fullscreen ? Minimize2 : Maximize2, fullscreen ? 'quranExitFullscreen' : 'quranEnterFullscreen', onFullscreen)}
-        {onCopyPage && row('copy-page', Copy, 'quranCopyPage', onCopyPage)}
-        {row('intro', Info, 'quranSurahIntro', onIntro)}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-2"><Languages className="size-4 shrink-0 text-muted" aria-hidden="true" /><span id="quran-meaning-label" className="min-w-24 flex-1 text-sm leading-relaxed">{t('quranMeaningOption')}</span>
           <div role="radiogroup" aria-labelledby="quran-meaning-label" data-quran-meaning-choice={meaning} className="flex rounded-lg bg-canvas p-0.5 text-xs">{([['off', 'quranOff'], ['en', 'quranMeaningEnglish'], ['ar', 'quranMeaningArabic']] as const).map(([id, label], index, all) => <button key={id} type="button" role="radio" aria-checked={meaning === id} tabIndex={meaning === id ? 0 : -1} data-quran-meaning={id} onClick={() => onMeaning(id)} onKeyDown={event => { if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return; event.preventDefault(); event.stopPropagation(); const next = (index + ((event.key === 'ArrowRight') === (document.documentElement.dir === 'rtl') ? -1 : 1) + 3) % 3; onMeaning(all[next][0]); (event.currentTarget.parentElement?.children[next] as HTMLElement).focus(); }} className="cursor-pointer rounded-md px-2 py-1 text-muted focus-visible:outline-2 focus-visible:outline-focus aria-checked:bg-surface aria-checked:font-semibold aria-checked:text-main aria-checked:shadow-sm">{t(label)}</button>)}</div>
           {meaning === 'ar' && <p data-quran-gharib={gharib ? 'ready' : 'missing'} className="w-full text-xs leading-relaxed text-muted">{gharib ? <>{t('quranGharibSource')} <bdi>{gharib}</bdi></> : <>{t('quranGharibMissing')} <button type="button" onClick={() => { setOpen(false); onPlace('resources'); }} className="cursor-pointer font-semibold text-primary-text underline">{t('quranBookGet')}</button></>}</p>}
         </div>
+        {row('fullscreen', fullscreen ? Minimize2 : Maximize2, fullscreen ? 'quranExitFullscreen' : 'quranEnterFullscreen', onFullscreen)}
+        {row('intro', Info, 'quranSurahIntro', onIntro)}
+        {onCopyPage && row('copy-page', Copy, 'quranCopyPage', onCopyPage)}
       </section>
       <section className="border-t border-subtle py-2">{title('quranOptionsGo')}
         {row('lists', ListTree, 'quranBarLists', onLists, undefined, true)}
         {row('khatmah', Target, 'khatmahTitle', () => onPlace('khatmah'), undefined, true)}
         {row('frequency', BarChart3, 'quranFrequencyTitle', () => onPlace('frequency'), undefined, true)}
-        {row('resources', Library, 'quranBookGet', () => onPlace('resources'), undefined, true)}
+        {row('resources', Library, 'settingProfile', () => onPlace('resources'), undefined, true)}
         {row('settings', Settings, 'quranAllSettings', onSettings, undefined, true)}
       </section>
       {choices.length > 0 && <details className="group border-t border-subtle pt-2" data-quran-sources>
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-2.5 py-2 text-xs font-semibold text-muted hover:bg-canvas [&::-webkit-details-marker]:hidden"><span className="flex-1">{t('quranOptionsSources')}</span><ChevronRight className="size-4 transition-transform group-open:rotate-90 rtl:rotate-180 rtl:group-open:rotate-90" aria-hidden="true" /></summary>
-        <div className="space-y-1 pt-1">{choices.map(choice => <label key={choice.id} className="flex items-center gap-3 px-2.5 py-1 text-sm"><span className="w-28 shrink-0 leading-relaxed">{t(choice.label)}</span>
-          <select data-quran-choice={choice.id} value={choice.value} onChange={event => choice.onChange(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs">{choice.off && <option value="">{t('quranOff')}</option>}{choice.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>)}
+        <div className="space-y-1.5 pt-1">{choices.map(choice => <label key={choice.id} className="flex items-center gap-2.5 px-2.5 py-1 text-sm"><span className="w-28 shrink-0 text-xs leading-relaxed text-muted">{t(choice.label)}</span>
+          <select data-quran-choice={choice.id} value={choice.value} onChange={event => choice.onChange(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-xs font-medium text-main">{choice.off && <option value="">{t('quranOff')}</option>}{choice.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>)}
+          <button type="button" onClick={() => { setOpen(false); onPlace('resources'); }} className="mt-1 flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-start text-xs font-semibold text-primary-text hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus"><Library className="size-3.5 shrink-0" aria-hidden="true" />{t('quranBookGet')}</button>
           {note}</div>
       </details>}
     </div>}

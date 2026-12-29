@@ -1,18 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Layers, Search, X, BookOpen, ExternalLink } from 'lucide-react';
-import type { QuranTopic } from '../../../shared/types/quran';
+import { ArrowLeft, Layers, Search, X, BookOpen, ExternalLink } from 'lucide-react';
+import type { QuranTopic, QuranTopicList } from '../../../shared/types/quran';
 import type { TranslationKey } from '../../translations';
 import { quranHtmlText } from './QuranRichText';
 import { quranWikiUrl } from '../../../shared/quran-structure';
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
+const LIST_STEP = 60;
 
 export function QuranTopicDrawer({
   topics,
   activeTopic,
   onSelectTopic,
+  onClearTopic,
   onSelectAyah,
   onClose,
   t,
@@ -20,10 +22,12 @@ export function QuranTopicDrawer({
   dir,
   onSearch,
   onLoadTopics,
+  onListTopics,
 }: {
   topics: QuranTopic[];
   activeTopic: QuranTopic | null;
   onSelectTopic: (topic: QuranTopic) => void;
+  onClearTopic?: () => void;
   onSelectAyah: (surah: number, ayah: number) => void;
   onClose: () => void;
   t: Translate;
@@ -31,19 +35,25 @@ export function QuranTopicDrawer({
   dir: 'rtl' | 'ltr';
   onSearch?: (query: string) => Promise<QuranTopic[]>;
   onLoadTopics?: (ids: number[]) => Promise<QuranTopic[]>;
+  onListTopics?: (query: { text: string; limit: number }) => Promise<QuranTopicList>;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<QuranTopic[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [most, setMost] = useState(LIST_STEP);
+  const [browseList, setBrowseList] = useState<{ query: string; data: QuranTopicList | null; failed?: boolean } | null>(null);
+  const [openingId, setOpeningId] = useState<number | null>(null);
+  const number = (value: number) => new Intl.NumberFormat(lang).format(value);
 
   const [previousTopicQuery, setPreviousTopicQuery] = useState<readonly unknown[] | null>(null);
-  const inputsTopicQuery = [searchQuery, onSearch];
+  const inputsTopicQuery = [searchQuery, onSearch, onListTopics];
   if (previousTopicQuery === null || inputsTopicQuery.some((value, index) => !Object.is(value, previousTopicQuery[index]))) {
     setPreviousTopicQuery(inputsTopicQuery);
-    if (!searchQuery.trim() || !onSearch) { setSearchResults([]); setIsSearching(false); } else setIsSearching(true);
+    setMost(LIST_STEP);
+    if (!searchQuery.trim() || !onSearch || onListTopics) { setSearchResults([]); setIsSearching(false); } else setIsSearching(true);
   }
   useEffect(() => {
-    if (!searchQuery.trim() || !onSearch) {
+    if (onListTopics || !searchQuery.trim() || !onSearch) {
       return;
     }
     let alive = true;
@@ -61,10 +71,35 @@ export function QuranTopicDrawer({
       alive = false;
       clearTimeout(timer);
     };
-  }, [searchQuery, onSearch]);
+  }, [searchQuery, onSearch, onListTopics]);
+
+  const trimmedQuery = searchQuery.trim();
+  const browseKey = `${trimmedQuery}|${most}`;
+  useEffect(() => {
+    if (!onListTopics) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      void onListTopics({ text: trimmedQuery, limit: Math.min(200, most) })
+        .then(data => { if (alive) setBrowseList({ query: browseKey, data }); })
+        .catch(() => { if (alive) setBrowseList({ query: browseKey, data: null, failed: true }); });
+    }, trimmedQuery ? 200 : 0);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [onListTopics, trimmedQuery, most, browseKey]);
 
   const displayTopic = activeTopic || (topics.length > 0 ? topics[0] : null);
-  const topicName = (topic: QuranTopic) => lang === 'ar' && topic.arabicName ? topic.arabicName : topic.name;
+  const topicName = (topic: { name: string; arabicName: string | null }) => lang === 'ar' && topic.arabicName ? topic.arabicName : topic.name;
+  const openListedTopic = async (item: QuranTopicList['topics'][number]) => {
+    if (!onLoadTopics) return;
+    setOpeningId(item.topicId);
+    try {
+      const loaded = await onLoadTopics([item.topicId]);
+      if (loaded[0]) {
+        onSelectTopic(loaded[0]);
+        setSearchQuery('');
+      }
+    } catch { /* keep list open on load error */ }
+    finally { setOpeningId(null); }
+  };
   const parentId = displayTopic ? displayTopic.parentId ?? displayTopic.thematicParentId ?? displayTopic.ontologyParentId : null;
   const linkedKey = displayTopic ? JSON.stringify([parentId, displayTopic.relatedTopics]) : '';
   const [linked, setLinked] = useState<{ key: string; topics: QuranTopic[] }>({ key: '', topics: [] });
@@ -91,20 +126,32 @@ export function QuranTopicDrawer({
       className="absolute inset-y-0 end-0 z-50 w-full sm:w-96 md:w-[440px] bg-surface/95 backdrop-blur-md border-s border-subtle shadow-2xl flex flex-col transition-transform duration-300"
     >
       {/* Header */}
-      <div className="flex items-center justify-between p-4 border-b border-subtle">
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center justify-center size-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <Layers className="size-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-text">{t('quranTopics')}</h2>
-            <p dir="auto" className="text-xs text-muted">{displayTopic ? topicName(displayTopic) : t('quranTopics')}</p>
-          </div>
+      <div className="flex items-center justify-between gap-2 p-4 border-b border-subtle">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {displayTopic && onListTopics && onClearTopic ? (
+            <button
+              type="button"
+              data-quran-topics-back
+              onClick={onClearTopic}
+              className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus"
+              title={t('quranAllSubjects')}
+              aria-label={t('quranAllSubjects')}
+            >
+              <ArrowLeft className="size-4 rtl:rotate-180" />
+            </button>
+          ) : (
+            <div className="flex items-center justify-center size-8 shrink-0 rounded-lg bg-primary/10 text-primary-text">
+              <Layers className="size-4" />
+            </div>
+          )}
+          <h2 dir="auto" className="truncate text-sm font-semibold text-text">
+            {displayTopic ? topicName(displayTopic) : t('quranAllSubjects')}
+          </h2>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1.5 text-muted hover:bg-pale-sky-500/10 transition-colors"
+          className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main transition-colors focus-visible:outline-2 focus-visible:outline-focus"
           title={t('quranClosePanel')}
           aria-label={t('quranClosePanel')}
         >
@@ -113,18 +160,19 @@ export function QuranTopicDrawer({
       </div>
 
       {/* Search Bar */}
-      {onSearch && (
+      {(onListTopics || onSearch) && (
         <div className="p-3 border-b border-subtle bg-canvas/50">
           <div className="relative">
             <Search className="absolute start-3 top-2.5 size-4 text-muted pointer-events-none" />
             <input
               type="search"
+              data-quran-topic-search
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder={t('quranTopicSearch')}
-              aria-label={t('quranTopicSearch')}
+              placeholder={t('quranFindSubject')}
+              aria-label={t('quranFindSubject')}
               dir="auto"
-              className="w-full rounded-xl border border-subtle bg-surface pe-3 ps-9 py-2 text-xs text-text placeholder:text-muted focus:outline-none"
+              className="w-full rounded-xl border border-subtle bg-surface pe-3 ps-9 py-2 text-xs text-text placeholder:text-muted focus:outline-none focus-visible:outline-2 focus-visible:outline-focus"
             />
           </div>
         </div>
@@ -132,8 +180,50 @@ export function QuranTopicDrawer({
 
       {/* Main Content Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* If search results are active */}
-        {searchQuery.trim() ? (
+        {/* QRN-05: show all subjects with their counts before typing, and filter live when typing */}
+        {onListTopics && (!displayTopic || trimmedQuery) ? (
+          <div data-quran-all-subjects>
+            {!browseList ? (
+              <p role="status" className="py-4 text-center text-xs text-muted">{t('quranLoading')}</p>
+            ) : browseList.failed || !browseList.data ? (
+              <p role="alert" className="py-4 text-center text-xs text-muted">{t('quranReaderError')}</p>
+            ) : browseList.data.topics.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted">{t(trimmedQuery ? 'quranNothingFound' : 'quranNoTopics')}</p>
+            ) : (
+              <div className="space-y-0.5">
+                {browseList.data.topics.map(item => (
+                  <button
+                    key={item.topicId}
+                    type="button"
+                    data-quran-all-subject={item.topicId}
+                    disabled={openingId === item.topicId}
+                    onClick={() => void openListedTopic(item)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-start text-sm leading-relaxed text-text hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
+                  >
+                    <span dir="auto" className="min-w-0 flex-1 truncate">{topicName(item)}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted">{number(item.count)}</span>
+                  </button>
+                ))}
+                {browseList.data.total > browseList.data.topics.length && (
+                  most < 200 ? (
+                    <button
+                      type="button"
+                      data-quran-all-subjects-more
+                      onClick={() => setMost(before => before + LIST_STEP)}
+                      className="mt-2 w-full cursor-pointer rounded-xl px-3 py-2 text-xs font-semibold text-primary-text hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus"
+                    >
+                      {t('quranSubjectsMore', { count: number(browseList.data.total - browseList.data.topics.length) })}
+                    </button>
+                  ) : (
+                    <p className="px-3 py-2 text-xs text-muted">
+                      {t('quranSubjectsSearch', { count: number(browseList.data.total - browseList.data.topics.length) })}
+                    </p>
+                  )
+                )}
+              </div>
+            )}
+          </div>
+        ) : searchQuery.trim() ? (
           <div>
             <h3 className="text-xs font-semibold text-muted uppercase tracking-wider mb-2">
               {t('quranSearchCount', { count: searchResults.length })}

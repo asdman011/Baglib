@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, CheckCircle2, Target } from 'lucide-react';
 import type { KhatmahPlan, WirdSettings } from '../../../shared/types/khatmah';
 import type { TranslationKey } from '../../translations';
-import { khatmahReadingDwell, khatmahStats, pageRanges } from '../../../shared/khatmah';
+import { WIRD_RING_EVENT, khatmahReadingDwell, khatmahStats, pageRanges } from '../../../shared/khatmah';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { featureEnabled } from '../../../shared/feature-flags';
 import { useAddonEnabled } from '../features/useAddons';
@@ -89,6 +89,14 @@ export function QuranWirdButton({ khatmah, source, page, onOpenPage }: { khatmah
   const trigger = useRef<HTMLButtonElement>(null);
   // What "Yes" marked, so it can be taken back.
   const [marked, setMarked] = useState<{ day: string; pages: number[] } | null>(null);
+  // QRN-12: with the Quran on screen, a reminder is a ring on this button instead of a message over the page.
+  const [ringing, setRinging] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const ring = () => { setRinging(true); clearTimeout(timer); timer = setTimeout(() => setRinging(false), 8000); };
+    window.addEventListener(WIRD_RING_EVENT, ring);
+    return () => { window.removeEventListener(WIRD_RING_EVENT, ring); clearTimeout(timer); };
+  }, []);
   useEffect(() => {
     if (!open) return;
     const away = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(null); };
@@ -106,8 +114,8 @@ export function QuranWirdButton({ khatmah, source, page, onOpenPage }: { khatmah
   const mark = (pages: number[], read: boolean) => khatmah.mutate({ action: 'mark', id: plan!.id, script: plan!.script, layout: plan!.layout, pages, read });
   const button = 'cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50';
   return <div ref={root} className="relative shrink-0">
-    <button ref={trigger} type="button" data-quran-wird={!plan ? 'none' : done ? 'done' : 'open'} aria-haspopup="dialog" aria-expanded={open !== null} title={label} onClick={() => setOpen(shown => shown ? null : plan ? 'ask' : 'setup')}
-      className={`relative inline-flex cursor-pointer items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold leading-relaxed focus-visible:outline-2 focus-visible:outline-focus ${done ? 'border-transparent bg-emerald-600 text-white' : plan ? 'border-emerald-600/30 text-emerald-800 hover:bg-emerald-500/10 dark:text-emerald-200' : 'border-subtle text-muted hover:bg-canvas hover:text-main'}`}>
+    <button ref={trigger} type="button" data-quran-wird={!plan ? 'none' : done ? 'done' : 'open'} aria-haspopup="dialog" aria-expanded={open !== null} title={label} data-ringing={ringing || undefined} onClick={() => setOpen(shown => shown ? null : plan ? 'ask' : 'setup')}
+      className={`relative inline-flex cursor-pointer items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold leading-relaxed focus-visible:outline-2 focus-visible:outline-focus ${ringing ? 'ring-2 ring-primary ring-offset-2 ring-offset-canvas motion-safe:animate-pulse' : ''} ${done ? 'border-transparent bg-emerald-600 text-white' : plan ? 'border-emerald-600/30 text-emerald-800 hover:bg-emerald-500/10 dark:text-emerald-200' : 'border-subtle text-muted hover:bg-canvas hover:text-main'}`}>
       {plan && !done && total > 0 && <span aria-hidden="true" className="absolute inset-y-0 start-0 -z-0 bg-emerald-500/15 transition-[width] duration-500" style={{ width: `${(total - left) / total * 100}%` }} />}
       <span className="relative flex items-center gap-1.5">{done ? <CheckCircle2 className="size-4" aria-hidden="true" /> : <Target className="size-4" aria-hidden="true" />}<span className="max-sm:sr-only">{label}</span></span>
     </button>

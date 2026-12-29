@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../../shared/quran-wird';
-import { GitBranch } from 'lucide-react';
+import { Layers, Search } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ContextMenu } from '../ui/ContextMenu';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -70,27 +70,26 @@ export function QuranFrequencyPanel() {
   };
 
   return <div dir={dir} className="flex-1 min-h-0 overflow-auto p-4 sm:p-6">
-    <div className="mx-auto max-w-3xl space-y-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs text-muted leading-relaxed">{t('quranFrequencySource')}</p>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-3">
+      {/* QRN-18: one row of tools (search, roots/words, surah, cards) so the list begins higher; dir="auto" aligns search cleanly in English and Arabic. */}
+      <div data-quran-frequency-bar className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-44 flex-1 items-center gap-2 rounded-xl border border-subtle bg-surface px-3 py-2 text-sm text-main">
+          <Search className="size-4 shrink-0 text-muted" aria-hidden="true" />
+          <input value={text} onChange={event => setText(event.target.value)} maxLength={100} dir="auto" placeholder={t('quranFrequencySearch')} aria-label={t('quranFrequencySearch')} className="min-w-0 flex-1 bg-transparent text-start outline-none placeholder:text-muted" />
+        </label>
+        <div role="group" aria-label={t('quranFrequencyTitle')} className="flex shrink-0 rounded-xl border border-subtle bg-surface p-0.5">{(['root', 'lemma'] as const).map(value => <button key={value} type="button" aria-pressed={family === value} onClick={() => { setFamily(value); setOpen(null); }} className="cursor-pointer rounded-lg px-3 py-1.5 text-sm text-muted focus-visible:outline-2 focus-visible:outline-focus aria-pressed:bg-primary/12 aria-pressed:font-semibold aria-pressed:text-primary-text">{t(value === 'root' ? 'quranFrequencyRoots' : 'quranFrequencyWords')}</button>)}</div>
+        <select data-frequency-surah aria-label={t('quranFrequencySurah')} value={surah} onChange={event => setSurah(Number(event.target.value))} className={`${control} max-w-40 shrink-0`}><option value={0}>{t('quranFrequencyAll')}</option>{(lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN).map((name, index) => <option key={index} value={index + 1}>{number.format(index + 1)} · {name}</option>)}</select>
         {family === 'root' && (
           <button
             type="button"
             data-open-root-deck-dialog
             onClick={() => setRootDeckOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-subtle bg-surface px-3 py-2 text-xs font-semibold text-main hover:bg-canvas"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-subtle bg-surface px-3 py-2 text-sm font-semibold text-main hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus"
           >
-            <GitBranch className="size-3.5" />
-            <span>{t('quranMakeRootDeckBtn')}</span>
+            <Layers className="size-4 text-muted" aria-hidden="true" />
+            <span>{t('quranFrequencyMakeCards')}</span>
           </button>
         )}
-      </header>
-      <div className="flex flex-wrap gap-2">
-        <div role="group" aria-label={t('quranFrequencyTitle')} className="flex rounded-xl bg-surface p-0.5 border border-subtle">{(['root', 'lemma'] as const).map(value => <button key={value} type="button" aria-pressed={family === value} onClick={() => { setFamily(value); setOpen(null); }} className="cursor-pointer rounded-lg px-3 py-1.5 text-sm text-muted focus-visible:outline-2 focus-visible:outline-focus aria-pressed:bg-primary/12 aria-pressed:font-semibold aria-pressed:text-primary-text">{t(value === 'root' ? 'quranMorphologyRoot' : 'quranMorphologyLemma')}</button>)}</div>
-        <input value={text} onChange={event => setText(event.target.value)} maxLength={100} dir="rtl" lang="ar" placeholder={t('quranFrequencySearch')} aria-label={t('quranFrequencySearch')} className={`${control} flex-1`} />
-        <label className="flex items-center gap-2 text-sm"><span>{t('quranFrequencySurah')}</span><select data-frequency-surah value={surah} onChange={event => setSurah(Number(event.target.value))} className={control}><option value={0}>{t('quranFrequencyAll')}</option>{(lang === 'ar' ? SURAH_NAMES_AR : SURAH_NAMES_EN).map((name, index) => <option key={index} value={index + 1}>{number.format(index + 1)} · {name}</option>)}</select></label>
       </div>
       {missing && <p role="alert" className="text-sm leading-relaxed">{t('quranFrequencyMissing')}</p>}
       {data && <p className="text-xs text-muted">{t('quranFrequencyTotal', { total: number.format(data.total), distinct: number.format(data.distinct) })}</p>}
@@ -130,6 +129,7 @@ export function QuranFrequencyPanel() {
           })}</div>}
         </li>;
       })}</ol>
+      <p className="pt-2 text-xs leading-relaxed text-muted">{t('quranFrequencySource')}</p>
     </div>
     {rootDeckOpen && (
       <LexiconDeckDialog

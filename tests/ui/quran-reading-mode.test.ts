@@ -53,12 +53,17 @@ for (const lang of ['ar', 'en'] as const) {
     assert.deepEqual(items.map(item => item.id), ['recite', 'verse-more', 'lists', 'place', 'highlight', 'note', 'note-word', 'comment', 'copy', 'more-actions']);
     assert.deepEqual(quranAyahMenu({ surah: 1, ayah: 2 }, actions, t).map(item => item.id), ['recite', 'verse-more', 'lists', 'place', 'highlight', 'note', 'comment', 'copy', 'more-actions']);
     assert.ok(items.length <= 10 && items.every(item => typeof item.label === 'string' && item.label));
+    // QRN-17: five highlight colours stand inline on the row with no second submenu.
+    assert.equal(items[4].children, undefined);
+    assert.equal(items[4].swatches?.length, 5);
     for (const item of items) item.onClick?.();
-    for (const item of [...items[0].children!, ...items[4].children!.slice(0, 1), ...items.at(-1)!.children!]) item.onClick?.();
-    assert.deepEqual(calls, ['more 1:2', 'lists 1:2', 'place 1:2', 'note 1:2', 'note 1:2 true', 'comment 1:2', 'copy 1:2', 'recite 1:2 ayah false', 'recite 1:2 ayah true', 'recite 1:2 surah false', 'recite 1:2 juz false', 'recite 1:2 range false', 'highlight 1:2 amber', 'extra 1:2 word', 'extra 1:2 plain', 'extra 1:2 share']);
+    items[4].swatches![0].onPick();
+    for (const item of [...items[0].children!, ...items.at(-1)!.children!]) item.onClick?.();
+    assert.deepEqual(calls, ['more 1:2', 'lists 1:2', 'place 1:2', 'note 1:2', 'note 1:2 true', 'comment 1:2', 'copy 1:2', 'highlight 1:2 amber', 'recite 1:2 ayah false', 'recite 1:2 ayah true', 'recite 1:2 surah false', 'recite 1:2 juz false', 'recite 1:2 range false', 'extra 1:2 word', 'extra 1:2 plain', 'extra 1:2 share']);
     const silent = quranAyahMenu(pick, { ...actions, recite: undefined, isSaved: () => true, marked: () => true }, t);
     assert.deepEqual([silent[0].disabled, silent[0].disabledReason, silent[0].children], [true, t('quranAudioRecitationRequired'), undefined]);
     assert.equal(silent[2].label, t('quranMenuSaved'));
-    assert.equal(silent[4].children!.at(-1)!.id, 'highlight-remove');
+    assert.equal(silent[4].children, undefined);
+    assert.equal(silent[5].id, 'highlight-remove');
   });
 }

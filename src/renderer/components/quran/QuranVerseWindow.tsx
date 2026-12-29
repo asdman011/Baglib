@@ -257,7 +257,8 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
         </div>
       </div>
     </aside>
-    {topics && <QuranTopicDrawer topics={topics.topics} activeTopic={topics.active} onSelectTopic={topic => setTopics(current => ({ topics: current?.topics.some(item => item.topicId === topic.topicId) ? current.topics : [...(current?.topics || []), topic], active: topic }))} onSelectAyah={(surah, ayah) => { setTopics(null); go({ surah, ayah }); onGoTo({ surah, ayah }); }} onClose={() => setTopics(null)} t={t} lang={lang} dir={dir}
+    {topics && <QuranTopicDrawer topics={topics.topics} activeTopic={topics.active} onSelectTopic={topic => setTopics(current => ({ topics: current?.topics.some(item => item.topicId === topic.topicId) ? current.topics : [...(current?.topics || []), topic], active: topic }))} onClearTopic={() => setTopics({ topics: [], active: null })} onSelectAyah={(surah, ayah) => { setTopics(null); go({ surah, ayah }); onGoTo({ surah, ayah }); }} onClose={() => setTopics(null)} t={t} lang={lang} dir={dir}
+      onListTopics={async ({ text, limit }) => { const result = await window.electronAPI.quran.topicList({ pack: metadata.topics, text, limit }); if (!result.ok) throw new Error(result.error); return result.data; }}
       onSearch={async text => { const result = await window.electronAPI.quran.searchTopics({ text, pack: metadata.topics }); if (!result.ok) throw new Error(result.error); return result.data; }}
       onLoadTopics={async ids => { const result = await window.electronAPI.quran.topics({ ids, pack: metadata.topics }); if (!result.ok) throw new Error(result.error); return result.data; }} />}
   </>;

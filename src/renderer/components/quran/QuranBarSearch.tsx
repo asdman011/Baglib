@@ -19,16 +19,30 @@ const plain = (text: string) => normalizeArabicText(text).toLowerCase().replace(
  * KEY-820: one field in the Quran's bar for going somewhere and for looking for words: "2:255", "kahf 10", "page 300", a
  * number, the name of a surah, or words of an ayah or of its translation. Enter opens the first of what is found.
  */
-export function QuranBarSearch({ script, profile, translation, surahs, pages, onGo, onPage, lang, t }: {
+export function QuranBarSearch({ script, profile, translation, surahs, pages, onGo, onPage, requested, lang, t }: {
   script: string; profile: 'hafs' | 'warsh'; translation: string; surahs: { number: number; arabic?: string; name?: string }[];
   /** How many pages there are; 0 where there is no Mushaf to open them in. */ pages: number;
-  onGo: (reference: Reference) => void; onPage: (page: number) => void; lang: 'ar' | 'en'; t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+  onGo: (reference: Reference) => void; onPage: (page: number) => void;
+  /** External request (QRN-14: "Search the text of the Quran" from the surahs sidebar). */
+  requested?: { text: string; key: number } | null;
+  lang: 'ar' | 'en'; t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(0);
   const [found, setFound] = useState<{ key: string; hits: QuranSearchHit[]; failed?: boolean } | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const [lastRequestedKey, setLastRequestedKey] = useState(0);
+  if (requested && requested.key !== lastRequestedKey) {
+    setLastRequestedKey(requested.key);
+    setQuery(requested.text);
+    setAt(0);
+    setOpen(true);
+  }
+  useEffect(() => {
+    if (!requested?.key) return;
+    box.current?.querySelector<HTMLInputElement>('[data-quran-bar-search]')?.focus();
+  }, [requested?.key]);
   const id = useId();
   const wanted = query.trim(), key = `${script}|${translation}|${wanted}`;
   const number = useMemo(() => new Intl.NumberFormat(lang, { useGrouping: false }), [lang]);

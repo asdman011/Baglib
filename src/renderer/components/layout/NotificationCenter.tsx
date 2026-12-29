@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createPortal } from 'react-dom';
 import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, X, type LucideIcon } from 'lucide-react';
 import { useTabView, useThemeLanguage, useWorkspaceOverlayActions, useWorkspaceShellFlags } from '../context/WorkspaceContext';
-import { khatmahStats } from '../../../shared/khatmah';
+import { WIRD_RING_EVENT, khatmahStats } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { Button, Sheet } from '../ui';
 import { useAddons } from '../features/useAddons';
@@ -211,6 +211,12 @@ export function NotificationCenter() {
       if (record.status !== 'new' || state.open) return;
       const source = notificationSource(record);
       if (!showsPopup(state.prefs, source, zen.current)) return;
+      // The wird's own button is on screen: it rings, and nothing covers the page (QRN-12).
+      if (record.kind === 'khatmah' && document.querySelector('[data-quran-wird]')?.getClientRects().length) {
+        window.dispatchEvent(new Event(WIRD_RING_EVENT));
+        if (playsSound(state.prefs, source, zen.current)) playNotificationSound(state.prefs);
+        return;
+      }
       setState({ popups: [{ id: `${record.id}:${Date.now()}`, record }, ...state.popups.filter(popup => popup.record?.id !== record.id)].slice(0, POPUP_LIMIT) });
       if (playsSound(state.prefs, source, zen.current)) playNotificationSound(state.prefs);
     });

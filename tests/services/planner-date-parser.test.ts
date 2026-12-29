@@ -115,7 +115,6 @@ test('parsePlannerPreferences defaults and isInMyDay respects showDueTodayInMyDa
   assert.deepEqual(defaults, DEFAULT_PLANNER_PREFERENCES);
   assert.equal(defaults.addNewTasksOnTop, true);
   assert.equal(defaults.moveStarredToTop, true);
-  assert.equal(defaults.confirmBeforeDeleting, true);
   assert.equal(defaults.playCompletionSound, false);
   assert.equal(defaults.recognizeDatesInTitles, true);
   assert.equal(defaults.removeDatesFromTitles, false);

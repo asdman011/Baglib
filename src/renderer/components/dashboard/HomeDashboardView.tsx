@@ -118,6 +118,24 @@ function formatHeaderHijri(date: Date, lang: string): string {
   return key === 'ar' ? info.formattedAr : info.formattedEn;
 }
 
+export function homeGreetingKey(
+  now: Date,
+  fajrTime?: string | null,
+): 'dashGreetingNight' | 'dashGreetingMorning' | 'dashGreetingAfternoon' | 'dashGreetingEvening' {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  let fajrMinutes = 4 * 60;
+  const match = typeof fajrTime === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(fajrTime.trim()) : null;
+  if (match) {
+    const h = Number(match[1]);
+    const m = Number(match[2]);
+    if (h >= 0 && h <= 11 && m >= 0 && m <= 59) fajrMinutes = h * 60 + m;
+  }
+  if (minutes >= 22 * 60 || minutes < fajrMinutes) return 'dashGreetingNight';
+  if (minutes < 12 * 60) return 'dashGreetingMorning';
+  if (minutes < 17 * 60) return 'dashGreetingAfternoon';
+  return 'dashGreetingEvening';
+}
+
 type AthanState = ReturnType<typeof useAthan>;
 
 /**
@@ -220,13 +238,9 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
   const gregorianDateStr = useMemo(() => formatHeaderGregorian(today, lang), [today, lang]);
   const hijriDateStr = useMemo(() => formatHeaderHijri(today, lang), [today, lang]);
 
-  // Greeting based on time of day
-  const greetingText = useMemo(() => {
-    const hour = today.getHours();
-    if (hour >= 4 && hour < 12) return t('dashGreetingMorning');
-    if (hour >= 12 && hour < 17) return t('dashGreetingAfternoon');
-    return t('dashGreetingEvening');
-  }, [today, t]);
+  // Greeting based on time of day (HOM-14: between 10 PM and Fajr, "Peace be upon you")
+  const fajrTime = athanAddonEnabled ? athanState.snapshot?.times?.fajr : undefined;
+  const greetingText = useMemo(() => t(homeGreetingKey(today, fajrTime)), [today, fajrTime, t]);
 
   const scrollToStudyRhythm = () => {
     const el = document.getElementById('dashboard-study-rhythm-section');

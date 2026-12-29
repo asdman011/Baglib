@@ -18,6 +18,9 @@ function decode(row: TaskRow): StudyTask {
     important: row.important === 1, myDay: row.my_day, steps: JSON.parse(row.steps_json || '[]') as TaskStep[] };
 }
 
+/** What was deleted since the app started, for "Undo". */
+const REMOVED = new Map<string, { row: TaskRow; logs: string[] }>();
+
 export class StudyPlannerRepository {
   constructor(private readonly db: Database.Database) {}
 
@@ -53,7 +56,7 @@ export class StudyPlannerRepository {
       } else {
         this.db.prepare('INSERT INTO study_task (id,title,description,status,start_date,due_date,priority,sort_order,references_json,completed_at,created_at,updated_at,list_id,recurrence,reminder_at,subject,important,my_day,steps_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id, input.title, input.description, input.status, input.startDate, input.dueDate, input.priority, input.sortOrder, JSON.stringify(input.references), completed, timestamp, timestamp, listId, recurrence, reminder, subject, important, myDay, steps);
       }
-      if (input.status === 'completed' && previous?.status !== 'completed' && recurrence) {
+      if (previous && input.status === 'completed' && previous.status !== 'completed' && recurrence) {
         const repeat = JSON.parse(recurrence);
         const base = input.dueDate || input.startDate || civilDate(new Date());
         const date = parseCivilDate(base);
@@ -148,6 +151,27 @@ export class StudyPlannerRepository {
 
   remove(id: string, expected: string): void {
     if (typeof id !== 'string' || id.length > 100 || typeof expected !== 'string') throw new Error('invalid-request');
-    if (!this.db.prepare('DELETE FROM study_task WHERE id=? AND updated_at=?').run(id, expected).changes) throw new Error('planner-conflict');
+    this.db.transaction(() => {
+      const row = this.db.prepare('SELECT * FROM study_task WHERE id=? AND updated_at=?').get(id, expected) as TaskRow | undefined;
+      if (!row) throw new Error('planner-conflict');
+      const logs = (this.db.prepare('SELECT id FROM study_time_log WHERE task_id=?').all(id) as Array<{ id: string }>).map(log => log.id);
+      this.db.prepare('DELETE FROM study_task WHERE id=?').run(id);
+      REMOVED.delete(id); REMOVED.set(id, { row, logs });
+      if (REMOVED.size > 50) REMOVED.delete(REMOVED.keys().next().value!);
+    })();
+  }
+
+  /** KEY-950: undoes a deletion of this session: the same task in the same place, with the study time recorded on it. */
+  restore(id: string): StudyTask {
+    const kept = typeof id === 'string' ? REMOVED.get(id) : undefined;
+    if (!kept) throw new Error('invalid-request');
+    return this.db.transaction(() => {
+      const row = { ...kept.row, list_id: this.db.prepare('SELECT id FROM task_list WHERE id=?').get(kept.row.list_id) ? kept.row.list_id : DEFAULT_TASK_LIST };
+      const columns = Object.keys(row);
+      this.db.prepare(`INSERT INTO study_task (${columns.join(',')}) VALUES (${columns.map(column => '@' + column).join(',')})`).run(row);
+      for (const log of kept.logs) this.db.prepare('UPDATE study_time_log SET task_id=? WHERE id=? AND task_id IS NULL').run(id, log);
+      REMOVED.delete(id);
+      return decode(row);
+    })();
   }
 }

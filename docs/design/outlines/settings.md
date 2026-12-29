@@ -6,7 +6,7 @@ Every page and window of the settings: language and look, messages, space, copie
 
 - **State:** drawn; suggestions wait · Jira KEY-940
 - **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798513551-1022
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); Quran section and Tasks section (KEY-950, KEY-951)
 - **Pictures:** 215. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Signing in to a cloud, a real key for the assistant, putting a copy back after the restart, an empty library, moving BagLib to another drive, browser extensions, Windows Hello, a touch screen, everything with the keyboard alone

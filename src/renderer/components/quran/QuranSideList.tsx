@@ -11,10 +11,10 @@ type Surah = { number: number; count: number; arabic?: string; name?: string };
 type Reference = { surah: number; ayah: number };
 
 /** The surahs and the juz, at the side of the page. */
-export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPages, now, page, onGo, lang, t }: {
+export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPages, now, page, onGo, onSearchText, lang, t }: {
   side: QuranSide; onSide: (side: QuranSide) => void; onClose: () => void;
   surahs: Surah[]; surahPages: number[]; juzPages: number[]; now: number; page: number;
-  onGo: (reference: Reference) => void;
+  onGo: (reference: Reference) => void; onSearchText?: (query: string) => void;
   lang: 'ar' | 'en'; t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }) {
   const [query, setQuery] = useState('');
@@ -35,6 +35,10 @@ export function QuranSideList({ side, onSide, onClose, surahs, surahPages, juzPa
     </div>
     {side === 'surahs' && <label className="mx-2 mb-1 flex items-center gap-2 rounded-xl border border-subtle bg-canvas px-2.5 py-1.5"><Search className="size-3.5 shrink-0 text-muted" aria-hidden="true" /><input data-quran-surah-search value={query} dir="auto" onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && found[0]) { onGo({ surah: found[0].number, ayah: 1 }); setQuery(''); } }} placeholder={t('quranFindSurah')} aria-label={t('quranFindSurah')} className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>}
     <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2 text-sm">
+      {side === 'surahs' && found.length === 0 && query.trim().length > 0 && <div data-quran-surah-empty className="space-y-2.5 px-2.5 py-4 text-start text-sm">
+        <p className="leading-relaxed text-muted">{t('quranNoSurahMatch', { query: query.trim() })}</p>
+        {onSearchText && <button type="button" data-quran-search-text-instead onClick={() => { const wanted = query.trim(); setQuery(''); onSearchText(wanted); }} className="cursor-pointer font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus">{t('quranSearchTextInstead')}</button>}
+      </div>}
       {side === 'surahs' && found.map(surah => <button key={surah.number} ref={surah.number === now ? current : undefined} type="button" data-quran-surah={surah.number} aria-current={surah.number === now ? 'true' : undefined} onClick={() => { onGo({ surah: surah.number, ayah: 1 }); setQuery(''); }} className={row(surah.number === now)}>
         <span className={mark}>{number.format(surah.number)}</span>
         <span className="min-w-0 flex-1 truncate">{(lang === 'ar' ? surah.arabic : surah.name) || t('quranSurahNumber', { number: surah.number })}</span>

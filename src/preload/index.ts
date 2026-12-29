@@ -1079,6 +1079,7 @@ export const API = {
     list: (): Promise<import('../shared/study-planner').StudyTask[]> => ipcRenderer.invoke('study-planner:list'),
     save: input => ipcRenderer.invoke('study-planner:save', input),
     remove: (id, expected) => ipcRenderer.invoke('study-planner:remove', id, expected),
+    restore: id => ipcRenderer.invoke('study-planner:restore', id),
     logTime: input => ipcRenderer.invoke('study-planner:log-time', input),
     timeTotals: () => ipcRenderer.invoke('study-planner:time-totals'),
     toggleMiniWindow: () => ipcRenderer.invoke('study-planner:toggle-mini'),

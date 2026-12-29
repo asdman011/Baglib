@@ -6,6 +6,7 @@ What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-29, version 1798510871-1c97
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the quick note, the prayer card, the greeting and the wording (KEY-950)
 - **Pictures:** 71. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).
@@ -38,7 +39,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it now
 
 ### HOM-04 · The prayer times are those of Makkah until you find the setting
 
-Confusing · Small work · **Waiting for the user** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
 
 - Now: BagLib never asks where you live. Until you find the setting, Home shows the times of Makkah, wherever you are. The card has nothing to press.
 - Change: The card has a quiet link “Change the city”.
@@ -54,7 +55,7 @@ Confusing · Medium work · **Waiting for the user** · `home-menu-02-now` `home
 
 ### HOM-06 · The menu of the quick note closes only with the button that opened it
 
-Confusing · Small work · **Waiting for the user** · `home-note-02-now` `home-note-02-better` `ar-home-note-02-now` `ar-home-note-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-02-now` `home-note-02-better` `ar-home-note-02-now` `ar-home-note-02-better`
 
 - Now: A press elsewhere does not close the menu. Only the button that opened it does, and that one lies under the assistant. The menu is as wide as the note, with one very long line.
 - Change: A narrow menu that closes with Escape or with a press beside it, like all others.
@@ -62,7 +63,7 @@ Confusing · Small work · **Waiting for the user** · `home-note-02-now` `home-
 
 ### HOM-07 · The quick note uses technical words
 
-Confusing · Small work · **Waiting for the user** · `home-note-01-now` `home-note-01-better` `ar-home-note-01-now` `ar-home-note-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-01-now` `home-note-01-better` `ar-home-note-01-now` `ar-home-note-01-better`
 
 - Now: “Quick Note Scratchpad”, “Save to Knowledge Base”, “General Research Note”, “Supports Markdown”. Nowhere else are your notes called a knowledge base. “Draft auto-saved” stands there even when nothing is written.
 - Change: “Quick note”, “Save to my notes”, “Belongs to no book”. The empty box says what the first line becomes.
@@ -70,7 +71,7 @@ Confusing · Small work · **Waiting for the user** · `home-note-01-now` `home-
 
 ### HOM-08 · A course you have not begun stands before the one you are in
 
-Confusing · Small work · **Waiting for the user** · `home-day-02-now` `home-day-02-better` `ar-home-day-02-now` `ar-home-day-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-02-now` `home-day-02-better` `ar-home-day-02-now` `ar-home-day-02-better`
 
 - Now: The card is called “Courses in progress”. It shows a course with 0 of 3 steps. The course you worked on today is hidden under “Show more”.
 - Change: The course you used last stands first. Those not begun come at the end. Your own order still counts.
@@ -78,7 +79,7 @@ Confusing · Small work · **Waiting for the user** · `home-day-02-now` `home-d
 
 ### HOM-09 · In the English app the name of an Arabic book stands far from its cover
 
-Untidy · Small work · **Waiting for the user** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
 
 - Now: The cover is at the left, the name of an Arabic book at the far right. Half the card is empty between them.
 - Change: Name and author stand beside the cover, whatever their language.
@@ -110,7 +111,7 @@ Untidy · Small work · **Waiting for the user** · `home-size-01-now` `home-siz
 
 ### HOM-13 · The Arabic Home mixes two kinds of digits
 
-Untidy · Small work · **Waiting for the user** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
 
 - Now: In the Arabic app the date, the cards and the pages have Arabic digits. The prayer times and the number of the hadith have Latin ones.
 - Change: One kind of digits on the whole screen.
@@ -118,7 +119,7 @@ Untidy · Small work · **Waiting for the user** · `home-day-01-now` `home-day-
 
 ### HOM-14 · Home says “Good evening” until four in the morning
 
-Idea · Small work · **Waiting for the user** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
+Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-01-now` `home-day-01-better` `ar-home-day-01-now` `ar-home-day-01-better`
 
 - Now: This picture was taken at half past three at night. Who is up before Fajr reads “Good evening”.
 - Change: Between ten at night and Fajr: “Peace be upon you”. By day the greetings stay.
@@ -126,7 +127,7 @@ Idea · Small work · **Waiting for the user** · `home-day-01-now` `home-day-01
 
 ### HOM-15 · After saving a quick note nothing leads to it
 
-Idea · Small work · **Waiting for the user** · `home-note-06-now` `home-note-06-better` `ar-home-note-06-now` `ar-home-note-06-better`
+Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-now` `home-note-06-better` `ar-home-note-06-now` `ar-home-note-06-better`
 
 - Now: The message says that the note is saved. The note is gone from Home, and nothing leads to it.
 - Change: The message has a button “Open the note”.

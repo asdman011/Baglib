@@ -1,11 +1,13 @@
 import React from 'react';
-import { BookOpen, Bookmark, Copy, Ellipsis, FileText, GraduationCap, Link2, ListPlus, MessageSquare, MessageSquareQuote, NotebookPen, PenLine, Play, Share2, Sparkles } from 'lucide-react';
+import { BookOpen, Bookmark, Copy, Ellipsis, Eraser, FileText, GraduationCap, Highlighter, Link2, ListPlus, MessageSquare, MessageSquareQuote, NotebookPen, PenLine, Play, Share2, Sparkles } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import type { ReciteKind } from '../../../shared/quran-recite';
-import { type PassageHighlightColor, type WordRef } from '../../../shared/passage-highlights';
+import { PASSAGE_HIGHLIGHT_COLORS, type PassageHighlightColor, type WordRef } from '../../../shared/passage-highlights';
 import type { MenuItemProps } from '../ui/Menu';
-import { highlightItem } from '../actions/one-menu';
+import { colorKeys } from '../reader/ReaderMarkupBar';
 import type { VerseTab } from './quran-reading-mode';
+
+const HIGHLIGHT_DOTS: Record<PassageHighlightColor, string> = { amber: '#f6d565', emerald: '#a9d7a0', rose: '#f2b3c4', sky: '#a5cdea', violet: '#cdb5ea' };
 
 /** What a menu or a button acts on: an ayah, one of its words, or words dragged over. */
 export interface AyahPick { surah: number; ayah: number; word?: number; wordText?: string; range?: { start: WordRef; end: WordRef }; /** The first and the last word of the range in the text of their ayahs. */ places?: { from: number; to: number }; /** The words chosen, or the whole ayah. */ text?: string }
@@ -47,7 +49,14 @@ export function quranAyahMenu(pick: AyahPick, actions: AyahActions, t: (key: Tra
     { id: 'verse-more', label: t('quranVerseMore'), icon: icon(BookOpen), onClick: () => actions.more(pick) },
     { id: 'lists', label: t(actions.isSaved(pick) ? 'quranMenuSaved' : 'quranMenuSave'), icon: icon(ListPlus), separator: true, onClick: () => actions.lists(pick, at) },
     { id: 'place', label: t('quranMenuBookmark'), icon: icon(Bookmark), onClick: () => actions.place(pick, at) },
-    highlightItem(t, color => actions.highlight(pick, color), actions.marked(pick) ? () => actions.highlight(pick, null) : null),
+    // QRN-17: only the five colours on the line (hover shows each colour's name); no second submenu jumping open.
+    {
+      id: 'highlight',
+      label: t('passageHighlight'),
+      icon: icon(Highlighter),
+      swatches: PASSAGE_HIGHLIGHT_COLORS.map(color => ({ id: color, label: t(colorKeys[color]), color: HIGHLIGHT_DOTS[color], onPick: () => actions.highlight(pick, color) })),
+    },
+    ...(actions.marked(pick) ? [{ id: 'highlight-remove', label: t('passageHighlightRemove'), icon: icon(Eraser), onClick: () => actions.highlight(pick, null) }] : []),
     { id: 'note', label: t('quranTakeNote'), icon: icon(NotebookPen), onClick: () => actions.note(pick) },
     ...(pick.word && !pick.range ? [{ id: 'note-word', label: t('quranNoteWord'), icon: icon(PenLine), onClick: () => actions.note(pick, true) }] : []),
     { id: 'comment', label: t('quranMenuComment'), icon: icon(MessageSquare), onClick: () => actions.comment(pick) },

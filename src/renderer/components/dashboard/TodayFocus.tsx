@@ -22,6 +22,7 @@ import { useWorkspace, useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { BookCoverThumbnail } from '../library/BookCoverThumbnail';
 import { openSunnahReference } from '../../utils/study-navigation';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { requestRevisionIntent } from '../../libs/revision-intent';
 import { isTeachingBook } from '../../../shared/first-book';
 import { FirstStepsCard, useFirstSteps } from '../tours/FirstStepsCard';
@@ -135,7 +136,7 @@ function CardHeader({
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-sm font-bold text-text">{title}</h2>
-          {meta && <p className="truncate text-[11px] text-text-muted">{meta}</p>}
+          {meta && <div className="truncate text-[11px] text-text-muted">{meta}</div>}
         </div>
       </div>
       {action}
@@ -275,7 +276,7 @@ function HadithCard({ data, className }: { data: HadithOfToday; className: strin
   const collectionKey = COLLECTION_LABEL[data.collection];
   const collectionName = collectionKey ? t(collectionKey) : data.collection;
   const grade = (lang === 'ar' ? hadith.grade?.ar : hadith.grade?.en) || '';
-  const source = [collectionName, data.chapterTitle, t('todayHadithNumber', { number: hadith.number }), grade]
+  const source = [collectionName, data.chapterTitle, t('todayHadithNumber', { number: localDigits(String(hadith.number), lang) }), grade]
     .filter(Boolean)
     .join(' · ');
 
@@ -291,7 +292,7 @@ function HadithCard({ data, className }: { data: HadithOfToday; className: strin
         <div data-today-hadith-sharh data-today-hadith-sharh-shared={data.sharh.sharedFromNumber || undefined} className="rounded-xl bg-amber-500/[0.06] px-3 py-2">
           <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
             {data.sharh.sharedFromNumber
-              ? t('todayHadithSharhShared', { number: data.sharh.sharedFromNumber })
+              ? t('todayHadithSharhShared', { number: localDigits(String(data.sharh.sharedFromNumber), lang) })
               : t('todayHadithSharh')}
             {data.sharh.title && <span className="font-normal text-text-muted"> · <bdi>{data.sharh.title}</bdi></span>}
           </p>
@@ -345,14 +346,32 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
   const { t, lang } = useThemeLanguage();
   const effectiveLang = lang === 'ar' ? 'ar' : 'en';
   const timeFormat = snapshot.settings.localization.timeFormat ?? '12h';
-  const show = (value?: string) => formatPrayerTime(value, timeFormat, effectiveLang);
+  const show = (value?: string) => localDigits(formatPrayerTime(value, timeFormat, effectiveLang), effectiveLang);
   const next = snapshot.nextPrayer;
   const nextName = PRAYER_LABELS[next.name][effectiveLang];
   const active = snapshot.activeWindow;
 
   return (
     <Card tone="indigo" data-today-prayer aria-label={t('todayPrayerTitle')} className={className}>
-      <CardHeader tone="indigo" icon={MoonStar} title={t('todayPrayerTitle')} meta={snapshot.mosqueName || placeName(snapshot.locationLabel, lang)} />
+      <CardHeader
+        tone="indigo"
+        icon={MoonStar}
+        title={t('todayPrayerTitle')}
+        meta={
+          <span className="inline-flex max-w-full items-center gap-1">
+            <span className="truncate">{snapshot.mosqueName || placeName(snapshot.locationLabel, lang)}</span>
+            <span aria-hidden="true" className="shrink-0">·</span>
+            <button
+              type="button"
+              data-today-prayer-change-city
+              onClick={() => openSettingsWindow({ section: 'prayer', panel: 'prayer' })}
+              className="shrink-0 font-semibold text-primary-text hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-focus rounded-xs"
+            >
+              {t('todayPrayerChangeCity')}
+            </button>
+          </span>
+        }
+      />
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p data-today-prayer-name className="text-2xl font-bold leading-tight text-text">{nextName}</p>
@@ -517,8 +536,8 @@ function BooksCard({ className }: { className: string }) {
           <BookCoverThumbnail url={book.coverImage} title={book.title} className="h-full w-full object-cover" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p dir="auto" className="line-clamp-2 text-base font-bold leading-snug text-text" title={book.title}>{book.title}</p>
-          {book.author && <p dir="auto" className="truncate text-xs text-text-muted">{book.author}</p>}
+          <p className="line-clamp-2 text-start text-base font-bold leading-snug text-text" title={book.title}><bdi>{book.title}</bdi></p>
+          {book.author && <p className="truncate text-start text-xs text-text-muted"><bdi>{book.author}</bdi></p>}
           <div className="mt-auto space-y-2">
             <div className="flex items-center gap-2 text-[11px] text-text-muted">
               <span className="shrink-0">{where}</span>
@@ -580,12 +599,12 @@ function BooksCard({ className }: { className: string }) {
                   <span className="w-11 shrink-0 text-center text-xs font-semibold tabular-nums text-text-muted">{numberFormat(index + 1)}</span>
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p dir="auto" className={`truncate text-text ${first ? 'text-sm font-bold' : 'text-[13px]'}`} title={book.title}>
-                    {book.title}
+                  <p className={`truncate text-start text-text ${first ? 'text-sm font-bold' : 'text-[13px]'}`} title={book.title}>
+                    <bdi>{book.title}</bdi>
                   </p>
                   {first && book.author && (
-                    <p dir="auto" className="truncate text-xs text-text-muted">
-                      {book.author}
+                    <p className="truncate text-start text-xs text-text-muted">
+                      <bdi>{book.author}</bdi>
                     </p>
                   )}
                   <div className="flex items-center gap-2 text-[11px] text-text-muted">
@@ -721,6 +740,36 @@ function CardsCard({ summary, className }: { summary: DueSummary; className: str
 // Courses in progress (KEY-695): online courses, lecture series and the user's own pathways
 // ---------------------------------------------------------------------------
 
+/**
+ * HOM-08: the user's own saved order always wins; among the rest, started courses
+ * (ordered by most recent activity) stand before courses not yet begun.
+ */
+export function orderTodayCourses(
+  rows: readonly TodayCourseRow[],
+  savedOrder: readonly string[],
+): TodayCourseRow[] {
+  const byId = new Map(rows.map(row => [row.id, row] as const));
+  const ordered: TodayCourseRow[] = [];
+  const seen = new Set<string>();
+  for (const id of savedOrder) {
+    const row = byId.get(id);
+    if (row && !seen.has(id)) {
+      ordered.push(row);
+      seen.add(id);
+    }
+  }
+  const started = (row: TodayCourseRow) =>
+    row.done > 0 || row.percent > 0 || row.resumeSeconds > 0;
+  const rest = rows
+    .filter(row => !seen.has(row.id))
+    .sort((a, b) => {
+      const startedDiff = Number(started(b)) - Number(started(a));
+      if (startedDiff !== 0) return startedDiff;
+      return b.lastActivityMs - a.lastActivityMs || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+    });
+  return [...ordered, ...rest];
+}
+
 function CoursesCard({ className }: { className: string }) {
   const { t, lang, setViewMode } = useWorkspace();
   const { loaded, result, hasAnyCourse } = useTodayCourses();
@@ -738,11 +787,8 @@ function CoursesCard({ className }: { className: string }) {
 
   if (!loaded) return null;
 
-  // KEY-720: the user's own order first (arrows), then the most recently active.
-  const activeById = new Map(result.active.map(row => [row.id, row] as const));
-  const ordered = orderTodayBooks(result.active.map(row => ({ id: row.id, active: true, lastOpenMs: row.lastActivityMs })), savedOrder)
-    .map(id => activeById.get(id))
-    .filter((row): row is TodayCourseRow => Boolean(row));
+  // HOM-08: the user's own order always wins; among the rest, started and recently used stand first.
+  const ordered = orderTodayCourses(result.active, savedOrder);
   const reorder = (id: string, delta: -1 | 1) => {
     const next = moveInOrder(ordered.map(row => row.id), id, delta);
     setSavedOrder(next);

@@ -279,7 +279,7 @@ test('KEY-679: TodayFocus HadithCard renders shared sharh label when grouped swi
         } else {
           assert.ok(sharhBox, 'sharh box must appear when grouped fallback is on');
           assert.equal(sharhBox.getAttribute('data-today-hadith-sharh-shared'), '100');
-          assert.ok(sharhBox.textContent?.includes('100'));
+          assert.ok(sharhBox.textContent?.includes('١٠٠'));
         }
       } else {
         // When todayPick.offset === 0, hadith #99 has its own sharh

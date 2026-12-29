@@ -141,3 +141,6 @@ export function pageRanges(pages: number[]): string {
   }
   return ranges.join(', ');
 }
+
+/** Asks the wird's button in the Quran to show a ring for a moment. */
+export const WIRD_RING_EVENT = 'baglib:wird-ring';

@@ -27,6 +27,7 @@ import { noteHashtags, studyLinkText, studyNoteHeading } from '../../../shared/s
 import { picturesAsWords } from '../../../shared/note-pictures';
 import { personalLists, usePersonalLists } from '../../libs/personal-lists';
 import type { TranslationKey } from '../../translations';
+import { openStudyNote } from '../../utils/study-navigation';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 
 const LazyKnowledgeGraphButton = React.lazy(() => import('../notes/KnowledgeGraph').then(module => ({ default: module.KnowledgeGraphButton })));
@@ -82,8 +83,9 @@ const FORMAT_MAP: Record<string, QuickNoteFormatCommand> = {
 /** KEY-482: the note's editor is a fixed frame laid over this card (QuickNoteFrameHost), so a popup opening upward over
  * it was drawn under it, and a click on the popup went into the note instead. Such popups are drawn at body level,
  * fixed just above their button, and follow it when the page scrolls. */
-function AboveNote({ anchor, align, className, children, ...rest }: { anchor: React.RefObject<HTMLElement | null>; align: 'start' | 'end'; className: string; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'className' | 'children' | 'style'>) {
+function AboveNote({ anchor, align, className, onClose, children, ...rest }: { anchor: React.RefObject<HTMLElement | null>; align: 'start' | 'end'; className: string; onClose?: () => void; children: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'className' | 'children' | 'style'>) {
   const [box, setBox] = useState<DOMRect | null>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const measure = () => { if (anchor.current) setBox(anchor.current.getBoundingClientRect()); };
     measure();
@@ -91,11 +93,33 @@ function AboveNote({ anchor, align, className, children, ...rest }: { anchor: Re
     window.addEventListener('resize', measure);
     return () => { window.removeEventListener('scroll', measure, true); window.removeEventListener('resize', measure); };
   }, [anchor]);
+  useEffect(() => {
+    if (!onClose) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (popupRef.current?.contains(target) || anchor.current?.contains(target)) return;
+      onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      onClose();
+      anchor.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [anchor, onClose]);
   if (!box) return null;
   const rtl = document.documentElement.dir === 'rtl';
   const style: React.CSSProperties = { position: 'fixed', zIndex: 80, bottom: window.innerHeight - box.top + 4 };
   if ((align === 'start') !== rtl) style.left = box.left; else style.right = window.innerWidth - box.right;
-  return createPortal(<div {...rest} style={style} className={className}>{children}</div>, document.body);
+  return createPortal(<div ref={popupRef} {...rest} style={style} className={className}>{children}</div>, document.body);
 }
 
 export function detectTextDirection(text: string, fallback: 'rtl' | 'ltr' = 'rtl'): 'rtl' | 'ltr' {
@@ -176,7 +200,7 @@ export const QuickNoteScratchpad: React.FC<{
   const savingRef = useRef(false);
   const pendingDraft = useRef<{ key: string; value: object } | null>(null);
   const effectiveDir = direction === 'auto' ? detectTextDirection(noteMedia(content).words, dir) : direction;
-  const clear = () => { setTitle(''); setContent(''); setTagsInput(''); setAliasesInput(''); setWorkId(''); if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, ''); };
+  const clear = () => { setTitle(''); setContent(''); setTagsInput(''); setAliasesInput(''); setWorkId(''); setDraftStatus(null); if (useBlockSuite && slotRef.current) void quickNoteFrame.loadMarkdown(slotRef.current, ''); };
 
   useEffect(() => {
     let alive = true;
@@ -202,13 +226,15 @@ export const QuickNoteScratchpad: React.FC<{
   useEffect(() => {
     if (!ready || initialNote || saving) return;
     let alive = true;
+    const hasDraft = Boolean(title.trim() || content.trim() || tagsInput.trim() || aliasesInput.trim() || workId);
     const value = { title, content, tagsInput, aliasesInput, workId, updatedAt: new Date().toISOString() };
     pendingDraft.current = { key: draftKey, value };
+    if (!hasDraft) setDraftStatus(null);
     const timer = setTimeout(() => {
       const api = window.electronAPI?.settings;
       if (!api?.set) return;
       void api.set(draftKey, value)
-        .then(() => { if (alive) setDraftStatus('dashScratchpadAutoSaved'); })
+        .then(() => { if (alive) setDraftStatus(hasDraft ? 'dashScratchpadAutoSaved' : null); })
         .catch(() => { if (alive) setDraftStatus('studySaveFailed'); });
     }, 350);
     return () => { alive = false; clearTimeout(timer); };
@@ -361,7 +387,20 @@ export const QuickNoteScratchpad: React.FC<{
       if (!initialNote) { await api.settings.set(draftKey, { content: '', title: '', tagsInput: '', aliasesInput: '', workId: '' }); pendingDraft.current = null; clear(); noteId.current = undefined; }
       void refreshTags();
       window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
-      setStatus('dashScratchpadSavedToast'); onSaved?.(saved);
+      showToast({
+        message: t('dashScratchpadSavedToast'),
+        type: 'success',
+        duration: 8000,
+        ...(!initialNote && saved?.id
+          ? {
+              action: {
+                label: t('dashScratchpadOpenNote'),
+                onClick: () => openStudyNote({ id: saved.id }),
+              },
+            }
+          : {}),
+      });
+      onSaved?.(saved);
     } catch { setStatus('studySaveFailed'); }
     finally { savingRef.current = false; setSaving(false); }
   };
@@ -431,7 +470,7 @@ export const QuickNoteScratchpad: React.FC<{
   if (!ready) return <FeedbackSkeleton />;
 
   return <section data-dashboard-module="quick-note-scratchpad" data-scratchpad-fill={fill || undefined} aria-label={t('dashScratchpadTitle')} className={fill ? 'flex h-full min-w-0 flex-col gap-2 rounded-2xl border border-subtle bg-surface p-3 shadow-xs' : 'rounded-2xl border border-subtle bg-surface p-4 space-y-3 min-w-0'}>
-    <header className="flex flex-wrap items-center justify-between gap-2"><h2 className={fill ? 'text-sm font-bold text-text' : 'font-display font-bold leading-relaxed'}>{t('dashScratchpadTitle')}</h2><span className="flex items-center gap-2">{toolsToggle}<span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span>{fill && <><button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas">{t('dashScratchpadClear')}</button><button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-contrast disabled:opacity-40"><Save size={13} />{t('dashScratchpadSaveToKb')}</button></>}</span></header>
+    <header className="flex flex-wrap items-center justify-between gap-2"><h2 className={fill ? 'text-sm font-bold text-text' : 'font-display font-bold leading-relaxed'}>{t('dashScratchpadTitle')}</h2><span className="flex items-center gap-2">{toolsToggle}<span data-scratchpad-autosave-status className="text-xs text-muted" role="status">{draftStatus && t(draftStatus)}</span>{fill && <>{Boolean(content.trim() || title.trim() || workId) && <button type="button" data-scratchpad-clear onClick={clear} className="rounded-lg border border-subtle px-2 py-1 text-xs hover:bg-canvas">{t('dashScratchpadClear')}</button>}<button type="button" data-scratchpad-save disabled={!ready || !content.trim() || saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-2.5 py-1 text-xs font-semibold text-primary-contrast disabled:opacity-40"><Save size={13} />{t('dashScratchpadSaveToKb')}</button></>}</span></header>
     {linksOpen && <div className="flex items-center gap-1.5" data-note-link-search onKeyDown={event => { if (event.key === 'Escape') setLinksOpen(null); }}>
       <div className="min-w-0 flex-1">
       <React.Suspense fallback={<FeedbackSkeleton />}>
@@ -532,25 +571,25 @@ export const QuickNoteScratchpad: React.FC<{
           {useBlockSuite ? (extended ? EDITOR_EXTENDED_TOOLS : EDITOR_SIMPLE_TOOLS).map(editorToolButton) : (extended ? EXTENDED_TOOLS : SIMPLE_TOOLS).map(toolButton)}
           <div className="relative">
             <button ref={formatButton} type="button" data-note-format-menu aria-haspopup="menu" onMouseDown={event => event.preventDefault()} aria-expanded={formatOpen} title={t('noteFormatMenu')} aria-label={t('noteFormatMenu')} onClick={() => { setFormatOpen(value => !value); setMoreOpen(false); }} className="p-1.5 rounded hover:bg-canvas inline-flex items-center gap-0.5"><Type size={14} /></button>
-            {formatOpen && <AboveNote anchor={formatButton} align="start" role="menu" className="min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
+            {formatOpen && <AboveNote anchor={formatButton} align="start" role="menu" onClose={() => setFormatOpen(false)} className="min-w-40 rounded-lg border border-subtle bg-surface p-1 shadow-lg">
               <FormatMenuItems useBlockSuite={useBlockSuite} isActive={isActive} t={t} onEditorFormat={applyEditorFormat} onMarkdownFormat={applyMarkdownFormat} />
             </AboveNote>}
           </div>
-          <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => setLinksOpen(value => value === 'insert' ? null : 'insert')} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
+          <button type="button" aria-label={t('studyInsertLink')} title={t('studyInsertLink')} aria-expanded={linksOpen === 'insert'} onClick={() => { setMoreOpen(false); setFormatOpen(false); setLinksOpen(value => value === 'insert' ? null : 'insert'); }} className="p-1.5 rounded hover:bg-canvas"><Link size={14} /></button>
           <NotePictureButton onFiles={files => void addPictures(files)} className="p-1.5 rounded hover:bg-canvas" />
           {/* KEY-472: the note hint, as a small popup instead of permanent text. */}
       <div className="relative ms-auto">
-        <button ref={hintButton} type="button" data-note-hint aria-expanded={hintOpen} aria-label={t('noteHintLabel')} title={t('noteHashtagHint')} onClick={() => setHintOpen(value => !value)} onBlur={() => setHintOpen(false)} className="p-1.5 rounded hover:bg-canvas text-muted"><Info size={15} /></button>
-        {hintOpen && <AboveNote anchor={hintButton} align="end" role="tooltip" data-note-hint-popup className="w-64 rounded-lg border border-subtle bg-surface p-2 text-[11px] leading-relaxed text-muted shadow-lg">{t('noteHashtagHint')}</AboveNote>}
+        <button ref={hintButton} type="button" data-note-hint aria-expanded={hintOpen} aria-label={t('noteHintLabel')} title={t('noteHashtagHint')} onClick={() => { setMoreOpen(false); setFormatOpen(false); setHintOpen(value => !value); }} onBlur={() => setHintOpen(false)} className="p-1.5 rounded hover:bg-canvas text-muted"><Info size={15} /></button>
+        {hintOpen && <AboveNote anchor={hintButton} align="end" role="tooltip" data-note-hint-popup onClose={() => setHintOpen(false)} className="w-64 rounded-lg border border-subtle bg-surface p-2 text-[11px] leading-relaxed text-muted shadow-lg">{t('noteHashtagHint')}</AboveNote>}
       </div>
       <div className="relative">
-            <button ref={moreButton} type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
-            {moreOpen && <AboveNote anchor={moreButton} align="end" role="menu" className="min-w-52 rounded-lg border border-subtle bg-surface p-1 shadow-lg text-xs">
-              <button type="button" role="menuitemradio" aria-checked={!extended} data-note-toolbar-choice="simple" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(false)}>{!extended ? '✓ ' : ''}{t('noteToolbarSimple')}</button>
-              <button type="button" role="menuitemradio" aria-checked={extended} data-note-toolbar-choice="extended" className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(true)}>{extended ? '✓ ' : ''}{t('noteToolbarExtended')}</button>
+            <button ref={moreButton} type="button" data-note-more aria-haspopup="menu" aria-expanded={moreOpen} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onClick={() => { setMoreOpen(value => !value); setFormatOpen(false); setHintOpen(false); }} className="p-1.5 rounded hover:bg-canvas"><MoreHorizontal size={16} /></button>
+            {moreOpen && <AboveNote anchor={moreButton} align="end" role="menu" data-note-more-menu onClose={() => setMoreOpen(false)} className="w-64 max-w-[calc(100vw-1rem)] rounded-xl border border-subtle bg-surface p-1.5 shadow-lg text-xs">
+              <button type="button" role="menuitemradio" aria-checked={!extended} data-note-toolbar-choice="simple" className="block w-full text-start rounded-lg px-2.5 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(false)}>{!extended ? '✓ ' : ''}{t('noteToolbarSimple')}</button>
+              <button type="button" role="menuitemradio" aria-checked={extended} data-note-toolbar-choice="extended" className="block w-full text-start rounded-lg px-2.5 py-1.5 hover:bg-canvas" onClick={() => chooseToolbar(true)}>{extended ? '✓ ' : ''}{t('noteToolbarExtended')}</button>
               <div className="my-1 border-t border-subtle" />
-              <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={toggleHonorifics}>{honorificsOn ? '✓ ' : ''}ﷺ {t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')}</button>
-              <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded px-2 py-1.5 hover:bg-canvas" onClick={() => setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto')}>{direction === 'auto' ? t('dashScratchpadDirAuto', { dir: effectiveDir.toUpperCase() }) : direction.toUpperCase()}</button>
+              <button type="button" role="menuitemcheckbox" data-honorifics-toggle aria-checked={honorificsOn} title={t(honorificsOn ? 'honorificsOnHint' : 'honorificsOffHint')} className="block w-full text-start rounded-lg px-2.5 py-1.5 hover:bg-canvas" onClick={() => { toggleHonorifics(); setMoreOpen(false); }}>{honorificsOn ? '✓ ' : ''}{t('noteHonorificsExpand')}</button>
+              <button type="button" role="menuitem" data-scratchpad-dir-toggle className="block w-full text-start rounded-lg px-2.5 py-1.5 hover:bg-canvas" onClick={() => { setDirection(value => value === 'auto' ? 'rtl' : value === 'rtl' ? 'ltr' : 'auto'); setMoreOpen(false); }}>{t(direction === 'auto' ? 'dashScratchpadDirByLang' : direction === 'rtl' ? 'dashScratchpadDirRtl' : 'dashScratchpadDirLtr')}</button>
               {initialNote && <div className="px-2 py-1"><React.Suspense fallback={null}><LazyKnowledgeGraphButton noteId={initialNote.id} notes={notes} /></React.Suspense></div>}
             </AboveNote>}
           </div>
@@ -559,7 +598,7 @@ export const QuickNoteScratchpad: React.FC<{
         <div data-scratchpad-source className="flex flex-wrap items-center gap-2 text-xs">
           <Paperclip size={13} className="text-muted shrink-0" aria-hidden />
           <select aria-label={t('dashScratchpadAttachBook')} value={workId} disabled={!!initialNote?.workId || !!initialNote?.knowledgeId} onChange={event => setWorkId(event.target.value)} className="min-w-0 flex-1 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-xs"><option value="">{t('dashScratchpadGeneralNote')}</option>{books.map(book => <option key={book.id} value={book.id}>{book.title}</option>)}</select>
-          <button type="button" data-scratchpad-add-source aria-expanded={linksOpen === 'source'} onClick={() => setLinksOpen(value => value === 'source' ? null : 'source')} className="rounded-lg border border-subtle px-2 py-1.5 hover:bg-canvas">{t('noteAddSource')}</button>
+          <button type="button" data-scratchpad-add-source aria-expanded={linksOpen === 'source'} onClick={() => { setMoreOpen(false); setFormatOpen(false); setLinksOpen(value => value === 'source' ? null : 'source'); }} className="rounded-lg border border-subtle px-2 py-1.5 hover:bg-canvas">{t('noteAddSource')}</button>
         </div>
       </div>}
     </div>
