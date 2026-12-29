@@ -21,6 +21,8 @@ import {
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { Button } from '../ui/Button';
+import { FilterMenu, FilterWord } from '../ui/FilterMenu';
+import { BAR_ICON } from '../ui/ScreenBar';
 import type { TranslationKey } from '../../translations';
 import { formatLibraryNumber } from '../../utils/book-count';
 import { checkPicture } from '../../utils/modesty-filter';
@@ -116,12 +118,26 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
   }, []);
   const { t, lang } = useThemeLanguage();
 
-  const mediaChips: { key: FeedMediaType | 'all'; label: string }[] = [
-    { key: 'all', label: t('feedFilterAllTypes') },
-    { key: 'article', label: t('feedFilterArticles') },
-    { key: 'video', label: t('feedFilterVideos') },
-    { key: 'pdf_paper', label: t('feedFilterPapers') },
+  const kinds: { value: FeedMediaType | 'all'; label: string }[] = [
+    { value: 'all', label: t('feedFilterAllTypes') },
+    { value: 'article', label: t('feedFilterArticles') },
+    { value: 'video', label: t('feedFilterVideos') },
+    { value: 'pdf_paper', label: t('feedFilterPapers') },
   ];
+  const withCount = (label: string, count: number) => (count > 0 ? `${label} (${formatLibraryNumber(count, lang)})` : label);
+  const subjects: { value: string; label: string }[] = [
+    { value: 'all', label: t('feedSubjectAll') },
+    ...SCHOLARLY_DISCIPLINES.map((disc) => ({
+      value: disc.tag as string,
+      label: withCount(t(disc.titleKey as TranslationKey), subjectCounts[disc.tag] ?? 0),
+    })),
+    { value: 'unsorted', label: withCount(t('feedSubjectUnsorted'), unsortedUnread) },
+  ];
+  // Where only unread articles stand anyway, there is nothing to choose.
+  const canChooseUnread = selection.smartView !== 'all_unread';
+  const kindInUse = mediaFilter !== 'all';
+  const subjectInUse = subjectFilter !== 'all';
+  const unreadInUse = canChooseUnread && unreadOnly;
 
   return (
     <section
@@ -141,132 +157,54 @@ export const FeedStream: React.FC<FeedStreamProps> = ({
             />
           </div>
 
+          {/* FED-05: one button for everything that narrows the list; what is chosen stands below it in words. */}
+          <FilterMenu
+            mark="feed"
+            choices={[
+              { id: 'kind', label: t('feedFilterKind'), value: mediaFilter, none: 'all', options: kinds, onChange: (value) => onMediaFilterChange(value as FeedMediaType | 'all') },
+              { id: 'subject', label: t('feedFilterSubject'), value: subjectFilter, none: 'all', options: subjects, onChange: (value) => onSubjectFilterChange(value as FeedSubjectFilter) },
+            ]}
+            toggle={canChooseUnread ? { label: t('feedFilterUnreadOnly'), checked: unreadOnly, onChange: onUnreadOnlyChange } : undefined}
+            count={unreadInUse ? 1 : 0}
+            onClear={onClearFilters}
+          />
           <button
             type="button"
+            data-feed-refresh-all
             disabled={syncing}
             onClick={onRefreshAll}
             title={t('feedRefreshAll')}
             aria-label={t('feedRefreshAll')}
-            className="inline-flex items-center gap-1 rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs font-bold text-text hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
+            className={BAR_ICON}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`size-[18px] ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
-
-          <button
-            type="button"
-            onClick={onMarkAllRead}
-            title={t('feedMarkAllRead')}
-            aria-label={t('feedMarkAllRead')}
-            className="rounded-xl border border-border bg-surface p-1.5 text-text-muted hover:text-text hover:bg-surface-raised cursor-pointer"
-          >
-            <CheckCheck className="w-3.5 h-3.5" />
-          </button>
-
-          <ScreenSettingsMenu screen="feed" />
+          <ScreenSettingsMenu
+            screen="feed"
+            plain
+            items={[{ id: 'mark-all-read', label: t('feedMarkAllRead'), icon: <CheckCheck className="w-3.5 h-3.5" />, onSelect: onMarkAllRead }]}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
-            {mediaChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => onMediaFilterChange(chip.key)}
-                className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  mediaFilter === chip.key
-                    ? 'bg-primary text-white'
-                    : 'bg-surface border border-border text-text-muted hover:text-text'
-                }`}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-
-          <label className="inline-flex items-center gap-1 text-[11px] text-text-muted cursor-pointer">
-            <input
-              type="checkbox"
-              checked={unreadOnly}
-              onChange={(e) => onUnreadOnlyChange(e.target.checked)}
-              className="accent-primary"
-            />
-            <span>{t('feedFilterUnreadOnly')}</span>
-          </label>
-        </div>
-
-        {/* KEY-662: Subject filter chips (All · subjects with unread counts · Unsorted) */}
-        <div
-          data-feed-subject-chips
-          className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar"
-        >
-          <button
-            type="button"
-            data-feed-subject-chip="all"
-            aria-pressed={subjectFilter === 'all'}
-            onClick={() => onSubjectFilterChange('all')}
-            className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-              subjectFilter === 'all'
-                ? 'bg-primary text-white'
-                : 'bg-surface border border-border text-text-muted hover:text-text'
-            }`}
-          >
-            <span>{t('feedSubjectAll')}</span>
-          </button>
-
-          {SCHOLARLY_DISCIPLINES.map((disc) => {
-            const count = subjectCounts[disc.tag] ?? 0;
-            if (count === 0 && subjectFilter !== disc.tag) return null;
-            const active = subjectFilter === disc.tag;
-            return (
-              <button
-                key={disc.tag}
-                type="button"
-                data-feed-subject-chip={disc.tag}
-                aria-pressed={active}
-                onClick={() => onSubjectFilterChange(disc.tag)}
-                className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-primary text-white'
-                    : 'bg-surface border border-border text-text-muted hover:text-text'
-                }`}
-              >
-                <span>{t(disc.titleKey as TranslationKey)}</span>
-                {count > 0 && (
-                  <span
-                    className={`rounded-full px-1 text-[10px] leading-tight tabular-nums ${
-                      active ? 'bg-white/20 text-white' : 'bg-canvas text-text-muted'
-                    }`}
-                  >
-                    {formatLibraryNumber(count, lang)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          <button
-            type="button"
-            data-feed-subject-chip="unsorted"
-            aria-pressed={subjectFilter === 'unsorted'}
-            onClick={() => onSubjectFilterChange('unsorted')}
-            className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-              subjectFilter === 'unsorted'
-                ? 'bg-primary text-white'
-                : 'bg-surface border border-border text-text-muted hover:text-text'
-            }`}
-          >
-            <span>{t('feedSubjectUnsorted')}</span>
-            {unsortedUnread > 0 && (
-              <span
-                className={`rounded-full px-1 text-[10px] leading-tight tabular-nums ${
-                  subjectFilter === 'unsorted' ? 'bg-white/20 text-white' : 'bg-canvas text-text-muted'
-                }`}
-              >
-                {formatLibraryNumber(unsortedUnread, lang)}
-              </span>
+        {(kindInUse || subjectInUse || unreadInUse) && (
+          <div data-feed-filter-words className="flex flex-wrap items-center gap-1.5">
+            {kindInUse && (
+              <FilterWord mark="feed" id="kind" onRemove={() => onMediaFilterChange('all')}>
+                {kinds.find((kind) => kind.value === mediaFilter)?.label}
+              </FilterWord>
             )}
-          </button>
-        </div>
+            {subjectInUse && (
+              <FilterWord mark="feed" id="subject" onRemove={() => onSubjectFilterChange('all')}>
+                {subjectFilter === 'unsorted' ? t('feedSubjectUnsorted') : t(DISCIPLINE_TITLE_KEY[subjectFilter])}
+              </FilterWord>
+            )}
+            {unreadInUse && (
+              <FilterWord mark="feed" id="unread" onRemove={() => onUnreadOnlyChange(false)}>
+                {t('feedFilterUnreadOnly')}
+              </FilterWord>
+            )}
+          </div>
+        )}
 
         {syncBanner && (
           <div

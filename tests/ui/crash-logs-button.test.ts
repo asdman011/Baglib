@@ -7,7 +7,7 @@ import { WorkspaceProvider, useWorkspace } from '../../src/renderer/components/c
 import { SettingsDirectory } from '../../src/renderer/components/layout/SettingsDirectory';
 import { translations } from '../../src/renderer/translations';
 
-test('KEY-686: Settings Advanced section shows "Open logs folder" button in AR & EN and calls IPC', async () => {
+test('KEY-686 / SET-09: Settings General section shows "Open logs folder" beside About in AR & EN and calls IPC', async () => {
   for (const language of ['ar', 'en'] as const) {
     const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
     const prev = new Map(
@@ -45,7 +45,7 @@ test('KEY-686: Settings Advanced section shows "Open logs folder" button in AR &
     let workspace!: ReturnType<typeof useWorkspace>;
     function Harness() {
       workspace = useWorkspace();
-      return createElement(SettingsDirectory, { initialSection: 'advanced', standalone: true });
+      return createElement(SettingsDirectory, { initialSection: 'general', standalone: true });
     }
 
     const root = createRoot(window.document.getElementById('root')!);
@@ -56,9 +56,11 @@ test('KEY-686: Settings Advanced section shows "Open logs folder" button in AR &
 
       const dirRoot = window.document.querySelector('[data-settings-directory]');
       assert.equal(dirRoot?.getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
-      assert.equal(dirRoot?.getAttribute('data-settings-active-section'), 'advanced');
+      assert.equal(dirRoot?.getAttribute('data-settings-active-section'), 'general');
 
+      const aboutRow = window.document.querySelector('[data-settings-row="about"]');
       const row = window.document.querySelector('[data-settings-row="crashLogs"]');
+      assert.ok(aboutRow, `about row must render beside crashLogs in ${language}`);
       assert.ok(row, `crashLogs row must render in ${language}`);
       assert.ok(row.textContent?.includes(translations[language].settingCrashLogs));
       assert.ok(row.textContent?.includes(translations[language].settingCrashLogsDescription));

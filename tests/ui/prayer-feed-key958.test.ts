@@ -318,6 +318,7 @@ test('PRA-09: IslamicStudiesHub uses BagLib-styled progressbar and consistent Ar
             plans: [
               {
                 id: 'plan-1',
+                daily: true,
                 title: 'وردي اليومي',
                 script: 'script',
                 layout: 'layout',
@@ -350,7 +351,7 @@ test('PRA-09: IslamicStudiesHub uses BagLib-styled progressbar and consistent Ar
       assert.ok(bar!.firstElementChild?.className.includes('bg-primary'));
 
       const hubText = win.document.querySelector('[data-islamic-hub]')?.textContent ?? '';
-      assert.ok(hubText.includes('٠ / ٦٠٤'), `expected Arabic-Indic digits for 0 / 604, got: ${hubText}`);
+      assert.ok(hubText.includes('٠ من ٦٠٤'), `expected Arabic-Indic digits for 0 of 604, got: ${hubText}`);
       assert.ok(!/[0-9]/.test(hubText), `Arabic IslamicStudiesHub must not mix Western digits: ${hubText}`);
     },
   );

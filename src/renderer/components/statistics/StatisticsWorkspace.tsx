@@ -3,7 +3,7 @@ import { BookOpen, Brain, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moo
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useAddonEnabled } from '../features/useAddons';
-import { SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
+import { formatDurationMinutes, SeriesChart, ProgressRing, SubjectDonut } from './StatisticsCharts';
 import { MemorisePlansPanel } from '../knowledge/MemorisePlansPanel';
 import { PacePanel } from './PacePanel';
 import { useStatisticsSnapshot } from './useStatisticsSnapshot';
@@ -269,7 +269,7 @@ export function StatisticsWorkspace() {
                 {t('statisticsReading')}
               </div>
               <div className="text-2xl font-bold tabular-nums">{number(pageCount)} <span className="text-xs font-normal text-text-muted">{t('statisticsPages')}</span></div>
-              <p className="text-xs text-text-muted">{number(minuteCount)} {t('statisticsMinutesUnit')} · {t('statisticsCurrentStreak')}: {number(streak?.currentStreakDays || 0)} {t('statisticsDaysUnit')}</p>
+              <p className="text-xs text-text-muted">{formatDurationMinutes(minuteCount, lang, t)} · {t('statisticsCurrentStreak')}: {number(streak?.currentStreakDays || 0)} {t('statisticsDaysUnit')}</p>
             </div>
           )}
           {prefs.sections.knowledge && (
@@ -308,7 +308,7 @@ export function StatisticsWorkspace() {
             {prefs.sections.reading && (
               <div className="rounded-3xl border border-border bg-surface p-4 sm:p-5 space-y-3 min-w-0">
                 <h2 className="text-sm font-bold flex items-center gap-2"><BookOpen className="w-4 h-4 text-primary-text" aria-hidden="true" />{t('statisticsMinutes')}</h2>
-                <SeriesChart title={t('statisticsMinutes')} points={minutes} unit={t('statisticsMinutesUnit')} />
+                <SeriesChart title={t('statisticsMinutes')} points={minutes} unit={t('statisticsMinutesUnit')} valueKind="minutes" />
               </div>
             )}
             {prefs.sections.knowledge && (
@@ -362,7 +362,7 @@ export function StatisticsWorkspace() {
             </div>
             <p className="text-xs text-text-muted">{t('statisticsReadingHint')}</p>
             <div className="grid md:grid-cols-2 gap-4">
-              <SeriesChart title={t('statisticsMinutes')} points={minutes} unit={t('statisticsMinutesUnit')} />
+              <SeriesChart title={t('statisticsMinutes')} points={minutes} unit={t('statisticsMinutesUnit')} valueKind="minutes" />
               <SeriesChart title={t('statisticsHeatmap')} points={pages} unit={t('statisticsPages')} kind="heatmap" />
             </div>
           </StatisticsSection>}

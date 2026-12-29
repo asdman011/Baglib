@@ -1,3 +1,14 @@
+### 2026-12-29 — Claude Code (Opus 5.6); KEY-961 by Antigravity (Gemini Neon High), reviewed by Claude Code — KEY-962, KEY-961: a calmer Feed, one wird box, charts that can be read
+
+**Screens:** BagLib 17 · Feed › Unread (`fed-l-01`, FED-05), Reading (`fed-read-01`, FED-06), the filter (`fed-fil-02`), the menu of an article (`fed-more-01`); BagLib 19 · Prayer and Islamic studies › The first time (`pra-isl-01`, PRA-08), With a wird (`pra-wird-04`), Back here (`pra-wird-08`); BagLib 16 · Statistics › A month (`sta-sim-04`, STA-04); BagLib 18 · Search and dictionary › An Arabic word (`sea-dic-02`, SEA-07); BagLib 20 · Settings › the names of the sections, General (`set-sec-general`, SET-09).
+
+- FED-05: one filter button in place of three rows (kind, subject, unread only). What is chosen stands under the bar in words and can be taken away. Every subject can be chosen, not only those with unread articles. "Mark all as read" moved into the menu.
+- FED-06: one row above an article: easy to read or the website, read later, star, notes, the article alone, keeping it. The rest is in the menu; what a free copy or a fresh fetch brought stands in a thin line under the bar. Saved notes no longer say "NOTE" in Arabic.
+- PRA-08: one box for the wird. It no longer shows a wird that does not exist. Other khatmahs are listed only when there are any.
+- STA-04: a scale, dates under the bars, the value on pointing or with the keyboard, times as "6 hours 3 minutes". SEA-07: dictionaries that explain in the language of the app come first; long articles fold, and copying still takes the whole article. SET-09: sections are called what the menu calls them; old names still find them; About and the crash logs stand in General.
+- `ScreenSettingsMenu` has `plain` for bars with signs only; the other screens keep their button. `scripts/feed-perf-live` and `scripts/feed-subject-live` follow the new controls (syntax checked, not run).
+- Checked: 90 tests, both type checks, the renderer built, all of it looked at live in English and Arabic.
+- Not checked: the values of a chart with a screen reader.
 ### 2026-12-29 — Antigravity (Gemini Neon High), reviewed by Claude Code (Opus 5.6) — KEY-958: seven suggestions of Prayer and Feed
 
 **Screens:** BagLib 19 · Prayer › Your own angles (`pra-city-06`, PRA-07), The athan sounds (`pra-al-lib`, PRA-11), The time has come (`pra-lock-03`, PRA-10), With a wird (`pra-wird-04`, PRA-09); BagLib 17 · Feed › Unread (`fed-l-01`, FED-10), Sources with problems (`fed-he-01`, FED-11), In the other theme (`fed-theme-01`, FED-09).

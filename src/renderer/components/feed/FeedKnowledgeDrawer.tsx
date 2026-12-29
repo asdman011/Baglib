@@ -572,7 +572,7 @@ export const FeedKnowledgeDrawer: React.FC<FeedKnowledgeDrawerProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <span className="text-[10px] font-bold uppercase text-primary-text">
-                    {entry.knowledgeType}
+                    {t(entry.knowledgeType === 'highlight' ? 'feedSelHighlight' : entry.knowledgeType === 'quote' ? 'feedSelQuote' : 'feedSelNote')}
                   </span>
                   {typeof entry.timestampSeconds === 'number' && (
                     <button

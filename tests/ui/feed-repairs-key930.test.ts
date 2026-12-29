@@ -332,7 +332,10 @@ for (const lang of ['en', 'ar'] as const) {
         assert.equal(deleteListCalls, 1);
 
         // 3. Mark all read offers Undo toast that restores exact unread IDs
-        const markAllBtn = win.document.querySelector<HTMLButtonElement>(`button[aria-label="${translations[lang].feedMarkAllRead}"]`);
+        const moreMenu = win.document.querySelector<HTMLDetailsElement>('details[data-screen-more-menu="feed"]');
+        assert.ok(moreMenu, 'the menu of Feed exists');
+        await act(async () => { moreMenu.setAttribute('open', ''); moreMenu.open = true; moreMenu.dispatchEvent(new win.Event('toggle')); });
+        const markAllBtn = win.document.querySelector<HTMLButtonElement>('[data-screen-menu-item="mark-all-read"]');
         assert.ok(markAllBtn);
         await act(async () => markAllBtn.click());
         await act(async () => new Promise((r) => setTimeout(r, 20)));

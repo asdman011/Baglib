@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { BookMarked, BookOpenText, Feather, Search } from 'lucide-react';
+import { BookMarked, BookOpenText, Feather, Search, Settings2, Target } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { CONTINUE_KEY, CONTINUE_KINDS, loadQuranContinueReading, continueReading, type ContinueKind, type ContinueReading } from './continue-reading';
 import { navigateStudyReference, reportMissingLink } from '../../utils/study-navigation';
@@ -8,7 +8,9 @@ import { StudySourcesSearch } from '../search/StudySourcesSearch';
 import { useKhatmah } from '../quran/useKhatmah';
 import { khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
-import type { QuranWirdConfig } from '../../../shared/quran-wird';
+import type { KhatmahPlan } from '../../../shared/types/khatmah';
+import { Button } from '../ui/Button';
+import { BAR_ICON } from '../ui/ScreenBar';
 import { WirdSettingsModal } from '../quran/QuranWird';
 
 const entries = [
@@ -34,7 +36,6 @@ export function IslamicStudiesHub() {
   const [positions, setPositions] = useState<Partial<Record<ContinueKind, ContinueReading | null>>>({});
   const [query, setQuery] = useState('');
   const [failed, setFailed] = useState(false);
-  const [wird, setWird] = useState<QuranWirdConfig | null>(null);
   const [wirdSettings, setWirdSettings] = useState(false);
   const khatmah = useKhatmah();
   useEffect(() => {
@@ -42,16 +43,29 @@ export function IslamicStudiesHub() {
     const load = async () => {
       try {
         const saved = await Promise.all(CONTINUE_KINDS.map(async kind => [kind, kind === 'quran' ? await loadQuranContinueReading() : continueReading(await window.electronAPI.settings.get(CONTINUE_KEY + '.' + kind),kind)] as const));
-        const config = await window.electronAPI.studyWird.getConfig();
-        if (alive) { setPositions(Object.fromEntries(saved)); setWird(config); setFailed(false); }
+        if (alive) { setPositions(Object.fromEntries(saved)); setFailed(false); }
       } catch { if (alive) setFailed(true); }
     };
     void load();
     window.addEventListener('baglib:continue-reading',load);
     return () => { alive = false; window.removeEventListener('baglib:continue-reading',load); };
-  }, [wirdSettings]);
+  }, []);
   const open = (target: string) => { void navigateStudyReference(target, books, openBookForReading, () => {}).catch(error => { if (!reportMissingLink(error)) setFailed(true); }); };
   const today = localDate();
+  const daily = khatmah.plans.find(plan => plan.daily), others = khatmah.plans.filter(plan => plan !== daily);
+  /** One reading plan: its pages for today, how far it is, and one button. */
+  const card = (plan: KhatmahPlan, wird = false) => {
+    const stats = khatmahStats(plan, today), whole = stats.completed === 604, left = stats.todayPages.length > 0;
+    const next = left ? stats.todayPages[0] : Math.min(604, (stats.todayShare.at(-1) ?? 0) + 1);
+    return <article key={plan.id} data-islamic-wird={wird ? 'set' : 'other'} className="rounded-2xl border border-subtle bg-surface p-5">
+      <div className="flex items-start gap-3"><h2 dir="auto" className="min-w-0 flex-1 font-semibold leading-loose">{wird ? t('wirdTitle') : plan.title}</h2>
+        {wird && <button type="button" data-islamic-wird-change onClick={() => setWirdSettings(true)} aria-label={t('wirdChange')} title={t('wirdChange')} className={BAR_ICON}><Settings2 className="size-[18px]" aria-hidden="true" /></button>}</div>
+      <p className="mt-1 text-sm leading-loose tabular-nums">{whole ? t('khatmahCompleted') : plan.paused ? t('khatmahPaused') : left ? t('islamicWirdToday', { pages: formatDigits(`\u2066${pageRanges(stats.todayPages)}\u2069`, lang) }) : t('khatmahTodayDone')}</p>
+      <div role="progressbar" aria-label={t('khatmahProgress')} aria-valuemin={0} aria-valuemax={604} aria-valuenow={stats.completed} className="my-3 h-2 w-full overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, Math.max(0, stats.percent))}%` }} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm tabular-nums text-muted">{t('islamicWirdProgress', { pages: formatNumber(stats.completed, lang), all: formatNumber(604, lang) })}</p>
+        {!whole && !plan.paused && <Button variant={left ? 'primary' : 'secondary'} data-islamic-wird-read onClick={() => openQuranPage({ script: plan.script, layout: plan.layout, page: next, khatmah: plan.id })}>{t(left ? 'islamicWirdRead' : 'wirdKeepReading')}</Button>}</div>
+    </article>;
+  };
   return <section data-islamic-hub dir={dir} className="min-h-0 flex-1 overflow-auto bg-canvas p-4 text-main sm:p-8">
     <div className="mx-auto max-w-5xl space-y-7">
       <header><h1 className="font-display text-2xl font-semibold leading-loose">{t('islamicHub')}</h1><p className="text-sm leading-loose text-muted">{t('islamicHubHint')}</p></header>
@@ -64,13 +78,13 @@ export function IslamicStudiesHub() {
           {positions[kind] ? <button type="button" data-continue-reading={kind} onClick={() => open(positions[kind]!.target)} className="block w-full break-words text-start text-sm leading-loose text-primary-text hover:underline"><span className="block text-xs text-muted">{t('islamicContinue')}</span><bdi>{formatDigits(positions[kind]!.label, lang)}</bdi></button> : <p className="text-xs leading-loose text-muted">{t('islamicNoPosition')}</p>}
         </article>)}
       </div></section>
-      <section className="rounded-2xl border border-subtle bg-surface p-5"><h2 className="font-semibold leading-loose">{t('statisticsWird')}</h2>
-        {wird && <><p className="my-2 text-sm leading-loose">{t('statisticsQuranPosition', {surah:formatNumber(wird.currentPosition.surah, lang), ayah:formatNumber(wird.currentPosition.ayah, lang)})}</p><p className="text-xs text-muted">{t(wird.lastCompletedDate === today ? 'khatmahTodayDone' : 'todayWirdStepSubtitle')}</p><button type="button" className="mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => open('quran:' + wird.profile + ':' + wird.currentPosition.surah + ':' + wird.currentPosition.ayah)}>{t('khatmahReadToday')}</button></>}
-        <button type="button" className="ms-2 mt-3 rounded-lg border border-subtle px-3 py-2 text-sm" onClick={() => setWirdSettings(true)}>{t('quranWirdSettingsButton')}</button>
-      </section>
-      <section><h2 className="mb-3 font-semibold">{t('khatmahProgress')}</h2>{!khatmah.loading && !khatmah.plans.length && <p className="rounded-2xl border border-dashed border-subtle p-5 text-sm leading-loose text-muted">{t('khatmahEmpty')}</p>}
-        <div className="grid gap-4 sm:grid-cols-2">{khatmah.plans.map(plan => { const stats=khatmahStats(plan,today); return <article key={plan.id} className="rounded-2xl border border-subtle bg-surface p-5 space-y-3"><h3 dir="auto" className="font-semibold">{plan.title}</h3><p className="text-xs text-muted">{t(plan.binding.profile === 'warsh' ? 'quranProfileWarsh' : 'quranProfileHafs')}</p><div role="progressbar" aria-label={t('khatmahProgress')} aria-valuemin={0} aria-valuemax={604} aria-valuenow={stats.completed} className="h-2 w-full overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.min(100, Math.max(0, stats.percent))}%` }} /></div><p className="text-sm tabular-nums">{t('khatmahProgressValue',{pages:formatNumber(stats.completed, lang),percent:formatNumber(stats.percent, lang, 1)})}</p><p className="text-sm leading-loose tabular-nums">{stats.todayPages.length ? t('khatmahPages',{pages:formatDigits(pageRanges(stats.todayPages), lang)}) : t(plan.paused ? 'khatmahPaused' : 'khatmahTodayDone')}</p><button type="button" disabled={!stats.todayPages.length} className="rounded-lg border border-subtle px-3 py-2 text-sm disabled:opacity-40" onClick={() => openQuranPage({script:plan.script,layout:plan.layout,page:stats.todayPages[0],khatmah:plan.id})}>{t('khatmahReadToday')}</button></article>; })}</div>
-      </section>
+      {!khatmah.loading && !daily && <section data-islamic-wird="none" className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-subtle bg-surface p-5">
+        <Target size={22} className="shrink-0 text-primary-text" aria-hidden="true" />
+        <div className="min-w-0 flex-1 basis-56"><h2 className="font-semibold leading-loose">{t('wirdTitle')}</h2><p className="text-sm leading-loose text-muted">{t('islamicWirdHint')}</p></div>
+        <Button data-islamic-wird-set onClick={() => setWirdSettings(true)}>{t('wirdSet')}</Button>
+      </section>}
+      {daily && card(daily, true)}
+      {others.length > 0 && <section><h2 className="mb-3 text-sm font-semibold text-muted">{t('islamicOtherKhatmahs')}</h2><div className="grid gap-4 sm:grid-cols-2">{others.map(plan => card(plan))}</div></section>}
     </div>
     <WirdSettingsModal isOpen={wirdSettings} onClose={() => setWirdSettings(false)} />
   </section>;

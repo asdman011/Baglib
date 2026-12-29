@@ -47,6 +47,8 @@ export interface SettingsSectionDef {
   sidebarGroup: SettingsSidebarGroupId;
   label: TranslationKey;
   addonId?: AddonId;
+  searchAliases?: readonly TranslationKey[];
+  legacyTerms?: readonly string[];
 }
 
 export const SETTINGS_SECTIONS = [
@@ -60,23 +62,25 @@ export const SETTINGS_SECTIONS = [
   { id: 'sync', sidebarGroup: 'options', label: 'settingsSectionSync' },
   { id: 'ai', sidebarGroup: 'options', label: 'settingsSectionAi' },
   { id: 'advanced', sidebarGroup: 'options', label: 'settingsSectionAdvanced' },
-  // Apps (one section per part of BagLib)
-  { id: 'today', sidebarGroup: 'apps', label: 'settingsSectionToday' },
-  { id: 'planner', sidebarGroup: 'apps', label: 'settingsSectionPlanner' },
-  { id: 'library', sidebarGroup: 'apps', label: 'settingsSectionLibrary' },
+  // Apps (one section per part of BagLib; reuses the launcher's locale keys, keeping old names searchable — SET-09)
+  { id: 'today', sidebarGroup: 'apps', label: 'navDashboard', searchAliases: ['settingsSectionToday'] },
+  { id: 'planner', sidebarGroup: 'apps', label: 'plannerTitle', searchAliases: ['settingsSectionPlanner'], legacyTerms: ['planner', 'مخطط', 'المخطط'] },
+  { id: 'library', sidebarGroup: 'apps', label: 'navLibrary', searchAliases: ['settingsSectionLibrary'] },
   { id: 'reader', sidebarGroup: 'apps', label: 'settingsSectionReader' },
-  { id: 'quran', sidebarGroup: 'apps', label: 'settingsSectionQuran', addonId: 'quran' },
-  { id: 'sunnah', sidebarGroup: 'apps', label: 'settingsSectionSunnah', addonId: 'sunnah' },
-  { id: 'notes', sidebarGroup: 'apps', label: 'settingsSectionNotes' },
-  { id: 'cards', sidebarGroup: 'apps', label: 'settingsSectionCards', addonId: 'anki' },
-  { id: 'courses', sidebarGroup: 'apps', label: 'settingsSectionCourses', addonId: 'courses' },
-  { id: 'feed', sidebarGroup: 'apps', label: 'settingsSectionFeed', addonId: 'feed' },
+  { id: 'quran', sidebarGroup: 'apps', label: 'navQuran', addonId: 'quran', searchAliases: ['settingsSectionQuran'] },
+  { id: 'sunnah', sidebarGroup: 'apps', label: 'navSunnah', addonId: 'sunnah', searchAliases: ['settingsSectionSunnah'] },
+  { id: 'notes', sidebarGroup: 'apps', label: 'navNotesLog', searchAliases: ['settingsSectionNotes'] },
+  { id: 'cards', sidebarGroup: 'apps', label: 'navNotesCards', addonId: 'anki', searchAliases: ['settingsSectionCards'] },
+  { id: 'courses', sidebarGroup: 'apps', label: 'pathwaysTitle', addonId: 'courses', searchAliases: ['settingsSectionCourses'] },
+  { id: 'feed', sidebarGroup: 'apps', label: 'navFeed', addonId: 'feed', searchAliases: ['settingsSectionFeed'] },
   { id: 'prayer', sidebarGroup: 'apps', label: 'settingsSectionPrayer', addonId: 'athan' },
 ] as const satisfies readonly {
   id: string;
   sidebarGroup: SettingsSidebarGroupId;
   label: TranslationKey;
   addonId?: AddonId;
+  searchAliases?: readonly TranslationKey[];
+  legacyTerms?: readonly string[];
 }[];
 
 export type SettingsSectionId = typeof SETTINGS_SECTIONS[number]['id'];
@@ -153,8 +157,8 @@ export const SETTINGS_DIRECTORY: readonly SettingEntry[] = [
   { id: 'actions', group: 'advanced', section: 'advanced', label: 'settingActions', description: 'settingActionsDescription', action: 'ocr', keys: ['pdf.actions.v1', 'baglib_stirling_favorites'] },
   { id: 'courses', group: 'advanced', section: 'courses', label: 'settingCourses', description: 'settingCoursesDescription', action: 'pathways', keys: ['courses.coursera.account.v1'] },
   { id: 'browserExtensions', group: 'advanced', section: 'advanced', label: 'settingBrowserExtensions', description: 'settingBrowserExtensionsDescription', action: 'browserExtensions', keys: [BROWSER_EXTENSIONS_SETTING] },
-  { id: 'crashLogs', group: 'advanced', section: 'advanced', label: 'settingCrashLogs', description: 'settingCrashLogsDescription', action: 'openLogs', keys: [] },
   { id: 'about', group: 'advanced', section: 'general', label: 'settingAbout', description: 'settingAboutDescription', action: 'about', keys: [] },
+  { id: 'crashLogs', group: 'advanced', section: 'general', label: 'settingCrashLogs', description: 'settingCrashLogsDescription', action: 'openLogs', keys: [] },
 ];
 
 export function isSettingsSectionId(value: string | null | undefined): value is SettingsSectionId {
@@ -210,9 +214,20 @@ export function searchSettings(query: string, enabledAddons?: AddonEnabledMap): 
   return filterSettingsDirectory(enabledAddons).filter(entry => {
     const group = SETTINGS_GROUPS.find(g => g.id === entry.group)!;
     const section = SETTINGS_SECTIONS.find(s => s.id === entry.section)!;
-    const content = normalizeSearchString(loadedDicts.map(text =>
-      `${text[entry.label]} ${text[entry.description]} ${text[group.label]} ${text[section.label]}`
-    ).join(' '));
+    const aliasKeys: readonly TranslationKey[] = 'searchAliases' in section ? section.searchAliases : [];
+    const legacyTerms: readonly string[] = 'legacyTerms' in section ? section.legacyTerms : [];
+    const content = normalizeSearchString([
+      ...loadedDicts.map(text =>
+        [
+          text[entry.label],
+          text[entry.description],
+          text[group.label],
+          text[section.label],
+          ...aliasKeys.map(key => text[key]),
+        ].join(' ')
+      ),
+      ...legacyTerms,
+    ].join(' '));
     return tokens.every(token => content.includes(token));
   });
 }

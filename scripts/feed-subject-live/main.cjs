@@ -92,16 +92,18 @@ app.on('browser-window-created', (_ev, win) => {
     await until(`document.documentElement.lang === ${JSON.stringify(lang)} && !!document.querySelector('[data-app-shell]')`, 'app lang');
     await until("!document.querySelector('[data-splash-brand]')", 'splash');
     await evaluate("document.querySelector('[data-nav-item=feed]')?.click()");
-    await until("!!document.querySelector('[data-feed-subject-chips]')", 'subject chips');
+    await until("!!document.querySelector('[data-feed-filter-open]')", 'filter button');
     await pause(800);
 
+    await evaluate("document.querySelector('[data-feed-filter-open]').click()");
+    await pause(300);
     const chipKeys = await evaluate(
-      "Array.from(document.querySelectorAll('[data-feed-subject-chip]')).map(el => el.getAttribute('data-feed-subject-chip'))",
+      "Array.from(document.querySelectorAll('[data-feed-filter=subject] option')).map(el => el.value)",
     );
-    reportLines.push(`Visible subject chips: ${chipKeys.join(', ')}`);
-    assert.ok(chipKeys.includes('all'), 'missing All chip');
-    assert.ok(chipKeys.includes('unsorted'), 'missing Unsorted chip');
-    assert.ok(chipKeys.length >= 4, `expected at least 2 real subject chips besides all/unsorted, got: ${chipKeys.join(', ')}`);
+    reportLines.push(`Subjects offered: ${chipKeys.join(', ')}`);
+    assert.ok(chipKeys.includes('all'), 'missing All');
+    assert.ok(chipKeys.includes('unsorted'), 'missing Unsorted');
+    assert.ok(chipKeys.length >= 4, `expected at least 2 real subjects besides all/unsorted, got: ${chipKeys.join(', ')}`);
 
     // Screenshot 1: Feed with subject chips and article pills
     fs.writeFileSync(path.join(evidence, `feed-subjects-${lang}.png`), (await win.webContents.capturePage()).toPNG());
@@ -124,8 +126,10 @@ app.on('browser-window-created', (_ev, win) => {
 
     // Close popover and click a real subject chip to verify filtering + persistence
     await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    await evaluate("document.querySelector('[data-feed-filters]') || document.querySelector('[data-feed-filter-open]').click()");
+    await pause(300);
     const firstRealSubject = chipKeys.find((k) => k !== 'all' && k !== 'unsorted');
-    await evaluate(`document.querySelector('[data-feed-subject-chip=${JSON.stringify(firstRealSubject)}]').click()`);
+    await evaluate(`(() => { const e = document.querySelector('[data-feed-filter=subject]'); e.value = ${JSON.stringify(firstRealSubject)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await pause(500);
     const storedFilter = await evaluate("localStorage.getItem('baglib.feed.subjectFilter.v1')");
     assert.equal(storedFilter, firstRealSubject, 'subject filter should be remembered in localStorage');

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type {
   AggregateDictionaryLookupResult,
+  DictionaryEntryMatch,
 } from '../../../shared/types/dictionary';
 import { formatCountText } from '../../../shared/count-format';
 import type { DeckTreeNode } from '../../../shared/srs';
@@ -61,6 +62,54 @@ export function extractDisplayRoot(result: AggregateDictionaryLookupResult | nul
   return letters.length >= 2 ? letters.join(' ') : null;
 }
 
+const FOLD_LINE_THRESHOLD = 6;
+const CHARS_PER_LINE_ESTIMATE = 72;
+
+/**
+ * Places dictionaries that explain in the UI language first while keeping each
+ * group's existing order intact (SEA-07). Never mutates the input array.
+ */
+export function orderEntriesForLanguage(
+  entries: readonly DictionaryEntryMatch[],
+  uiLang: 'ar' | 'en',
+  dictTargetLangs?: Record<string, string | undefined>
+): DictionaryEntryMatch[] {
+  if (entries.length <= 1) return [...entries];
+  const preferredDir: 'ltr' | 'rtl' = uiLang === 'en' ? 'ltr' : 'rtl';
+  const preferred: DictionaryEntryMatch[] = [];
+  const others: DictionaryEntryMatch[] = [];
+  for (const entry of entries) {
+    const dir = definitionDirection(entry.definitionText, {
+      dictId: entry.dictId,
+      targetLang: dictTargetLangs?.[entry.dictId],
+    });
+    if (dir === preferredDir) preferred.push(entry);
+    else others.push(entry);
+  }
+  return [...preferred, ...others];
+}
+
+/**
+ * Determines whether a dictionary article is longer than about six rendered lines
+ * so it starts folded with "Read on" / "Fold" (SEA-07). Does not trim any text.
+ */
+export function isLongDictionaryArticle(definitionText: string, definitionHtml?: string): boolean {
+  const text = (definitionText || '').trim();
+  if (!text) return false;
+  let estimatedLines = 0;
+  for (const line of text.split(/\r?\n/u)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    estimatedLines += Math.max(1, Math.ceil(trimmed.length / CHARS_PER_LINE_ESTIMATE));
+    if (estimatedLines > FOLD_LINE_THRESHOLD) return true;
+  }
+  if (definitionHtml) {
+    const breaks = definitionHtml.match(/<(?:br\s*\/?|\/p|\/div|\/li)>/giu);
+    if (breaks && breaks.length > FOLD_LINE_THRESHOLD) return true;
+  }
+  return false;
+}
+
 interface DictionaryLookupModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -85,6 +134,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
   const [active, setActive] = useState(0);
   const [results, setResults] = useState<Record<string, AggregateDictionaryLookupResult>>({});
   const [dictFilter, setDictFilter] = useState<string | null>(null);
+  const [expandedEntries, setExpandedEntries] = useState<Record<string, boolean>>({});
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [suggestActive, setSuggestActive] = useState(-1);
   const [suggestedFor, setSuggestedFor] = useState('');
@@ -283,6 +333,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
       setTabs(splitLookupWords(word));
       setActive(0);
       setDictFilter(null);
+      setExpandedEntries({});
     }
   }
 
@@ -340,6 +391,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
     setTabs(splitLookupWords(text));
     setActive(0);
     setDictFilter(null);
+    setExpandedEntries({});
     setSuggestOpen(false);
     setSuggestions([]);
   }
@@ -394,6 +446,7 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
   };
 
   const displayRoot = extractDisplayRoot(result);
+  const orderedEntries = result?.entries ? orderEntriesForLanguage(result.entries, activeUiLang, dictTargetLangs) : [];
   const distinctDictCount = result ? new Set(result.entries.map(e => e.dictId)).size : 0;
   const dictCountLabel = distinctDictCount > 0
     ? formatCountText(
@@ -619,24 +672,24 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                   </select>
                 </div>
               )}
-              {result && result.entries && result.entries.length > 1 && (
+              {orderedEntries.length > 1 && (
                 <div role="group" aria-label={t('dictionaryQuickSwitch')} data-dictionary-chips className="flex flex-wrap gap-1.5">
                   <button type="button" data-dictionary-chip="" aria-pressed={dictFilter === null} onClick={() => setDictFilter(null)} className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${dictFilter === null ? 'border-primary bg-primary text-primary-contrast' : 'border-subtle text-muted hover:text-main'}`}>
                     {t('dictionaryAllDictionaries')}
                   </button>
-                  {[...new Map(result.entries.map(entry => [entry.dictId, entry.dictTitle])).entries()].map(([id, title]) => (
+                  {[...new Map(orderedEntries.map(entry => [entry.dictId, entry.dictTitle])).entries()].map(([id, title]) => (
                     <button key={id} type="button" data-dictionary-chip={id} aria-pressed={dictFilter === id} onClick={() => setDictFilter(id)} dir="auto" className={`rounded-full border px-3 py-1 text-xs font-medium cursor-pointer ${dictFilter === id ? 'border-primary bg-primary text-primary-contrast' : 'border-subtle text-muted hover:text-main'}`}>
                       {title}
                     </button>
                   ))}
                 </div>
               )}
-              {result && result.entries && result.entries.length > 0 ? (
+              {orderedEntries.length > 0 ? (
                 <div className="space-y-3">
 
-                  {result.entries.map((entry, idx) => {
+                  {orderedEntries.map((entry, idx) => {
                     if (dictFilter && entry.dictId !== dictFilter) return null;
-                    const entryKey = `${currentWord}:entry-${idx}`;
+                    const entryKey = `${currentWord}:${entry.dictId}:${entry.entryId ?? idx}`;
                     const qStatus = quickAddStatus[entryKey];
                     const fullSourceTitle = entry.attribution
                       ? `${entry.dictTitle}, ${entry.attribution}`
@@ -648,10 +701,13 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                     const defHtml = defDir === 'ltr'
                       ? isolateArabicInLtrHtml(entry.definitionHtml)
                       : entry.definitionHtml;
+                    const canFold = dictFilter === null && isLongDictionaryArticle(entry.definitionText, entry.definitionHtml);
+                    const isFolded = canFold && !expandedEntries[entryKey];
                     return (
                     <div
-                      key={idx}
+                      key={entryKey}
                       data-dictionary-entry={entry.dictId}
+                      data-dictionary-folded={isFolded ? 'true' : 'false'}
                       className="p-4 rounded-2xl bg-canvas/60 border border-subtle space-y-2.5 transition-all hover:border-pale-sky-500/30"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -708,13 +764,34 @@ export const DictionaryLookupModal: React.FC<DictionaryLookupModalProps> = ({
                         </p>
                       )}
 
-                      {/* Render formatted definition HTML */}
+                      {/* Render formatted definition HTML (full text always preserved; long articles fold visually until "Read on") */}
                       <div
-                        className="text-sm text-main leading-[2.1] font-reading prose prose-slate prose-sm dark:prose-invert max-w-none break-words text-start"
-                        style={{ fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)" }}
+                        data-dictionary-definition={entry.dictId}
+                        className={`text-sm text-main leading-[2.1] font-reading prose prose-slate prose-sm dark:prose-invert max-w-none break-words text-start ${isFolded ? 'max-h-[12.8em] overflow-hidden' : ''}`}
+                        style={{
+                          fontFamily: "var(--font-amiri, 'Amiri', 'Traditional Arabic', serif)",
+                          ...(isFolded
+                            ? {
+                                maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                                WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                              }
+                            : {}),
+                        }}
                         dir={defDir}
                         dangerouslySetInnerHTML={{ __html: defHtml }}
                       />
+
+                      {canFold && (
+                        <button
+                          type="button"
+                          data-dictionary-fold-toggle={entry.dictId}
+                          aria-expanded={!isFolded}
+                          onClick={() => setExpandedEntries(prev => ({ ...prev, [entryKey]: !prev[entryKey] }))}
+                          className="text-xs font-semibold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus rounded cursor-pointer"
+                        >
+                          {isFolded ? t('dictionaryReadOn') : t('dictionaryFold')}
+                        </button>
+                      )}
 
                       {/* Root family ("Other words from this root") for Hans Wehr, Lane, and al-Ghani */}
                       {entry.rootFamily && entry.rootFamily.members.length > 1 && (

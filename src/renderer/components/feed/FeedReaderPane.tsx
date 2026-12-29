@@ -18,6 +18,7 @@ import {
   MessageSquare,
   MessageSquareText,
   Minimize2,
+  MoreHorizontal,
   Quote,
   RotateCw,
   Star,
@@ -36,7 +37,8 @@ import {
 import { useWorkspace } from '../context/WorkspaceContext';
 import { Button } from '../ui/Button';
 import { ContextMenu } from '../ui/ContextMenu';
-import type { MenuItemProps } from '../ui/Menu';
+import { Menu, type MenuItemProps } from '../ui/Menu';
+import { BAR_ICON, BarViews } from '../ui/ScreenBar';
 import { FeedKnowledgeDrawer, formatFeedTimestamp } from './FeedKnowledgeDrawer';
 import { FeedSelectionMenu } from './FeedSelectionMenu';
 import { getVisibleBounds } from './browser-bounds';
@@ -102,7 +104,6 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
     tone: 'success' | 'info' | 'warning';
     text: string;
   } | null>(null);
-  const [listMenuOpen, setListMenuOpen] = useState(false);
 
   const [knowledgeItems, setKnowledgeItems] = useState<FeedKnowledgeAnchor[]>([]);
   const [quoteDraft, setQuoteDraft] = useState('');
@@ -819,6 +820,17 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
   const ForwardIcon = dir === 'rtl' ? ArrowLeft : ArrowRight;
   const effectiveOrigin = typeof window !== 'undefined' && /^https?:/i.test(window.location.origin) ? `&origin=${encodeURIComponent(window.location.origin)}` : '';
 
+  const access = openAccess?.itemId === item.id ? openAccess : null;
+  const articleMenu: MenuItemProps[] = [
+    { id: 'feed-read', label: item.isRead ? t('feedMarkUnread') : t('feedMarkRead'), icon: <Check size={16} />, onClick: () => { void onToggleRead(item); } },
+    ...(lists.length > 0 ? [{ id: 'feed-lists', label: t('feedAddToList'), icon: <ListPlus size={16} />, children: lists.map((list): MenuItemProps => {
+      const included = Boolean(item.listIds?.includes(list.id));
+      return { id: `feed-list-${list.id}`, label: <bdi>{list.name}</bdi>, note: included ? <Check size={16} aria-label={t('feedInList')} /> : undefined, onClick: () => { void onSetItemList(item.id, list.id, !included); } };
+    }) }] : []),
+    { id: 'feed-refresh', separator: true, marks: { 'data-feed-refresh-article': true }, label: t('feedRefreshArticle'), icon: <RotateCw size={16} />, disabled: extracting, onClick: () => { void refreshArticle(); } },
+    ...(youtubeVideoId ? [] : [{ id: 'feed-open-access', marks: { 'data-feed-open-access': true } as const, label: t('feedOpenAccess'), icon: <Unlock size={16} />, disabled: access?.state === 'looking', onClick: () => { void findOpenAccess(); } }]),
+  ];
+
   return (
     <main
       data-feed-reader-pane
@@ -828,202 +840,118 @@ export const FeedReaderPane: React.FC<FeedReaderPaneProps> = ({
           : 'flex-1 flex flex-col min-w-0 min-h-0 bg-canvas/20'
       }
     >
-      {/* Top Action Toolbar */}
-      <div className="px-4 py-2.5 border-b border-border bg-surface flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-border bg-canvas p-0.5">
-            <button
-              type="button"
-              onClick={() => setMode('reader')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                mode === 'reader' ? 'bg-primary text-white' : 'text-text-muted hover:text-text'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{t('feedModeReader')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setBrowserUrl(item.url);
-                setMode('browser');
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
-                mode === 'browser' ? 'bg-primary text-white' : 'text-text-muted hover:text-text'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{t('feedModeBrowser')}</span>
-            </button>
-          </div>
+      {/* FED-06: one row. How it is read, what is used often, keeping it; the rest is in the menu. */}
+      <div data-feed-article-bar className="@container shrink-0 border-b border-border bg-surface">
+        <div className="flex min-h-[53px] items-center gap-0.5 px-3 py-2">
+          <BarViews
+            attribute="data-feed-mode"
+            label={t('feedModeLabel')}
+            value={mode}
+            onChange={(next) => {
+              if (next === 'browser') setBrowserUrl(item.url);
+              setMode(next);
+            }}
+            options={[
+              { value: 'reader', label: t('feedModeReader'), icon: <BookOpen className="size-[18px]" /> },
+              { value: 'browser', label: t('feedModeBrowser'), icon: <Globe className="size-[18px]" /> },
+            ]}
+          />
+          <span className="flex-1" />
           <button
             type="button"
-            data-feed-refresh-article
-            disabled={extracting}
-            onClick={() => void refreshArticle()}
-            title={t('feedRefreshArticleHint')}
-            aria-label={t('feedRefreshArticle')}
-            className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary cursor-pointer disabled:opacity-50"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${extracting ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{t('feedRefreshArticle')}</span>
-          </button>
-          {refreshFailed && (
-            <span role="alert" className="text-xs text-red-600 dark:text-red-300">{t('feedRefreshArticleFailed')}</span>
-          )}
-          {!youtubeVideoId && (
-            <button
-              type="button"
-              data-feed-open-access
-              disabled={openAccess?.itemId === item.id && openAccess.state === 'looking'}
-              onClick={() => void findOpenAccess()}
-              title={t('feedOpenAccessHint')}
-              aria-label={t('feedOpenAccess')}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary cursor-pointer disabled:opacity-50"
-            >
-              <Unlock className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t('feedOpenAccess')}</span>
-            </button>
-          )}
-          {openAccess?.itemId === item.id && (
-            <span role="status" data-feed-open-access-result={openAccess.state} className="inline-flex items-center gap-1.5 text-xs text-text-muted">
-              {openAccess.state === 'looking' && t('feedOpenAccessLooking')}
-              {openAccess.state === 'none' && t('feedOpenAccessNone')}
-              {openAccess.state === 'nodoi' && t('feedOpenAccessNoDoi')}
-              {openAccess.state === 'found' && openAccess.url && (
-                <>
-                  <span>{t(openAccess.version === 'publishedVersion' ? 'feedOpenAccessFoundPublished' : 'feedOpenAccessFound')}</span>
-                  <button
-                    type="button"
-                    data-feed-open-access-open
-                    onClick={() => window.dispatchEvent(new CustomEvent(FEED_OPEN_URL_EVENT, { detail: { url: openAccess.url } }))}
-                    className="rounded-md bg-primary px-2 py-0.5 font-bold text-white cursor-pointer"
-                  >
-                    {t('feedOpenAccessOpen')}
-                  </button>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void onToggleRead(item)}
-            className="rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary cursor-pointer"
-          >
-            {item.isRead ? t('feedMarkUnread') : t('feedMarkRead')}
-          </button>
-
-          <button
-            type="button"
+            data-feed-later
+            aria-pressed={item.isSavedLater}
             onClick={() => void onToggleSavedLater(item)}
             title={t('feedSaveLater')}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-              item.isSavedLater
-                ? 'border-primary bg-primary/15 text-primary-text'
-                : 'border-border bg-surface-raised text-text hover:border-primary'
-            }`}
+            aria-label={t('feedSaveLater')}
+            className={`${BAR_ICON} aria-pressed:text-primary-text`}
           >
-            <Bookmark className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{t('feedSaveLater')}</span>
+            <Bookmark className="size-[18px]" fill={item.isSavedLater ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
-
           <button
             type="button"
+            data-feed-star
+            aria-pressed={item.isFavorite}
             onClick={() => void onToggleFavorite(item)}
             title={t('feedFavorite')}
             aria-label={t('feedFavorite')}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-              item.isFavorite
-                ? 'border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                : 'border-border bg-surface-raised text-text hover:border-primary'
-            }`}
+            className={`${BAR_ICON} aria-pressed:text-primary-text`}
           >
-            <Star className="w-3.5 h-3.5" fill={item.isFavorite ? 'currentColor' : 'none'} />
+            <Star className="size-[18px]" fill={item.isFavorite ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
-
-          {lists.length > 0 && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setListMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 py-1 text-xs font-semibold text-text hover:border-primary cursor-pointer"
-              >
-                <ListPlus className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">{t('feedAddToList')}</span>
-              </button>
-              {listMenuOpen && (
-                <div
-                  role="menu"
-                  className="absolute end-0 mt-1 w-48 rounded-xl border border-border bg-surface p-1.5 shadow-lg z-30 space-y-1"
-                >
-                  {lists.map((list) => {
-                    const included = Boolean(item.listIds?.includes(list.id));
-                    return (
-                      <button
-                        key={list.id}
-                        type="button"
-                        onClick={() => void onSetItemList(item.id, list.id, !included)}
-                        className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text hover:bg-surface-raised cursor-pointer text-start"
-                      >
-                        <span className="truncate">{list.name}</span>
-                        {included && <Check className="w-3.5 h-3.5 text-primary-text shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {mode === 'reader' && (
-            <PageSave
-              align="start"
-              page={item.id}
-              save={(as) => window.electronAPI.pageSave.feedItem(item.id, as)}
-              onSaved={(saved) => onPromoteSuccess?.(saved.workId)}
-            />
-          )}
-
-          {/* Collapsed-by-default Knowledge Layer toggle right next to Save */}
           <button
             type="button"
             data-feed-knowledge-toggle
             aria-expanded={knowledgeOpen}
             onClick={() => setKnowledgeOpen((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors ${
-              knowledgeOpen
-                ? 'border-primary bg-primary/15 text-primary-text'
-                : 'border-border bg-surface-raised text-text hover:border-primary'
-            }`}
+            title={t('feedKnowledgeToggle')}
+            aria-label={t('feedKnowledgeToggle')}
+            className={`relative ${BAR_ICON} aria-expanded:bg-text/6 aria-expanded:text-text`}
           >
-            <MessageSquareText className="w-3.5 h-3.5" />
-            <span>{t('feedKnowledgeToggle')}</span>
+            <MessageSquareText className="size-[18px]" aria-hidden="true" />
             {knowledgeItems.length > 0 && (
-              <span className="rounded-full bg-primary/20 px-1.5 text-[10px] font-bold text-primary-text">
-                {knowledgeItems.length}
+              <span className="absolute end-0.5 top-0.5 min-w-3.5 rounded-full bg-primary px-1 text-center text-[10px] font-bold leading-[14px] text-primary-contrast tabular-nums">
+                {knowledgeItems.length.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
               </span>
             )}
           </button>
-
           <button
             type="button"
+            data-feed-immersive
             aria-pressed={immersive}
             aria-label={immersive ? t('feedImmersiveExit') : t('feedImmersiveEnter')}
             title={immersive ? t('feedImmersiveExit') : t('feedImmersiveEnter')}
             onClick={() => setImmersive((prev) => !prev)}
-            className={`rounded-lg border p-1.5 cursor-pointer transition-colors ${
-              immersive
-                ? 'border-primary bg-primary/15 text-primary-text'
-                : 'border-border bg-surface-raised text-text-muted hover:text-text'
-            }`}
+            className={BAR_ICON}
           >
-            {immersive ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            {immersive ? <Minimize2 className="size-[18px]" aria-hidden="true" /> : <Maximize2 className="size-[18px]" aria-hidden="true" />}
           </button>
+          {mode === 'reader' && (
+            <span className="ms-1">
+              <PageSave
+                page={item.id}
+                save={(as) => window.electronAPI.pageSave.feedItem(item.id, as)}
+                onSaved={(saved) => onPromoteSuccess?.(saved.workId)}
+              />
+            </span>
+          )}
+          <Menu
+            portal
+            align="end"
+            items={articleMenu}
+            trigger={(props) => (
+              <button type="button" {...props} data-feed-article-more aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}>
+                <MoreHorizontal className="size-[18px]" aria-hidden="true" />
+              </button>
+            )}
+          />
         </div>
       </div>
+
+      {(refreshFailed || extracting || access) && (
+        <div role={refreshFailed ? 'alert' : 'status'} data-feed-article-note className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-surface/60 px-4 py-1.5 text-start text-sm text-text-muted">
+          {refreshFailed ? <span className="text-danger">{t('feedRefreshArticleFailed')}</span> : extracting ? <span>{t('feedRefreshArticleBusy')}</span> : access && (
+            <>
+              <span data-feed-open-access-result={access.state}>
+                {access.state === 'looking' && t('feedOpenAccessLooking')}
+                {access.state === 'none' && t('feedOpenAccessNone')}
+                {access.state === 'nodoi' && t('feedOpenAccessNoDoi')}
+                {access.state === 'found' && t(access.version === 'publishedVersion' ? 'feedOpenAccessFoundPublished' : 'feedOpenAccessFound')}
+              </span>
+              {access.state === 'found' && access.url && (
+                <Button size="sm" data-feed-open-access-open onClick={() => window.dispatchEvent(new CustomEvent(FEED_OPEN_URL_EVENT, { detail: { url: access.url } }))}>
+                  {t('feedOpenAccessOpen')}
+                </Button>
+              )}
+              {access.state !== 'looking' && (
+                <button type="button" onClick={() => setOpenAccess(null)} aria-label={t('close')} title={t('close')} className="ms-auto grid size-7 cursor-pointer place-items-center rounded-lg hover:bg-text/6 hover:text-text">
+                  <X className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {statusMsg && (
         <div className="px-4 py-1.5 bg-primary/10 border-b border-primary/20 text-xs font-semibold text-primary-text text-start shrink-0">

@@ -3,6 +3,7 @@
 import React from 'react';
 import { MoreHorizontal, Settings } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { BAR_ICON } from '../ui/ScreenBar';
 import { openSettingsWindow, SCREEN_SETTINGS_SECTION, type SettingsScreenId } from '../../utils/settings-navigation';
 
 export interface ScreenSettingsMenuItem {
@@ -24,7 +25,9 @@ export const ScreenSettingsMenu: React.FC<{
   items?: ScreenSettingsMenuItem[];
   /** KEY-862: a row of its own, over the others; it is told how to close the menu. */
   first?: (close: () => void) => React.ReactNode;
-}> = ({ screen, className = '', items, first }) => {
+  /** The quiet button of a bar that has only signs, without a frame. */
+  plain?: boolean;
+}> = ({ screen, className = '', items, first, plain = false }) => {
   const box = React.useRef<HTMLDetailsElement>(null);
   const { t } = useThemeLanguage();
   const section = SCREEN_SETTINGS_SECTION[screen];
@@ -40,9 +43,9 @@ export const ScreenSettingsMenu: React.FC<{
       <summary
         aria-label={t('todayMoreActions')}
         title={t('todayMoreActions')}
-        className="list-none [&::-webkit-details-marker]:hidden px-2 py-1.5 rounded-xl border border-border bg-surface hover:bg-surface-raised text-text-muted hover:text-text cursor-pointer flex items-center"
+        className={`list-none [&::-webkit-details-marker]:hidden ${plain ? BAR_ICON : 'px-2 py-1.5 rounded-xl border border-border bg-surface hover:bg-surface-raised text-text-muted hover:text-text cursor-pointer flex items-center'}`}
       >
-        <MoreHorizontal aria-hidden="true" className="w-4 h-4" />
+        <MoreHorizontal aria-hidden="true" className={plain ? 'size-[18px]' : 'w-4 h-4'} />
       </summary>
       {open && (
         <div
