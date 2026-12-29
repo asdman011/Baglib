@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-266 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+270 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (142)
+## Confusing (145)
 
 - **FND-05** · Small · At night “Delete” is white on light red. [Foundation](outlines/foundation.md)
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
@@ -148,8 +148,11 @@
 - **SET-05** · Medium · Words only programmers know. [Settings](outlines/settings.md)
 - **SET-08** · Small · The search does not know everyday words. [Settings](outlines/settings.md)
 - **SET-11** · Small · Program code in the settings. [Settings](outlines/settings.md)
+- **FST-03** · Small · The page says “post it”, but nothing can be posted. [First start and tours](outlines/first.md)
+- **FST-05** · Small · The guide explains books that are not there yet. [First start and tours](outlines/first.md)
+- **FST-06** · Small · “No thanks” cannot be taken back. [First start and tours](outlines/first.md)
 
-## Untidy (111)
+## Untidy (112)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-04** · Medium · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners. [Foundation](outlines/foundation.md)
@@ -262,6 +265,7 @@
 - **SET-12** · Small · It still offers Warsh. [Settings](outlines/settings.md)
 - **SET-13** · Small · One good word above a hundred lines. [Settings](outlines/settings.md)
 - **SET-14** · Small · A question in the grey box of Windows. [Settings](outlines/settings.md)
+- **FST-04** · Small · The guide begins behind an open window. [First start and tours](outlines/first.md)
 
 ## Idea (13)
 
@@ -279,7 +283,7 @@
 - **TSK-09** · Small · The timer waits without saying why. [Tasks](outlines/tasks.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (50)
+## Answered, repaired or recorded as a bug (52)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -325,9 +329,11 @@
 - **SEA-03** · Without internet it says that there is no such book. Repaired on 29 December 2026 (KEY-937) [Search and dictionary](outlines/search.md)
 - **SEA-04** · “View in Library” does not go to the book. Repaired on 29 December 2026 (KEY-937) [Search and dictionary](outlines/search.md)
 - **SEA-14** · Some dictionaries show another word. Repaired on 29 December 2026 (KEY-938) [Search and dictionary](outlines/search.md)
-- **PRA-01** · It says Cairo and shows the times of Makkah. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
-- **PRA-02** · To get right times you must know numbers. Partly built on 29 December 2026 (KEY-939): the town is chosen from a list, the times are shown at once; numbers only for a town that is not in the list [Prayer and Islamic studies](outlines/prayer.md)
+- **PRA-01** · It said Cairo and showed the times of Makkah. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
+- **PRA-02** · To get right times you had to know numbers. Built on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-04** · Question marks where a sign was lost. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
-- **PRA-05** · Maghrib is three minutes late, sunrise three minutes early. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
-- **SET-01** · The proposed model does not exist any more. Recorded as a bug: KEY-941 [Settings](outlines/settings.md)
+- **PRA-05** · Maghrib was three minutes late, sunrise three minutes early. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
+- **SET-01** · The proposed model does not exist any more. Repaired on 29 December 2026 (KEY-941) [Settings](outlines/settings.md)
 - **SET-07** · It says that the poems are not installed. Recorded as a bug: KEY-942 [Settings](outlines/settings.md)
+- **FST-01** · The guide of Pathways cannot go on. Recorded as a bug: KEY-944 [First start and tours](outlines/first.md)
+- **FST-02** · Without the PDF tools a message covers “Show answer”. Recorded as a bug: KEY-943 [First start and tours](outlines/first.md)

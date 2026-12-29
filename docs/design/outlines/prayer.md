@@ -5,36 +5,35 @@
 The prayer times and their place, the athan and its messages, the lock at prayer, dhikr times, and the Islamic studies page with the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-934
-- **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798496462-2f7b
-- **The app has changed since; not shown here yet:** the town is chosen from a list and its times are shown at once; the right times for every town; plain messages (KEY-939)
+- **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507238-0936
 - **Pictures:** 99. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone
 
 ## Suggestions
 
-### PRA-01 · It says Cairo and shows the times of Makkah
+### PRA-01 · It said Cairo and showed the times of Makkah
 
-Broken · Medium work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-03-now` `ar-pra-city-03-now`
+Broken · Medium work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-02-now` `ar-pra-city-02-now`
 
-- Now: The card names “Cairo, Saudi Arabia”, and Fajr stands at 5:36. In Cairo it is 5:18, and Maghrib comes three quarters of an hour earlier. The athan and the reminders follow the wrong times too.
-- Change: A town you type brings its own place, time zone and method. A town BagLib does not know is never kept with the times of another.
+- Now: A town you typed kept the place, the time zone and the times of Makkah. The athan and the reminders followed the wrong times too.
+- Change: A town brings its own place, time zone and method. What was saved wrongly before is put right by itself.
 - Gain: You can trust the times.
 
-### PRA-05 · Maghrib is three minutes late, sunrise three minutes early
+### PRA-05 · Maghrib was three minutes late, sunrise three minutes early
 
 Broken · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-05-now` `ar-pra-city-05-now`
 
-- Now: BagLib adds the height of Makkah above the sea, 277 metres, also to Cairo, and shows it nowhere. In Makkah itself Maghrib stands at 5:51, where the calendar gives 5:48.
+- Now: BagLib added the height of Makkah above the sea to every town.
 - Change: The times are calculated without the height, as the printed calendars do it.
 - Gain: Maghrib is the same as in the mosque.
 
-### PRA-02 · To get right times you must know numbers
+### PRA-02 · To get right times you had to know numbers
 
-Confusing · Medium work · **Partly built on 29 December 2026 (KEY-939): the town is chosen from a list, the times are shown at once; numbers only for a town that is not in the list** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-939)** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
 
-- Now: It asks for your time zone in English, for latitude and longitude, and for the method of calculation. Hardly anybody knows these.
-- Change: You type your town and choose it from a list, which works without internet. “Find my place” is there as well. The rest follows by itself and can still be changed.
+- Now: It asked for your time zone in English, for latitude and longitude, and for the method of calculation.
+- Change: You type your town and choose it from a list, which works without internet. “Find my place” is there as well.
 - Gain: Right prayer times in a few seconds.
 
 ### PRA-03 · One window, seven screens long
@@ -81,8 +80,8 @@ Confusing · Small work · **Waiting for the user** · `pra-al-lib-now` `pra-al-
 
 Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-now` `pra-set-02-3-better` `ar-pra-set-02-3-now` `ar-pra-set-02-3-better`
 
-- Now: “Minutes from prayer (?)”, “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
-- Change: The right signs come back.
+- Now: It said “Minutes from prayer (?)” and “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
+- Change: The right signs are back.
 - Gain: It reads as it was meant.
 
 ### PRA-09 · A grey bar, and digits of two kinds
@@ -105,22 +104,24 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
 
 ### Your place and the times
 
-- **The way there** · `pra-set-01-now` `ar-pra-set-01-now` · PRA-02
-  - PRA-02 here: On Home itself nothing leads here, and nobody asks where you live. The times are those of Makkah until you find this button.
+- **The way there** · `pra-set-01-now` `ar-pra-set-01-now` · HOM-04
+  - HOM-04 here: Nobody asks where you live. Home shows the times of Makkah until you find this button.
   - The prayer times have a place of their own in the settings.
 - **The window** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better` · PRA-02, PRA-03
-- **Another town** · `pra-city-01-now` `pra-city-01-better` `ar-pra-city-01-now` `ar-pra-city-01-better` · PRA-01
-  - PRA-01 here: You type “Cairo”, as anybody would.
-- **It says: saved** · `pra-city-02-now` `ar-pra-city-02-now` · PRA-01
-  - PRA-01 here: “Schedule saved”. The numbers below still belong to Makkah.
-- **Home with the wrong times** · `pra-city-03-now` `ar-pra-city-03-now` · PRA-01
-- **Everything typed by hand** · `pra-city-04-now` `ar-pra-city-04-now`
-  - With the right numbers in all five fields the times are right.
-- **Then Home is right** · `pra-city-05-now` `ar-pra-city-05-now` · PRA-01, PRA-05
-  - PRA-01 here: The country is still “Saudi Arabia”.
-  - Fajr, Dhuhr, Asr and Isha are right. Compared with a second calculation for ten cities on three days of the year: never more than a minute apart.
-- **A time zone it does not know** · `pra-tz-01-now` `ar-pra-tz-01-now` · PRA-01
-  - PRA-01 here: “Could not complete the action. Retry and check that the reference is available.” Nobody can guess from this that the time zone is meant. It belongs to the same repair.
+  - Your town, and at once its five times. The method of calculation follows the country and can be changed.
+- **Typing a town** · `pra-city-01-now` `ar-pra-city-01-now`
+  - It finds the town in Arabic and in English while you type, with its country beside it.
+- **The times change with it** · `pra-city-02-now` `ar-pra-city-02-now` · PRA-01
+- **Two towns of one name** · `pra-city-03-now` `ar-pra-city-03-now`
+  - It asks which one you mean and does not guess.
+- **A town it does not know** · `pra-city-07-now` `ar-pra-city-07-now`
+  - It says what you can do instead, and keeps the old place until then.
+- **A village of your own** · `pra-city-04-now` `ar-pra-city-04-now`
+  - Your own name with the numbers of the place. The time zone and the method follow the nearest town.
+- **A time zone it does not know** · `pra-tz-01-now` `ar-pra-tz-01-now`
+  - A plain sentence with an example.
+- **Home** · `pra-city-05-now` `ar-pra-city-05-now` · PRA-05
+  - Your place and its times.
 - **Your own angles** · `pra-city-06-now` `pra-city-06-better` `ar-pra-city-06-now` `ar-pra-city-06-better` · PRA-07
 
 ### Athan and reminders
@@ -139,8 +140,7 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
   - The message comes on every screen, with the name and the time of the prayer.
 - **Stopped** · `pra-al-stop-now` `ar-pra-al-stop-now`
   - It is silent at once and the button is gone.
-- **The list of messages** · `pra-al-list-now` `ar-pra-al-list-now` · PRA-04
-  - PRA-04 here: Here the question mark stands in the message.
+- **The list of messages** · `pra-al-list-now` `ar-pra-al-list-now`
   - What came today, with “Snooze for 10 minutes”.
 - **Before the prayer** · `pra-alert-02-now` `pra-alert-02-better` `ar-pra-alert-02-now` `ar-pra-alert-02-better` · PRA-06
   - Fifteen minutes before, without the athan.

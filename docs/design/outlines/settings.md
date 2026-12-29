@@ -5,8 +5,8 @@
 Every page and window of the settings: language and look, messages, space, copies, the lock, the assistant, add-ons, and what each place of BagLib lets you choose.
 
 - **State:** drawn; suggestions wait · Jira KEY-940
-- **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798498429-d017
-- **Pictures:** 217. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798507240-a664
+- **Pictures:** 215. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Signing in to a cloud, a real key for the assistant, putting a copy back after the restart, an empty library, moving BagLib to another drive, browser extensions, Windows Hello, a touch screen, everything with the keyboard alone
 
@@ -14,7 +14,7 @@ Every page and window of the settings: language and look, messages, space, copie
 
 ### SET-01 · The proposed model does not exist any more
 
-Broken · Small work · **Recorded as a bug: KEY-941** · `set-ai-3-now` `set-ai-3-better` `ar-set-ai-3-now` `ar-set-ai-3-better`
+Broken · Small work · **Repaired on 29 December 2026 (KEY-941)** · `set-ai-3-now` `ar-set-ai-3-now`
 
 - Now: BagLib fills in a Claude model that was switched off in October 2025, and suggests a second one switched off in February 2026. Even with a good key the assistant never answers.
 - Change: BagLib proposes a model that exists, offers a list, and repairs an old name by itself.
@@ -235,7 +235,7 @@ Untidy · Small work · **Waiting for the user** · `set-snap-4-now` `set-snap-4
 - **Three rows** · `set-sec-ai-now` `ar-set-sec-ai-now` · SET-03
   - SET-03 here: “Search sources” and “Search and metadata providers” are two windows for nearly the same.
 - **The assistant** · `set-p-ai-now` `set-p-ai-better` `ar-set-p-ai-now` `ar-set-p-ai-better` · SET-05
-- **Claude chosen** · `set-ai-3-now` `set-ai-3-better` `ar-set-ai-3-now` `ar-set-ai-3-better` · SET-01
+- **Claude chosen** · `set-ai-3-now` `ar-set-ai-3-now` · SET-01
 - **Trying it** · `set-ai-test-now` `ar-set-ai-test-now`
   - Without an assistant it says kindly that none is set up yet.
 - **How much it helps** · `set-ai-2-now` `ar-set-ai-2-now`

@@ -1,3 +1,10 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-940: First start and tours in the design folder; Settings and Prayer brought up to date
+
+- New design "BagLib 21 · First start and tours" (87 scenarios, 6 suggestions, both languages), played live as a new person. All 21 areas are now drawn. Map, `docs/design` records and outlines updated.
+- Prayer (19) shows the repaired place window (KEY-939), Settings (20) the repaired Claude models (KEY-941).
+- Found: KEY-944 (High), the guide of Pathways stops after "Create it"; KEY-943 (High), without the PDF tools a message covers "Show answer". Both are in Antigravity's current package with KEY-929, 942, 925, 924.
+- `scripts/first-book-live` check "a book without a file asks for it" is outdated since KEY-927 (paper books have no Read button); not changed here.
+- No app code changed. Not checked: the installation, touch, keyboard alone.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-941: Claude as the assistant works again
 
 - Implemented by Antigravity (Gemini Neon High), reviewed and completed by Claude Code. Files: `src/shared/claude-models.ts` (new), `src/main/services/ai/{ai-provider.service,ai-research.service,voice-transcript-cleanup.service,actions/tool-calling}.ts`, `src/renderer/components/ai/AISettingsModal.tsx`, `src/renderer/locales/{en,ar}.ts` (`aiErrorModel`), `tests/services/{ai-actions,claude-models-key941}.test.ts`.
