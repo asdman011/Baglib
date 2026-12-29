@@ -7,7 +7,7 @@
 1. For each design below, take new "now" pictures of the screens named and of no others, in English and in Arabic (`<name>-now` and `ar-<name>-now`). The text after each name is what was approved; the app decides: when it looks different, write down what it really shows.
 2. "A few main buttons evergreen": look through the "now" pictures of that design and retake only those that still show an orange, blue, purple, teal or bright green main button.
 3. Bring the words beside the pictures up to date, mark the suggestion as built on its page, then `design.mjs done <key>`, `save <key>` and `check`.
-4. The online designs belong to the first account. If you cannot change them, run `design.mjs tosend <key> "what changed"`; the first account sends them afterwards. Do not make new copies.
+4. The online designs belong to the first account. If you cannot change them, make your own set, as the handover prompt says ("Make your own set of the designs"), and send the changed pages there. Until it exists, run `design.mjs tosend <key> "what changed"`.
 
 How pages and pictures are made: `docs/design/README.md`. What was built: `CURRENT_TASK.md`, entries of 29 December.
 

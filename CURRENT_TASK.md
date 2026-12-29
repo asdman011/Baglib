@@ -1,3 +1,11 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: a second account can build its own set of the designs
+
+**Screens:** none (a tool for the designs; the app did not change)
+
+- Decision of the user (29 December 2026): the other account makes its own set of the 28 designs. That set becomes the main one; the first stays as an old copy.
+- `docs/design/tools/own-set.mjs` (list, add, make, sent) writes the pages from `docs/design/canvases` with the addresses of the new artifacts, puts the 44 shared pictures into the designs that use them, and lists the files to send. `canvases/` is not changed.
+- Checked with made-up addresses: 28 designs, 79,181 links, 30,748 changed to the new set, no missing page or picture, no list over 200 files or 8 MB. Not tried: sending from the second account. The prompt starts with one small design for that reason.
+- Handover prompt, list of late designs and `docs/design/README.md` say how.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: the list of designs that need new pictures
 
 **Screens:** none (a list for the next agent; the app did not change)

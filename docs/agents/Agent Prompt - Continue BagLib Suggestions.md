@@ -27,7 +27,7 @@ BagLib is drawn in 28 designs: every screen as it is now, in English and Arabic,
 - `node docs/design/tools/design.mjs find SUN-04` prints the words and the paths of the pictures. **Look at the pictures**: those ending in `-better` show what to build, and the design is followed exactly.
 - The same pages are artifacts on claude.ai (links below). Those of 00 to 21 are private to the account that made them. "One note box" is also open to anyone with this link: https://claude.ai/artifact/2PyCLc42ji4bCHtbJGXgbg. **Try the link first.** If it opens, you see exactly what the user sees. If it does not, that is expected: say so once, and use the local copy.
 - **The local copy is complete** (checked 29 December): every page with its words, pictures and links. All 73,638 links between pages and designs have their target. A page links to the next one with `href="<page>.dc.html"` inside a design, and with the artifact's address (`#artboard-…` or `#page-…`) to another design: find the key by that address in `designs.json` and open the same page in `canvases/<that key>/`. To see a page, look at its picture in `previews/<key>/`; a `.dc.html` opened by itself in a browser does not draw, because the drawing program belongs to the artifact.
-- After a change to a design you cannot send: run `design.mjs tosend <key> "what changed (KEY-…, agent)"` and say in the handoff that the artifact is still to be sent. Do not make new copies of the artifacts.
+- After a change to a design you cannot send: run `design.mjs tosend <key> "what changed (KEY-…, agent)"` and say in the handoff that the artifact is still to be sent. This holds only until your own set exists (next part).
 - If you are signed in to the account that owns them: `get_artifact`, then in `docs/agent-ops/design-atlas` run `bash tools/list.sh <key>`, send that list with `publish_files` (mode patch, base_version, one call at a time per artifact, at most 256 files, everything under `project/`). Then `design.mjs done <key> <version>`, `save <key>`, `check`, and in the atlas folder `node tools/files.mjs ../../design/canvases/<key> sent`. If the online version is newer than the record, read it first: the user may have changed it.
 - New pictures only of the screens a change really touched, never of a whole area. A new window or feature gets its own page (`docs/design/pages/<key>.json`, `design.mjs page <key>`), with a real picture in both languages.
 - Several designs are marked late: `design.mjs check` names them. Retake the touched screens once at the end of a batch, not after each change.
@@ -63,6 +63,19 @@ BagLib is drawn in 28 designs: every screen as it is now, in English and Arabic,
 | B One note box, the drawn highlighter and the lectures | `note-box` | https://claude.ai/artifact/UPQZtyJXqBmXhvuLZYAJY7 |
 | C Reader layout options | `reader-layouts` | https://claude.ai/artifact/8z7LrSmaLkMhh9Vf92zD8h |
 | D Pathways, first redesign | `pathways-first` | https://claude.ai/artifact/MHg4A1NsZbhvtv4T16wMtQ |
+
+## Make your own set of the designs (the user said yes on 29 December 2026)
+
+If the links above do not open for you, build the 28 designs again in your account, from the copies on this computer. The user then sees, clicks and changes them there. Everything is in the copies: pages, words, pictures, links. Your set becomes the main one; the first account's stays online as an old copy. Leave it alone.
+
+1. **Try one small design first**: `reader-layouts` (4 files). Create, send, open it, compare it with its picture in `previews/`. Go on only when it looks and works right. This way of sending made the first set, but it has not been tried from a second account.
+2. Create one empty artifact for each design: `create_from_type` with the type "Design" (`list_types` shows its slug) and the title that `node docs/design/tools/own-set.mjs list` prints. Note each at once: `own-set.mjs add <key> <slug> <url>`. It is kept in `docs/design/own-set.json`: commit that file.
+3. When all 28 are noted, run `own-set.mjs make all`. It writes the pages to `.baglib-data/own-set/` with every link between designs changed to your addresses, and the lists of files to send. Nothing in `canvases/` changes. (Checked with made-up addresses on 29 December: all 79,181 links lead somewhere, none to the first set except one to the open "One note box" page.)
+4. For each design send `.baglib-data/own-set/<key>/.send-1.json`, then `.send-2.json` if there is one, with `publish_files`: mode patch, `base_version` from the answer before, one call at a time for each artifact. Then `own-set.mjs sent <key>`. Sending can stop at any design and go on later: `list` and `make` show what is left.
+5. Open Home, Reader and Map and press a few links, also from one design to another. Three links on the Map lead to older pages of the first account and will not open: that is known.
+6. Leave them private, and give the user the list of links. Some pictures show pages of the user's real books, so nothing is ever made public.
+
+**From then on:** change a page in `canvases/<key>/`, then `design.mjs done <key>` and `save <key>`, `own-set.mjs make <key>`, send what it lists, `own-set.mjs sent <key>`. If the user changed a page online, read it first and bring the change into `canvases/` (with the first set's addresses, as the other pages there have). `tosend` is no longer needed. Before all this, take the new pictures (`docs/agents/Designs That Need New Pictures.md`) or send the old ones first and only the changed pages later; both work.
 
 ## Where it stands (29 December 2026, afternoon)
 

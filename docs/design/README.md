@@ -116,6 +116,7 @@ The pictures stay on this computer; the words and links in `pages/` go into Git.
 5. Only Claude Code, signed in as the user, can change the artifact online. It reads the newest version first, because the user may have edited it by hand, and then writes the new `version` and `saved` into `designs.json`. Any other agent runs `design.mjs tosend <key> "what changed (KEY-…, agent)"` instead and tells the user.
 6. When the user changed something online, Claude Code brings those pages back into `canvases/<key>/` and runs `save`.
 7. Run `node docs/design/tools/design.mjs check` before you commit. It must say that all is up to date.
+8. A second account of the user has a set of its own, made from the same `canvases/` by `tools/own-set.mjs`; its addresses are in `own-set.json` once it exists. The handover prompt in `docs/agents/` says how.
 
 ## Why it is built this way
 
