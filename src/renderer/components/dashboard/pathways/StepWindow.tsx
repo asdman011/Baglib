@@ -194,7 +194,10 @@ export function StepWindow({ step, pathwayName, first, onClose, onSaved, fail }:
       return <PartCard key={part.key} part={part} view={viewOf(part)} book={byId.get(id)} lecture={lectureOf(id)} onRemove={() => setParts(current => current.filter(row => row.key !== part.key))}
         onChange={change => setParts(current => current.map(row => row.key === part.key ? { ...row, ...change } : row))} />;
     })}</ul>}
-    {list === 'link' && <PlannerLinkSearch deep autoFocus notes={notes} onSelect={({ target, label }) => add(target.startsWith('book:') ? work(target.slice(5)) : [{ reference: target, title: label.slice(0, 500), unit: 'whole', start: null, end: null }])} />}
+    {list === 'link' && <div className="flex flex-col gap-2">
+      <label htmlFor="step-link-search" className="text-sm font-bold text-text">{t('pathwayLinkAdd')}</label>
+      <PlannerLinkSearch id="step-link-search" deep autoFocus notes={notes} onSelect={({ target, label }) => add(target.startsWith('book:') ? work(target.slice(5)) : [{ reference: target, title: label.slice(0, 500), unit: 'whole', start: null, end: null }])} />
+    </div>}
     {options.length > 0 && <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto rounded-2xl border border-border bg-surface-raised p-2" data-step-options={list}>
       {options.map(row => <li key={row.id}><button type="button" dir="auto" disabled={have.has(row.part.reference)} onClick={() => add([row.part])} className="min-h-11 w-full cursor-pointer rounded-xl px-3.5 py-2 text-start text-base hover:bg-primary-subtle focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50">{row.name}</button></li>)}
     </ul>}

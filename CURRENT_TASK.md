@@ -1,3 +1,12 @@
+### 2026-12-29 — Antigravity (Gemini 4 Neon high), reviewed and finished by Claude Code (Opus 5.6) — KEY-965: five small suggestions of Pathways
+
+**Screens:** BagLib 14 · Pathways › Your pathways › Searching (`chk-all-05`) and Nothing found (`chk-all-06`), PTH-12: only what fits, directly under the field, with the word marked; The menu of a card (`chk-all-07`), One pathway › More (`chk-one-05`) and the new page Another name (`chk-one-09`), PTH-01: a pathway can get another name; Steps › The menu of a step (`chk-step-01`) and Stages › The menu of a stage (`chk-stage-01`), PTH-05: three points open the menu, stages can move up and down; Steps › A note, an ayah or a hadith (`chk-step-08`), PTH-13: the window grows with the results; Exam and time (`chk-late-02`, new page `chk-late-03`), PTH-09: after the exam one question with three answers.
+
+- "This pathway is finished" is one more optional field (`finished`) in the saved exam settings of the pathway; steps and the date stay, "Reopen" and "Undo" take it back. Stages move with the order that steps already have.
+- Claude changed in the review: the arrow of a finished stage was a second hidden button without a name; now it is a mark that can be pressed.
+- Checked: UI set 530 and 673 pass, none fail; type check passes. Live in English and Arabic: search, nothing found, clearing, renaming on the page, the menus of card, step and stage, a stage up and down, linking an ayah and a hadith, and the three states after an exam (finished, reopened, without a date). Not tried live: "Choose a new date" from the question, saving a name on the card, "Undo".
+- Design: BagLib 14 saved with new pictures and change logs. The artifact online is still to be sent.
+- Database: no change. Dependencies: none.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-966: the top bar: search, messages, study tools, full screen
 
 **Screens:** BagLib 04 · Top bar, tabs and menus › Search and small windows › Search everything, before you type (`top-find-01`), TOP-04: where you were, what can be made, the places, and the shortcuts as one line; Search for “quran” (`top-find-02`), TOP-05: the place itself first, with where you left off; Messages › Several messages (`top-msg-02`) and the new page The menu of the messages (`top-msg-05`), TOP-08: newest first under Today, Yesterday and Earlier; The assistant › The study tools (`top-ai-05`), TOP-09: two numbered steps and an example; Sizes › Full screen (`top-size-04`), TOP-10: one line, five seconds, the first three times.

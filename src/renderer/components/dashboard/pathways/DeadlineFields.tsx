@@ -144,8 +144,8 @@ const deadlineConfig = (value: DeadlineValue) => {
   return { examDate: value.date, availableMinutesPerDay: value.minutes, finalReview: value.finalReview, milestones };
 };
 
-export async function saveDeadline(pathwayId: string, value: DeadlineValue): Promise<CurriculumExamConfig | null> {
-  return await window.electronAPI.pathwayExam?.saveConfig?.({ pathwayId, ...deadlineConfig(value) }) ?? null;
+export async function saveDeadline(pathwayId: string, value: DeadlineValue, finished = false): Promise<CurriculumExamConfig | null> {
+  return await window.electronAPI.pathwayExam?.saveConfig?.({ pathwayId, ...deadlineConfig(value), finished }) ?? null;
 }
 
 /** KEY-956 (PTH-03): the plan day by day, made from what is chosen now; nothing is saved by looking at it. */

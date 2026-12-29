@@ -15,6 +15,8 @@ export interface CurriculumExamConfig {
    * `examDate` stays the last, main date; the pathway follows whichever date comes next.
    */
   milestones?: PathwayMilestone[];
+  /** KEY-965 (PTH-09): the user marked this pathway finished after its date passed, keeping step progress intact. */
+  finished?: boolean;
 }
 
 /** KEY-756: one earlier exam or deadline of a pathway. */
@@ -137,6 +139,7 @@ export function validateExamConfig(input: unknown): CurriculumExamConfig {
   }
 
   if (value.finalReview !== undefined && typeof value.finalReview !== 'boolean') throw new Error('invalid-request');
+  if (value.finished !== undefined && typeof value.finished !== 'boolean') throw new Error('invalid-request');
   const milestones = validateMilestones(value.milestones);
 
   return {
@@ -146,6 +149,7 @@ export function validateExamConfig(input: unknown): CurriculumExamConfig {
     defaultStepMinutes,
     ...(value.finalReview ? { finalReview: true } : {}),
     ...(milestones.length ? { milestones } : {}),
+    ...(value.finished ? { finished: true } : {}),
   };
 }
 

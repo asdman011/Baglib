@@ -2,17 +2,17 @@
 // KEY-754: small pieces shared by the redesigned Pathways screens.
 
 import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, GraduationCap, Headphones, Plus, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Check, CheckCircle2, Circle, GraduationCap, Headphones, MoreHorizontal, Plus, SlidersHorizontal, Sparkles, Trash2, X } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
-import { Button } from '../../ui';
+import { Button, Menu } from '../../ui';
 import type { MenuItemProps } from '../../ui';
 import { useToast } from '../../ui/Toast';
 import { percentOf } from '../../../../shared/pathway-model';
 import { type PathwayDeadlineInfo, type SourceType } from '../../../../shared/pathway-focus';
 import { parseCivilDate } from '../../../../shared/study-planner';
 import { formatHijriCivilDate } from '../../../../shared/curriculum-exam';
-import type { PathwayItem, PathwayKind } from '../../../../shared/pathways';
+import type { Pathway, PathwayItem, PathwayKind } from '../../../../shared/pathways';
 import type { StepPart } from '../../../../shared/step-parts';
 import type { SourceView, StepSource } from './pathway-sources';
 import { announcePlannerChange } from '../PlannerTaskDetails';
@@ -20,6 +20,73 @@ import { usePartWords } from './part-words';
 import type { TranslationKey } from '../../../translations';
 
 export const field = 'h-11 w-full min-w-0 rounded-xl border border-border bg-surface-raised px-3 text-sm text-text';
+
+/** KEY-965 (PTH-05): three-dots button at the end of a stage or step; faint with a mouse until near, always visible without hover, keyboard reachable. */
+export const dotsButton = 'grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted opacity-100 transition-opacity hover:bg-surface-hover hover:text-text hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus aria-[expanded=true]:bg-surface-hover aria-[expanded=true]:text-text aria-[expanded=true]:opacity-100 [@media(hover:hover)]:opacity-40';
+
+/** KEY-965 (PTH-01): one way to save a pathway's new name from the pencil, page menu or card menu; refuses empty names. */
+export async function savePathwayName(
+  pathway: Pick<Pathway, 'id' | 'name' | 'description' | 'kind'>,
+  nextName: string,
+): Promise<'saved' | 'unchanged' | 'empty'> {
+  const trimmed = nextName.trim();
+  if (!trimmed) return 'empty';
+  if (trimmed === pathway.name) return 'unchanged';
+  await window.electronAPI.pathways.save({
+    id: pathway.id,
+    name: trimmed,
+    description: pathway.description,
+    kind: pathway.kind,
+  });
+  return 'saved';
+}
+
+/** Shared inline rename form for a pathway on its page or on its card (KEY-965, PTH-01). */
+export function RenamePathwayForm({ pathway, large = false, onSaved, onCancel, onFail }: {
+  pathway: Pick<Pathway, 'id' | 'name' | 'description' | 'kind'>;
+  large?: boolean;
+  onSaved: () => void;
+  onCancel: () => void;
+  onFail: () => void;
+}) {
+  const { t } = useThemeLanguage();
+  const { showToast } = useToast();
+  const [draft, setDraft] = useState(pathway.name);
+  const [emptyError, setEmptyError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const submit = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const outcome = await savePathwayName(pathway, draft);
+      if (outcome === 'empty') { setEmptyError(true); setSaving(false); return; }
+      if (outcome === 'unchanged') { onCancel(); return; }
+      showToast({ message: t('pwRenamed') });
+      onSaved();
+    } catch {
+      setSaving(false);
+      onFail();
+    }
+  };
+  return <form className="flex flex-col gap-1.5" data-pathway-rename-form onSubmit={event => { event.preventDefault(); void submit(); }} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onCancel(); } }}>
+    <div className="flex items-center gap-2">
+      <input
+        autoFocus
+        data-pathway-rename-input
+        dir="auto"
+        maxLength={200}
+        value={draft}
+        aria-label={t('pathwayNameLabel')}
+        aria-invalid={emptyError || undefined}
+        onChange={event => { setDraft(event.target.value); if (emptyError && event.target.value.trim()) setEmptyError(false); }}
+        className={`min-w-0 flex-1 rounded-xl border bg-surface-raised px-3 text-text outline-none focus-visible:outline-2 focus-visible:outline-focus ${emptyError ? 'border-danger' : 'border-border-hover'} ${large ? 'h-12 font-serif text-2xl font-bold' : 'h-10 font-serif text-lg font-bold'}`}
+      />
+      <Button type="submit" size="sm" variant="secondary" disabled={saving} aria-label={t('save')} data-pathway-rename-save><Check className="size-4" /></Button>
+      <Button type="button" size="sm" variant="ghost" disabled={saving} aria-label={t('cancel')} data-pathway-rename-cancel onClick={onCancel}><X className="size-4" /></Button>
+    </div>
+    {emptyError && <p role="alert" data-pathway-rename-error className="text-xs font-medium text-danger">{t('pwNameRequired')}</p>}
+  </form>;
+}
 
 export function Bar({ done, total, label, tone = 'primary', className = '' }: { done: number; total: number; label: string; tone?: 'primary' | 'light' | 'focus'; className?: string }) {
   const fill = tone === 'light' ? 'bg-[#8fd0a8]' : tone === 'focus' ? 'bg-focus' : 'bg-primary';
@@ -39,6 +106,7 @@ export function useDates() {
   const { lang } = useThemeLanguage();
   const locale = lang === 'ar' ? 'ar' : 'en-GB';
   const short = (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(parseCivilDate(date));
+  const fullDay = (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(parseCivilDate(date));
   const long = (date: string) => `${new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(parseCivilDate(date))} · ${formatHijriCivilDate(date, lang)}`;
   const weekday = (date: string) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(parseCivilDate(date));
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
@@ -47,7 +115,7 @@ export function useDates() {
     const days = Math.round((Date.now() - ms) / 86_400_000);
     return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-Math.max(0, days), 'day');
   };
-  return { short, long, weekday, number, ago };
+  return { short, fullDay, long, weekday, number, ago };
 }
 
 /** "Exam in 12 days", "Due today" and the like, for a curriculum's exam or a research deadline. */
@@ -125,7 +193,7 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, source, op
     ...(onSet ? [{ id: 'set', label: t('stepChoose'), icon: <SlidersHorizontal className="size-4" />, onClick: () => onSet(item) }] : []),
     { id: 'up', label: t('pathwayMoveUp'), icon: <ArrowUp className="size-4" />, disabled: index <= 0, onClick: () => actions.move(item, -1) },
     { id: 'down', label: t('pathwayMoveDown'), icon: <ArrowDown className="size-4" />, disabled: index < 0 || index >= peers.length - 1, onClick: () => actions.move(item, 1) },
-    { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => { void api.removeItem(item.id).then(key => removed(item.title, key, actions.refresh)).catch(actions.fail); } },
+    { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, separator: true, onClick: () => { void api.removeItem(item.id).then(key => removed(item.title, key, actions.refresh)).catch(actions.fail); } },
   ];
   return <ContextMenu as="li" items={menu} data-pathway-item={item.id} data-pathway-item-kind="step"
     className={`group/step flex items-center gap-3.5 px-5 py-3 outline-none focus-visible:outline-2 focus-visible:outline-focus ${highlight ? 'bg-here' : ''}`}>
@@ -142,8 +210,9 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, source, op
     </span>
     {where && !item.done && <span data-pathway-step-part className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm ${highlight ? 'bg-primary font-bold text-primary-contrast' : 'bg-canvas font-medium text-text'}`}><PartIcon unit={part!.unit} />{where}{others > 0 && <span className="opacity-75"> +{others}</span>}</span>}
     </StepBody>
-    {!where && !item.done && onSet && !(source && highlight) && <span aria-hidden="true" className="pointer-events-none shrink-0 text-text-muted opacity-0 transition-opacity group-hover/step:opacity-100"><SlidersHorizontal className="size-4" /></span>}
     {dateLabel && !item.done && <span className={`shrink-0 text-xs ${highlight ? 'font-bold text-primary-text' : 'text-text-muted'}`}>{dateLabel}</span>}
+    <Menu portal align="end" items={menu} trigger={props => <button type="button" {...props} data-pathway-step-menu={item.id} aria-label={t('pwStepMore', { title: item.title })} title={t('pwMore')}
+      className={`${dotsButton} group-hover/step:opacity-100 group-focus-within/step:opacity-100`}><MoreHorizontal className="size-4" aria-hidden="true" /></button>} />
   </ContextMenu>;
 }
 

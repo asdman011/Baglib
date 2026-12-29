@@ -15,6 +15,7 @@ import type { PathwayDetail, PathwayItem, PathwayKind } from './pathways';
 import { addCivilDays, civilDate, parseCivilDate } from './study-planner';
 import { DEFAULT_STEP_MINUTES, DEFAULT_WEEKDAY_MINUTES, nextPathwayDate, pathwayDates, type CurriculumExamConfig } from './curriculum-exam';
 import type { PrerequisitesMap } from './study-prerequisites';
+import { normalizeArabicForSearch } from './poetry';
 
 const DAY_MS = 86_400_000;
 
@@ -123,6 +124,8 @@ export interface PathwayFocusEntry {
   done: number;
   total: number;
   complete: boolean;
+  /** KEY-965 (PTH-09): true when the user marked the pathway finished after its date passed without altering steps. */
+  finishedByUser?: boolean;
   next: PathwayItem | null;
   deadline: PathwayDeadlineInfo | null;
   /** The last stage is reached, kept for review, and the date is still ahead. */
@@ -142,7 +145,8 @@ export function focusEntry(pathway: PathwayDetail, config: CurriculumExamConfig 
   const stage = currentStage(stages);
   const done = stages.reduce((sum, row) => sum + row.done, 0);
   const total = stages.reduce((sum, row) => sum + row.total, 0);
-  const complete = total > 0 && done === total;
+  const markedFinished = Boolean(config?.finished);
+  const complete = (total > 0 && done === total) || markedFinished;
   const ordered = [...pathway.items].sort((a, b) => a.sortOrder - b.sortOrder);
   const next = ordered.find(item => item.kind === 'step' && !item.done) ?? null;
   // KEY-756: the pathway follows its next date; an earlier exam counts only the steps of the stages it covers.
@@ -159,7 +163,7 @@ export function focusEntry(pathway: PathwayDetail, config: CurriculumExamConfig 
   const finalReview = Boolean(config?.finalReview) && stages.length >= 2 && !complete && stage?.index === stages.length - 1
     && deadline !== null && deadline.daysLeft >= 0 && deadline.main !== false;
   const lastActivityMs = pathway.lastActivity ? Date.parse(pathway.lastActivity) || 0 : 0;
-  return { id: pathway.id, name: pathway.name, kind: pathway.kind, stages, stage, done, total, complete, next, deadline, finalReview, lastActivityMs };
+  return { id: pathway.id, name: pathway.name, kind: pathway.kind, stages, stage, done, total, complete, ...(markedFinished ? { finishedByUser: true } : {}), next, deadline, finalReview, lastActivityMs };
 }
 
 export interface PathwayFocus {
@@ -333,4 +337,89 @@ export const SOURCE_READ_SETTING = 'pathways.sourcesRead.v1';
 
 export function readSourceMarks(raw: unknown): Set<string> {
   return new Set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 100).slice(0, 5000) : []);
+}
+
+/** KEY-965 (PTH-05): moves a stage up or down using existing pathway_item sort_order; keeps non-step items in their slots. */
+export function reorderStageIds(items: readonly PathwayItem[], stageName: string, delta: -1 | 1): string[] | null {
+  const ordered = [...items].sort((a, b) => a.sortOrder - b.sortOrder);
+  const stageOrder: string[] = [];
+  const byStage = new Map<string, PathwayItem[]>();
+  for (const item of ordered) {
+    if (item.kind !== 'step') continue;
+    if (!byStage.has(item.section)) stageOrder.push(item.section);
+    byStage.set(item.section, [...(byStage.get(item.section) ?? []), item]);
+  }
+  const index = stageOrder.indexOf(stageName);
+  const target = index + delta;
+  if (index < 0 || target < 0 || target >= stageOrder.length) return null;
+  const swapped = [...stageOrder];
+  [swapped[index], swapped[target]] = [swapped[target]!, swapped[index]!];
+  const nextSteps = swapped.flatMap(name => byStage.get(name) ?? []);
+  let cursor = 0;
+  return ordered.map(item => (item.kind === 'step' ? nextSteps[cursor++]!.id : item.id));
+}
+
+/** KEY-965 (PTH-12): matches a pathway by its name (and optional extra text) ignoring Arabic vowel signs and case. */
+export function matchesPathwaySearch(entry: Pick<PathwayFocusEntry, 'name'>, query: string, extraText = ''): boolean {
+  const needle = normalizeArabicForSearch(query);
+  if (!needle) return true;
+  if (normalizeArabicForSearch(entry.name).includes(needle)) return true;
+  return Boolean(extraText && normalizeArabicForSearch(extraText).includes(needle));
+}
+
+const ARABIC_MARK_OR_TATWEEL = /[\u064B-\u065F\u0670\u0640]/u;
+const normalizeSearchChar = (ch: string): string => {
+  if ('أإآٱ'.includes(ch)) return 'ا';
+  if (ch === 'ة') return 'ه';
+  if (ch === 'ى') return 'ي';
+  return ch.toLowerCase();
+};
+
+/** KEY-965 (PTH-12): splits `text` into matched and plain parts, matching Arabic without vowel signs and keeping diacritics intact. */
+export function highlightSearchParts(text: string, query: string): { text: string; hit: boolean }[] {
+  const needle = normalizeArabicForSearch(query);
+  if (!needle || !text) return text ? [{ text, hit: false }] : [];
+  let norm = '';
+  const starts: number[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (ARABIC_MARK_OR_TATWEEL.test(ch)) continue;
+    if (/\s/u.test(ch)) {
+      if (norm.length > 0 && norm[norm.length - 1] !== ' ') {
+        norm += ' ';
+        starts.push(i);
+      }
+      continue;
+    }
+    const mapped = normalizeSearchChar(ch);
+    for (let j = 0; j < mapped.length; j += 1) {
+      norm += mapped[j]!;
+      starts.push(i);
+    }
+  }
+  while (norm.endsWith(' ')) {
+    norm = norm.slice(0, -1);
+    starts.pop();
+  }
+  const ranges: [number, number][] = [];
+  let from = 0;
+  while (from <= norm.length - needle.length) {
+    const hit = norm.indexOf(needle, from);
+    if (hit < 0) break;
+    const origStart = starts[hit]!;
+    let origEnd = starts[hit + needle.length - 1]! + 1;
+    while (origEnd < text.length && ARABIC_MARK_OR_TATWEEL.test(text[origEnd]!)) origEnd += 1;
+    ranges.push([origStart, origEnd]);
+    from = hit + needle.length;
+  }
+  if (!ranges.length) return [{ text, hit: false }];
+  const parts: { text: string; hit: boolean }[] = [];
+  let pos = 0;
+  for (const [start, end] of ranges) {
+    if (start > pos) parts.push({ text: text.slice(pos, start), hit: false });
+    parts.push({ text: text.slice(start, end), hit: true });
+    pos = end;
+  }
+  if (pos < text.length) parts.push({ text: text.slice(pos), hit: false });
+  return parts;
 }

@@ -2,7 +2,7 @@
 // KEY-754: the top of one pathway's page: back to all pathways, its own actions, and the rest under "More".
 
 import React from 'react';
-import { Calendar, ChevronLeft, FileText, Layers, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Calendar, ChevronLeft, FileText, Layers, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { Menu } from '../../ui';
 import type { MenuItemProps } from '../../ui';
@@ -11,9 +11,10 @@ import { useRemoved } from './pathway-ui';
 import { templateFromPathway } from '../../../../shared/pathway-model';
 import type { PathwayDetail, PathwayTemplate, ReferenceFormat } from '../../../../shared/pathways';
 
-export function PathwayPageTop({ pathway, onBack, onRemoved, onTemplateSaved, children }: {
+export function PathwayPageTop({ pathway, onBack, onRename, onRemoved, onTemplateSaved, children }: {
   pathway: PathwayDetail;
   onBack: () => void;
+  onRename?: () => void;
   onRemoved: () => void;
   onTemplateSaved: (template: PathwayTemplate) => void;
   children?: React.ReactNode;
@@ -29,7 +30,8 @@ export function PathwayPageTop({ pathway, onBack, onRemoved, onTemplateSaved, ch
     void api.remove(pathway.id).then(key => removed(pathway.name, key, onRemoved)).catch(() => showToast({ message: t('pathwayError') }));
   };
   const items: MenuItemProps[] = [
-    { id: 'save-template', label: t('pathwaySaveAsMine'), icon: <Layers className="size-4" />, disabled: steps === 0, onClick: saveTemplate },
+    ...(onRename ? [{ id: 'rename', label: t('pwRename'), icon: <Pencil className="size-4" />, onClick: onRename }] : []),
+    { id: 'save-template', label: t('pathwaySaveAsMine'), icon: <Layers className="size-4" />, disabled: steps === 0, separator: Boolean(onRename), onClick: saveTemplate },
     { id: 'planner', label: t('pathwayOpenPlanner'), icon: <Calendar className="size-4" />, onClick: () => setViewMode('planner') },
     { id: 'export-bib', label: t('pathwayExportBib'), icon: <FileText className="size-4" />, onClick: () => exportAs('bibtex') },
     { id: 'export-md', label: t('pathwayExportMd'), icon: <FileText className="size-4" />, onClick: () => exportAs('markdown') },

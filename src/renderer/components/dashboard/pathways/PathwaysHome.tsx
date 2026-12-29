@@ -4,13 +4,13 @@
 // pathway, then the online courses.
 
 import React, { useMemo, useState } from 'react';
-import { BookOpen, CalendarDays, ExternalLink, GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarDays, ExternalLink, GraduationCap, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { useWorkspace, useThemeLanguage } from '../../context/WorkspaceContext';
 import { useAddons } from '../../features/useAddons';
 import { normalizeArabicForSearch } from '../../../../shared/poetry';
 import { nextTarget } from '../../../../shared/pathway-model';
-import { reviewDays, type PathwayFocus, type PathwayFocusEntry } from '../../../../shared/pathway-focus';
+import { highlightSearchParts, matchesPathwaySearch, reviewDays, type PathwayFocus, type PathwayFocusEntry } from '../../../../shared/pathway-focus';
 import { civilDate } from '../../../../shared/study-planner';
 import { useCourseSnapshot } from '../../courses/CoursesLeft';
 import { CourseCard, useOpenCourse } from '../../courses/CourseCard';
@@ -18,23 +18,56 @@ import { PathwaysTabs } from '../../courses/PathwaysTabs';
 import { OnlineCoursesPanel } from '../OnlineCoursesPanel';
 import { fromCourseraCourse } from '../../../../shared/today-courses';
 import type { PathwaysData } from '../PathwaysView';
-import { Bar, KindTag, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
+import { Bar, KindTag, RenamePathwayForm, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
 
 type Show = 'all' | 'curriculum' | 'research';
+
+function MarkedText({ text, query }: { text: string; query?: string }) {
+  if (!query) return <>{text}</>;
+  return <>{highlightSearchParts(text, query).map((part, index) => (
+    part.hit
+      ? <mark key={index} className="rounded bg-amber-200/75 px-0.5 text-text dark:bg-amber-500/30">{part.text}</mark>
+      : <React.Fragment key={index}>{part.text}</React.Fragment>
+  ))}</>;
+}
 
 export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data: PathwaysData; focus: PathwayFocus; actions: PathwayActions; onOpen: (id: string) => void; onCreate: () => void }) {
   const { t } = useThemeLanguage();
   const { isEnabled } = useAddons();
+  const dates = useDates();
   const removed = useRemoved();
   const [show, setShow] = useState<Show>('all');
   const [query, setQuery] = useState('');
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const counts = { all: focus.all.length, curriculum: focus.all.filter(row => row.kind === 'curriculum').length, research: focus.all.filter(row => row.kind === 'research').length };
   const remove = (id: string) => {
     const name = focus.all.find(row => row.id === id)?.name ?? '';
     void window.electronAPI.pathways.remove(id).then(key => removed(name, key, actions.refresh)).catch(actions.fail);
   };
-  const needle = normalizeArabicForSearch(query.trim().toLowerCase());
-  const visible = focus.all.filter(row => (show === 'all' || row.kind === show) && (!needle || normalizeArabicForSearch(row.name.toLowerCase()).includes(needle)));
+  const needle = normalizeArabicForSearch(query);
+  const searching = needle.length > 0;
+  const searchMatches = searching
+    ? focus.all.filter(row => {
+      const detail = data.details[row.id];
+      const question = row.kind === 'research' && detail?.description && detail.description !== t('aiGeneratedMarker') ? detail.description : '';
+      return matchesPathwaySearch(row, query, question);
+    })
+    : [];
+  const visible = focus.all.filter(row => show === 'all' || row.kind === show);
+  const renderCard = (entry: PathwayFocusEntry, highlightQuery?: string) => {
+    const detail = data.details[entry.id];
+    if (renamingId === entry.id && detail) {
+      return <li key={entry.id} data-pathway-row={entry.id} className="flex h-full w-full flex-col gap-3.5 rounded-2xl border-2 border-primary bg-surface-raised p-5 text-start">
+        <span className="flex w-full items-center justify-between gap-2"><KindTag kind={entry.kind} /></span>
+        <RenamePathwayForm pathway={detail} onSaved={() => { setRenamingId(null); actions.refresh(); }} onCancel={() => setRenamingId(null)} onFail={actions.fail} />
+      </li>;
+    }
+    return <ContextMenu as="li" key={entry.id} className="list-none outline-none" items={[
+      { id: 'open', label: t('pathwayMenuOpen'), icon: <ExternalLink className="size-4 rtl:-scale-x-100" />, onClick: () => onOpen(entry.id) },
+      { id: 'rename', label: t('pwRename'), icon: <Pencil className="size-4" />, onClick: () => setRenamingId(entry.id) },
+      { id: 'delete', label: t('pathwayDelete'), icon: <Trash2 className="size-4" />, danger: true, separator: true, onClick: () => remove(entry.id) },
+    ]}><PathwayCard entry={entry} data={data} onOpen={onOpen} highlightQuery={highlightQuery} /></ContextMenu>;
+  };
 
   return <div className="flex flex-col gap-8" data-pathways-home>
     <div className="-mb-4 empty:hidden"><PathwaysTabs /></div>
@@ -44,9 +77,15 @@ export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data:
         <p className="text-base text-text-muted">{t('pwHomeIntro')}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        {focus.all.length > 0 && <label className="flex h-11 min-w-60 items-center gap-2 rounded-xl border border-border bg-surface-raised px-3.5">
-          <Search className="size-4 text-text-muted" aria-hidden="true" />
-          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('pwSearch')} aria-label={t('pwSearch')} dir="auto" className="min-w-0 flex-1 bg-transparent text-sm outline-none" data-pathways-search />
+        {focus.all.length > 0 && <label className="flex h-11 min-w-60 items-center gap-2 rounded-xl border border-border bg-surface-raised px-3.5 focus-within:border-focus">
+          <Search className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+          <input type="text" role="searchbox" value={query} onChange={event => setQuery(event.target.value)}
+            onKeyDown={event => { if (event.key === 'Escape' && query) { event.preventDefault(); setQuery(''); } }}
+            placeholder={t('pwSearch')} aria-label={t('pwSearch')} dir="auto" className="min-w-0 flex-1 bg-transparent text-sm outline-none" data-pathways-search />
+          {query && <button type="button" data-pathways-search-clear aria-label={t('pwClearSearch')} title={t('pwClearSearch')} onClick={() => setQuery('')}
+            className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus">
+            <X className="size-3.5" aria-hidden="true" />
+          </button>}
         </label>}
         <button type="button" onClick={onCreate} data-screen-new data-pathway-new className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-contrast hover:opacity-95">
           <Plus className="size-4" aria-hidden="true" />{t('pwNewPathway')}
@@ -54,42 +93,52 @@ export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data:
       </div>
     </header>
 
-    {focus.featured && <FocusCard entry={focus.featured} reason={focus.reason!} data={data} actions={actions} onOpen={onOpen} />}
-
-    {focus.upcoming.length > 0 && <section aria-labelledby="pw-soon" className="flex flex-col gap-3" data-pathways-upcoming>
-      <h2 id="pw-soon" className="text-xl font-bold">{t('pwComingUp')}</h2>
-      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]">
-        {focus.upcoming.map(entry => <li key={entry.id}><UpcomingRow entry={entry} onOpen={onOpen} /></li>)}
-      </ul>
-    </section>}
-
-    <section aria-labelledby="pw-all" className="flex flex-col gap-4">
+    {searching ? <section aria-live="polite" data-pathways-search-results className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="pw-all" className="text-xl font-bold">{t('pwAllPathways')}</h2>
-        {focus.all.length > 0 && <div role="group" aria-label={t('pwShow')} className="flex gap-1 rounded-xl border border-border bg-surface p-1">
-          {(['all', 'curriculum', 'research'] as const).map(id => <button key={id} type="button" aria-pressed={show === id} data-pathways-show={id} onClick={() => setShow(id)}
-            className={`h-9 rounded-lg px-4 text-sm ${show === id ? 'bg-surface-raised font-bold text-text shadow-xs' : 'text-text-muted hover:text-text'}`}>
-            {t(id === 'all' ? 'pwFilterAll' : id === 'curriculum' ? 'pwFilterCurricula' : 'pwFilterResearch', { count: counts[id] })}
-          </button>)}
-        </div>}
+        <h2 className="text-base font-bold">{t('pwSearchFound', { count: dates.number(searchMatches.length) })}</h2>
+        <button type="button" data-pathways-clear-search onClick={() => setQuery('')} className="cursor-pointer text-sm font-medium text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+          {t('pwClearSearch')}
+        </button>
       </div>
-      {needle && visible.length === 0 && <p className="text-sm text-text-muted">{t('pwNoMatch')}</p>}
-      <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]" data-pathway-list>
-        {visible.map(entry => <ContextMenu as="li" key={entry.id} className="list-none outline-none" items={[
-          { id: 'open', label: t('pathwayMenuOpen'), icon: <ExternalLink className="size-4 rtl:-scale-x-100" />, onClick: () => onOpen(entry.id) },
-          { id: 'delete', label: t('pathwayDelete'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => remove(entry.id) },
-        ]}><PathwayCard entry={entry} data={data} onOpen={onOpen} /></ContextMenu>)}
-        {!needle && <li>
-          <button type="button" onClick={onCreate} data-pathway-new-card className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border-hover p-5 text-center text-text-muted hover:bg-surface-hover">
-            <Plus className="size-7" aria-hidden="true" />
-            <span className="text-base font-bold text-text">{t('pwStartNew')}</span>
-            <span className="text-sm">{t('pwStartNewHint')}</span>
-          </button>
-        </li>}
-      </ul>
-    </section>
+      {searchMatches.length === 0
+        ? <p data-pathways-no-match className="text-sm text-text-muted">{t('pwNoMatch')}</p>
+        : <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]" data-pathway-list>
+            {searchMatches.map(entry => renderCard(entry, query))}
+          </ul>}
+    </section> : <>
+      {focus.featured && <FocusCard entry={focus.featured} reason={focus.reason!} data={data} actions={actions} onOpen={onOpen} />}
 
-    {isEnabled('courses') && <OnlineCourses />}
+      {focus.upcoming.length > 0 && <section aria-labelledby="pw-soon" className="flex flex-col gap-3" data-pathways-upcoming>
+        <h2 id="pw-soon" className="text-xl font-bold">{t('pwComingUp')}</h2>
+        <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]">
+          {focus.upcoming.map(entry => <li key={entry.id}><UpcomingRow entry={entry} onOpen={onOpen} /></li>)}
+        </ul>
+      </section>}
+
+      <section aria-labelledby="pw-all" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="pw-all" className="text-xl font-bold">{t('pwAllPathways')}</h2>
+          {focus.all.length > 0 && <div role="group" aria-label={t('pwShow')} className="flex gap-1 rounded-xl border border-border bg-surface p-1">
+            {(['all', 'curriculum', 'research'] as const).map(id => <button key={id} type="button" aria-pressed={show === id} data-pathways-show={id} onClick={() => setShow(id)}
+              className={`h-9 rounded-lg px-4 text-sm ${show === id ? 'bg-surface-raised font-bold text-text shadow-xs' : 'text-text-muted hover:text-text'}`}>
+              {t(id === 'all' ? 'pwFilterAll' : id === 'curriculum' ? 'pwFilterCurricula' : 'pwFilterResearch', { count: counts[id] })}
+            </button>)}
+          </div>}
+        </div>
+        <ul className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]" data-pathway-list>
+          {visible.map(entry => renderCard(entry))}
+          <li>
+            <button type="button" onClick={onCreate} data-pathway-new-card className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border-hover p-5 text-center text-text-muted hover:bg-surface-hover">
+              <Plus className="size-7" aria-hidden="true" />
+              <span className="text-base font-bold text-text">{t('pwStartNew')}</span>
+              <span className="text-sm">{t('pwStartNewHint')}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      {isEnabled('courses') && <OnlineCourses />}
+    </>}
   </div>;
 }
 
@@ -169,7 +218,7 @@ function UpcomingRow({ entry, onOpen }: { entry: PathwayFocusEntry; onOpen: (id:
   </button>;
 }
 
-function PathwayCard({ entry, data, onOpen }: { entry: PathwayFocusEntry; data: PathwaysData; onOpen: (id: string) => void }) {
+function PathwayCard({ entry, data, onOpen, highlightQuery }: { entry: PathwayFocusEntry; data: PathwaysData; onOpen: (id: string) => void; highlightQuery?: string }) {
   const { t } = useThemeLanguage();
   const dates = useDates();
   const deadlineText = useDeadlineText();
@@ -182,11 +231,11 @@ function PathwayCard({ entry, data, onOpen }: { entry: PathwayFocusEntry; data: 
   return <button type="button" data-pathway-row={entry.id} onClick={() => onOpen(entry.id)}
     className="flex h-full w-full flex-col gap-3.5 rounded-2xl border border-border bg-surface-raised p-5 text-start hover:border-border-hover">
     <span className="flex w-full items-center justify-between gap-2"><KindTag kind={entry.kind} /><span className="text-xs text-text-muted">{when}</span></span>
-    <span dir="auto" className="font-serif text-xl font-bold leading-snug">{entry.name}</span>
-    {question && <span dir="auto" className="line-clamp-2 text-sm italic leading-relaxed">“{question}”</span>}
+    <span dir="auto" className="font-serif text-xl font-bold leading-snug"><MarkedText text={entry.name} query={highlightQuery} /></span>
+    {question && <span dir="auto" className="line-clamp-2 text-sm italic leading-relaxed">“<MarkedText text={question} query={highlightQuery} />”</span>}
     {!research && entry.total > 0 && <Bar done={entry.done} total={entry.total} label={t('pwStepsOf', { done: entry.done, total: entry.total })} className="h-1.5 w-full" />}
     {entry.complete
-      ? <span className="text-sm font-bold text-success">{t('pathwayAllDone')}</span>
+      ? <span className="text-sm font-bold text-success">{t(entry.finishedByUser && entry.done < entry.total ? 'pwMarkedFinished' : 'pathwayAllDone')}</span>
       : research
         ? <span className="text-sm text-text-muted">{t('pwResearchMeta', { sources: dates.number(sources), notes: dates.number(notes) })}{entry.stage?.name ? ` · ${entry.stage.name}` : ''}</span>
         : entry.next && <span dir="auto" className="text-sm leading-relaxed text-text-muted">{t('pathwayNextStep', { title: entry.next.title })}</span>}

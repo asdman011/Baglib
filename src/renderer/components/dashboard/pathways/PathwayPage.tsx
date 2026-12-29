@@ -5,22 +5,35 @@
 // the earlier stages fold away so the learner tests themself on the last one (testing and spacing research, see the plan).
 
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, CalendarDays, Check, ChevronDown, Edit3, Lock, Network, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Lock, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
-import { Button } from '../../ui';
+import { Button, Menu } from '../../ui';
+import type { MenuItemProps } from '../../ui';
+import { useToast } from '../../ui/Toast';
 import { CoursePictureButton } from '../../courses/CoursePictureButton';
 import { sourceOfStep } from './pathway-sources';
-import type { PathwayFocusEntry, PathwayStage } from '../../../../shared/pathway-focus';
+import { reorderStageIds, type PathwayFocusEntry, type PathwayStage } from '../../../../shared/pathway-focus';
+import { selectPluralCategory, type PluralCategory } from '../../../../shared/count-format';
 import type { CurriculumExamConfig } from '../../../../shared/curriculum-exam';
 import type { PrerequisitesMap } from '../../../../shared/study-prerequisites';
 import type { PathwayDetail, PathwayItem, PathwayTemplate } from '../../../../shared/pathways';
+import type { TranslationKey } from '../../../translations';
 import { StageMargin, VerbIcon, type OpenSource, type PathwaySourcesModel } from './PathwaySources';
 import type { Choice } from './ChoiceMenu';
 import { usePartWords } from './part-words';
-import { AddStep, KindTag, StepRow, field, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
+import { AddStep, dotsButton, field, KindTag, RenamePathwayForm, StepRow, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
 import { PathwayPageTop, topButton } from './PathwayPageTop';
 import { DeadlineDialog } from './DeadlineFields';
+
+const PAST_PROGRESS_KEY: Record<PluralCategory, TranslationKey> = {
+  zero: 'pwPastProgress_zero',
+  one: 'pwPastProgress_one',
+  two: 'pwPastProgress_two',
+  few: 'pwPastProgress_few',
+  many: 'pwPastProgress_many',
+  other: 'pwPastProgress_other',
+};
 
 /** What a research project sets out to answer. */
 function Question({ pathway, question, actions }: { pathway: PathwayDetail; question: string; actions: PathwayActions }) {
@@ -47,11 +60,14 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
   actions: PathwayActions; onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void;
 }) {
   const { t, lang } = useThemeLanguage();
+  const { showToast } = useToast();
   const dates = useDates();
   const deadlineText = useDeadlineText();
   const [deadlineOpen, setDeadlineOpen] = useState(false);
+  const [renamingPathway, setRenamingPathway] = useState(false);
   const [showAllStages, setShowAllStages] = useState(false);
   const api = window.electronAPI.pathways;
+  const examApi = window.electronAPI.pathwayExam;
   const ordered = useMemo(() => [...pathway.items].sort((a, b) => a.sortOrder - b.sortOrder), [pathway.items]);
   const words = usePartWords();
   const { present } = sources.model;
@@ -59,12 +75,57 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
   const outline = ordered.filter(item => item.kind === 'step' && !item.done).map(item => ({ section: item.section }));
   const description = pathway.description && pathway.description !== t('aiGeneratedMarker') ? pathway.description : '';
   const info = entry.deadline, { kind } = pathway, research = kind === 'research';
+  const pastExam = Boolean(info && info.daysLeft < 0 && !entry.complete);
   const move = (item: PathwayItem, delta: number) => {
     const peers = ordered.filter(row => row.section === item.section);
     const swap = peers[peers.indexOf(item) + delta];
     if (!swap) return;
     const ids = ordered.map(row => (row.id === item.id ? swap.id : row.id === swap.id ? item.id : row.id));
     void api.reorder(pathway.id, ids).then(actions.refresh).catch(actions.fail);
+  };
+  const moveStage = (stageName: string, delta: -1 | 1) => {
+    const ids = reorderStageIds(ordered, stageName, delta);
+    if (!ids) return;
+    void api.reorder(pathway.id, ids).then(actions.refresh).catch(actions.fail);
+  };
+  const clearPastDate = () => {
+    const previous = { pathwayId: pathway.id, examDate: config?.examDate ?? null, milestones: config?.milestones ?? [], finished: Boolean(config?.finished) };
+    void examApi?.saveConfig?.({ pathwayId: pathway.id, examDate: null, milestones: [], finished: false }).then(() => {
+      actions.refresh();
+      showToast({
+        message: t('pwDateCleared'),
+        duration: 10_000,
+        action: {
+          label: t('undo'),
+          onClick: async () => {
+            try { await examApi?.saveConfig?.(previous); actions.refresh(); showToast({ message: t('pwDateRestored') }); }
+            catch { actions.fail(); }
+          },
+        },
+      });
+    }).catch(actions.fail);
+  };
+  const markPathwayFinished = () => {
+    void examApi?.saveConfig?.({ pathwayId: pathway.id, finished: true }).then(() => {
+      actions.refresh();
+      showToast({
+        message: t('pwMarkedFinished'),
+        duration: 10_000,
+        action: {
+          label: t('undo'),
+          onClick: async () => {
+            try { await examApi?.saveConfig?.({ pathwayId: pathway.id, finished: false }); actions.refresh(); showToast({ message: t('pwReopened') }); }
+            catch { actions.fail(); }
+          },
+        },
+      });
+    }).catch(actions.fail);
+  };
+  const reopenPathway = () => {
+    void examApi?.saveConfig?.({ pathwayId: pathway.id, finished: false }).then(() => {
+      actions.refresh();
+      showToast({ message: t('pwReopened') });
+    }).catch(actions.fail);
   };
   const paceLine = (() => {
     if (!info || info.daysLeft < 0 || info.remaining === 0) return null;
@@ -79,17 +140,57 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
   const totalSteps = Math.max(1, entry.total);
 
   return <div className="flex w-full min-w-0 flex-col gap-7" data-pathway-page={kind} data-pathway-title-id={pathway.id}>
-    <PathwayPageTop pathway={pathway} onBack={onBack} onRemoved={onRemoved} onTemplateSaved={onTemplateSaved}>
+    <PathwayPageTop pathway={pathway} onBack={onBack} onRename={() => setRenamingPathway(true)} onRemoved={onRemoved} onTemplateSaved={onTemplateSaved}>
       <button type="button" className={topButton} data-pathway-exam-btn onClick={() => setDeadlineOpen(true)}><CalendarDays className="size-4" aria-hidden="true" />{t(research ? 'pwDeadline' : 'pwExamSchedule')}</button>
     </PathwayPageTop>
 
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2"><KindTag kind={kind} /><CoursePictureButton kind="pathway" id={pathway.id} title={pathway.name} /></div>
-      <h1 dir="auto" data-pathway-title className="font-serif text-4xl font-bold leading-snug">{pathway.name}</h1>
+      {renamingPathway
+        ? <RenamePathwayForm pathway={pathway} large onSaved={() => { setRenamingPathway(false); actions.refresh(); }} onCancel={() => setRenamingPathway(false)} onFail={actions.fail} />
+        : <div className="flex flex-wrap items-center gap-2">
+            <h1 dir="auto" data-pathway-title className="font-serif text-4xl font-bold leading-snug">{pathway.name}</h1>
+            <button type="button" data-pathway-rename aria-label={t('pwRename')} title={t('pwRename')} onClick={() => setRenamingPathway(true)}
+              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-focus">
+              <Pencil className="size-4" aria-hidden="true" />
+            </button>
+          </div>}
       {research ? <Question pathway={pathway} question={description} actions={actions} /> : description && <p dir="auto" className="text-base leading-relaxed text-text-muted">{description}</p>}
     </header>
 
-    {entry.total > 0 && <section aria-label={t('pwStepsDone', { done: entry.done, total: entry.total })} data-pathway-progress className="flex flex-col gap-3.5 rounded-2xl border border-border bg-surface-raised px-6 py-5">
+    {pastExam && info && <section aria-labelledby="pw-past-heading" data-pathway-past-exam className="flex flex-col gap-4 rounded-2xl border border-border bg-surface-raised px-6 py-5">
+      <div className="flex items-start gap-3">
+        <CalendarDays className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 id="pw-past-heading" className="text-base font-bold leading-snug text-text">
+            {info.label
+              ? t('pwPastNamedTitle', { name: info.label, date: dates.fullDay(info.date) })
+              : t(research ? 'pwPastDeadlineTitle' : 'pwPastExamTitle', { date: dates.fullDay(info.date) })}
+          </h2>
+          <p className="text-sm leading-relaxed text-text-muted">
+            {entry.total > 0
+              ? t(PAST_PROGRESS_KEY[selectPluralCategory(entry.done, lang)], { done: dates.number(entry.done), total: dates.number(entry.total) })
+              : t('pwPastEmptyAsk')}
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2.5">
+        <button type="button" data-pathway-past-new-date onClick={() => setDeadlineOpen(true)}
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-contrast hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <CalendarDays className="size-4" aria-hidden="true" />{t('pwPastNewDate')}
+        </button>
+        <button type="button" data-pathway-past-no-date onClick={clearPastDate}
+          className="inline-flex h-10 cursor-pointer items-center rounded-xl border border-border bg-surface px-4 text-sm font-medium text-text hover:border-border-hover hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
+          {t('pwPastNoDate')}
+        </button>
+        <button type="button" data-pathway-past-finish onClick={markPathwayFinished}
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-medium text-text hover:border-border-hover hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
+          <Check className="size-4" aria-hidden="true" />{t('pwPastFinish')}
+        </button>
+      </div>
+    </section>}
+
+    {!pastExam && entry.total > 0 && <section aria-label={t('pwStepsDone', { done: entry.done, total: entry.total })} data-pathway-progress className="flex flex-col gap-3.5 rounded-2xl border border-border bg-surface-raised px-6 py-5">
       <div className="flex flex-wrap justify-between gap-2 text-[15px]">
         <span>{t('pwStepsDone', { done: dates.number(entry.done), total: dates.number(entry.total) })}</span>
         {info && <span data-pathway-exam-badge className="font-bold text-accent">{(info.label ? t('pwNamedOn', { name: info.label, date: dates.short(info.date) }) : t(research ? 'pwDeadlineOn' : 'pwExamOn', { date: dates.short(info.date) }))} · {deadlineText(kind, info, false)}</span>}
@@ -108,7 +209,7 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
       {paceLine && <p className="text-sm text-text-muted" data-pathway-pace={info?.pace}>{paceLine}</p>}
     </section>}
 
-    {entry.next && <section aria-labelledby="pw-next" data-pathway-next className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-primary p-6 text-primary-contrast">
+    {entry.next && !entry.complete && <section aria-labelledby="pw-next" data-pathway-next className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-primary p-6 text-primary-contrast">
       <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-2">
         <p id="pw-next" className="text-xs font-bold uppercase tracking-[.08em] text-white/80">{entry.finalReview ? t('pwTodayReview') : `${t('pwNextStep')}${entry.stage?.name ? ` · ${entry.stage.name}` : ''}`}</p>
         <p dir="auto" className="text-xl font-bold leading-snug">{entry.next.title}</p>
@@ -121,7 +222,15 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
         <button type="button" data-pathway-next-done onClick={() => void api.setDone(entry.next!.id, true).then(actions.refresh).catch(actions.fail)} className="h-12 rounded-xl border border-white/40 px-4 text-[15px] hover:bg-white/10">{t('pathwayMenuMarkDone')}</button>
       </div>
     </section>}
-    {entry.complete && <p className="rounded-2xl border border-border bg-surface-raised p-5 text-base font-bold text-success">{t('pathwayAllDone')}</p>}
+    {entry.complete && (entry.finishedByUser && (entry.total === 0 || entry.done < entry.total)
+      ? <div data-pathway-finished-banner className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-raised px-6 py-4">
+          <span className="text-base font-bold text-success">{t('pwMarkedFinished')}</span>
+          <button type="button" data-pathway-reopen onClick={reopenPathway}
+            className="inline-flex h-9 cursor-pointer items-center rounded-xl border border-border bg-surface px-3.5 text-sm font-medium text-text hover:border-border-hover hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
+            {t('pwReopen')}
+          </button>
+        </div>
+      : <p className="rounded-2xl border border-border bg-surface-raised p-5 text-base font-bold text-success">{t('pathwayAllDone')}</p>)}
 
     {entry.finalReview && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent/12 px-5 py-3.5 text-sm" data-pathway-final-review>
       <span className="min-w-0 flex-1 leading-relaxed">{t('pwReviewOnlyBanner')}</span>
@@ -132,7 +241,7 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
       {entry.stages.length === 0 && <p className="rounded-2xl border border-dashed border-border-hover p-6 text-sm text-text-muted">{t('pathwayStepsEmptyDesc')}</p>}
       {entry.stages.map(stage => (review && stage.index < entry.stages.length - 1 ? null
         : <StageCard key={stage.name} sources={sources} stage={stage} current={entry.stage?.name === stage.name} pathway={pathway} sections={sections} prereqs={prereqs}
-            ordered={ordered} nextId={entry.next?.id ?? null} actions={{ ...actions, move }} />))}
+            ordered={ordered} nextId={entry.next?.id ?? null} actions={{ ...actions, move, moveStage }} />))}
       <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} onAdded={sources.setStep} />
     </div>
 
@@ -142,7 +251,7 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
 
 function StageCard({ sources, stage, current, pathway, sections, prereqs, ordered, nextId, actions }: {
   sources: { model: PathwaySourcesModel; margin: number; open: OpenSource; setStep: (step: PathwayItem) => void }; stage: PathwayStage; current: boolean; pathway: PathwayDetail; sections: string[]; prereqs: PrerequisitesMap;
-  ordered: PathwayItem[]; nextId: string | null; actions: PathwayActions & { move: (item: PathwayItem, delta: number) => void };
+  ordered: PathwayItem[]; nextId: string | null; actions: PathwayActions & { move: (item: PathwayItem, delta: number) => void; moveStage: (stageName: string, delta: -1 | 1) => void };
 }) {
   const { t, lang } = useThemeLanguage();
   const dates = useDates();
@@ -185,28 +294,46 @@ function StageCard({ sources, stage, current, pathway, sections, prereqs, ordere
     : `${t('pathwayProgress', { done: dates.number(stage.done), total: dates.number(stage.total) })}${current ? ` · ${t('pwYouAreHere')}` : ''}`;
   const frame = stage.complete ? 'border border-border bg-surface' : stage.locked ? 'border border-dashed border-border-hover bg-surface' : current ? 'border-2 border-primary bg-surface-raised' : 'border border-border bg-surface-raised';
   const showSteps = stage.complete ? open : true;
+  const stageLabel = stage.name || t('pathwayStepsHeading');
+  const stageMenu: MenuItemProps[] = [
+    { id: 'rename', label: t('pathwayRenameSection'), icon: <Pencil className="size-4" />, disabled: !stage.name, onClick: () => { setName(stage.name); setRenaming(true); } },
+    { id: 'up', label: t('pathwayMoveUp'), icon: <ArrowUp className="size-4" />, disabled: stage.index <= 0, onClick: () => actions.moveStage(stage.name, -1) },
+    { id: 'down', label: t('pathwayMoveDown'), icon: <ArrowDown className="size-4" />, disabled: stage.index >= sections.length - 1, onClick: () => actions.moveStage(stage.name, 1) },
+    { id: 'prereqs', label: t('pathwayPrereqsEdit'), icon: <Lock className="size-4" />, disabled: !stage.name || sections.length < 2, onClick: () => setEditingPrereqs(value => !value) },
+    { id: 'delete', label: t('pathwayDeleteSection'), icon: <Trash2 className="size-4" />, danger: true, separator: true, disabled: !stage.name, onClick: () => void removeStage() },
+  ];
+  const headerContent = <>
+    {marker}
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span dir="auto" className="text-lg font-bold leading-snug">{stageLabel}</span>
+      <span dir="auto" className="text-sm text-text-muted">{sub}{deps.length > 0 && !stage.locked ? ` · ${t('pathwayPrereqsDependsOn', { deps: deps.join(lang === 'ar' ? '، ' : ', ') })}` : ''}</span>
+    </span>
+  </>;
 
-  return <div className="relative"><section aria-label={stage.name || t('pathwayStepsHeading')} data-pathway-stage={stage.name} data-pathway-stage-state={stage.complete ? 'done' : stage.locked ? 'locked' : current ? 'current' : 'open'} className={`flex flex-col rounded-2xl ${frame}`}>
-    <ContextMenu as="div" className="outline-none" items={[
-      { id: 'rename', label: t('pathwayRenameSection'), icon: <Edit3 className="size-4" />, disabled: !stage.name, onClick: () => { setName(stage.name); setRenaming(true); } },
-      { id: 'prereqs', label: t('pathwayPrereqsEdit'), icon: <Network className="size-4" />, disabled: !stage.name || sections.length < 2, onClick: () => setEditingPrereqs(value => !value) },
-      { id: 'delete', label: t('pathwayDeleteSection'), icon: <Trash2 className="size-4" />, danger: true, disabled: !stage.name, onClick: () => void removeStage() },
-    ]}>
+  return <div className="relative"><section aria-label={stageLabel} data-pathway-stage={stage.name} data-pathway-stage-state={stage.complete ? 'done' : stage.locked ? 'locked' : current ? 'current' : 'open'} className={`flex flex-col rounded-2xl ${frame}`}>
+    <ContextMenu as="div" className="outline-none" items={stageMenu}>
       {renaming
         ? <form className="flex items-center gap-2 px-5 py-4" onSubmit={event => { event.preventDefault(); void rename(); }}>
             <input autoFocus className={field} value={name} onChange={event => setName(event.target.value)} aria-label={t('pathwaySectionNewName')} dir="auto" />
             <Button type="submit" size="sm" variant="secondary" aria-label={t('pathwayRenameSection')}><Check className="size-4" /></Button>
             <Button type="button" size="sm" variant="ghost" aria-label={t('cancel')} onClick={() => setRenaming(false)}><X className="size-4" /></Button>
           </form>
-        : <button type="button" aria-expanded={showSteps} disabled={!stage.complete} onClick={() => setOpen(value => !value)}
-            className={`flex w-full items-center gap-3.5 px-5 py-4 text-start ${stage.complete ? 'cursor-pointer' : 'cursor-default'} ${!stage.complete || !open ? '' : 'border-b border-border/70'}`}>
-            {marker}
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span dir="auto" className="text-lg font-bold leading-snug">{stage.name || t('pathwayStepsHeading')}</span>
-              <span dir="auto" className="text-sm text-text-muted">{sub}{deps.length > 0 && !stage.locked ? ` · ${t('pathwayPrereqsDependsOn', { deps: deps.join(lang === 'ar' ? '، ' : ', ') })}` : ''}</span>
-            </span>
-            {stage.complete && <ChevronDown className={`size-5 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />}
-          </button>}
+        : <div className={`group/stage flex items-center gap-2 px-5 py-4 ${!stage.complete || !open ? '' : 'border-b border-border/70'}`}>
+            {stage.complete
+              ? <button type="button" aria-expanded={showSteps} onClick={() => setOpen(value => !value)}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-lg text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+                  {headerContent}
+                </button>
+              : <div className="flex min-w-0 flex-1 items-center gap-3.5 text-start">
+                  {headerContent}
+                </div>}
+            {(stage.name || sections.length > 1) && <Menu portal align="end" items={stageMenu} trigger={props => <button type="button" {...props} data-pathway-stage-menu={stage.name} aria-label={t('pwStageMore', { name: stageLabel })} title={t('pwMore')}
+              className={`${dotsButton} group-hover/stage:opacity-100 group-focus-within/stage:opacity-100`}><MoreHorizontal className="size-4" aria-hidden="true" /></button>} />}
+            {stage.complete && <span aria-hidden="true" onClick={() => setOpen(value => !value)}
+              className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted hover:text-text">
+              <ChevronDown className={`size-5 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </span>}
+          </div>}
     </ContextMenu>
     {editingPrereqs && <div className="mx-5 mb-3 space-y-2 rounded-xl border border-border bg-surface p-3 text-sm" data-pathway-prereq-selector={stage.name}>
       <p className="font-bold text-text-muted">{t('pathwayPrereqsSelect')}</p>
