@@ -1,3 +1,12 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-946, KEY-955: spaces in the Word copy of an Arabic PDF; the Review guide goes on after the first answer; the design of Review shows the new screens
+
+**Screens:** BagLib 07 · PDF tools › the finished Word file (`pdf-other-01`), PDF-21: the words stand apart, nothing else on the screen changed. BagLib 12 · Review: all changed screens (new pictures, "How it was" and "Now"; new pages for the filters and the card beside the list). BagLib 21 · First start and tours: the step "add" of the guide of Review.
+
+- KEY-946 (PDF-21): the converter loses spaces in Arabic PDFs saved from a browser and doubles a letter at the place («آخرللتمام»). `docx-spaces.ts` takes a joined word apart only where the page has exactly these words one after the other, never when it could be read in two ways, and only in files with Arabic. A file that needs nothing keeps its bytes. The easy reading view already read the page the right way (KEY-897).
+- KEY-955: the guide of Review waited for a button that is no longer on the page of a card; it now points at the way back, and the words name "New". The words of the empty list say "New" too.
+- Checks: real converter (Stirling) and the page reader of Electron: Arabic test book of 520 lines, 80 joined lines before, 0 after, 11 s in all; a file with right spaces came out with the same words. `docx-spaces`, tours and translation tests 21/21, both type checks clean, renderer and main build ok. The guide of Review played from start to end in English and Arabic: all passed. Review looked at in English and Arabic, light and dark, also in a window of 640 × 700.
+- Not checked: other converters than the one BagLib brings.
+- Designs are complete on this computer; nothing was sent online (the user stopped the sending on 29 December).
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-955, part 2: one bar for Review, a card opens beside the list, practice decks and deck options in plain words
 
 **Screens:** BagLib 12 · Review › The decks › Your decks (`rev-decks-01`), REV-09: what today asks, and Start · A new deck (`rev-decks-04`) · Tools › The menu (`rev-tools-01`), REV-14: "New" and one ⋯ menu · All cards › The list (`rev-list-01`), REV-03: a card opens beside it · Three cards chosen (`rev-list-03`) · Practice › A deck from a search (`rev-own-01`), REV-08 · Options of a deck › The window (`rev-opt-01`), REV-05 · The deck it makes (`rev-deck-03b`), REV-15 · Faults, sizes and themes › The cards cannot be read (`rev-state-01`), REV-06 · The list in it (`rev-size-03`), REV-21

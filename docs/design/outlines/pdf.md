@@ -79,10 +79,10 @@ Broken · Medium work · **Repaired on 29 December 2026 (KEY-897)** · `pdf-auto
 
 ### PDF-21 · In some Arabic PDFs words run together in the new file
 
-Broken · Medium work · **Noted with the bug KEY-897** · `pdf-other-01-now` `ar-pdf-other-01-now`
+Broken · Medium work · **Built on 29 December 2026 (KEY-946)** · `pdf-other-01-now` `ar-pdf-other-01-now`
 
-- Now: In 80 of 240 lines of the test book two words were joined, because the space between them was lost. It happens in PDFs saved from a browser. A real Arabic book came out right.
-- Change: BagLib puts the space back where the page shows one.
+- How it was: In 80 of 240 lines of the test book two words were joined, because the space between them was lost. It happens in PDFs saved from a browser. A real Arabic book came out right.
+- Now: BagLib puts the space back where the page shows one.
 - Gain: You do not correct every third line by hand.
 
 ### PDF-22 · A PDF with a password cannot be read. BagLib says it “may be damaged”

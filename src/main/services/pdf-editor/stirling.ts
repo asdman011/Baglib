@@ -16,6 +16,9 @@ import type {
 } from '../../../shared/types/pdf-editor';
 import { fileSha256 } from './source';
 import { inspectPdfFile } from './inspection';
+import { restoreDocxSpaces } from './docx-spaces';
+import { editionPages } from './edition-text';
+import { extractPdfText } from '../pdf-text';
 import { buildInkOverlay, type InkOverlayEdit } from './ink-overlay';
 import type { PdfEngineTools, PythonPdfInput } from './python';
 
@@ -2061,7 +2064,9 @@ export async function runStirlingPdf(
       const tables = await runStep('/api/v1/convert/pdf/csv', { pageNumbers: typeof payload.pageNumbers === 'string' ? payload.pageNumbers : 'all' });
       return tablesToWorkbook(isZipBytes(tables) ? unzipped(tables) : [{ name: 'table.csv', data: tables }]);
     }));
-    const out = await stageSingleOutput(outputDir, `document.${format}`, format, buffer);
+    // KEY-946: the converter loses spaces of Arabic PDFs saved from a browser. A page that cannot be read again leaves the file as it is.
+    const finished = format === 'docx' ? await restoreDocxSpaces(buffer, async () => (await editionPages(input.filename, input.password, inspectPdfFile, extractPdfText)).map(page => page.text)).catch(() => buffer) : buffer;
+    const out = await stageSingleOutput(outputDir, `document.${format}`, format, finished);
     progress(1, 1);
     return {
       outputs: [out],
