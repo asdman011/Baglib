@@ -2,6 +2,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isFullScreenWindow, readTabsPinned, topChromeLayout, writeTabsPinned, type TopChromeLayout } from '../../libs/layout/top-chrome';
 import { setWindowFullScreen } from '../../libs/reader/window-full-screen';
+import { useThemeLanguage } from './../context/WorkspaceContext';
 
 interface TopChromeState {
   layout: TopChromeLayout;
@@ -72,11 +73,33 @@ export function TopChrome({ state, titlebar, tabs }: { state: TopChromeState; ti
             {tabs}
           </div>
         </div>
+        <FullScreenHint hidden={titlebarHidden} />
         {/* The top edge of the window brings the hidden bars out at once. */}
         {(layout.titlebar === 'hover' || layout.tabs === 'hover') && <div aria-hidden="true" data-top-chrome-edge onMouseEnter={show} className="absolute inset-x-0 top-0 z-[3] h-1.5" />}
       </div>
     </TopChromeContext.Provider>
   );
+}
+
+const FULL_SCREEN_HINT_KEY = 'baglib.layout.fullScreenHint.v1', FULL_SCREEN_HINTS = 3, FULL_SCREEN_HINT_MS = 5000;
+/** TOP-10: the bar is gone in full screen; one line says where it is, a few seconds, the first three times. */
+function FullScreenHint({ hidden }: { hidden: boolean }) {
+  const { t, dir } = useThemeLanguage();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!hidden) { setShown(false); return; }
+    let seen = 0;
+    try { seen = Number(window.localStorage.getItem(FULL_SCREEN_HINT_KEY)) || 0; } catch { /* it is shown again next time */ }
+    if (seen >= FULL_SCREEN_HINTS) return;
+    try { window.localStorage.setItem(FULL_SCREEN_HINT_KEY, String(seen + 1)); } catch { /* the same */ }
+    setShown(true);
+    const timer = window.setTimeout(() => setShown(false), FULL_SCREEN_HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, [hidden]);
+  // The region is always there, so that a screen reader hears the line when it comes.
+  return <div role="status" dir={dir} className="pointer-events-none fixed inset-x-0 top-4 z-[70] flex justify-center px-4">
+    {shown && <span data-full-screen-hint className="rounded-xl bg-surface-raised px-4 py-2.5 text-sm font-medium leading-relaxed text-main shadow-xl ring-1 ring-border">{t('topBarHiddenHint')}</span>}
+  </div>;
 }
 
 /** How long the pointer rests on the titlebar before the hidden tabs bar comes out. */

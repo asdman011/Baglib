@@ -73,6 +73,7 @@ export interface GlobalSearchResult {
   score: number;
   exactMatch?: boolean;
   wholeQueryMatch?: boolean;
+  titleMatch?: boolean;
   actionPayload?: Record<string, string | number | boolean | undefined>;
 }
 
@@ -132,6 +133,8 @@ export interface ExactFoldedScore {
   exactMatch: boolean;
   wholeQueryMatch: boolean;
   score: number;
+  /** The title is the query itself, not only a part of it. */
+  titleMatch?: boolean;
 }
 
 /**
@@ -159,12 +162,12 @@ export function scoreMatchExactBeforeFolded(
 
   // Tier 1: Whole-query strict match on title
   if (strictTitle === strictQuery) {
-    return { matched: true, exactMatch: true, wholeQueryMatch: true, score: 4000 };
+    return { matched: true, exactMatch: true, wholeQueryMatch: true, score: 4000, titleMatch: true };
   }
 
   // Tier 2: Whole-query folded match on title (still exact whole-query, e.g. settings/commands)
   if (foldedTitle === foldedQuery && foldedQuery.length > 0) {
-    return { matched: true, exactMatch: false, wholeQueryMatch: true, score: 2600 };
+    return { matched: true, exactMatch: false, wholeQueryMatch: true, score: 2600, titleMatch: true };
   }
 
   // Check strict (unfolded) matches in title or body
@@ -566,7 +569,8 @@ export function highlightInlineText(text: string, query: string): SnippetPart[] 
 /**
  * Orders non-empty groups in the fixed base order, omitting all empty groups.
  * Exact-match-heavy groups (`settings` and `commands`) are promoted to the top
- * when they have a whole-query match.
+ * when they have a whole-query match. A place with exactly this name comes first, and then the texts:
+ * the settings stay at their own place (TOP-05).
  */
 export function orderGlobalSearchGroups(
   groupMap: ReadonlyMap<GlobalSearchSourceId, GlobalSearchGroup>,
@@ -580,6 +584,9 @@ export function orderGlobalSearchGroups(
     }
   }
   if (!nonEmpty.length) return [];
+
+  const place = groupMap.get('commands');
+  if (query.trim() && place?.items.some(item => item.titleMatch)) return [place, ...nonEmpty.filter(group => group !== place)];
 
   const trimmed = query.trim();
   const promotedSources = new Set<GlobalSearchSourceId>();

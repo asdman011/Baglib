@@ -4,7 +4,7 @@ import { markAiGenerated } from '../../../shared/ai-principles';
 import {ExplainBack} from './ExplainBack';
 import {bookStudyTarget} from '../../../shared/study-notes';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, BookOpenText, Check, Copy, FileText, Library, Loader2, MessageSquareQuote, NotebookPen, Send, Sparkles, X } from 'lucide-react';
+import {BookOpenText, Check, Copy, FileText, Library, Loader2, MessageSquareQuote, NotebookPen, Send, Sparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import { getQuranReaderCatalog } from '../../utils/quran-catalog';
@@ -178,7 +178,7 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
   return <Layer><div className="fixed inset-0 z-[85] flex items-center justify-center bg-black/50 p-2 backdrop-blur-[2px] sm:p-4" dir={dir} onClick={onClose}>
     <Modal asChild open={true} onClose={onClose} label={t('assistantTitle')}><div role="dialog" aria-modal="true" aria-labelledby="assistant-title" data-study-assistant className="flex h-[min(88vh,820px)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-subtle bg-canvas text-main shadow-2xl" onClick={event => event.stopPropagation()}>
       <header className="flex items-center gap-3 border-b border-subtle bg-surface px-4 py-3">
-        <span className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm"><Sparkles size={16} aria-hidden="true" /></span>
+        <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 text-primary-text"><Sparkles size={16} aria-hidden="true" /></span>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h2 id="assistant-title" className="text-sm font-bold leading-tight">{t('assistantTitle')}</h2>
@@ -196,7 +196,7 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
         <aside data-assistant-sources className="min-h-0 space-y-2.5 overflow-y-auto border-b border-subtle bg-surface/40 p-3 max-md:max-h-[34vh] md:border-b-0 md:border-e" aria-label={t('assistantSources')}>
           <div className="flex items-center gap-2 px-1 pb-1">
             <Library size={14} className="text-muted" aria-hidden="true" />
-            <h3 className="text-xs font-bold">{t('assistantSources')}</h3>
+            <h3 className="text-xs font-bold">{t('assistantStepSources')}</h3>
             {badge(sourceCount)}
           </div>
           {readerSource && <section data-assistant-reader-source className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
@@ -274,12 +274,13 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
         {/* Conversation */}
         <section className="flex min-h-0 min-w-0 flex-col">
           <div ref={thread} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
-            {turns.length === 0 && <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-text"><Bot size={24} aria-hidden="true" /></span>
-              <p className="max-w-md text-sm leading-relaxed text-muted">{t('assistantEmpty')}</p>
-              <div className="flex max-w-lg flex-wrap justify-center gap-2">
-                {ASSISTANT_TASKS.filter(name => name !== 'qa').map(name => <button key={name} type="button" data-assistant-task-option={name} disabled={!canSuggest} onClick={() => void send(name)} className="rounded-full border border-subtle px-3 py-1.5 text-xs transition-colors hover:border-primary/50 hover:text-primary-text disabled:opacity-40">{t(taskKeys[name])}</button>)}
+            {turns.length === 0 && <div className="flex h-full flex-col gap-3" data-assistant-start>
+              <h3 className="text-xs font-bold">{t('assistantStepTask')}</h3>
+              <div className="flex flex-wrap gap-2">
+                {ASSISTANT_TASKS.filter(name => name !== 'qa').map(name => <button key={name} type="button" data-assistant-task-option={name} disabled={!canSuggest} onClick={() => void send(name)} className="rounded-full border border-subtle px-3 py-1.5 text-xs transition-colors hover:border-primary/50 hover:text-primary-text disabled:opacity-50">{t(taskKeys[name])}</button>)}
               </div>
+              {!hasSources && <p data-assistant-why className="text-xs leading-relaxed text-muted">{t('assistantFirstSources')}</p>}
+              <p className="m-auto text-center text-sm leading-relaxed text-muted">{t('assistantEmpty')}</p>
             </div>}
 
             {turns.map((turn, index) => <div key={turn.id} className="space-y-3" data-assistant-turn data-assistant-latest={index === turns.length - 1 ? '' : undefined} data-assistant-pending={!turn.answer && !turn.error ? '' : undefined}>
@@ -413,7 +414,7 @@ export function StudyAssistant({ notes, initialNotes, readerSource, onClose }: {
                 maxLength={2000}
                 onChange={event => setQuestion(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send('qa'); } }}
-                placeholder={hasSources ? t('assistantComposerPlaceholder') : t('assistantIntro')}
+                placeholder={t('assistantComposerPlaceholder')}
                 aria-label={t('assistantQuestion')}
                 className="max-h-40 min-h-12 w-full resize-y bg-transparent px-2 py-1 text-sm leading-relaxed placeholder:text-muted focus:outline-none"
               />

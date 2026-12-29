@@ -3,14 +3,14 @@
 /**
  * BagLib — Global Grouped Search Modal (Cmd/Ctrl + K and top-bar search box) (KEY-581)
  *
- * When empty, shows quick workspace & command destinations (preserving instant
- * keyboard navigation). As soon as the user types, renders `GroupedSearchView`
+ * When empty, shows first where the user last was, then what can be made, then the places, and the
+ * keyboard shortcuts as one line at the end (TOP-04). As soon as the user types, renders `GroupedSearchView`
  * across all local BagLib sources, hiding empty groups and offering tailored
  * per-result actions + pop-out to the standalone search window (?widget=search).
  */
 
-import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowRight, Globe } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Globe, Keyboard, type LucideIcon } from 'lucide-react';
 import { Layer } from '../ui/Layer';
 import { Modal } from '../ui/Modal';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -19,14 +19,30 @@ import { findBooksOnline } from '../../utils/search-hub';
 import { useExecuteGlobalSearchAction } from '../search/GlobalSearchActionBridge';
 import { buildAppCommands, executeAppCommand } from './command-items';
 import { useAddons } from '../features/useAddons';
+import { NAV_ITEMS, filterNewObjectActions } from './nav-model';
+import { runNewObjectAction } from './NewObjectMenu';
+import { loadRecentPlaces } from './recent-places';
+import { tabIcon } from './tab-bar-model';
+import { shortcutHint } from '../actions/shortcuts';
+import { isViewEnabledByAddons } from '../../../shared/addons';
+import { parseBookTarget } from '../../../shared/study-notes';
+import type { RecentItem } from '../../../shared/workspace-tabs';
 import { hasActiveNoteInserter, onActiveNoteChange } from '../../utils/active-note-insert';
+
+interface QuickItem { id: string; group: 'recent' | 'make' | 'go'; title: string; detail?: string; hint?: string; icon: LucideIcon; run: () => void }
+const QUICK_GROUPS = [['recent', 'paletteRecent'], ['make', 'paletteMake'], ['go', 'globalSearchGroupCommands']] as const;
+/** What can be made from here; the button "New" has the rest. */
+const QUICK_MAKE = ['new-note', 'import-book', 'new-task'];
 
 export const CommandPalette: React.FC = () => {
   const {
     researchEditorAvailable,
     isCommandPaletteOpen,
     setCommandPaletteOpen,
+    viewMode,
     setViewMode,
+    books,
+    lang,
     t,
     dir,
   } = useWorkspace();
@@ -39,10 +55,39 @@ export const CommandPalette: React.FC = () => {
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const quickItems = useMemo(
-    () => buildAppCommands(researchEditorAvailable, enabledMap).slice(0, 16),
-    [researchEditorAvailable, enabledMap]
-  );
+  const [recent, setRecent] = useState<RecentItem[]>([]);
+  useEffect(() => {
+    if (!isCommandPaletteOpen) return;
+    let alive = true;
+    void loadRecentPlaces().then(items => { if (alive) setRecent(items); }).catch(() => {});
+    return () => { alive = false; };
+  }, [isCommandPaletteOpen]);
+  const rows = useRef<Map<number, HTMLButtonElement>>(new Map());
+
+  const quickItems = useMemo<QuickItem[]>(() => {
+    // The place that is on the screen now is not a place to go back to.
+    const back = recent.filter((item, index) => isViewEnabledByAddons(item.view, enabledMap) && !(index === 0 && item.view === viewMode));
+    const items: QuickItem[] = [];
+    for (const item of back) {
+      const book = item.target ? parseBookTarget(item.target) : null, known = book && books.find(entry => entry.id === book.id);
+      if (book && !known) continue;
+      const title = known ? known.title : item.title.trim(), kind = known ? t('paletteBook') : NAV_ITEMS[item.view] ? t(NAV_ITEMS[item.view].labelKey) : '';
+      if (!title) continue;
+      items.push({ id: `recent:${item.target}`, group: 'recent', title, detail: known && book?.page ? t('paletteBookPage', { page: book.page.toLocaleString(lang) }) : kind, icon: tabIcon(item.view), run: () => void executeAction({ type: 'open-target', target: item.target!, title }) });
+      if (items.length === 3) break;
+    }
+    const make = filterNewObjectActions(enabledMap);
+    for (const id of QUICK_MAKE) {
+      const action = make.find(entry => entry.id === id);
+      if (action) items.push({ id: `make:${id}`, group: 'make', title: t(action.labelKey), hint: id === 'new-note' ? shortcutHint('new-note') : undefined, icon: action.icon, run: () => runNewObjectAction(id, { setViewMode }) });
+    }
+    const commands = buildAppCommands(researchEditorAvailable, enabledMap);
+    for (const command of [...commands.filter(entry => entry.kind === 'workspace'), ...commands.filter(entry => entry.id === 'tool:dictionary-lookup')]) {
+      items.push({ id: command.id, group: 'go', title: t(command.titleKey), icon: command.icon, run: () => { executeAppCommand(command.id, { setViewMode }); } });
+    }
+    items.push({ id: 'shortcut:help', group: 'go', title: t('paletteShortcuts'), hint: shortcutHint('help'), icon: Keyboard, run: () => { executeAppCommand('shortcut:help', { setViewMode }); } });
+    return items;
+  }, [recent, books, enabledMap, researchEditorAvailable, viewMode, setViewMode, executeAction, t, lang]);
 
   if (!isCommandPaletteOpen) return null;
 
@@ -53,8 +98,8 @@ export const CommandPalette: React.FC = () => {
   const runQuick = (index: number) => {
     const item = quickItems[index];
     if (!item) return;
-    executeAppCommand(item.id, { setViewMode });
     close();
+    item.run();
   };
 
   const handleEmptyKeyDown = (event: React.KeyboardEvent) => {
@@ -62,7 +107,9 @@ export const CommandPalette: React.FC = () => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const len = Math.max(1, quickItems.length);
-      setQuickActive(index => (index + (event.key === 'ArrowDown' ? 1 : -1) + len) % len);
+      const next = (quickActive + (event.key === 'ArrowDown' ? 1 : -1) + len) % len;
+      setQuickActive(next);
+      rows.current.get(next)?.scrollIntoView({ block: 'nearest' });
     } else if (event.key === 'Enter' && quickItems[quickActive]) {
       event.preventDefault();
       runQuick(quickActive);
@@ -70,39 +117,36 @@ export const CommandPalette: React.FC = () => {
   };
 
   const quickEmptyContent = (
-    <div className="space-y-1">
-      {quickItems.map((item, index) => {
-        const Icon = item.icon;
-        const isSelected = index === quickActive;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => runQuick(index)}
-            onMouseEnter={() => setQuickActive(index)}
-            className={`w-full flex items-center gap-3 text-start rounded-xl p-2.5 transition-colors ${
-              isSelected
-                ? 'bg-primary/15 text-primary-text ring-1 ring-inset ring-primary-text/30'
-                : 'hover:bg-canvas text-main'
-            }`}
-          >
-            <Icon size={17} className={`shrink-0 ${isSelected ? 'text-primary-text' : 'text-muted'}`} />
-            <span className="min-w-0 flex-1">
-              <span dir="auto" className="block truncate font-bold text-sm leading-relaxed">
-                {t(item.titleKey)}
-              </span>
-              <span dir="auto" className="block truncate text-xs text-muted leading-relaxed">
-                {t(item.subtitleKey)}
-              </span>
-            </span>
-            {item.shortcut && <kbd dir="ltr" className="text-[10px] text-muted">{item.shortcut}</kbd>}
-            <ArrowRight size={15} className="rtl:rotate-180 shrink-0 text-muted" />
-          </button>
-        );
-      })}
-      <p className="px-2.5 pt-2 text-xs text-muted leading-relaxed" dir="auto">
-        {t('uiPaletteHint')}
-      </p>
+    <div className="space-y-3">
+      {QUICK_GROUPS.map(([group, label]) => quickItems.some(item => item.group === group) && (
+        <section key={group} data-palette-group={group} aria-label={t(label)} className="space-y-0.5">
+          <h3 className="px-2.5 py-1 text-xs font-bold leading-relaxed text-muted">{t(label)}</h3>
+          {quickItems.map((item, index) => {
+            if (item.group !== group) return null;
+            const Icon = item.icon;
+            const isSelected = index === quickActive;
+            return (
+              <button
+                key={item.id}
+                ref={el => { if (el) rows.current.set(index, el); else rows.current.delete(index); }}
+                type="button"
+                data-palette-item={item.id}
+                aria-current={isSelected || undefined}
+                onClick={() => runQuick(index)}
+                onMouseMove={() => setQuickActive(index)}
+                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start text-main transition-colors ${isSelected ? 'bg-text/5' : ''}`}
+              >
+                <Icon size={17} aria-hidden="true" className="shrink-0 text-muted" />
+                <span className="min-w-0 flex-1">
+                  <span dir="auto" className="block truncate text-start text-sm font-bold leading-relaxed">{item.title}</span>
+                  {item.detail && <span className="block truncate text-xs leading-relaxed text-muted">{item.detail}</span>}
+                </span>
+                {isSelected && !item.hint ? <span className="shrink-0 text-xs text-muted">Enter</span> : item.hint && <kbd dir="ltr" className="shrink-0 text-xs text-muted">{item.hint}</kbd>}
+              </button>
+            );
+          })}
+        </section>
+      ))}
     </div>
   );
 

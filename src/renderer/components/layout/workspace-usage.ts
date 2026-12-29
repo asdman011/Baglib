@@ -38,7 +38,7 @@ const placeKey = (state: TabsState): string => {
   return `${tab.id}|${location.view}|${location.target ?? ''}`;
 };
 
-async function loadContinues(): Promise<RecentItem[]> {
+export async function loadContinues(): Promise<RecentItem[]> {
   const settings = window.electronAPI?.settings;
   if (!settings) return [];
   const out: RecentItem[] = [];

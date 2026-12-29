@@ -1,3 +1,13 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-966: the top bar: search, messages, study tools, full screen
+
+**Screens:** BagLib 04 · Top bar, tabs and menus › Search and small windows › Search everything, before you type (`top-find-01`), TOP-04: where you were, what can be made, the places, and the shortcuts as one line; Search for “quran” (`top-find-02`), TOP-05: the place itself first, with where you left off; Messages › Several messages (`top-msg-02`) and the new page The menu of the messages (`top-msg-05`), TOP-08: newest first under Today, Yesterday and Earlier; The assistant › The study tools (`top-ai-05`), TOP-09: two numbered steps and an example; Sizes › Full screen (`top-size-04`), TOP-10: one line, five seconds, the first three times.
+
+- A place is found by its name in both languages, in Arabic also without "ال" or by the first word of its name. The other language's words are loaded when the search is used.
+- Messages: a prayer time has no buttons, a finished message is one quiet line, the other buttons say what they do ("Open the page", "Read them", "Free some space"). A message of the Feed now opens the Feed instead of the Library. Showing one kind only and clearing are in the menu of the head.
+- New: `recent-places.ts`, `notificationDays`, `notificationActions`, an `actions` slot in the head of `Sheet`.
+- Checked: UI set 530 and 673 pass (with the other tests of these parts), none fail; type check passes. Live in English and Arabic: all five; the recent book opened by one press; "quran" and «قرآن» with Enter open the Quran; the line of the full screen goes by itself. Not tried live: clearing the messages, opening each kind of message.
+- Design: BagLib 04 saved with new pictures and change logs. `pra-al-list` of BagLib 19 shows the same list and still needs its new picture. The artifact online is still to be sent.
+- Database: none. Dependencies: none.
 ### 2026-12-29 — Antigravity (Gemini 4 Neon high), reviewed and finished by Claude Code (Opus 5.6) — KEY-963: six small suggestions of Lectures
 
 **Screens:** BagLib 13 · Lectures › the end of a lecture (`lec-end-01`), LEC-03: a clear card with the name, a ring that counts down, "Play now" and "Stay here"; writing (`lec-one-10`, `lec-note-05`), LEC-04: "Keep" and what Enter does, "Undo" stands above the line; a missing or broken file (`lec-state-03`, `lec-state-05`), LEC-07: one calm message with "Find the file" and "Try again"; a small window (`lec-size-01`, new page `lec-size-06`), LEC-09: a magnifier and the sentence said now; a file that does not fit (`lec-drop-02`), LEC-10: the file is named, a book goes to the Library with one press; the menu of a card (`lec-all-03`, new page `lec-all-10`), LEC-11: another name, earlier and later in the series.

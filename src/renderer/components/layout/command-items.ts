@@ -42,6 +42,7 @@ import { findBooksOnline } from '../../utils/search-hub';
 import { startTour } from '../tours/tour-store';
 import type { TourId } from '../../../shared/onboarding';
 import { scoreMatchExactBeforeFolded } from '../../../shared/global-search';
+import { foldForSearch } from '../../../shared/utils/fts-query';
 import { isCommandEnabledByAddons, type AddonEnabledMap } from '../../../shared/addons';
 
 export const OPEN_SUPPORT_EVENT = 'baglib:open-support';
@@ -206,6 +207,7 @@ export interface MatchedAppCommand {
   score: number;
   exactMatch: boolean;
   wholeQueryMatch: boolean;
+  titleMatch?: boolean;
 }
 
 /**
@@ -228,6 +230,9 @@ export function searchAppCommands(
   const primaryDict = getLoadedLocale(lang);
   const secondaryLang = lang === 'ar' ? 'en' : 'ar';
   const secondaryDict = getLoadedLocale(secondaryLang);
+  // "القرآن" is the place "القرآن الكريم": the first word of its name is enough, also without "ال".
+  const typed = foldForSearch(trimmed).trim();
+  const names = (title: string) => Boolean(typed) && [typed + ' ', 'ال' + typed + ' '].some(start => `${foldForSearch(title).trim()} `.startsWith(start));
   for (const def of defs) {
     const primaryTitle = primaryDict?.[def.titleKey] ?? translateLoaded(lang, def.titleKey);
     const secondaryTitle = secondaryDict?.[def.titleKey] ?? '';
@@ -251,6 +256,7 @@ export function searchAppCommands(
         score: best.score,
         exactMatch: best.exactMatch,
         wholeQueryMatch: best.wholeQueryMatch,
+        titleMatch: best.titleMatch || Boolean(def.viewMode) && (names(primaryTitle) || names(secondaryTitle)),
       });
     }
   }

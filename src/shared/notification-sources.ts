@@ -77,6 +77,29 @@ export function groupNotifications<T extends SourceInput>(records: readonly T[])
   return NOTIFICATION_SOURCES.filter(source => buckets.has(source)).map(source => ({ source, records: buckets.get(source)! }));
 }
 
+/** TOP-08: the newest first, under the day on which it came. Times that cannot be read stand last. */
+export function notificationDays<T extends { createdAt: string }>(records: readonly T[], now = new Date()): { day: 'today' | 'yesterday' | 'earlier'; records: T[] }[] {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), before = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
+  const time = (record: T) => Date.parse(record.createdAt) || 0;
+  const days = { today: [] as T[], yesterday: [] as T[], earlier: [] as T[] };
+  for (const record of [...records].sort((a, b) => time(b) - time(a))) days[time(record) >= midnight ? 'today' : time(record) >= before ? 'yesterday' : 'earlier'].push(record);
+  return (['today', 'yesterday', 'earlier'] as const).filter(day => days[day].length).map(day => ({ day, records: days[day] }));
+}
+
+/** What can be done about a notice. A prayer time asks for nothing; a finished one is only a line. */
+export function notificationActions(record: Pick<NotificationRecord, 'kind' | 'key' | 'status' | 'taskId'>): { open: 'page' | 'task' | 'planner' | 'cards' | 'read' | 'extensions' | 'space' | null; later: boolean } {
+  if (record.status === 'done') return { open: null, later: false };
+  switch (record.kind) {
+    case 'prayer': return { open: null, later: false };
+    case 'dhikr': return { open: null, later: true };
+    case 'wird': case 'khatmah': return { open: 'page', later: true };
+    case 'rss': return { open: 'read', later: false };
+    case 'extension': return { open: 'extensions', later: false };
+    case 'storage': return { open: 'space', later: false };
+    default: return notificationSource(record) === 'cards' ? { open: 'cards', later: false } : { open: record.taskId ? 'task' : 'planner', later: true };
+  }
+}
+
 /** KEY-599: the core notification bridge (`window.electronAPI.notifications`), independent of any add-on. */
 export interface NotificationsAPI {
   history: () => Promise<NotificationRecord[]>;

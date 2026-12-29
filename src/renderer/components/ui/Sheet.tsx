@@ -19,6 +19,8 @@ export interface SheetProps {
   onClose: () => void;
   title?: React.ReactNode;
   description?: React.ReactNode;
+  /** Buttons in the head, before the one that closes. */
+  actions?: React.ReactNode;
   side?: SheetSide;
   children: React.ReactNode;
   closeOnBackdropClick?: boolean;
@@ -42,6 +44,7 @@ const SheetBody: React.FC<SheetProps> = ({
   onClose,
   title,
   description,
+  actions,
   side = 'end',
   children,
   closeOnBackdropClick = true,
@@ -100,6 +103,7 @@ const SheetBody: React.FC<SheetProps> = ({
               </p>
             )}
           </div>
+          {actions}
           <button
             type="button"
             onClick={onClose}

@@ -1,16 +1,17 @@
 'use client';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, BellOff, BookOpenText, CalendarCheck, Layers, MoonStar, Puzzle, Rss, Settings2, VolumeX, X, type LucideIcon } from 'lucide-react';
+import { Bell, BellOff, BookOpenText, CalendarCheck, Check, Layers, MoonStar, MoreHorizontal, Puzzle, Rss, Settings2, VolumeX, X, type LucideIcon } from 'lucide-react';
 import { useTabView, useThemeLanguage, useWorkspaceOverlayActions, useWorkspaceShellFlags } from '../context/WorkspaceContext';
 import { WIRD_RING_EVENT, khatmahStats } from '../../../shared/khatmah';
 import { PRAYER_LABELS, formatPrayerTimeLocalized } from '../../../shared/athan-calculator';
 import type { PrayerName } from '../../../shared/types/athan';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { Button, Sheet } from '../ui';
+import { Menu } from '../ui/Menu';
 import { useAddons } from '../features/useAddons';
 import type { NotificationRecord } from '../../../shared/notifications';
-import { groupNotifications, isUnread, notificationPast, notificationSource, notificationSourceEnabled, type NotificationSource, type NotificationsAPI } from '../../../shared/notification-sources';
+import { groupNotifications, isUnread, notificationActions, notificationDays, notificationPast, notificationSource, notificationSourceEnabled, type NotificationSource, type NotificationsAPI } from '../../../shared/notification-sources';
 import type { TranslationKey } from '../../translations';
 import { NOTIFICATION_PREFERENCES_EVENT, NOTIFICATION_PREFERENCES_SETTING, defaultNotificationPreferences, normalizeNotificationPreferences, playsSound, showsPopup, type NotificationPreferences } from '../../../shared/notification-preferences';
 
@@ -28,7 +29,7 @@ export const NOTIFICATION_POPUP_MS = 5000;
 /** KEY-603: fired each time a pop-up plays its sound (the tone itself, or the system sound). */
 export const NOTIFICATION_SOUND_EVENT = 'baglib:notification-sound';
 const POPUP_LIMIT = 3;
-const GROUP_PREVIEW = 3;
+const LIST_PREVIEW = 25;
 
 export const SOURCE_ICON: Record<NotificationSource, LucideIcon> = {
   tasks: CalendarCheck, athan: MoonStar, quran: BookOpenText, feed: Rss, extensions: Puzzle, cards: Layers, other: Bell,
@@ -37,6 +38,13 @@ export const SOURCE_LABEL: Record<NotificationSource, TranslationKey> = {
   tasks: 'notificationSourceTasks', athan: 'notificationSourceAthan', quran: 'notificationSourceQuran', feed: 'notificationSourceFeed',
   extensions: 'notificationSourceExtensions', cards: 'notificationSourceCards', other: 'notificationSourceOther',
 };
+
+const OPEN_LABEL: Record<NonNullable<ReturnType<typeof notificationActions>['open']>, TranslationKey> = {
+  page: 'notificationDoPage', task: 'notificationDoTask', planner: 'notificationDoPlanner', cards: 'notificationDoCards', read: 'notificationDoRead', extensions: 'notificationDoExtensions', space: 'notificationDoSpace',
+};
+const DAY_LABEL = { today: 'pwIsToday', yesterday: 'plannerYesterday', earlier: 'notificationEarlier' } as const satisfies Record<string, TranslationKey>;
+
+const HEAD_ICON = 'shrink-0 cursor-pointer rounded-lg p-1.5 text-text-muted hover:bg-canvas hover:text-text focus-visible:outline-2 focus-visible:outline-focus';
 
 interface Popup { id: string; record: NotificationRecord | null; missed?: number }
 interface StoreState { records: NotificationRecord[]; seenAt: string | null; open: boolean; popups: Popup[]; openedSeenAt: string | null; prefs: NotificationPreferences }
@@ -246,7 +254,7 @@ export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOver
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<NotificationSource | 'all'>('all');
-  const [expanded, setExpanded] = useState<Partial<Record<NotificationSource, boolean>>>({});
+  const [expanded, setExpanded] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [audioCardDismissed, setAudioCardDismissed] = useState(false);
   const athanActive = Boolean(athanAudio && (athanAudio.isPlaying || athanAudio.audioFailed));
@@ -303,7 +311,7 @@ export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOver
       setState({ open: false });
       if (record.target === 'extensions') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'browserExtensions' }));
       else if (record.target === 'storage') window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'appStorage' }));
-      else setViewMode(record.target);
+      else setViewMode(record.kind === 'rss' ? 'feed' : record.target);
       if (record.kind === 'khatmah') void openWirdPage(record.key.split(':')[2]).catch(() => {});
     });
     const loadPrefs = () => { void loadNotificationPreferences().then(next => setState({ prefs: next })).catch(() => {}); };
@@ -333,7 +341,7 @@ export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOver
     if (!open) return;
     void api()?.markSeen().then(at => setState({ seenAt: at })).catch(() => {});
   }, [open]);
-  const closeCenter = () => { setState({ open: false }); setFilter('all'); setExpanded({}); setConfirmClear(false); };
+  const closeCenter = () => { setState({ open: false }); setFilter('all'); setExpanded(false); setConfirmClear(false); };
 
   const dismissPopup = useCallback((id: string) => setState({ popups: state.popups.filter(popup => popup.id !== id) }), []);
   const openPopup = useCallback((popup: Popup) => {
@@ -365,11 +373,11 @@ export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOver
   };
 
   const groups = groupNotifications(visible);
-  const shown = filter === 'all' ? groups : groups.filter(group => group.source === filter);
-  const unreadIn = (list: NotificationRecord[]) => list.filter(record => isUnread(record, openedSeenAt)).length;
+  const sorted = notificationDays(filter === 'all' ? visible : visible.filter(record => notificationSource(record) === filter));
+  const total = sorted.reduce((sum, group) => sum + group.records.length, 0);
+  let room = expanded ? Infinity : LIST_PREVIEW;
+  const days = sorted.map(group => { const records = group.records.slice(0, room); room -= records.length; return { ...group, records }; }).filter(group => group.records.length);
   const timeFormat = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
-  const statusKey = (status: NotificationRecord['status']): TranslationKey => status === 'done' ? 'notificationCompleted' : status === 'snoozed' ? 'notificationSnoozed' : 'notificationSuppressed';
-  const chip = (active: boolean) => `inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold leading-relaxed focus-visible:outline-2 focus-visible:outline-focus ${active ? 'border-primary-text/40 bg-primary/10 text-primary-text' : 'border-subtle text-muted hover:bg-canvas hover:text-main'}`;
 
   const visiblePopups = popups.filter(popup => !isZenMode || focusPopup(popup, prefs));
   const hasPrayerAthanPopup = visiblePopups.some(
@@ -442,7 +450,17 @@ export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOver
           </div>
         )}
       </section>, document.body)}
-    {open && typeof document !== 'undefined' && createPortal(<Sheet open={open} side="start" onClose={closeCenter} title={t('notificationsTitle')}>
+    {open && typeof document !== 'undefined' && createPortal(<Sheet open={open} side="start" onClose={closeCenter} title={t('notificationsTitle')}
+      actions={<>
+        <button type="button" data-notification-settings aria-label={t('notificationPrefsOpen')} title={t('notificationPrefsOpen')} className={HEAD_ICON}
+          onClick={() => { closeCenter(); window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'notifications' })); }}><Settings2 className="size-4" aria-hidden="true" /></button>
+        {visible.length > 0 && <Menu portal align="end" trigger={props => <button {...props} type="button" data-notification-more-menu aria-label={t('notificationMoreActions')} title={t('notificationMoreActions')} className={HEAD_ICON}><MoreHorizontal className="size-4" aria-hidden="true" /></button>}
+          items={[
+            ...(groups.length > 1 ? [{ id: 'all', label: t('notificationShowAll'), icon: filter === 'all' ? <Check className="size-4" aria-hidden="true" /> : <span className="size-4" />, marks: { 'data-notification-filter': 'all' }, onClick: () => setFilter('all') },
+              ...groups.map(group => ({ id: group.source, label: t('notificationShowOnly', { source: t(SOURCE_LABEL[group.source]) }), icon: filter === group.source ? <Check className="size-4" aria-hidden="true" /> : <span className="size-4" />, marks: { 'data-notification-filter': group.source }, onClick: () => { setFilter(group.source); setConfirmClear(false); } }))] : []),
+            { id: 'clear', separator: groups.length > 1, danger: true, label: filter === 'all' ? t('notificationClearAll') : t('notificationClearOnly', { source: t(SOURCE_LABEL[filter]) }), marks: { 'data-notification-clear-ask': filter }, onClick: () => setConfirmClear(true) },
+          ]} />}
+      </>}>
       <div dir={dir} className="space-y-4 text-start leading-loose" data-notification-history data-notification-focus={isZenMode || undefined}>
         {athanActive && athanAudio && (
           <div data-athan-sheet-controls className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-primary/5 p-3">
@@ -469,61 +487,38 @@ export function NotificationCenter({ athanAudio }: { athanAudio?: AthanAudioOver
           <span className="min-w-0 flex-1 leading-relaxed"><span className="block text-sm font-bold">{t('focusMode')}</span><span className="block text-xs text-muted">{t(isZenMode ? 'notificationFocusOn' : 'focusModeAbout')}</span></span>
           <span aria-hidden="true" className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${isZenMode ? 'bg-primary' : 'bg-border'}`}><span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-[inset-inline-start] ${isZenMode ? 'start-[1.125rem]' : 'start-0.5'}`} /></span>
         </button>
-        <button type="button" data-notification-settings onClick={() => { closeCenter(); window.dispatchEvent(new CustomEvent('baglib:open-settings-panel', { detail: 'notifications' })); }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus">
-          <Settings2 className="size-3.5" aria-hidden="true" />{t('notificationPrefsOpen')}
-        </button>
         {failed && <p role="alert">{t('studyActionFailed')}</p>}
         {!visible.length && <p className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted"><Bell className="size-8 opacity-40" aria-hidden="true" />{t('notificationEmpty')}</p>}
-        {visible.length > 0 && <div className="flex items-start gap-2">
-          <div role="toolbar" aria-label={t('notificationFilterLabel')} className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-            <button type="button" data-notification-filter="all" aria-pressed={filter === 'all'} className={chip(filter === 'all')} onClick={() => setFilter('all')}>{t('notificationFilterAll')}</button>
-            {groups.map(group => {
-              const Icon = SOURCE_ICON[group.source];
-              const unread = unreadIn(group.records);
-              return <button key={group.source} type="button" data-notification-filter={group.source} aria-pressed={filter === group.source} className={chip(filter === group.source)} onClick={() => setFilter(group.source)}>
-                <Icon className="size-3.5" aria-hidden="true" />{t(SOURCE_LABEL[group.source])}
-                <span className="tabular-nums opacity-70">{(unread || group.records.length).toLocaleString(lang)}</span>
-              </button>;
-            })}
-          </div>
-          <Button size="sm" variant={confirmClear ? 'danger' : 'ghost'} disabled={busy} data-notification-clear="all" data-confirm={confirmClear || undefined}
-            onClick={() => { if (!confirmClear) { setConfirmClear(true); return; } setConfirmClear(false); void clear(); }} onBlur={() => setConfirmClear(false)}>
-            {t(confirmClear ? 'notificationClearAllConfirm' : 'notificationClearAll')}</Button>
+        {confirmClear && <div role="alertdialog" aria-label={t('notificationClearAsk')} data-notification-clear-confirm className="flex flex-wrap items-center gap-2 rounded-xl border border-subtle p-3">
+          <p className="min-w-0 flex-1 text-sm">{filter === 'all' ? t('notificationClearAsk') : t('notificationClearAskOnly', { source: t(SOURCE_LABEL[filter]) })}</p>
+          <Button size="sm" variant="ghost" onClick={() => setConfirmClear(false)}>{t('cancel')}</Button>
+          <Button size="sm" variant="danger" autoFocus disabled={busy} data-notification-clear={filter} onClick={() => { setConfirmClear(false); void clear(filter === 'all' ? undefined : filter); }}>{t('notificationClearNow')}</Button>
         </div>}
-        {shown.map(group => {
-          const Icon = SOURCE_ICON[group.source];
-          const label = t(SOURCE_LABEL[group.source]);
-          const unread = unreadIn(group.records);
-          const all = expanded[group.source] || filter !== 'all';
-          const list = all ? group.records : group.records.slice(0, GROUP_PREVIEW);
-          return <section key={group.source} data-notification-group={group.source} aria-label={label} className="space-y-2">
-            <header className="flex items-center gap-2">
-              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary-text"><Icon className="size-4" aria-hidden="true" /></span>
-              <h3 className="min-w-0 flex-1 truncate text-sm font-bold">{label}</h3>
-              {unread > 0 && <span className="rounded-full bg-primary/10 px-2 text-[11px] font-semibold text-primary-text">{t('notificationUnreadCount', { count: unread.toLocaleString(lang) })}</span>}
-              <button type="button" disabled={busy} data-notification-clear={group.source} aria-label={`${t('notificationClearGroup')}: ${label}`} onClick={() => void clear(group.source)} className="shrink-0 cursor-pointer rounded-md px-1.5 text-xs text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">{t('notificationClearGroup')}</button>
-            </header>
-            {list.map(record => {
-              const fresh = isUnread(record, openedSeenAt);
-              return <article key={record.id} data-notification-id={record.id} data-notification-status={record.status} data-notification-unread={fresh || undefined} className={`relative space-y-1.5 rounded-xl border p-3 ${fresh ? 'border-primary-text/30 bg-primary/5' : 'border-subtle'}`}>
-                {fresh && <span aria-hidden="true" className="absolute top-3.5 end-3 size-2 rounded-full bg-primary-text" />}
-                <h4 dir="auto" className="break-words pe-4 text-sm font-semibold">{record.title}</h4>
-                {record.body && <p dir="auto" className="break-words text-sm text-muted">{record.body}</p>}
-                <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                  <time dateTime={record.createdAt} title={timeFormat.format(new Date(record.createdAt))}>{relativeTime(record.createdAt, lang)}</time>
-                  {record.status !== 'new' && <span>· {t(statusKey(record.status))}</span>}
-                </p>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" disabled={busy} data-notification-action="open" onClick={() => void act(record, 'open')}>{t('notificationOpen')}</Button>
-                  <Button size="sm" variant="secondary" disabled={busy || record.status === 'done'} data-notification-action="snooze" onClick={() => void act(record, 'snooze')}>{t('notificationSnooze')}</Button>
-                  <Button size="sm" variant="secondary" disabled={busy || record.status === 'done'} data-notification-action="done" onClick={() => void act(record, 'done')}>{t('notificationDone')}</Button>
-                </div>
-              </article>;
-            })}
-            {!all && group.records.length > GROUP_PREVIEW && <button type="button" data-notification-more={group.source} onClick={() => setExpanded({ ...expanded, [group.source]: true })} className="w-full cursor-pointer rounded-lg py-1 text-xs font-semibold text-primary-text hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus">{t('notificationShowMore', { count: (group.records.length - GROUP_PREVIEW).toLocaleString(lang) })}</button>}
-          </section>;
-        })}
+        {days.map(group => <section key={group.day} data-notification-day={group.day} aria-label={t(DAY_LABEL[group.day])}>
+          <h3 className="border-b border-subtle pb-1 text-xs font-bold text-muted">{t(DAY_LABEL[group.day])}</h3>
+          {group.records.map(record => {
+            const source = notificationSource(record), done = record.status === 'done', fresh = isUnread(record, openedSeenAt), can = notificationActions(record), Icon = done ? Check : SOURCE_ICON[source];
+            return <article key={record.id} data-notification-id={record.id} data-notification-status={record.status} data-notification-unread={fresh || undefined} className="flex items-start gap-3 border-b border-subtle py-3 last:border-b-0">
+              <Icon className={`mt-1 size-4 shrink-0 ${done ? 'text-muted' : 'text-primary-text'}`} aria-hidden="true" />
+              <div className="min-w-0 flex-1 leading-relaxed">
+                <button type="button" data-notification-title disabled={busy} onClick={() => void act(record, 'open')} className="block w-full cursor-pointer rounded text-start hover:underline focus-visible:outline-2 focus-visible:outline-focus">
+                  <span dir="auto" className={`block break-words text-start text-sm ${done ? 'text-muted' : 'font-semibold'}`}>{done ? t('notificationDoneLine', { title: record.title }) : record.title}</span>
+                </button>
+                {!done && record.body && <p dir="auto" className="break-words text-start text-sm text-muted">{record.body}</p>}
+                <p className="text-xs text-muted">{t(SOURCE_LABEL[source])} · <time dateTime={record.createdAt} title={timeFormat.format(new Date(record.createdAt))}>{relativeTime(record.createdAt, lang)}</time>{record.status === 'snoozed' && <> · {t('notificationSnoozed')}</>}</p>
+                {(can.open || can.later) && <div className="flex flex-wrap gap-2 pt-2">
+                  {can.open && <Button size="sm" variant="secondary" disabled={busy} data-notification-action="open" onClick={() => void act(record, 'open')}>{t(OPEN_LABEL[can.open])}</Button>}
+                  {can.later && <>
+                    {record.status !== 'snoozed' && <Button size="sm" variant="secondary" disabled={busy} data-notification-action="snooze" onClick={() => void act(record, 'snooze')}>{t('notificationSnooze')}</Button>}
+                    <Button size="sm" variant="secondary" disabled={busy} data-notification-action="done" onClick={() => void act(record, 'done')}>{t('notificationDone')}</Button>
+                  </>}
+                </div>}
+              </div>
+              {fresh && <span role="img" aria-label={t('notificationNew')} className="mt-2 size-2 shrink-0 rounded-full bg-primary-text" />}
+            </article>;
+          })}
+        </section>)}
+        {!expanded && total > LIST_PREVIEW && <button type="button" data-notification-more="all" onClick={() => setExpanded(true)} className="w-full cursor-pointer rounded-lg py-1 text-xs font-semibold text-primary-text hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus">{t('notificationShowMore', { count: (total - LIST_PREVIEW).toLocaleString(lang) })}</button>}
       </div>
     </Sheet>, document.body)}
   </>;

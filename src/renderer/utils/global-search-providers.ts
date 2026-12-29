@@ -19,13 +19,14 @@ import { SURAH_NAMES_AR, SURAH_NAMES_EN } from '../../shared/quran-wird';
 import type { KnowledgeItemDTO } from '../../shared/types/knowledge';
 import type { LibraryFtsResult } from '../../shared/types/full-text-search';
 import type { TranslationKey } from '../translations';
-import { getLoadedLocale, translateLoaded } from '../locales/loader';
+import { getLoadedLocale, loadLocale, translateLoaded } from '../locales/loader';
 import { searchCorpus } from './corpus-lookup';
 import { collectionKeys } from './sunnah-collections';
 import { searchSlashDatasets, slashResultInsert, type SlashBook, type SlashResult } from './slash-search';
 import { quotePassage } from './slash-material';
 import { SETTINGS_GROUPS, searchSettings } from '../components/layout/settings-directory-model';
 import { searchAppCommands } from '../components/layout/command-items';
+import { loadRecentPlaces } from '../components/layout/recent-places';
 import { isSearchScopeEnabledByAddons, type AddonEnabledMap } from '../../shared/addons';
 
 export interface GlobalSearchProviderContext {
@@ -463,10 +464,15 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
 
     commands: async (query, { offset = 0 } = { requestId: '', stale: () => false }): Promise<GlobalSearchSourceOutput> => {
       if (offset > 0) return { items: [] };
+      // A place is found by its name in the other language too.
+      await loadLocale(lang === 'ar' ? 'en' : 'ar').catch(() => undefined);
       const matches = searchAppCommands(query, researchEditorAvailable, lang, enabledAddons);
-      const items: GlobalSearchResult[] = matches.map(({ def, score, exactMatch, wholeQueryMatch }) => {
+      // A place found by its name says where the user left off there.
+      const recent = matches.some(match => match.titleMatch && match.def.viewMode) ? await loadRecentPlaces().catch(() => []) : [];
+      const items: GlobalSearchResult[] = matches.map(({ def, score, exactMatch, wholeQueryMatch, titleMatch }) => {
         const label = translateLoaded(lang, def.titleKey);
-        const subtitle = translateLoaded(lang, def.subtitleKey);
+        const last = titleMatch && def.viewMode && def.viewMode !== 'library' ? recent.find(item => item.view === def.viewMode && item.title.trim()) : undefined;
+        const subtitle = last ? t('globalSearchLeftOff', { place: last.title }) : translateLoaded(lang, def.subtitleKey);
         return {
           id: `commands:${def.id}`,
           source: 'commands',
@@ -479,6 +485,7 @@ export function createGlobalSearchProviders(ctx: GlobalSearchProviderContext): G
           score,
           exactMatch,
           wholeQueryMatch,
+          titleMatch,
           actionPayload: { commandId: def.id },
         };
       });
