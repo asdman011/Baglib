@@ -5,9 +5,8 @@
 The simple view, more statistics, plans with an end date, and the reading window of the Library and Home.
 
 - **State:** drawn; suggestions wait · Jira KEY-928
-- **Design:** https://claude.ai/artifact/W6YmtPHJpdsjywR5oBjuzW (private to the user) · saved 2026-12-28, version 1798491475-4f5e
-- **The app has changed since; not shown here yet:** The reading window counts pages as pages (KEY-929)
-- **Pictures:** 81. A name in `this form` is a picture: `docs/design/previews/stats/<name>.webp`. Its page is `docs/design/canvases/stats/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/W6YmtPHJpdsjywR5oBjuzW (private to the user) · saved 2026-12-29, version 1798513552-6819
+- **Pictures:** 79. A name in `this form` is a picture: `docs/design/previews/stats/<name>.webp`. Its page is `docs/design/canvases/stats/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The page while it loads or when the figures cannot be read, years of real reading, a touch screen, everything with the keyboard alone
 
@@ -15,7 +14,7 @@ The simple view, more statistics, plans with an end date, and the reading window
 
 ### STA-01 · Pages are called books
 
-Broken · Small work · **Recorded as a bug: KEY-929** · `sta-log-01-now` `sta-log-01-better` `ar-sta-log-01-now` `ar-sta-log-01-better`
+Broken · Small work · **Recorded as a bug: KEY-929** · `sta-log-01-now` `ar-sta-log-01-now`
 
 - Now: “1188 Books” and “261 / 540 Books” are pages. The Arabic says the same.
 - Change: “261 of 540 pages”, “1,188 pages”.
@@ -141,7 +140,7 @@ Idea · Medium work · **Waiting for the user** · `sta-sim-04-now` `sta-sim-04-
 
 ### The reading window
 
-- **Opened from the Library or Home** · `sta-log-01-now` `sta-log-01-better` `ar-sta-log-01-now` `ar-sta-log-01-better` · STA-01, STA-02
+- **Opened from the Library or Home** · `sta-log-01-now` `ar-sta-log-01-now` · STA-01, STA-02
   - STA-02 here: A second page of statistics, with its own colours and its own figures: “Longest reading streak”, speed and the list of books are only here. The drawing puts them into the page itself.
 - **Further down** · `sta-log-02-now` `ar-sta-log-02-now`
   - The time for each book: worth keeping.

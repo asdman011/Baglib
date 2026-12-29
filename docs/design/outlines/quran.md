@@ -5,9 +5,8 @@
 Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
-- **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-28, version 1798474105-872d
-- **The app has changed since; not shown here yet:** QRN-01 is repaired (28 December 2026); the pictures still show the app before it; QRN-01 is repaired (28 December 2026); the hadiths of an ayah have Show more (KEY-925); the pictures still show the app before it
-- **Pictures:** 213. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-29, version 1798513209-11e3
+- **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.
 
@@ -15,7 +14,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 ### QRN-01 · The hadiths listed do not hold the words of the ayah
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-900)** · `qrn-win-10-now` `qrn-win-10-better` `ar-qrn-win-10-now` `ar-qrn-win-10-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-900)** · `qrn-win-10-now` `ar-qrn-win-10-now`
 
 - Now: It promises hadiths “whose text contains the opening words of this verse”. For this ayah none of the 15 does; for Ayat al-Kursi none of 20. They only hold the same common words, scattered.
 - Change: List only hadiths with the words in a row. When there is none, say so.
@@ -279,7 +278,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
   - Each with a sentence that explains it.
 - **Similar ayahs** · `qrn-win-09-now` `ar-qrn-win-09-now`
   - Says how alike they are, and says when there is none.
-- **Hadith** · `qrn-win-10-now` `qrn-win-10-better` `ar-qrn-win-10-now` `ar-qrn-win-10-better` · QRN-01
+- **Hadith** · `qrn-win-10-now` `ar-qrn-win-10-now` · QRN-01
 - **quran.ai** · `qrn-win-11-now` `ar-qrn-win-11-now`
   - Off until you turn it on, and it says what it sends.
 - **Your notes on the ayah** · `qrn-win-12-now` `ar-qrn-win-12-now`

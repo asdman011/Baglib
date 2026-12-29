@@ -5,9 +5,8 @@
 Reading and marking PDF, EPUB and plain text.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
-- **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-28, version 1798438149-232f
-- **The app has changed since; not shown here yet:** RDR-01 to RDR-06 are repaired (28 December 2026); the pictures still show the app before it; A locked PDF asks for its password in the Reader; the chip says Locked (KEY-898)
-- **Pictures:** 198. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-29, version 1798513335-4e2d
+- **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.
 
@@ -15,7 +14,7 @@ Reading and marking PDF, EPUB and plain text.
 
 ### RDR-01 · “Start Auto-Scroll” jumps to the last page of a PDF
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `read-hear-04-now` `read-hear-04-better` `ar-read-hear-04-now` `ar-read-hear-04-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `read-hear-04-now` `ar-read-hear-04-now`
 
 - Now: We began on page 11. About a second later the book stood on its last page. The place is lost. In an EPUB it scrolls as it should.
 - Change: The page moves slowly from where you are. A small bar has pause, slower, faster and stop.
@@ -23,7 +22,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it be
 
 ### RDR-02 · Without a voice, reading aloud runs to the last page and your place is lost
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `read-hear-03-now` `read-hear-03-better` `ar-read-hear-03-now` `ar-read-hear-03-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `read-hear-03-now` `ar-read-hear-03-now`
 
 - Now: We began on page 2. No voice could read, so the player counted through every sentence in silence. After four seconds the book stood on its last page. Your computer has voices for English and Japanese, none for Arabic.
 - Change: The player stops at the same sentence, says why, and shows how to add a voice.
@@ -31,7 +30,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### RDR-03 · Words taken from an Arabic PDF are saved with letters in the wrong order
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better`
 
 - Now: The page says «نفسها. وهذا سطر»; the saved mark says «هوذا». In a real Arabic book «العالمين» became «العاملني» and «وغيرهما» became «وغريمها». Notes, cards, quotes and the dictionary get the wrong words too.
 - Change: BagLib reads the letters in their true order before it saves them.
@@ -39,7 +38,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it be
 
 ### RDR-04 · The easy reading view shows Arabic PDFs as scattered letters
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `read-look-05-now` `ar-read-look-05-now` `ar-read-look-05-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `read-look-05-now` `ar-read-look-05-now`
 
 - Now: Every letter stands alone and the lines cannot be read. The same happens with your real Arabic book. In English the view works.
 - Change: The words are joined as on the page, chapter by chapter.
@@ -47,7 +46,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it be
 
 ### RDR-05 · Two pages of an Arabic EPUB stand in the wrong order
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `ar-read-look-08-now` `ar-read-look-08-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `ar-read-look-08-now`
 
 - Now: The first page stands at the left and the second at the right. An Arabic book begins at the right, and Arabic PDFs do it correctly here.
 - Change: The first page at the right.
@@ -55,7 +54,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### RDR-06 · In some Arabic PDFs the search says that a word is not there, although you see it
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `ar-read-find-05-now` `ar-read-find-05-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `ar-read-find-05-now`
 
 - Now: «القارئ» stands on this page four times, and BagLib finds nothing. It happens in PDFs saved from a web browser. In your real Arabic book the search works: we tried four words.
 - Change: BagLib puts the letters together the way they are read, then searches.
@@ -287,7 +286,7 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - RDR-07 here: The page is the right one. Where the word stands on it, you must find yourself.
 - **Nothing found** · `read-find-04-now` `ar-read-find-04-now`
   - Says so, and what you can try.
-- **A word that is on the page** · `ar-read-find-05-now` `ar-read-find-05-better` · RDR-06
+- **A word that is on the page** · `ar-read-find-05-now` · RDR-06
 - **In an EPUB book** · `read-find-06-now` `ar-read-find-06-now` · RDR-07
   - RDR-07 here: Here too the word is not marked on the page.
 
@@ -357,8 +356,8 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 - **Voice and language** · `read-hear-02-now` `ar-read-hear-02-now` · RDR-21
   - One place for the voice of each language.
   - RDR-21 here: It opens from the last of the small pictures.
-- **No voice can read it** · `read-hear-03-now` `read-hear-03-better` `ar-read-hear-03-now` `ar-read-hear-03-better` · RDR-02
-- **Scroll by itself** · `read-hear-04-now` `read-hear-04-better` `ar-read-hear-04-now` `ar-read-hear-04-better` · RDR-01
+- **No voice can read it** · `read-hear-03-now` `ar-read-hear-03-now` · RDR-02
+- **Scroll by itself** · `read-hear-04-now` `ar-read-hear-04-now` · RDR-01
 
 ### Letters, light, easy reading
 
@@ -369,13 +368,13 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 - **Dark pages** · `read-look-03-now` `ar-read-look-03-now`
   - Five colours of paper. The text stays easy to read.
 - **“Fit Entire Page” in an EPUB book** · `read-look-04-now` `read-look-04-better` `ar-read-look-04-now` `ar-read-look-04-better` · RDR-13
-- **The easy reading view** · `read-look-05-now` `ar-read-look-05-now` `ar-read-look-05-better` · RDR-21, RDR-04
+- **The easy reading view** · `read-look-05-now` `ar-read-look-05-now` · RDR-21, RDR-04
   - In English it works: only the text, in any size, page by page.
   - RDR-21 here: It has a green button of its own, and the name of the file in place of the title.
 - **Cut off empty margins** · `read-look-06-now` `ar-read-look-06-now`
   - The page becomes larger by its white border. One press brings it back.
 - **The extras of the Reader** · `read-look-07-now` `read-look-07-better` `ar-read-look-07-now` `ar-read-look-07-better` · RDR-10
-- **Two pages of an Arabic EPUB** · `ar-read-look-08-now` `ar-read-look-08-better` · RDR-05
+- **Two pages of an Arabic EPUB** · `ar-read-look-08-now` · RDR-05
 
 ### File, versions, scans
 

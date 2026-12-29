@@ -5,9 +5,8 @@
 Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
-- **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-28, version 1798490482-7ab9
-- **The app has changed since; not shown here yet:** PDF-01 to PDF-06 are repaired, and arranging pages has a way back (28 December 2026); the pictures still show the app before it; Locking a book over itself warns first, the page stays, and the lock can be removed (KEY-898); Removing words finds Arabic in more fonts and names pages it cannot read safely, and the buttons of Automations can be read (KEY-922, KEY-896); Compare two editions shows Arabic words the right way round (KEY-897)
-- **Pictures:** 224. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-29, version 1798513556-5759
+- **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.
 
@@ -15,7 +14,7 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 ### PDF-01 · Arabic words that you removed “for good” are still in the file
 
-Broken · Large work · **Repaired on 28 December 2026; the picture shows it before** · `ar-pdf-safe-03-now` `ar-pdf-safe-03-better`
+Broken · Large work · **Repaired on 28 December 2026; the picture shows it now** · `ar-pdf-safe-03-now`
 
 - Now: You remove «الصفحة». Two of the four places on this page are black, the other two can still be read. In the whole book 80 of 160 stay. BagLib says “Done”. It happens in PDFs saved from a web browser, or by BagLib itself; in a real Arabic book nearly all words were found.
 - Change: Every place is found. Afterwards BagLib looks again in a second way. If it is not sure about a page, it names the page and does not say “Done”.
@@ -23,7 +22,7 @@ Broken · Large work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### PDF-02 · The first pages are covered, and there is no clear way out
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-pages-01-now` `pdf-pages-01-better` `ar-pdf-pages-01-now` `ar-pdf-pages-01-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `pdf-pages-01-now` `ar-pdf-pages-01-now`
 
 - Now: The panel lies over pages 1, 2, 9, 10, 17 … and over the first buttons. The marking tools lie over a third column. “Back”, “Menu” and × do not take the pages away; you must leave the book.
 - Change: The pages take the whole window: their buttons above, “Cancel” and “Done” at the end. No panel, no marking tools.
@@ -31,7 +30,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it be
 
 ### PDF-03 · “New blank document” opens squeezed into the narrow panel
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-file-02-now` `pdf-file-02-better` `ar-pdf-file-02-now` `ar-pdf-file-02-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `pdf-file-02-now` `ar-pdf-file-02-now`
 
 - Now: A whole workspace with its own bars, library and small pictures is pressed into a strip as wide as a hand. The page cannot be seen, so nothing can be written.
 - Change: The new page opens in the middle of the window, ready to write on, with “Add a page” and “Save…”.
@@ -39,7 +38,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### PDF-04 · “Add text” can never work
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-write-06-now` `pdf-write-06-better` `ar-pdf-write-06-now` `ar-pdf-write-06-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `pdf-write-06-now` `ar-pdf-write-06-now`
 
 - Now: Whatever you type, the answer is that a part like “LibreOffice or Tesseract” is missing. Nothing is missing. There is also no way to say where the text should go.
 - Change: You press the place on the page and type there, with size, colour and side in a small bar. The marking tools beside the book already have such a box.
@@ -47,7 +46,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it be
 
 ### PDF-05 · Four entries lead nowhere
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-file-06-now` `pdf-file-06-better` `ar-pdf-file-06-now` `ar-pdf-file-06-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `pdf-file-06-now` `ar-pdf-file-06-now`
 
 - Now: “About this file” opens an empty panel. “Crop margins” opens the pages, where nothing crops. “Recognize text in scans” scrolls to the block above it. “Repair a file” is always grey, although the error message says “run Repair a file first”.
 - Change: Each opens the window that the large list already has, and that works. What cannot work is not in the list.
@@ -55,7 +54,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### PDF-06 · Replacing Arabic words changes some places and leaves others, without a word
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `ar-pdf-write-03-now` `ar-pdf-write-03-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `ar-pdf-write-03-now`
 
 - Now: Some places have the new words, others keep the old ones. Nothing tells you. The cause is the same as with the hidden words (PDF-01).
 - Change: All places change. The answer says how many, after looking a second time.
@@ -71,7 +70,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-896)** · `pdf-auto-
 
 ### PDF-08 · Comparing two Arabic editions shows the words backwards
 
-Broken · Medium work · **Repaired on 29 December 2026 (KEY-897)** · `pdf-auto-06-now` `ar-pdf-auto-06-now` `ar-pdf-auto-06-better`
+Broken · Medium work · **Repaired on 29 December 2026 (KEY-897)** · `pdf-auto-06-now` `ar-pdf-auto-06-now`
 
 - Now: The places are right, but the words cannot be read: «ﺮﻄﺳ» in place of «سطر». In a real Arabic book as well.
 - Change: The words read as on the page.
@@ -87,7 +86,7 @@ Broken · Medium work · **Noted with the bug KEY-897** · `pdf-other-01-now` `a
 
 ### PDF-22 · A PDF with a password cannot be read. BagLib says it “may be damaged”
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it before** · `pdf-safe-07-now` `pdf-safe-07-better` `ar-pdf-safe-07-now` `ar-pdf-safe-07-better`
+Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `pdf-safe-07-now` `ar-pdf-safe-07-now`
 
 - Now: BagLib never asks for the password. Right after you lock your own book, this message takes the place of the page, as if the lock had destroyed it. A locked book that you add from elsewhere shows the same. “Remove the lock” beside the book refuses the right password; only the tool in the large window works.
 - Change: BagLib says that the book is locked and asks for the password. After locking, the page stays, and you are told that the password will be needed.
@@ -229,7 +228,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 
 - **Recent files** · `pdf-file-01-now` `ar-pdf-file-01-now`
   - Opens below the entry. One press opens the book.
-- **A new, empty document** · `pdf-file-02-now` `pdf-file-02-better` `ar-pdf-file-02-now` `ar-pdf-file-02-better` · PDF-03
+- **A new, empty document** · `pdf-file-02-now` `ar-pdf-file-02-now` · PDF-03
 - **Put files together** · `pdf-file-03-now` `ar-pdf-file-03-now`
   - Your book is already in place, you add the others. A tick keeps a contents entry for each.
 - **Save a copy with your marks** · `pdf-file-04-now` `ar-pdf-file-04-now` · FND-04
@@ -237,7 +236,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
   - FND-04 here: The green of “Export…” is not the green of the other main buttons.
 - **Lock with a password** · `pdf-file-05-now` `ar-pdf-file-05-now`
   - Clear, and it says what a second password is for. What happens afterwards: see “A locked file”, PDF-22.
-- **About this file, beside the book** · `pdf-file-06-now` `pdf-file-06-better` `ar-pdf-file-06-now` `ar-pdf-file-06-better` · PDF-05
+- **About this file, beside the book** · `pdf-file-06-now` `ar-pdf-file-06-now` · PDF-05
 - **About this file, in the large window** · `pdf-file-07-now` `ar-pdf-file-07-now`
   - Everything about the file in one table, also whether its text can be searched.
 - **Make the file smaller** · `pdf-file-08-now` `ar-pdf-file-08-now`
@@ -248,7 +247,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 - **Replace words** · `pdf-write-01-now` `ar-pdf-write-01-now`
   - First you say what to look for and what comes in its place. It changes the whole book, in the letters of the book.
 - **Replace words: done** · `pdf-write-02-now` `pdf-write-02-better` · PDF-09
-- **Replace Arabic words** · `ar-pdf-write-03-now` `ar-pdf-write-03-better` · PDF-06, PDF-09
+- **Replace Arabic words** · `ar-pdf-write-03-now` · PDF-06, PDF-09
   - PDF-09 here: The panel is back at the list, as in English.
 - **Save** · `pdf-write-04-now` `pdf-write-04-better` · PDF-09, PDF-16
   - PDF-09 here: This is the place at the very end of the panel.
@@ -257,7 +256,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
   - Says so, and nothing is changed.
 - **Saved** · `pdf-write-05-now`
   - The save button in the bar does it too. The mark “Unsaved changes” goes away and the book shows the new words.
-- **Add text** · `pdf-write-06-now` `pdf-write-06-better` `ar-pdf-write-06-now` `ar-pdf-write-06-better` · PDF-04
+- **Add text** · `pdf-write-06-now` `ar-pdf-write-06-now` · PDF-04
 - **Draw or sign by hand** · `pdf-write-07-now` `pdf-write-07-better` `ar-pdf-write-07-now` `ar-pdf-write-07-better` · PDF-17
 - **Add a picture** · `pdf-write-08-now` `pdf-write-08-better` `ar-pdf-write-08-now` `ar-pdf-write-08-better` · PDF-17
   - Afterwards the picture stands where the box was drawn, and the page has its full size again.
@@ -274,7 +273,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 
 ### Arrange pages
 
-- **All pages as small pictures** · `pdf-pages-01-now` `pdf-pages-01-better` `ar-pdf-pages-01-now` `ar-pdf-pages-01-better` · PDF-02
+- **All pages as small pictures** · `pdf-pages-01-now` `ar-pdf-pages-01-now` · PDF-02
   - Drag, turn, delete, empty page, split: all there, with undo.
 - **Turn two pages** · `pdf-pages-02-now` `pdf-pages-02-better` `ar-pdf-pages-02-now` `ar-pdf-pages-02-better` · PDF-02
   - PDF-02 here: Three shades: the green of the chosen pages, a second green for “Apply Changes”, red for “Delete”. None is the app’s own green.
@@ -311,7 +310,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 - **The words are gone** · `pdf-safe-02-now` `pdf-safe-02-better` · PDF-09
   - In English nothing is left: checked in the saved file with a second program.
   - PDF-09 here: The save part is again at the end.
-- **Arabic words that stay readable** · `ar-pdf-safe-03-now` `ar-pdf-safe-03-better` · PDF-01
+- **Arabic words that stay readable** · `ar-pdf-safe-03-now` · PDF-01
 - **The same tool in the large window** · `pdf-safe-04-now` `pdf-safe-04-better` `ar-pdf-safe-04-now` `ar-pdf-safe-04-better` · PDF-01
   - The same result in English, in one step.
   - PDF-01 here: It never shows you the places before it covers them.
@@ -321,7 +320,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 - **Lock with a password** · `pdf-safe-06-now` `pdf-safe-06-better` `ar-pdf-safe-06-now` `ar-pdf-safe-06-better` · PDF-15
   - PDF-15 here: “AES-256 (Stirling Core)”. The stronger one is already chosen, so nobody needs this field.
   - Copying and printing can be forbidden.
-- **A locked file** · `pdf-safe-07-now` `pdf-safe-07-better` `ar-pdf-safe-07-now` `ar-pdf-safe-07-better` · PDF-22
+- **A locked file** · `pdf-safe-07-now` `ar-pdf-safe-07-now` · PDF-22
 - **Sign with a certificate** · `pdf-safe-08-now` `pdf-safe-08-better` `ar-pdf-safe-08-now` `ar-pdf-safe-08-better` · PDF-15
   - PDF-15 here: “Certificate signatures bind bytes to a certificate. Destructive edits are blocked.” “PKCS#12”. “A local hash chain with an OS protected key…”
 - **Signed** · `pdf-safe-09-now` `ar-pdf-safe-09-now`
@@ -363,7 +362,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
   - Every PDF of your library can be chosen. Differences in the vowel signs can be left out.
 - **Both are the same** · `pdf-auto-05-now` `ar-pdf-auto-05-now`
   - One clear sentence.
-- **The differences** · `pdf-auto-06-now` `ar-pdf-auto-06-now` `ar-pdf-auto-06-better` · PDF-08
+- **The differences** · `pdf-auto-06-now` `ar-pdf-auto-06-now` · PDF-08
   - Goes from one difference to the next, and to the page in the book.
 - **Summary with sources** · `pdf-auto-07-now` `pdf-auto-07-better` `ar-pdf-auto-07-now` `ar-pdf-auto-07-better` · PDF-23
 

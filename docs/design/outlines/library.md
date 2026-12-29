@@ -5,9 +5,8 @@
 All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
-- **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-28, version 1798490171-673c
-- **The app has changed since; not shown here yet:** LIB-01 and LIB-02 are repaired, cards name what they are (28 December 2026); the pages about series and menus are new, the other pictures still show the app before it
-- **Pictures:** 138. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-29, version 1798513463-60a9
+- **Pictures:** 136. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
 
@@ -15,7 +14,7 @@ All books, series, lists and categories.
 
 ### LIB-01 · The assistant’s button covers “Deselect all”
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `lib-many-02-now` `lib-many-02-better` `ar-lib-many-02-now` `ar-lib-many-02-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `lib-many-02-now` `lib-many-02-better` `ar-lib-many-02-now` `ar-lib-many-02-better`
 
 - Now: The assistant’s round button lies exactly on “Deselect all”. It cannot be pressed at all, in either language.
 - Change: The assistant’s button moves up while books are selected.
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### LIB-02 · A loan without a date shows Arabic words in the English app
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `lib-book-12-now` `lib-book-12-better` `ar-lib-book-12-now` `ar-lib-book-12-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `lib-book-12-now` `ar-lib-book-12-now`
 
 - Now: Without a return date the history says “غير محدد” in the English app: the words are stored in the book’s data.
 - Change: An empty date stays empty, and the screen says “No return date” in your language.
@@ -258,7 +257,7 @@ Idea · Small work · **Waiting for the user** · `lib-find-04-now` `lib-find-04
 - **Edit the details** · `lib-book-05-now` `lib-book-05-better` `ar-lib-book-05-now` `ar-lib-book-05-better` · LIB-11
 - **Tags and people** · `ar-lib-book-07-now` · LIB-11
   - LIB-11 here: Part of the same window: it becomes the tab “People and subjects”. Adding and removing tags worked.
-- **Lend a book** · `lib-book-12-now` `lib-book-12-better` `ar-lib-book-12-now` `ar-lib-book-12-better` · LIB-02, LIB-10
+- **Lend a book** · `lib-book-12-now` `ar-lib-book-12-now` · LIB-02, LIB-10
   - LIB-10 here: The form for a new loan stays open although the book is already away. In the drawing the present loan comes first.
 - **Add to a series** · `lib-book-06-now`
   - Short and clear: choose a series, or make a new one from this book.

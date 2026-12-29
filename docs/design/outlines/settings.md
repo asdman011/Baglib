@@ -5,8 +5,7 @@
 Every page and window of the settings: language and look, messages, space, copies, the lock, the assistant, add-ons, and what each place of BagLib lets you choose.
 
 - **State:** drawn; suggestions wait · Jira KEY-940
-- **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798507240-a664
-- **The app has changed since; not shown here yet:** Installed packs tells the truth about the poems (KEY-942)
+- **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798513551-1022
 - **Pictures:** 215. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Signing in to a cloud, a real key for the assistant, putting a copy back after the restart, an empty library, moving BagLib to another drive, browser extensions, Windows Hello, a touch screen, everything with the keyboard alone
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 29 December 2026 (KEY-941)** · `set-ai-3-
 
 ### SET-07 · It says that the poems are not installed
 
-Broken · Small work · **Recorded as a bug: KEY-942** · `set-p-packs-now` `ar-set-p-packs-now`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `set-p-packs-now` `ar-set-p-packs-now`
 
 - Now: The poems are there and work; Add-ons shows them as installed at the same moment. This window only knows that Poetry has not been opened yet.
 - Change: The state stands once, in Add-ons, and it is right.

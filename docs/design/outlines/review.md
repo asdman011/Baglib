@@ -5,9 +5,8 @@
 Cards and decks: today's cards, making cards, the list of cards, options, numbers, other ways to practise.
 
 - **State:** drawn; suggestions wait · Jira KEY-916
-- **Design:** https://claude.ai/artifact/4WoXPWwa1K7dcXtukEtC8j (private to the user) · saved 2026-12-28, version 1798477097-6132
-- **The app has changed since; not shown here yet:** Typing the answer now compares it, and the card list shows plain words (KEY-918, KEY-919)
-- **Pictures:** 222. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/4WoXPWwa1K7dcXtukEtC8j (private to the user) · saved 2026-12-29, version 1798513390-2393
+- **Pictures:** 220. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows (bringing in from Anki, pictures), cards with sound, decks made from a dictionary, a touch screen.
 
@@ -15,7 +14,7 @@ Cards and decks: today's cards, making cards, the list of cards, options, number
 
 ### REV-01 · What you typed is never compared
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-918)** · `rev-kind-04-now` `rev-kind-04-better` `ar-rev-kind-04-now` `ar-rev-kind-04-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-918)** · `rev-kind-04-now` `ar-rev-kind-04-now`
 
 - Now: You type an answer, press “Show Answer”, and your words have vanished. Only the right answer stands there. That is the whole purpose of this kind of card.
 - Change: Your words stay, with right and wrong letters in two colours, above the answer.
@@ -275,7 +274,7 @@ Idea · Small work · **Waiting for the user** · `rev-rev-10-now` `rev-rev-10-b
   - In bold, with your note below.
 - **Typing the answer** · `rev-kind-03-now` `ar-rev-kind-03-now`
   - A field to write in.
-- **Your answer is gone** · `rev-kind-04-now` `rev-kind-04-better` `ar-rev-kind-04-now` `ar-rev-kind-04-better` · REV-01
+- **Your answer is gone** · `rev-kind-04-now` `ar-rev-kind-04-now` · REV-01
 - **An ayah** · `rev-kind-05-now` `rev-kind-05-better` `ar-rev-kind-05-now` `ar-rev-kind-05-better` · REV-19
 - **A hadith** · `rev-kind-06-now` `ar-rev-kind-06-now` · REV-19
   - REV-19 here: On the left in English, although it is Arabic. The question is hardly larger than a note.

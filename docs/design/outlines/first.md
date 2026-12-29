@@ -5,9 +5,8 @@
 What someone new sees: the welcome, the first book, the first steps on Home, and the guides of the places.
 
 - **State:** drawn; suggestions wait · Jira KEY-940
-- **Design:** https://claude.ai/artifact/LPnXH3YsSHDQWiQyNAvAfk (private to the user) · saved 2026-12-29, version 1798507168-0d24
-- **The app has changed since; not shown here yet:** The guide of Pathways goes to its end, and no message covers Show answer (KEY-943, KEY-944)
-- **Pictures:** 181. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/LPnXH3YsSHDQWiQyNAvAfk (private to the user) · saved 2026-12-29, version 1798513555-cb07
+- **Pictures:** 189. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The installation itself, a person who has never seen BagLib, a touch screen, everything with the keyboard alone
 
@@ -15,7 +14,7 @@ What someone new sees: the welcome, the first book, the first steps on Home, and
 
 ### FST-01 · The guide of Pathways cannot go on
 
-Broken · Small work · **Recorded as a bug: KEY-944** · `fst-w-stop-now` `ar-fst-w-stop-now`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `fst-w-stop-now` `ar-fst-w-stop-now`
 
 - Now: It waits for the first step of the new pathway, but a new pathway has none since yesterday. “Take me back” finds nothing either.
 - Change: The guide shows “Add step”, lets you write the first one, and then goes on.
@@ -23,7 +22,7 @@ Broken · Small work · **Recorded as a bug: KEY-944** · `fst-w-stop-now` `ar-f
 
 ### FST-02 · Without the PDF tools a message covers “Show answer”
 
-Broken · Small work · **Recorded as a bug: KEY-943** · `fst-recall-now` `ar-fst-recall-now`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `fst-recall-now` `ar-fst-recall-now`
 
 - Now: Who leaves the PDF tools out while installing sees “PDF engine unavailable” at the bottom of every page, for good. Here it lies on the button that is needed next.
 - Change: What was left out on purpose is not reported. A real fault stands in the corner and can be closed.
@@ -201,7 +200,15 @@ Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-
   - FST-01 here: “A ready plan is chosen for you above.” The plan stands below, and “Later” is chosen.
 - **Create it** · `fst-w-create-now` `ar-fst-w-create-now`
   - The card stands beside the window.
-- **Here it stops** · `fst-w-stop-now` `ar-fst-w-stop-now` · FST-01
+- **Add the first step** · `fst-w-stop-now` `ar-fst-w-stop-now` · FST-01
+- **Write the step** · `fst-w-write-now` `ar-fst-w-write-now`
+  - The card stands under the field. “Write one for me” fills it in.
+- **Finish a step** · `fst-w-step-now` `ar-fst-w-step-now`
+  - The next step stands large at the top; its button is the one shown.
+- **Back to all pathways** · `fst-w-back-now` `ar-fst-w-back-now`
+  - It shows the way back, not only the way in.
+- **Courses are here too** · `fst-w-courses-now` `ar-fst-w-courses-now`
+  - The end: where online courses live. “Done” closes the guide.
 
 ### Sunnah, Poetry, Feed
 

@@ -1,3 +1,13 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: new pictures of every repaired screen, and all designs online up to date
+
+**Screens:** BagLib 21 · First start and tours › Planner, Review, Pathways › Add the first step (`fst-w-stop`), Write the step (`fst-w-write`), Finish a step (`fst-w-step`), Back to all pathways (`fst-w-back`), Courses are here too (`fst-w-courses`), FST-01: the short guide runs to its end · BagLib 21 › Your first book › Try to remember (`fst-recall`), FST-02 · BagLib 20 · Settings › Space and files › Installed packs (`set-p-packs`), SET-07 · BagLib 16 · Statistics › The reading window › Opened from the Library or Home (`sta-log-01`), STA-01 · BagLib 12 · Review › All cards › Ayahs and hadiths in the list (`rev-list-02`), REV-01/02 · BagLib 09 · Sunnah › Your notes, lists and cards › My comments and reflections (`sun-own-10`), SUN-01 · BagLib 08 · Quran › The window about an ayah › Hadith (`qrn-win-10`), QRN-01 · BagLib 07 · PDF tools › Protect and sign › A locked file (`pdf-safe-07`) and the other repaired pages of PDF-01 to 08 and 22 · BagLib 06 · Reader › Listen and scroll › No voice can read it (`read-hear-03`) and the other repaired pages of RDR-01 to 06 · BagLib 02 · Library › Many books at once › Choose several books (`lib-many-02`) and the pages of series and playlists.
+
+- No app code. Only screens that a repair changed were retaken, in English and Arabic. Five new pages show the rest of the short Pathways guide, taken from the running app with its controls.
+- Updated online by Claude Code: Library, Reader, PDF tools, Quran, Sunnah, Review, Statistics, Settings, First start, Map. The Reader was newer online than the record; its 35 files were compared first and were the ones last sent.
+- Looked at and left as they are: Add material (its own windows did not change) and Search (only spaces in English words from PDFs).
+- The Map counts 322 suggestions: 51 repaired, 271 open.
+- Checks: `design.mjs check`: 28 designs, all up to date. The pictures were looked at in both languages.
+- Not checked: pressing the links on claude.ai (the built-in browser is not signed in there); the user is asked to try them.
 ### 2026-12-29 — Claude Code (Opus 5.6) with Antigravity (Gemini 4 Neon) — KEY-920, KEY-945, KEY-897: English words from PDFs are whole; right count of found places; fair comparison of Arabic editions
 
 **Screens:** BagLib 06 · Reader › Letters, light, easy reading › The easy reading view (`read-look-05`): whole words · BagLib 07 · PDF tools › Protect and sign › Remove words for good: find them (`pdf-safe-01`): the number of places · BagLib 07 · PDF tools › Several tools at once, comparing › The differences: Arabic editions saved from a browser.
