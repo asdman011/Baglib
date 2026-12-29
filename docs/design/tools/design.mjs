@@ -5,6 +5,7 @@
 //   node docs/design/tools/design.mjs check            says what is missing or out of date; ends with 1 when something is
 //   node docs/design/tools/design.mjs touched [commit] names the designs that your changes belong to (since the commit, or what is not pushed yet)
 //   node docs/design/tools/design.mjs picture <key> <page> <file.png>   puts a new picture of the app in place of the one the page shows
+//   node docs/design/tools/design.mjs page <key>             makes the interactive pages of new screens from docs/design/pages/<key>.json
 //   node docs/design/tools/design.mjs late <key> "words"      the app has changed and this design does not show it yet
 //   node docs/design/tools/design.mjs tosend <key> "words"    the design here is right, the artifact online is not yet
 //   node docs/design/tools/design.mjs done <key> [version]    clears "late"; with the new version of the artifact also "tosend". Without a version it also says: I looked, and nothing the user sees has changed
@@ -84,7 +85,7 @@ if (task === 'find') {
 }
 /** Every screen of a design with its own name and identifier: what stands under "Scenarios" and "Pages" of its outline. */
 const screensOf = d => { const f = at('outlines', d.key + '.md'); if (!has(f)) return []; const seen = new Set(), out = []; let part = '';
-  for (const l of read(f).split('\n')) { if (/^## /.test(l)) part = ''; if (/^### /.test(l)) part = l.slice(4); const m = l.match(/^- \*\*(.+?)\*\*[^`]*`([A-Za-z][\w-]*)`/); if (!m || /:$/.test(m[1])) continue;
+  for (const l of read(f).split('\n')) { if (/^## /.test(l)) part = ''; if (/^### /.test(l)) part = l.slice(4); const m = l.match(/^- \*\*(.+?)\*\*[^`]*`([A-Za-z][\w-]*)`/) ?? l.match(/^- (?:Now: )?([^*`]+?) · `([A-Za-z][\w-]*)`/); if (!m || /:$|^(Better|Change|Gain): /.test(m[1]) || m[2] === 'Main') continue;
     const id = m[2].replace(/^ar-/, '').replace(/-(now|better)$/, ''); if (!seen.has(id)) { seen.add(id); out.push({ part, name: m[1], id }); } }
   return out; };
 if (task === 'screens') {
@@ -105,6 +106,11 @@ function newer() {
     try { log = execFileSync('git', ['-c', 'core.quotepath=off', 'log', `--since=@${since + 1}`, '--format=#%h %s', '--name-only', '--', 'src', 'research-editor'], { cwd: repo, encoding: 'utf8' }); } catch { continue; }
     const hits = log.split(/^#/m).slice(1).filter(c => c.split('\n').slice(1).some(f => f && !/\.test\.|\/vendor\//.test(f) && new RegExp(d.code, 'i').test(f))).map(c => c.split('\n')[0].slice(0, 70)); if (hits.length) out.push(`${d.key}: ${hits.slice(0, 4).join(' | ')}${hits.length > 4 ? ` and ${hits.length - 4} more` : ''}`); }
   return out;
+}
+/** New files of the interface, from 29 December 2026 on, that belong to no design: most likely a new screen without a page. */
+function unshown() {
+  let log = ''; try { log = execFileSync('git', ['-c', 'core.quotepath=off', 'log', '--since=2026-12-29T03:00:00+02:00', '--diff-filter=A', '--format=', '--name-only', '--', 'src/renderer/components', 'src/renderer/app'], { cwd: repo, encoding: 'utf8' }); } catch { return []; }
+  return [...new Set(log.split('\n'))].filter(f => /\.tsx$/.test(f) && !/\.test\./.test(f) && has(path.join(repo, f)) && !designs.some(d => d.code && new RegExp(d.code, 'i').test(f)));
 }
 /** One design is one line of designs.json, so that two agents seldom change the same line. */
 function write(key, change) {
@@ -131,9 +137,15 @@ if (task === 'picture') {
   fs.writeFileSync(to, await sharp(fs.readFileSync(file)).webp({ quality: 82 }).toBuffer()); const same = fs.readdirSync(pages(key)).filter(x => x.endsWith('.dc.html') && read(path.join(pages(key), x)).includes(shots[0])).map(x => x.replace('.dc.html', ''));
   console.log(`${shots[0]} is new; shown by ${same.join(', ')}. Look at the marks and the words of these pages, then: design.mjs save ${key}`); process.exit(0);
 }
+const specs = key => { const f = at('pages', key + '.json'); return has(f) ? json(f) : []; };
+if (task === 'page') {
+  const [key] = rest, d = designs.find(d => d.key === key), spec = d ? specs(key) : []; if (!spec.length || !store) { console.log(!d ? `no design is called ${key}; there are: ${designs.map(d => d.key).join(', ')}` : !store ? 'the pages are not on this computer' : `write docs/design/pages/${key}.json first: docs/design/README.md, "A new screen or feature"`); process.exit(1); }
+  const { writePages } = await import('./page.mjs'), wrong = await writePages({ key, dir: pages(key), spec, designs, base: repo, sharp: require('sharp') });
+  console.log(wrong.length ? `nothing written:\n- ${wrong.join('\n- ')}` : `${spec.length} new screens in ${key}; now look at them: design.mjs save ${key}`); process.exit(wrong.length ? 1 : 0);
+}
 if (['late', 'tosend'].includes(task)) { const [key, ...w] = rest, words = w.join(' ').trim(); if (!words) { console.log(`${task} <key> "what changed (KEY-..., agent)"`); process.exit(1); } write(key, d => { const k = task === 'late' ? 'late' : 'toSend'; d[k] = add(d[k], words); }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
 if (task === 'done') { const [key, version] = rest; write(key, d => { d.late = undefined; d.looked = Math.floor(Date.now() / 1000); if (version) { d.toSend = undefined; d.version = version; d.saved = today(); } }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
-if (!['save', 'check'].includes(task)) { console.log('save, find, screens, check, touched, picture, late, tosend or done'); process.exit(1); }
+if (!['save', 'check'].includes(task)) { console.log('save, find, screens, check, touched, picture, page, late, tosend or done'); process.exit(1); }
 for (const d of designs) if (!has(at('outlines', d.key + '.md')) && task === 'check') problems.push(`outlines/${d.key}.md is missing`);
 if (store) {
   const all = designs.filter(d => { const ok = has(path.join(pages(d.key), 'canvas.json')); if (!ok) problems.push(`the pages of ${d.key} are not in canvases/`); return ok; }).map(look), mine = all.filter(l => !rest.length || rest.includes(l.d.key));
@@ -145,6 +157,8 @@ if (has(path.join(repo, 'DESIGN.md'))) colours(); else problems.push('DESIGN.md 
 for (const f of ['README.md', 'decisions.md']) if (has(at(f))) for (const [, u] of read(at(f)).matchAll(/\]\((?!https?:|#)([^)]+)\)/g)) if (!has(path.resolve(root, decodeURI(u.split('#')[0])))) problems.push(`${f} links to ${u}, which does not exist`);
 const inGit = execFileSync('git', ['ls-files', 'docs/design/previews', 'docs/design/canvases'], { cwd: repo, encoding: 'utf8' }).trim(); if (inGit) problems.push('pictures or pages are in Git and must not be: ' + inGit.split('\n').slice(0, 3).join(', '));
 if (task === 'check') for (const w of newer()) console.log(`its code is newer than its "now" pictures; retake them, or say "done <key>" when nothing the user sees has changed: ${w}`);
+if (task === 'check') for (const f of unshown()) console.log(`no design shows this new part of the app: ${f}. Give it a page (design.mjs page), and its folder a place in "code" of designs.json`);
+if (task === 'check' && store) for (const d of designs) for (const s of specs(d.key)) if (!has(path.join(pages(d.key), s.id + '-now.dc.html'))) problems.push(`${d.key}: the page of "${s.name}" is not made: run "page ${d.key}"`);
 if (task === 'check') for (const w of unnamed()) console.log('an entry of CURRENT_TASK.md ' + w);
 for (const d of designs) { if (d.late) console.log(`the app has changed, the design has not: ${d.key}: ${d.late}`); if (d.toSend) console.log(`to send online: ${d.key}: ${d.toSend}`); }
 console.log(problems.length ? problems.join('\n') : `${designs.length} designs, all up to date`); process.exit(problems.length ? 1 : 0);

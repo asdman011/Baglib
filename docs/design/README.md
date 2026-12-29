@@ -73,7 +73,7 @@ Without the command: the letters before the number are in the table below, the o
 
 The user wants the designs to show the app as it is now, always. So every change that can be seen or felt changes its design too, in the same task, also a repair or a small one.
 
-1. `node docs/design/tools/design.mjs touched` names the designs your changed files belong to, and `design.mjs screens <words>` gives the exact name and identifier of each screen for the line "**Screens:**" in the handoff. A screen that no design shows yet gets a page, or an entry of its own.
+1. `node docs/design/tools/design.mjs touched` names the designs your changed files belong to, and `design.mjs screens <words>` gives the exact name and identifier of each screen for the line "**Screens:**" in the handoff. A screen that no design shows yet gets a page of its own: see "A new screen or feature" below.
 2. Take new pictures of the changed screens: the running app in a hidden window of the same size (most pages need 1456×939, the tool tells you), English in light colours and Arabic in dark, with made-up material in a throwaway profile.
 3. `design.mjs picture <key> <page> <file.png>` puts each one in place of the old one, for example `picture sunnah sun-find-01-now new.png`. On a drawn page, change the page itself.
 4. Look at the numbers on the picture and at the note beside it. A fault that is gone is no longer "Now". Write the answer into `designs.json`: `"SUN-04": "Built on 3 January 2027 (KEY-…)"`.
@@ -81,6 +81,31 @@ The user wants the designs to show the app as it is now, always. So every change
 6. Send the changed pages to the artifact (Claude Code), then `design.mjs done <key> <new version>`. Every other agent: `design.mjs tosend <key> "what changed (KEY-…, agent)"`.
 
 If new pictures are not possible in this task: `design.mjs late <key> "what changed (KEY-…)"`. The outline of that design then says at its top what it does not show yet, and `check` repeats it every time. A Claude Code session that starts work on designs clears these first.
+
+## A new screen or feature
+
+Whatever a user can open in BagLib has an interactive page here: a screen, a window, a menu, a new state such as "nothing here yet". For something new there is no "now" picture to replace, so make the page in the same task:
+
+1. **Which design?** The one of its area (`design.mjs screens <words>` helps). If it fits none, add an entry to `designs.json` first, with `code`, and Claude Code makes the artifact and puts it on the map (00).
+2. **Two pictures** of the running app, hidden window, made-up material: English in light colours, Arabic in dark. Take one for each state worth seeing (empty, filled, an error).
+3. **The controls.** Run `docs/design/tools/controls.js` in the same window. It gives every control with its place.
+4. **`docs/design/pages/<key>.json`**, a list with one entry for each screen:
+
+   ```json
+   [{ "id": "sun-own-12", "name": "Sending a hadith to a list", "does": "opens from the menu of a hadith", "task": "KEY-000",
+      "en": { "picture": ".baglib-data/shots/send-en.png", "window": [1456, 939],
+              "links": [{ "at": [20, 8, 90, 32], "name": "Library", "to": "library" },
+                        { "at": [600, 300, 120, 36], "name": "Back", "to": "sun-read-01" },
+                        { "at": [740, 300, 120, 36], "name": "Save", "say": "Keeps the hadith in the list." }] },
+      "ar": { "picture": ".baglib-data/shots/send-ar.png", "window": [1456, 939], "links": [] } }]
+   ```
+
+   `to` is the identifier of a page (of this design or another one), the key of a design, or a web address. `say` is for a control that opens nothing. Every control has one of the two, in both languages (the empty list above is only to keep the example short).
+5. `design.mjs page <key>` makes the pages, links them and puts them on the canvas under "New screens". It writes nothing while a picture, a language or a link is missing, and says which. Then `save <key>` and look at the pictures.
+6. **The way there.** The screens that lead to the new one show its button now: take their "now" pictures again.
+7. Send it, or `tosend`, as above.
+
+The pictures stay on this computer; the words and links in `pages/` go into Git. When Claude Code draws the area anew, these pages stay.
 
 ## Change a design, or add one
 

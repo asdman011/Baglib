@@ -1,3 +1,11 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: a new feature gets an interactive page of its own
+
+**Screens:** none; rules and the design tool only.
+
+- Asked by the user: any change of the app has a picture and a design, new features too, interactive and with links. AGENTS.md says so now ("A new screen, window, menu or feature has no now picture yet, so it gets one"); `docs/design/README.md` has the steps.
+- `design.mjs page <key>` makes the pages from `docs/design/pages/<key>.json` (name, what it does, two pictures, every control with where it goes or what it does), links them to pages of this and of other designs, and puts them under "New screens". It writes nothing while a picture, a language or a link is missing. `docs/design/tools/controls.js` gives the controls of a window with their places.
+- `design.mjs check` also names new files of the interface, from today on, that belong to no design, and new screens whose page is not made. `screens` now finds the pages of every design.
+- Tried with a made-up screen (made, linked, drawn, found by name, kept when the area is drawn anew, removed again). Foundation and Scan were looked at: nothing visible had changed.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: a change of the app always reaches the "now" pictures
 
 **Screens:** BagLib 19 · Prayer and Islamic studies › the place window (the suggestion that is built was taken off); otherwise rules and the design tool only.
