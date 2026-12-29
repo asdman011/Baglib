@@ -14,6 +14,7 @@ import {
   searchBookProgressive,
   SearchableSection,
 } from '../../libs/search/in-book-search';
+import { showFoundWords } from '../../libs/reader/found-words';
 import type {
   InBookSearchMatch,
   InBookSearchProgress,
@@ -43,7 +44,9 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [matches, setMatches] = useState<InBookSearchMatch[]>([]);
-  const [activeMatchIndex, setActiveMatchIndex] = useState(0);
+  /** The chosen result; -1 until one was chosen, so that Enter begins with the first. */
+  const [activeMatchIndex, setActiveMatchIndex] = useState(-1);
+  const drawer = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState<InBookSearchProgress | null>(null);
 
   // Options
@@ -70,7 +73,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
   const inputsBookQuery = [isOpen, query, caseSensitive, matchWholeWord, normalizeArabic];
   if (previousBookQuery === null || inputsBookQuery.some((value, index) => !Object.is(value, previousBookQuery[index]))) {
     setPreviousBookQuery(inputsBookQuery);
-    if (isOpen) { setActiveMatchIndex(0); setIsSearching(Boolean(query.trim())); if (!query.trim()) { setMatches([]); setProgress(null); } }
+    if (isOpen) { setActiveMatchIndex(-1); setIsSearching(Boolean(query.trim())); if (!query.trim()) { setMatches([]); setProgress(null); } }
   }
   // Execute search when query or options change
   useEffect(() => {
@@ -121,6 +124,18 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
     };
   }, [query, caseSensitive, matchWholeWord, normalizeArabic, sections, isOpen]);
 
+  // RDR-07: every place on the pages in view is coloured, the chosen one strongly, and the list follows.
+  const chosen = matches[activeMatchIndex];
+  const chosenPage = chosen?.pageNumber ?? currentPage;
+  const nth = chosen ? matches.slice(0, activeMatchIndex).filter(match => match.pageNumber === chosen.pageNumber).length : -1;
+  const wanted = isOpen && matches.length > 0 ? query.trim() : '';
+  useEffect(() => {
+    const content = wanted && drawer.current?.closest('[data-reader-page]')?.querySelector('[data-reader-content]');
+    if (!content) return;
+    return showFoundWords(content, { query: wanted, options: { caseSensitive, matchWholeWord, normalizeArabic }, page: chosenPage, nth });
+  }, [wanted, caseSensitive, matchWholeWord, normalizeArabic, chosenPage, nth]);
+  useEffect(() => { drawer.current?.querySelector('[data-search-match="chosen"]')?.scrollIntoView?.({ block: 'nearest' }); }, [activeMatchIndex]);
+
   // Jump to next match
   const handleNextMatch = () => {
     if (matches.length === 0) return;
@@ -133,7 +148,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
   // Jump to previous match
   const handlePrevMatch = () => {
     if (matches.length === 0) return;
-    const prevIdx = (activeMatchIndex - 1 + matches.length) % matches.length;
+    const prevIdx = (Math.max(activeMatchIndex, 0) - 1 + matches.length) % matches.length;
     setActiveMatchIndex(prevIdx);
     const m = matches[prevIdx];
     onJumpToPage(m.pageNumber, m.locationCfiOrPage);
@@ -149,6 +164,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
 
   return (
     <aside
+      ref={drawer}
       data-reader-search-drawer
       dir={direction}
       className={embedded ? 'relative flex h-full min-h-0 w-full flex-col bg-surface' : 'absolute top-0 bottom-0 start-0 w-84 sm:w-96 bg-surface/95 backdrop-blur-md border-e border-subtle z-30 shadow-2xl flex flex-col animate-in duration-200'}
@@ -239,7 +255,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
           {matches.length > 0 && (
             <div className="flex items-center gap-1">
               <span className="font-mono text-[10px] text-muted">
-                {activeMatchIndex + 1}/{matches.length}
+                {activeMatchIndex < 0 ? matches.length : `${activeMatchIndex + 1}/${matches.length}`}
               </span>
               <button
                 onClick={handlePrevMatch}
@@ -308,6 +324,10 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
             return (
               <div
                 key={m.id}
+                data-search-match={isActive ? 'chosen' : ''}
+                role="button"
+                tabIndex={0}
+                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleSelectMatch(m, idx); } }}
                 onClick={() => handleSelectMatch(m, idx)}
                 className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-all ${
                   isActive
@@ -348,7 +368,7 @@ export const InBookSearchDrawer: React.FC<InBookSearchDrawerProps> = ({
             {t('foundMatchesCount', { count: matches.length })}
           </span>
           <span className="text-[10px]">
-            {t('matchCounter', { current: activeMatchIndex + 1, total: matches.length })}
+            {activeMatchIndex >= 0 && t('matchCounter', { current: activeMatchIndex + 1, total: matches.length })}
           </span>
         </div>
       )}

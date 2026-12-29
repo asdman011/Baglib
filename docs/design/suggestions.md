@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-239 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+236 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (131)
+## Confusing (128)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **FND-09** · Small · Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app. [Foundation](outlines/foundation.md)
@@ -28,14 +28,11 @@
 - **TOP-09** · Small · In the study tools the same long sentence stands twice and the field does not say what to write. [Top bar, tabs and menus](outlines/top.md)
 - **TOP-10** · Small · In full screen the bar is gone and nothing says how to get it back. [Top bar, tabs and menus](outlines/top.md)
 - **HOM-05** · Medium · The prayer pause always says “active” and has no button to pause. [Home](outlines/home.md)
-- **RDR-07** · Medium · The found word is not marked on the page. [Reader](outlines/reader.md)
 - **RDR-08** · Medium · The same marks stand in two lists with two designs. [Reader](outlines/reader.md)
-- **RDR-09** · Medium · The bar at selected words has 17 pictures without a word. [Reader](outlines/reader.md)
 - **RDR-10** · Small · The window “Reader Plugins” shows program code. [Reader](outlines/reader.md)
 - **RDR-11** · Small · In a PDF most of the text settings do nothing. [Reader](outlines/reader.md)
 - **RDR-12** · Medium · The menu “…” hides the useful things behind five groups. [Reader](outlines/reader.md)
 - **RDR-13** · Medium · “Fit Entire Page” changes nothing you can see in an EPUB. [Reader](outlines/reader.md)
-- **RDR-24** · Small · Copying the source invents an edition. [Reader](outlines/reader.md)
 - **PDF-09** · Medium · After every tool the panel jumps to the top, and “Save” is far below. [PDF tools](outlines/pdf.md)
 - **PDF-10** · Medium · The same tools stand in two places, sorted and named differently. [PDF tools](outlines/pdf.md)
 - **PDF-11** · Medium · Reading the text of a scan asks for knowledge of the machine. [PDF tools](outlines/pdf.md)
@@ -252,7 +249,7 @@
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (83)
+## Answered, repaired or recorded as a bug (86)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -281,6 +278,9 @@
 - **RDR-04** · The easy reading view shows Arabic PDFs as scattered letters. Repaired on 28 December 2026; the picture shows it now [Reader](outlines/reader.md)
 - **RDR-05** · Two pages of an Arabic EPUB stand in the wrong order. Repaired on 28 December 2026; the picture shows it now [Reader](outlines/reader.md)
 - **RDR-06** · In some Arabic PDFs the search says that a word is not there, although you see it. Repaired on 28 December 2026; the picture shows it now [Reader](outlines/reader.md)
+- **RDR-07** · The found word is not marked on the page. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
+- **RDR-09** · The bar at selected words has 17 pictures without a word. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
+- **RDR-24** · Copying the source invents an edition. Built on 29 December 2026 (KEY-956) [Reader](outlines/reader.md)
 - **PDF-01** · Arabic words that you removed “for good” are still in the file. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **PDF-02** · The first pages are covered, and there is no clear way out. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **PDF-03** · “New blank document” opens squeezed into the narrow panel. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)

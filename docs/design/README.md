@@ -39,7 +39,7 @@ Without the command: the letters before the number are in the table below, the o
 | 03b | Scan and paper books | The phone as a camera, shelves, places and numbers | approved and built |  | [scan](outlines/scan.md) | [open](https://claude.ai/artifact/3jCgBB1BaKUtfwuWspK2R8) |
 | 04 | Top bar, tabs and menus | The list of all places, tabs, messages, the assistant, small windows | drawn; suggestions wait | TOP-… (7 wait) | [top](outlines/top.md) | [open](https://claude.ai/artifact/RUNwdGsD8wLeoJrppEBDBh) |
 | 05 | Home | What to do today, and where you left off | drawn; suggestions wait | HOM-… (4 wait) | [home](outlines/home.md) | [open](https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D) |
-| 06 | Reader | Reading and marking PDF, EPUB and plain text | drawn; suggestions wait | RDR-… (19 wait) | [reader](outlines/reader.md) | [open](https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw) |
+| 06 | Reader | Reading and marking PDF, EPUB and plain text | drawn; suggestions wait | RDR-… (16 wait) | [reader](outlines/reader.md) | [open](https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw) |
 | 07 | PDF tools | Editing, organising, converting, recognising text, signing and protecting | drawn; suggestions wait | PDF-… (13 wait) | [pdf](outlines/pdf.md) | [open](https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose) |
 | 08 | Quran | Reading, listening, tafsir, marks and the daily wird | drawn; suggestions wait | QRN-… (8 wait) | [quran](outlines/quran.md) | [open](https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj) |
 | 09 | Sunnah | Hadith collections, their explanations, search, lists and cards | drawn; suggestions wait | SUN-… (20 wait) | [sunnah](outlines/sunnah.md) | [open](https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY) |

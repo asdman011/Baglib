@@ -6,6 +6,7 @@ Reading and marking PDF, EPUB and plain text.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-29, version 1798513335-4e2d
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956)
 - **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.
@@ -62,7 +63,7 @@ Broken · Medium work · **Repaired on 28 December 2026; the picture shows it no
 
 ### RDR-07 · The found word is not marked on the page
 
-Confusing · Medium work · **Waiting for the user** · `read-find-02-now` `read-find-02-better` `ar-read-find-02-now` `ar-read-find-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-find-02-now` `read-find-02-better` `ar-read-find-02-now` `ar-read-find-02-better`
 
 - Now: The page opens, but nothing on it shows where the word stands. The Enter key skips the first result and shows the second, “2/120”. In a long list the chosen result scrolls out of sight.
 - Change: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows.
@@ -78,7 +79,7 @@ Confusing · Medium work · **Waiting for the user** · `read-panel-04-now` `rea
 
 ### RDR-09 · The bar at selected words has 17 pictures without a word
 
-Confusing · Medium work · **Waiting for the user** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better`
 
 - Now: Five colours and twelve small pictures. A book, a stack, a spark, headphones: what each does shows only when the pointer rests on it. Two of them make a card, “Knowledge card” and “Make a card”.
 - Change: Colours first, then five actions with their names: Note, Card, Look up, Ask, Copy with source. The rest is under “…”.
@@ -118,7 +119,7 @@ Confusing · Medium work · **Waiting for the user** · `read-look-04-now` `read
 
 ### RDR-24 · Copying the source invents an edition
 
-Confusing · Small work · **Waiting for the user** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better`
 
 - Now: “Copy Scholarly Citation” copies only the source, not your words. When BagLib does not know the edition, it writes “Private edition”, in Arabic «طبعة خاصة». No message says that something was copied.
 - Change: “Copy with source” copies the words and their source. What BagLib does not know is left out. A short message says “Copied”.

@@ -11,12 +11,13 @@ import {
   Sparkles,
   Headphones,
   X,
-  Check,
   Underline,
+  MoreHorizontal,
   Strikethrough, Layers } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
 import { colorKeys } from './ReaderMarkupBar';
 import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
+import { useToastOptional } from '../ui/Toast';
 
 export interface ZenSelectionMenuProps {
   /** Where the mouse was released (viewport px). The menu opens beside that point, as in Acrobat; without it, at the top. */
@@ -67,7 +68,9 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
   const [activeTab, setActiveTab] = useState<'toolbar' | 'quote' | 'question'>('toolbar');
   const [quoteContextNote, setQuoteContextNote] = useState('');
   const [questionText, setQuestionText] = useState('');
-  const [copiedCitation, setCopiedCitation] = useState(false);
+  const toast = useToastOptional();
+  /** The rest of the actions: closed, below the bar, or above it when there is no room below. */
+  const [more, setMore] = useState<'below' | 'above' | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [placed, setPlaced] = useState<{ top: number; left: number } | null>(null);
   // KEY-335 follow-up: open below the release point (above it near the bottom), kept inside the window.
@@ -84,13 +87,18 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
 
   if (!selectedText.trim()) return null;
 
-  const handleCopyCitation = () => {
-    const citation = t('zenCitation', { title: bookTitle, author: bookAuthor || t('zenCitationUnknownAuthor'), publisher: bookPublisher || t('zenCitationPrivateEdition'), page: readingPage });
-    navigator.clipboard.writeText(citation).then(() => {
-      setCopiedCitation(true);
-      setTimeout(() => setCopiedCitation(false), 2000);
-    });
+  // RDR-24: the words with their source. What is not known about the book is left out, never invented.
+  const handleCopyWithSource = () => {
+    const unknown = new Set(['unknown author', t('unknownAuthor').toLocaleLowerCase(), t('zenCitationUnknownAuthor').toLocaleLowerCase()]);
+    const known = [bookTitle, bookAuthor, bookPublisher].map(part => part?.trim()).filter((part): part is string => !!part && !unknown.has(part.toLocaleLowerCase()));
+    const source = [...known, t('zenCitationPage', { page: readingPage })].join(t('listComma'));
+    void navigator.clipboard.writeText(t('zenCopiedWords', { text: selectedText.trim(), source }))
+      .then(() => toast?.showToast({ message: t('zenCopiedWithSource'), type: 'success', duration: 2500 }), () => toast?.showToast({ message: t('zenCopyFailed'), type: 'danger' }));
   };
+  const keep = (event: React.MouseEvent) => { event.stopPropagation(); event.preventDefault(); };
+  const run = (action: (event: React.MouseEvent) => void) => (event: React.MouseEvent) => { event.stopPropagation(); setMore(null); action(event); };
+  const named = 'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium leading-relaxed text-main hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus';
+  const row = 'flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs leading-relaxed text-main hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus';
 
   return (
     <div
@@ -100,12 +108,12 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
         top: placed?.top ?? anchor.y + 14,
         left: placed?.left ?? Math.max(8, anchor.x - 200),
         maxHeight: 'calc(100dvh - 1rem)',
-        overflowY: 'auto',
+        overflowY: activeTab === 'toolbar' ? undefined : 'auto',
         visibility: placed ? 'visible' : 'hidden',
       } : {
         top: 'max(4rem, calc(var(--reader-toolbar-bottom, 0px) + 0.75rem))',
         maxHeight: 'calc(100dvh - max(4rem, calc(var(--reader-toolbar-bottom, 0px) + 0.75rem)) - 1rem)',
-        overflowY: 'auto',
+        overflowY: activeTab === 'toolbar' ? undefined : 'auto',
       }}
       role="dialog"
       aria-label={t('readerStudyActions')}
@@ -117,7 +125,7 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
           e.preventDefault();
         }
       }}
-      className={`fixed z-50 animate-in fade-in zoom-in-95 duration-150 select-none w-max max-w-[min(32rem,calc(100vw-1rem))] ${anchor ? '' : 'top-16 start-1/2 -translate-x-1/2 rtl:translate-x-1/2'}`}
+      className={`fixed z-50 animate-in fade-in zoom-in-95 duration-150 select-none w-max max-w-[min(46rem,calc(100vw-1rem))] ${anchor ? '' : 'top-16 start-1/2 -translate-x-1/2 rtl:translate-x-1/2'}`}
     >
       <div className="bg-surface border border-subtle shadow-xl rounded-2xl p-2.5 text-xs text-main">
         {/* Default Pill Toolbar */}
@@ -144,205 +152,38 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
               ))}
             </div>
 
-            {/* Actions: Underline, Strike, Note, Quote, Question, Dictionary, AI, TTS, Copy */}
-            <div className="flex items-center gap-0.5">
-              {onApplyUnderline && (
-                <button
-                  onMouseDown={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onApplyUnderline();
-                  }}
-                  title={t('markupToolUnderline')}
-                  className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-                 aria-label={t('markupToolUnderline')}>
-                  <Underline className="w-3.5 h-3.5" />
-                </button>
-              )}
-
-              {onApplyStrike && (
-                <button
-                  onMouseDown={(e) => {
-                    e.stopPropagation();
-                    e.preventDefault();
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onApplyStrike();
-                  }}
-                  title={t('markupToolStrike')}
-                  className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-                 aria-label={t('markupToolStrike')}>
-                  <Strikethrough className="w-3.5 h-3.5" />
-                </button>
-              )}
-
-              {/* Comment */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onComment({ x: anchor?.x ?? e.clientX, y: anchor?.y ?? e.clientY });
-                }}
-                data-selection-comment
-                title={t('commentAdd')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-               aria-label={t('commentAdd')}>
-                <MessageSquare className="w-3.5 h-3.5" />
+            {/* RDR-09: five actions with their names; the rest is under "…". */}
+            <div className="flex flex-wrap items-center gap-0.5">
+              <button type="button" data-selection-comment title={t('commentAdd')} onMouseDown={keep} onClick={run(e => onComment({ x: anchor?.x ?? e.clientX, y: anchor?.y ?? e.clientY }))} className={named}>
+                <MessageSquare className="size-4" aria-hidden="true" />{t('zenActionNote')}
               </button>
-
-              {/* Save as Scholarly Quote */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveTab('quote');
-                }}
-                title={t('saveQuoteAction')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-               aria-label={t('saveQuoteAction')}>
-                <Quote className="w-3.5 h-3.5" />
-              </button>
-
-              {/* Ask Research Question */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActiveTab('question');
-                }}
-                title={t('askQuestionAction')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-               aria-label={t('askQuestionAction')}>
-                <HelpCircle className="w-3.5 h-3.5" />
-              </button>
-
-              {/* Dictionary Lookup */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenDictionary();
-                }}
-                title={t('dictionaryLookupBtn')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-pale-sky-600 dark:text-pale-sky-400 hover:text-pale-sky-700 transition-colors cursor-pointer"
-               aria-label={t('dictionaryLookupBtn')}>
-                <BookA className="w-3.5 h-3.5" />
-              </button>
-
-              {/* Knowledge Card */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenKnowledgeCard();
-                }}
-                title={t('knowledgeCardOpen')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-amber-600 dark:text-amber-400 transition-colors"
-               aria-label={t('knowledgeCardOpen')}>
-                <Library className="w-3.5 h-3.5" />
-              </button>
-
-              {/* KEY-651: Make a card from the selection */}
-              {onMakeCard && <button
-                type="button"
-                data-selection-make-card
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMakeCard();
-                }}
-                title={t('highlightMakeCard')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-primary-text transition-colors"
-               aria-label={t('highlightMakeCard')}>
-                <Layers className="w-3.5 h-3.5" />
+              {onMakeCard && <button type="button" data-selection-make-card title={t('highlightMakeCard')} onMouseDown={keep} onClick={run(onMakeCard)} className={named}>
+                <Layers className="size-4" aria-hidden="true" />{t('zenActionCard')}
               </button>}
-
-              {/* AI Research Assistant */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenAI();
-                }}
-                title={t('aiAssistantTitle')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-indigo-500 hover:text-indigo-600 transition-colors cursor-pointer"
-               aria-label={t('aiAssistantTitle')}>
-                <Sparkles className="w-3.5 h-3.5" />
+              <button type="button" data-selection-look-up title={t('dictionaryLookupBtn')} onMouseDown={keep} onClick={run(onOpenDictionary)} className={named}>
+                <BookA className="size-4" aria-hidden="true" />{t('zenActionLookUp')}
               </button>
-
-              {/* TTS Read Aloud */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPlayTTS();
-                }}
-                title={t('ttsReadAloudSelection')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 transition-colors cursor-pointer"
-               aria-label={t('ttsReadAloudSelection')}>
-                <Headphones className="w-3.5 h-3.5" />
+              <button type="button" data-selection-ask title={t('aiAssistantTitle')} onMouseDown={keep} onClick={run(onOpenAI)} className={named}>
+                <Sparkles className="size-4" aria-hidden="true" />{t('zenActionAsk')}
               </button>
-
-              {/* Copy Scholarly Citation */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCopyCitation();
-                }}
-                title={t('copyScholarlyCitation')}
-                className="p-1.5 rounded-xl hover:bg-canvas text-amber-600 dark:text-amber-400 hover:text-amber-700 transition-colors cursor-pointer"
-               aria-label={t('copyScholarlyCitation')}>
-                {copiedCitation ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+              <button type="button" data-selection-copy onMouseDown={keep} onClick={run(handleCopyWithSource)} className={named}>
+                <Copy className="size-4" aria-hidden="true" />{t('copyWithSource')}
               </button>
-
-              <div className="h-4 w-px bg-subtle/50 mx-0.5" />
-
-              {/* Close */}
-              <button
-                onMouseDown={(e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
-                }}
-                className="p-1 rounded-lg text-muted hover:text-main hover:bg-canvas cursor-pointer"
-               aria-label={t('close')}>
-                <X className="w-3.5 h-3.5" />
-              </button>
+              <div className="relative">
+                <button type="button" data-selection-more aria-haspopup="menu" aria-expanded={more !== null} title={t('noteMoreOptions')} aria-label={t('noteMoreOptions')} onMouseDown={keep}
+                  onClick={e => { e.stopPropagation(); const box = e.currentTarget.getBoundingClientRect(); setMore(open => open ? null : box.bottom + 260 > window.innerHeight ? 'above' : 'below'); }}
+                  className={`${named} ${more ? 'bg-canvas' : ''}`}><MoreHorizontal className="size-4" aria-hidden="true" /></button>
+                {more && <div role="menu" data-selection-more-menu className={`absolute end-0 z-10 w-56 rounded-xl border border-subtle bg-surface p-1.5 shadow-xl ${more === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'}`}>
+                  {onApplyUnderline && <button type="button" role="menuitem" onMouseDown={keep} onClick={run(onApplyUnderline)} className={row}><Underline className="size-4" aria-hidden="true" />{t('zenActionUnderline')}</button>}
+                  {onApplyStrike && <button type="button" role="menuitem" onMouseDown={keep} onClick={run(onApplyStrike)} className={row}><Strikethrough className="size-4" aria-hidden="true" />{t('markupToolStrike')}</button>}
+                  <div className="my-1 border-t border-subtle" />
+                  <button type="button" role="menuitem" onMouseDown={keep} onClick={run(() => setActiveTab('quote'))} className={row}><Quote className="size-4" aria-hidden="true" />{t('saveQuoteAction')}</button>
+                  <button type="button" role="menuitem" onMouseDown={keep} onClick={run(() => setActiveTab('question'))} className={row}><HelpCircle className="size-4" aria-hidden="true" />{t('askQuestionAction')}</button>
+                  <button type="button" role="menuitem" data-selection-knowledge onMouseDown={keep} onClick={run(onOpenKnowledgeCard)} className={row}><Library className="size-4" aria-hidden="true" />{t('zenActionKnown')}</button>
+                  <button type="button" role="menuitem" onMouseDown={keep} onClick={run(onPlayTTS)} className={row}><Headphones className="size-4" aria-hidden="true" />{t('zenActionAloud')}</button>
+                </div>}
+              </div>
+              <button type="button" onMouseDown={keep} onClick={run(onClose)} title={t('close')} aria-label={t('close')} className="cursor-pointer rounded-lg p-1 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
             </div>
           </div>
         )}
@@ -383,11 +224,11 @@ export const ZenSelectionMenu: React.FC<ZenSelectionMenuProps> = ({
                   e.stopPropagation();
                   e.preventDefault();
                 }}
-                onClick={handleCopyCitation}
+                onClick={handleCopyWithSource}
                 className="flex items-center gap-1 text-[11px] text-amber-600 hover:text-amber-700 font-bold cursor-pointer"
               >
-                {copiedCitation ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                <span>{t('copyScholarlyCitation')}</span>
+                <Copy className="w-3 h-3" aria-hidden="true" />
+                <span>{t('copyWithSource')}</span>
               </button>
               <div className="flex gap-2">
                 <button

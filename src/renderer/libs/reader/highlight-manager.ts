@@ -138,6 +138,12 @@ const HIGHLIGHT_STYLES = `
   background-color: rgba(59, 130, 246, 0.35) !important;
   color: inherit !important;
 }
+::highlight(baglib-found) {
+  background-color: rgba(250, 204, 21, 0.38);
+}
+::highlight(baglib-found-chosen) {
+  background-color: rgba(249, 115, 22, 0.62);
+}
 ::highlight(baglib-tts-active) {
   background-color: rgba(14, 165, 233, 0.28) !important;
   color: inherit !important;
