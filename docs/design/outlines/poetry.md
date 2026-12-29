@@ -5,8 +5,7 @@
 The library of Arabic poems: finding, reading, reciting and learning them by heart.
 
 - **State:** drawn; suggestions wait · Jira KEY-904
-- **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-28, version 1798474108-b4c6
-- **The app has changed since; not shown here yet:** BYN-01 and BYN-02 are repaired (28 December 2026); the pictures still show the app before it
+- **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-29, version 1798511144-ffe1
 - **Pictures:** 166. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A poetry file of your own, a real microphone and sound file, players from the web, the share window of Windows, dragging a verse into a note, adding a verse to a note, answers of an AI, choosing several verses by dragging, a touch screen, everything with the keyboard alone, the copy buttons.
@@ -15,7 +14,7 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 
 ### BYN-01 · Says the poems are not installed, although they are
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-910)** · `ar-byn-state-01-now` `ar-byn-state-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-910)** · `byn-state-01-now` `ar-byn-state-01-now`
 
 - Now: After a start the first list takes 4 to 10 seconds, and with the filters up to 20, without a word. When the computer is busy, BagLib gives up after 30 seconds, tells you to check the installation, and offers to import a file. This came up three times in our tests.
 - Change: The first list comes at once: the cause is found, it sorts all 254,630 poems to show 40. And if it ever takes long, it says so and offers “Try again”.
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-910)** · `ar-byn-st
 
 ### BYN-02 · Your starred poems do not show
 
-Broken · Medium work · **Repaired on 28 December 2026 (KEY-911)** · `byn-list-07-now` `byn-list-07-better`
+Broken · Medium work · **Repaired on 28 December 2026 (KEY-911)** · `byn-list-07-now` `ar-byn-list-07-now`
 
 - Now: Two poems are starred and the bar says “Starred · 2”, but the page stays empty and says nothing. BagLib hides the poems that are not in the list only on the first page of 254,630. A poem that stands further on never appears. It is the same for every list.
 - Change: Show every poem of the list, wherever it stands.
@@ -167,7 +166,7 @@ Untidy · Small work · **Waiting for the user** · `byn-state-09-now` `ar-byn-s
   - Quick once the library is awake.
 - **Starred** · `byn-list-06-now`
   - The star fills at once.
-- **Only the starred poems** · `byn-list-07-now` `byn-list-07-better` · BYN-02
+- **Only the starred poems** · `byn-list-07-now` `ar-byn-list-07-now` · BYN-02
 - **English poems** · `byn-list-08-now` `ar-byn-list-08-now` · BYN-12
   - BYN-12 here: Offered, but there are none yet.
 - **More options** · `byn-list-10-now` `ar-byn-list-10-now` · BYN-17
@@ -288,9 +287,10 @@ Untidy · Small work · **Waiting for the user** · `byn-state-09-now` `ar-byn-s
 
 ### Waiting, faults, sizes and settings
 
-- **It could not be opened** · `ar-byn-state-01-now` `ar-byn-state-01-better` · BYN-01
-- **Loading** · `byn-state-02-now` `ar-byn-state-02-now` · BYN-11, BYN-01
-  - BYN-11 here: Later: “No matching poems”, with the paging words under it.
+- **When the poems take very long** · `byn-state-01-now` `ar-byn-state-01-now` · BYN-01
+- **Loading** · `byn-state-02-now` `ar-byn-state-02-now` · BYN-11
+  - BYN-11 here: The paging words stand here although there is nothing to turn.
+  - After six seconds it says that the poems take longer than usual.
 - **A smaller window** · `byn-state-03-now`
   - One poem in each row.
 - **A poem in a smaller window** · `byn-state-04-now`

@@ -5,9 +5,8 @@
 What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
-- **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-28, version 1798452379-f81a
-- **The app has changed since; not shown here yet:** HOM-01, HOM-02 and HOM-03 are repaired (28 December 2026); the pictures still show the app before it; the prayer card shows the times of the chosen town (KEY-939)
-- **Pictures:** 73. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-29, version 1798510871-1c97
+- **Pictures:** 71. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).
 
@@ -15,7 +14,7 @@ What to do today, and where you left off.
 
 ### HOM-01 · With the prayer times switched off, Home never opens
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `home-start-04-now` `home-start-04-better` `ar-home-start-04-now` `ar-home-start-04-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `home-start-04-now` `ar-home-start-04-now`
 
 - Now: Who switches off the add-on “Prayer times” sees grey bars on Home, and nothing else ever comes. It opens again only when the add-on is switched on.
 - Change: Home opens without the prayer card, and the hadith takes its place.
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### HOM-02 · The assistant’s button covers a button of the quick note
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `home-day-02-now` `home-day-02-better` `ar-home-day-02-now` `ar-home-day-02-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `home-day-02-now` `home-day-02-better` `ar-home-day-02-now` `ar-home-day-02-better`
 
 - Now: At the end of Home the round button lies exactly on “…” of the quick note. Who presses “…” opens the assistant. “Add a source” is half covered too.
 - Change: The page ends a little lower, so nothing lies under the round button.
@@ -31,7 +30,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it bef
 
 ### HOM-03 · The window for the prayer pause shows a number of our own task list
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `home-menu-02-now` `home-menu-02-better` `ar-home-menu-02-now` `ar-home-menu-02-better`
+Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `home-menu-02-now` `home-menu-02-better` `ar-home-menu-02-now` `ar-home-menu-02-better`
 
 - Now: The text ends with “(KEY-239 feature)”, in both languages and twice. That is a number of our own task list.
 - Change: The number goes, and the sentence stands once.
@@ -183,7 +182,7 @@ Idea · Small work · **Waiting for the user** · `home-note-06-now` `home-note-
 - **No books yet, steps hidden** · `home-start-03-now` `ar-home-start-03-now` · FND-04
   - One large card says what to do first and that everything stays on your computer.
   - FND-04 here: Its blue button is one of the five colours of main buttons.
-- **Prayer times switched off** · `home-start-04-now` `home-start-04-better` `ar-home-start-04-now` `ar-home-start-04-better` · HOM-01
+- **Prayer times switched off** · `home-start-04-now` `ar-home-start-04-now` · HOM-01
 
 ### Sizes
 
@@ -191,9 +190,9 @@ Idea · Small work · **Waiting for the user** · `home-note-06-now` `home-note-
 - **The smallest window** · `home-size-02-now` `ar-home-size-02-now` · HOM-12
   - HOM-12 here: The next prayer stands below the hadith here.
   - The cards stand in two columns, and nothing is lost.
-- **The smallest window, at the end** · `home-size-03-now` `ar-home-size-03-now` · HOM-12, HOM-02
+- **The smallest window, at the end** · `home-size-03-now` `ar-home-size-03-now` · HOM-12
   - HOM-12 here: The words on the main button break into two lines.
-  - HOM-02 here: The round button covers more here.
+  - The page ends a little lower, so nothing lies under the round button.
 - **A large screen** · `home-size-04-now` `ar-home-size-04-now` · HOM-10
   - HOM-10 here: The last line of the page fades out, although the card has room below.
   - The cards grow with the window. Nothing is stretched.

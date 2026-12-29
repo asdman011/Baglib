@@ -1,3 +1,11 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: only touched screens get new pictures; who can change the artifacts
+
+**Screens:** BagLib 04 · Top bar, tabs and menus, BagLib 05 · Home, BagLib 10 · Poetry › Waiting, faults, sizes and settings › When the poems take very long (`byn-state-01`): pictures only, no change in the app.
+
+- **Rule (asked for by the user on 29 December):** new pictures only of the screens a change really touches; no agent retakes a whole area for a small repair; a change nobody can see needs none. In `AGENTS.md` ("Designs live in one place"), `docs/design/README.md` and `.agents/rules/designs.md`.
+- **Antigravity cannot change the artifacts.** Its list of connections (`.gemini/config/mcp_config.json`) holds Jira, REA, notebooks and a data kit, nothing for artifacts; found by reading the list, not by a trial run. So the rule now says outright: every agent but Claude Code must run `design.mjs tosend` and must not write that the artifact is updated.
+- The designs of the top bar, Home and Poetry show the app after the repairs of 28 December, here and online.
+- Not done yet: Reader, PDF tools, Quran, Sunnah, Library, Add material, Review, Statistics, Settings and First start still carry a "late" note.
 ### 2026-12-29 — Antigravity (Claude Opus 5.5, medium) and Claude Code (Opus 5.6, review) — KEY-897: Compare two editions shows Arabic the right way round
 
 **Screens:** BagLib 07 · PDF tools › Several tools at once, comparing › The differences (`pdf-auto-06`), PDF-08: Arabic words stand in reading order in both columns.

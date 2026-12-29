@@ -74,11 +74,11 @@ Without the command: the letters before the number are in the table below, the o
 The user wants the designs to show the app as it is now, always. So every change that can be seen or felt changes its design too, in the same task, also a repair or a small one.
 
 1. `node docs/design/tools/design.mjs touched` names the designs your changed files belong to, and `design.mjs screens <words>` gives the exact name and identifier of each screen for the line "**Screens:**" in the handoff. A screen that no design shows yet gets a page of its own: see "A new screen or feature" below.
-2. Take new pictures of the changed screens: the running app in a hidden window of the same size (most pages need 1456×939, the tool tells you), English in light colours and Arabic in dark, with made-up material in a throwaway profile.
+2. Take new pictures of the screens the change really touches, **and of no others**: never a whole area for a small repair, and none at all for a change nobody can see. That is: the running app in a hidden window of the same size (most pages need 1456×939, the tool tells you), English in light colours and Arabic in dark, with made-up material in a throwaway profile.
 3. `design.mjs picture <key> <page> <file.png>` puts each one in place of the old one, for example `picture sunnah sun-find-01-now new.png`. On a drawn page, change the page itself.
 4. Look at the numbers on the picture and at the note beside it. A fault that is gone is no longer "Now". Write the answer into `designs.json`: `"SUN-04": "Built on 3 January 2027 (KEY-…)"`.
 5. `design.mjs save <key>`, then `check`.
-6. Send the changed pages to the artifact (Claude Code), then `design.mjs done <key> <new version>`. Every other agent: `design.mjs tosend <key> "what changed (KEY-…, agent)"`.
+6. **Claude Code** sends the changed pages to the artifact, then `design.mjs done <key> <new version>`. **Antigravity, Codex and every other agent** have no connection to the artifacts and cannot change them. They must run `design.mjs tosend <key> "what changed (KEY-…, agent)"` and say in the handoff that it is still to be sent; the next Claude Code session sends it.
 
 If new pictures are not possible in this task: `design.mjs late <key> "what changed (KEY-…)"`. The outline of that design then says at its top what it does not show yet, and `check` repeats it every time. A Claude Code session that starts work on designs clears these first.
 
