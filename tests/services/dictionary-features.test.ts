@@ -4,7 +4,7 @@
  * and the validation the IPC relies on.
  */
 
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,6 +25,9 @@ import {
 } from '../../src/shared/dictionary-features';
 import { cleanPattern, isWordPattern, matchesPattern } from '../../src/shared/dictionary-pattern';
 
+const made: string[] = [];
+after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
+
 function fixture() {
   const db = new Database(':memory:');
   db.pragma('foreign_keys = ON');
@@ -37,7 +40,7 @@ function fixture() {
   };
   addDict('d-a', 'Alpha', '2026-01-01', ['اسْتَغْفَرَ', 'استغفار', 'استغاثة', 'رحمة', 'رحمه', 'كتب']);
   addDict('d-b', 'Beta', '2026-02-01', ['استغنى', 'إستغراق', 'رحمة', 'Rahma']);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'key414-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'key414-')); made.push(dir);
   const service = new DictionaryService(db, dir);
   let clock = new Date(now);
   const prefs = new DictionaryPrefsService(db, () => clock);

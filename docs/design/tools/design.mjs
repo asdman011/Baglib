@@ -10,7 +10,7 @@
 //   node docs/design/tools/design.mjs tosend <key> "words"    the design here is right, the artifact online is not yet
 //   node docs/design/tools/design.mjs done <key> [version]    clears "late"; with the new version of the artifact also "tosend". Without a version it also says: I looked, and nothing the user sees has changed
 // Hand-written: designs.json, README.md, decisions.md. Written by this file: outlines/, suggestions.md, the table in README.md, previews/index.html.
-import fs from 'node:fs'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { createRequire } from 'node:module';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), { stamp, isNote } = require('./stamp.cjs');
 const root = path.resolve(import.meta.dirname, '..'), repo = path.resolve(root, '../..'), at = (...p) => path.join(root, ...p);
 const read = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'), json = f => JSON.parse(read(f)), has = f => fs.existsSync(f);
@@ -149,7 +149,9 @@ if (!['save', 'check'].includes(task)) { console.log('save, find, screens, check
 for (const d of designs) if (!has(at('outlines', d.key + '.md')) && task === 'check') problems.push(`outlines/${d.key}.md is missing`);
 if (store) {
   const all = designs.filter(d => { const ok = has(path.join(pages(d.key), 'canvas.json')); if (!ok) problems.push(`the pages of ${d.key} are not in canvases/`); return ok; }).map(look), mine = all.filter(l => !rest.length || rest.includes(l.d.key));
-  if (task === 'save') { fs.mkdirSync(at('outlines'), { recursive: true }); const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; const r = spawnSync(require('electron'), [path.join(import.meta.dirname, 'render.cjs'), mine.map(l => l.d.key).join(',')], { env, encoding: 'utf8' }); console.log(r.stdout.trim()); if (r.status) problems.push('some pictures could not be drawn'); }
+  if (task === 'save') { fs.mkdirSync(at('outlines'), { recursive: true }); const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE;
+    // The profile is deleted here: while the drawing program runs, Windows still holds its files. A run that hangs ends after ten minutes.
+    const profile = env.BAGLIB_DESIGN_PROFILE = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-design-')); const r = spawnSync(require('electron'), [path.join(import.meta.dirname, 'render.cjs'), mine.map(l => l.d.key).join(',')], { env, encoding: 'utf8', timeout: 600000 }); try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }); } catch { console.log(`could not delete ${profile}`); } console.log((r.stdout ?? '').trim()); if (r.status !== 0) problems.push('some pictures could not be drawn'); }
   for (const l of mine) { put(at('outlines', l.d.key + '.md'), outline(l)); const rec = path.join(store, 'previews', l.d.key, '.made.json'), made = has(rec) ? json(rec) : {}, old = Object.keys(l.boards).filter(n => !isNote(n, l.c.boards) && (made[n] !== stamp(pages(l.d.key), n + '.dc.html') || !has(path.join(store, 'previews', l.d.key, n + '.webp')))); if (old.length) problems.push(`${l.d.key}: ${old.length} pictures are missing or old (${old.slice(0, 3).join(', ')}): run "save ${l.d.key}"`); }
   lists(all); if (task === 'save') gallery(all); const codes = new Set(all.flatMap(l => l.sugg.map(s => s.code))); for (const c of Object.keys(answers)) if (!codes.has(c)) problems.push(`designs.json answers ${c}, but no design has that number`);
 } else console.log('The pictures and pages are not on this computer; only the text was looked at.');

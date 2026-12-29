@@ -5,7 +5,7 @@ const { app, BrowserWindow, session } = require('electron');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os');
 const sharp = require('sharp');
 const root = path.resolve(__dirname, '..'), args = process.argv.slice(2).filter(a => !a.startsWith('--') && a !== __filename), all = process.argv.includes('--all');
-const keys = args[0].split(','), only = args[1] ? new RegExp(args[1]) : null, profile = fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-design-'));
+const keys = args[0].split(','), only = args[1] ? new RegExp(args[1]) : null, profile = process.env.BAGLIB_DESIGN_PROFILE || fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-design-'));
 app.setPath('userData', profile); app.disableHardwareAcceleration(); app.commandLine.appendSwitch('force-device-scale-factor', '1');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' };
 const inside = (dir, rel) => { const f = path.join(dir, rel); return f.startsWith(dir + path.sep) ? f : null; };

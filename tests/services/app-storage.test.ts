@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,7 +6,9 @@ import path from 'node:path';
 import { classifyStoragePath, limitState, normalizeLimitGb, GB } from '../../src/shared/app-storage';
 import { checkMoveTarget, copyDataFolder, isLenientPath, locationFileFor, measureDataFolder, readDataLocation, removeOldDataFolder, writeDataLocation } from '../../src/main/services/app-storage';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-app-storage-'));
+const made: string[] = [];
+after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
+const tmp = () => { made.push(fs.mkdtempSync(path.join(os.tmpdir(), 'baglib-app-storage-'))); return made[made.length - 1]; };
 const put = (file: string, bytes: number) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.alloc(bytes)); };
 
 test('KEY-623: files are grouped the way the Storage page shows them', () => {
