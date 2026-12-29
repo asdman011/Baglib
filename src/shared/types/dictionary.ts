@@ -127,6 +127,16 @@ export type WikipediaSearchResult =
   | { ok: true; lang: 'ar' | 'en'; items: WikipediaSearchArticle[] }
   | { ok: false; error: 'offline' | 'invalid-request' | 'failed'; lang: 'ar' | 'en'; items: [] };
 
+/** What BagLib knows of a person whose link was pressed (KEY-868). */
+export interface PersonDetail {
+  name: string;
+  role: 'scholar' | 'narrator';
+  /** Years, or what the card says, in the order of the card. */
+  lines: { label?: string; text: string }[];
+  /** The person's works in the library. */
+  works: string[];
+}
+
 export interface PersonSearchItem {
   id: string;
   target: string;

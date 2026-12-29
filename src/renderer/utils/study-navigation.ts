@@ -122,6 +122,7 @@ export function studyTargetTitle(target: string, books: BookItem[] = []): string
 }
 
 /** What a link leads to is no longer here: `StudyDeepLinkBridge` says so and, with `remove`, offers to take the link away (KEY-842). */
+export const PERSON_OPEN = 'baglib:person-open';
 export const STUDY_LINK_MISSING = 'baglib:study-link-missing';
 export const isMissingTarget = (error: unknown): boolean => error instanceof Error && error.message.startsWith('missing-');
 /** Tells the reader when the failure is a target that is gone; false for any other failure. */
@@ -204,7 +205,9 @@ export async function navigateStudyReference(target: string, books: BookItem[], 
     return;
   }
   if (target.startsWith('person:')) {
-    dispatchCustomEvent('baglib:person-open', { target, ...(tabId ? { tabId } : {}) });
+    const found = await window.electronAPI.personDetail(target);
+    if (!found.ok || !found.data) throw new Error('missing-person');
+    dispatchCustomEvent(PERSON_OPEN, found.data);
     return;
   }
   const [, collection, chapter, ...hadith] = passageTarget(target).split(':');

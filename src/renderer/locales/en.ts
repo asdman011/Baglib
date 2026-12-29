@@ -4449,6 +4449,8 @@ export const enTranslations = {
     studyLinkTargetMissing: "What this link leads to is no longer here. It may have been deleted, or its source is not installed.",
     studyLinkFileMissing: "This link’s file is no longer in the library. The default file was opened.",
     studyLinkDismiss: "Dismiss notice",
+    personBooksHere: "Books in your library",
+    personNothingMore: "BagLib knows only the name.",
     noteExportMarkdown: "Export as Markdown",
     noteExportWord: "Export as Word",
     notesOpenFormats: "Export notes",

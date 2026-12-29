@@ -359,6 +359,8 @@ export const API = {
     ipcRenderer.invoke('dictionary:wikipedia-search', query, lang, limit),
   peopleSearch: (query: string, limit?: number): Promise<{ ok: true; data: import('../shared/types/dictionary').PersonSearchItem[] } | { ok: false; error: string }> =>
     ipcRenderer.invoke('people:search', query, limit),
+  personDetail: (target: string): Promise<{ ok: true; data: import('../shared/types/dictionary').PersonDetail | null } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('people:detail', target),
   dictionaryList: (lang?: 'ar' | 'en') => ipcRenderer.invoke('dictionary:list', lang),
   dictionaryImport: (options: import('../shared/types/dictionary').ImportDictionaryOptions) =>
     ipcRenderer.invoke('dictionary:import', options),

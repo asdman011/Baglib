@@ -47,7 +47,8 @@ export function useOpenStudyLink() {
   const openLink = useCallback((target: string, options?: LinkOpenOptions): Promise<void> => (async () => {
     if (!validStudyTarget(target)) throw new Error('invalid-reference');
     const books = getBooks();
-    const shouldOpenNewTab = !!tabs && (options?.inNewTab ?? linkOpensNewTab(tabs.prefs, {
+    // A person opens in a small window over what you read, never in a tab.
+    const shouldOpenNewTab = !!tabs && !target.startsWith('person:') && (options?.inNewTab ?? linkOpensNewTab(tabs.prefs, {
       ctrl: options?.ctrl,
       meta: options?.meta,
       middle: options?.middle,

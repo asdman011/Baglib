@@ -1,3 +1,11 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-868: links to people open
+
+**Screens:** BagLib 11 · Notes › a new small window for a person, opened from an @ link in a note (its page is still to be drawn; the design is marked late).
+
+- `person:` links asked for an event nobody heard. `people:detail` (new channel) reads the author, the narrator or person card; `PersonWindow` (in `StudyDeepLinkBridge`) shows name, what the card or the library knows, and the books, which open. It is a window over the page, never a tab. A person who is gone gives the same message as other links, with "remove".
+- Checks: both type checks 0; link and people tests 58 pass, new test `person-detail-key868`. Not yet seen live.
+- `docs/agent-ops/stage-words.cjs` and `finish.sh` (local): stage only one's own words while another agent works in the locale files.
+
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-948, KEY-923: evergreen main buttons, faster removal of words
 
 **Screens:** BagLib 01 · Foundation › Where the app breaks them › Main buttons (`fnd-04`), FND-04 and FND-05; all screens with a main button that was orange, blue, purple, teal or bright green.

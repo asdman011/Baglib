@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { KnowledgeItemDTO } from '../../../shared/types/knowledge';
 import { parseNoteTarget, validStudyTarget } from '../../../shared/study-notes';
+import { PersonWindow } from './PersonWindow';
 import { STUDY_LINK_MISSING, navigateStudyReference, openStudyNote } from '../../utils/study-navigation';
 
 const DISMISS_TIMEOUT_MS = 8000;
@@ -114,9 +115,9 @@ export function StudyDeepLinkBridge() {
     });
   }), [openBookForReading, dismiss]);
 
-  if (!visible) return null;
+  if (!visible) return <PersonWindow />;
 
-  return (
+  return <><PersonWindow />{(
     <div
       role="alert"
       data-study-link-missing
@@ -151,5 +152,5 @@ export function StudyDeepLinkBridge() {
         <X className="size-4" />
       </button>
     </div>
-  );
+  )}</>;
 }

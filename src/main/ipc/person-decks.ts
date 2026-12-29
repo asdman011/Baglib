@@ -5,7 +5,7 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { getDatabase } from '../database/connection';
 import { PersonDeckService, validateAuthorDeckInput, validateWikipediaCardInput } from '../services/person-decks';
-import { searchPeople } from '../services/person-search';
+import { personDetail, searchPeople } from '../services/person-search';
 import { WikipediaService } from '../services/dictionary/wikipedia.service';
 import { searchSunnahNarrators } from './sunnah';
 
@@ -38,6 +38,14 @@ export function registerPersonDeckIpc(): void {
       authorize(event);
       const request = validateWikipediaCardInput(input);
       return { ok: true, data: await new PersonDeckService(getDatabase()).wikipediaCard(request, (title, lang) => wikipedia.fetchSummary(title, lang)) };
+    } catch (error) {
+      return failure(error);
+    }
+  });
+  ipcMain.handle('people:detail', async (event, target: unknown) => {
+    try {
+      authorize(event);
+      return { ok: true, data: personDetail(getDatabase(), target) };
     } catch (error) {
       return failure(error);
     }

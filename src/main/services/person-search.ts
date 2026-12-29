@@ -11,7 +11,8 @@ import type { Database } from 'better-sqlite3';
 import { PERSON_NOTE_TYPE_ID } from '../database/migrations/036_person_note_type';
 import { NARRATOR_NOTE_TYPE_ID } from '../database/migrations/034_sunnah_deck_note_types';
 import { normalizeArabicText } from '../../shared/utils/text-normalizer';
-import type { PersonSearchItem } from '../../shared/types/dictionary';
+import type { PersonDetail, PersonSearchItem } from '../../shared/types/dictionary';
+import { parsePersonTarget } from '../../shared/study-notes';
 
 const PLACEHOLDER_AUTHORS = new Set(['غير معروف', 'unknown author']);
 const MAX_QUERY_LENGTH = 200;
@@ -35,6 +36,32 @@ function scoreMatch(foldedName: string, foldedExtra: string, foldedQuery: string
 
 function stripTags(value: string): string {
   return value.replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ').trim();
+}
+
+/** The person behind a link in a note, or null when nothing is known of them any more. */
+export function personDetail(db: Database, target: unknown): PersonDetail | null {
+  const person = typeof target === 'string' ? parsePersonTarget(target) : null;
+  if (!person) return null;
+  const { kind, id } = person;
+  const isAuthor = kind === 'scholar' || kind === 'author';
+  const author = isAuthor
+    ? db.prepare('SELECT name, birth_year, death_year, bio FROM author WHERE id = ?').get(id) as { name: string; birth_year: string | null; death_year: string | null; bio: string | null } | undefined
+    : undefined;
+  const alive = 'n.copied_from_note_id IS NULL AND EXISTS (SELECT 1 FROM card_detail c JOIN knowledge k ON k.id = c.knowledge_id WHERE c.note_id = n.id AND k.deleted_at IS NULL)';
+  const card = db.prepare(`SELECT n.note_type_id, n.fields_json, n.source_ref FROM card_note n WHERE ${kind === 'card' ? 'n.id' : 'n.source_ref'} = ? AND n.note_type_id IN (?, ?) AND ${alive} LIMIT 1`)
+    .get(kind === 'card' ? id : `${isAuthor ? 'author' : 'narrator'}:${id}`, PERSON_NOTE_TYPE_ID, NARRATOR_NOTE_TYPE_ID) as { note_type_id: string; fields_json: string; source_ref: string | null } | undefined;
+  let fields: Record<string, unknown> = {};
+  try { fields = JSON.parse(card?.fields_json ?? '{}') ?? {}; } catch { /* a card that cannot be read says nothing */ }
+  const name = author?.name.trim() || stripTags(String(fields.Name ?? ''));
+  if (!name) return null;
+  const era = [author?.birth_year?.trim(), author?.death_year?.trim()].filter(Boolean).join(' – ');
+  const lines = [era, author?.bio?.trim() ?? ''].filter(Boolean).map(text => ({ text } as { label?: string; text: string }));
+  for (const [label, value] of Object.entries(fields)) {
+    const text = label === 'Name' || label === 'Source' ? '' : stripTags(String(value ?? ''));
+    if (text && !lines.some(line => line.text === text)) lines.push({ label, text });
+  }
+  const works = isAuthor ? (db.prepare('SELECT DISTINCT work_id FROM work_author WHERE author_id = ?').all(id) as { work_id: string }[]).map(row => row.work_id) : [];
+  return { name, role: kind === 'narrator' || card?.note_type_id === NARRATOR_NOTE_TYPE_ID ? 'narrator' : 'scholar', lines, works };
 }
 
 export interface PersonSearchOptions {

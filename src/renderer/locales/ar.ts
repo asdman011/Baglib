@@ -4449,6 +4449,8 @@ export const arTranslations = {
     studyLinkTargetMissing: "ما يشير إليه هذا الرابط لم يعد موجودًا. ربما حُذف، أو لم يُثبّت مصدره.",
     studyLinkFileMissing: "ملف هذا الرابط لم يعد في المكتبة. تم فتح الملف الافتراضي.",
     studyLinkDismiss: "إغلاق التنبيه",
+    personBooksHere: "كتبه في مكتبتك",
+    personNothingMore: "لا يعرف BagLib عنه إلا الاسم.",
     noteExportMarkdown: "تصدير بصيغة Markdown",
     noteExportWord: "تصدير بصيغة Word",
     notesOpenFormats: "تصدير الملاحظات",
