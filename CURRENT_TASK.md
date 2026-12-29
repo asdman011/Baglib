@@ -1,3 +1,9 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: the list of designs that need new pictures
+
+**Screens:** none (a list for the next agent; the app did not change)
+
+- `docs/agents/Designs That Need New Pictures.md`: the 20 late designs, their links, the screens to retake and what changed there. The handover prompt points to it and now says 20 (it said 18, a miscount).
+- Still open: the pictures themselves, and sending the artifacts.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: one exam window, a short reader menu, PDF tools that stay open, the surah list steps aside
 
 **Screens:** BagLib 14 · Pathways (`chk-exam-03`), PTH-03: one exam window with the plan day by day · BagLib 08 · Quran (`qrn-win-13`), QRN-04: the surah list closes beside the ayah window and comes back · BagLib 06 · Reader (`read-menu-01`), RDR-12: the "…" menu is one short list · BagLib 07 · PDF tools (`pdf-write-02`), PDF-09: the tool stays open, with save and undo at its foot
