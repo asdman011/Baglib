@@ -1,7 +1,7 @@
 'use client';
 /** KEY-823: all lectures. What was being heard stands first, in a large picture; under it each series in its order. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Check, ChevronDown, ExternalLink, FileAudio, FolderInput, FolderPlus, Folders, Globe, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, RefreshCw, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Captions, Check, CheckCircle2, ChevronDown, Circle, ExternalLink, FileAudio, FolderInput, FolderPlus, Folders, Globe, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, RefreshCw, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
 import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { ContextMenu } from '../ui/ContextMenu';
@@ -21,6 +21,7 @@ import { playlistAddress, type OnlineAdded } from '../../../shared/online-lectur
 import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
 import { firstRows, lectureGroups, LECTURES_FOLDED_KEY, readFolded, lectureLength, lectureToGoOn, nextInSeries, type LectureGroup, type LectureOrder, type LectureShown } from './lecture-list';
 import { matches, notesOfLecture } from './lecture-notes';
+import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 import { OnlineLecturesDialog } from './OnlineLecturesDialog';
 
 const LECTURE_DRAG_TYPE = 'application/x-baglib-lecture';
@@ -53,21 +54,25 @@ function Picture({ lecture, cover, large, children }: { lecture: Lecture; cover?
   </div>;
 }
 
-function NameDialog({ title, initial, submit, onSubmit, onClose }: { title: string; initial: string; submit: string; onSubmit: (name: string) => void; onClose: () => void }) {
-  const { t } = useThemeLanguage();
+function NameDialog({ title, initial, label, maxLength = 200, submit, kind = 'series', onSubmit, onClose }: {
+  title: string; initial: string; label: string; maxLength?: number; submit: string; kind?: 'series' | 'lecture'; onSubmit: (name: string) => void; onClose: () => void;
+}) {
   const [value, setValue] = useState(initial);
   const input = useRef<HTMLInputElement>(null);
+  const formMark = kind === 'lecture' ? { 'data-lecture-rename-form': true } : { 'data-series-form': true };
+  const inputMark = kind === 'lecture' ? { 'data-lecture-rename-input': true } : { 'data-series-name': true };
+  const saveMark = kind === 'lecture' ? { 'data-lecture-rename-save': true } : { 'data-series-save': true };
   return <Modal open onClose={onClose} initialFocus={input} title={title}>
-    <form data-series-form className="flex gap-2" onSubmit={event => { event.preventDefault(); if (value.trim()) onSubmit(value.trim()); }}>
-      <input ref={input} data-series-name dir="auto" maxLength={200} value={value} onChange={event => setValue(event.target.value)} onFocus={event => event.target.select()} aria-label={t('lectureSeriesName')} placeholder={t('lectureSeriesName')} className={field} />
-      <button type="submit" data-series-save disabled={!value.trim()} className="h-10 cursor-pointer rounded-[10px] bg-primary px-4 font-medium text-primary-contrast disabled:cursor-default disabled:opacity-50">{submit}</button>
+    <form {...formMark} className="flex gap-2" onSubmit={event => { event.preventDefault(); if (value.trim()) onSubmit(value.trim()); }}>
+      <input ref={input} {...inputMark} dir="auto" maxLength={maxLength} value={value} onChange={event => setValue(event.target.value)} onFocus={event => event.target.select()} aria-label={label} placeholder={label} className={field} />
+      <button type="submit" {...saveMark} disabled={!value.trim()} className="h-10 cursor-pointer rounded-[10px] bg-primary px-4 font-medium text-primary-contrast disabled:cursor-default disabled:opacity-50">{submit}</button>
     </form>
   </Modal>;
 }
 
-export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onOnline, onRemove, onChanged, onLength }: {
+export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onOnline, onRemove, onChanged, onUpdated, onLength }: {
   lectures: Lecture[]; series: LectureSeries[]; loaded: boolean; menu: React.ReactNode; onOpen: (id: string, seconds?: number, play?: boolean) => void; onAdd: (folder: boolean) => void; onOnline: (added: OnlineAdded) => Promise<void>;
-  onRemove: (id: string) => void; onChanged: () => Promise<void>; onLength: (id: string, seconds: number) => void;
+  onRemove: (id: string) => void; onChanged: () => Promise<void>; onUpdated: (lecture: Lecture) => void; onLength: (id: string, seconds: number) => void;
 }) {
   const { t, lang, dir } = useThemeLanguage();
   const { books } = useWorkspaceLibrary();
@@ -96,6 +101,8 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
     return () => watch.disconnect();
   }, []);
   const [naming, setNaming] = useState<LectureSeries | 'new' | null>(null);
+  const [renamingLecture, setRenamingLecture] = useState<Lecture | null>(null);
+  const [transcribing, setTranscribing] = useState<Lecture | null>(null);
   /** From YouTube: something new, or the playlist of a series looked at again. */
   const [fromYouTube, setFromYouTube] = useState<LectureSeries | 'new' | null>(null);
   const [picturing, setPicturing] = useState<LectureSeries | null>(null);
@@ -166,18 +173,72 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
   };
   const notesWord = (count: number) => { const form = new Intl.PluralRules(lang).select(count); return t(form === 'one' ? 'lectureNotesOne' : form === 'two' ? 'lectureNotesTwo' : form === 'few' ? 'lectureNotesFew' : 'lectureNotesOther', { count: number(count) }); };
 
+  const toggleHeard = async (lecture: Lecture) => {
+    try {
+      const saved = await api.progress(lecture.id).catch(() => null);
+      const nextCompleted = !lecture.completed;
+      await api.saveProgress(lecture.id, {
+        position: saved?.position ?? lecture.position ?? 0,
+        rate: saved?.rate ?? 1,
+        completed: nextCompleted,
+      });
+      onUpdated({ ...lecture, completed: nextCompleted });
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  };
+  const renameLecture = async (lecture: Lecture, title: string) => {
+    try {
+      const updated = await api.update(lecture.id, { title });
+      onUpdated(updated);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  };
+
   const lectureMenu = (lecture: Lecture, group: LectureGroup): MenuItemProps[] => {
     const owner = group.series, ids = owner?.items.map(item => item.workId) ?? [], at = ids.indexOf(lecture.id);
     const move = (by: number) => { const next = [...ids]; [next[at], next[at + by]] = [next[at + by], next[at]]; reorder(owner!, next); };
+    const sideBySide = columns > 1;
+    const canMove = Boolean(owner && order === 'series');
     return [
-      { id: 'to-series', label: t('lectureAddToSeries'), icon: <Folders className="size-4" />, marks: { 'data-series-assign': true }, disabled: !series.length, children: [
+      { id: 'rename-lecture', label: t('lectureRename'), icon: <Pencil className="size-4" />, marks: { 'data-lecture-rename': true }, onClick: () => setRenamingLecture(lecture) },
+      ...(!lecture.online && !lecture.missing ? [
+        { id: 'transcribe-lecture', label: t('lectureWriteDown'), icon: <Captions className="size-4" />, marks: { 'data-lecture-card-transcribe': true }, onClick: () => setTranscribing(lecture) },
+      ] : []),
+      ...(canMove ? [
+        {
+          id: 'series-up',
+          label: t(sideBySide ? 'lectureSeriesEarlier' : 'lectureSeriesUp'),
+          icon: sideBySide ? <ArrowLeft className="size-4 rtl:-scale-x-100" /> : <ArrowUp className="size-4" />,
+          disabled: at <= 0,
+          separator: true,
+          marks: { 'data-series-up': true },
+          onClick: () => move(-1),
+        },
+        {
+          id: 'series-down',
+          label: t(sideBySide ? 'lectureSeriesLater' : 'lectureSeriesDown'),
+          icon: sideBySide ? <ArrowRight className="size-4 rtl:-scale-x-100" /> : <ArrowDown className="size-4" />,
+          disabled: at < 0 || at >= ids.length - 1,
+          marks: { 'data-series-down': true },
+          onClick: () => move(1),
+        },
+      ] : []),
+      { id: 'to-series', label: t(owner ? 'lectureIntoAnotherSeries' : 'lectureAddToSeries'), icon: <Folders className="size-4" />, separator: !canMove, marks: { 'data-series-assign': true }, disabled: !series.length, children: [
         ...series.map(item => ({ id: `series-${item.id}`, label: item.name, icon: item.id === owner?.id ? <Check className="size-4" /> : <span className="inline-block size-4" />, marks: { 'data-series-pick': item.id }, onClick: () => { void apply(api.series.assign(lecture.id, item.id)); } })),
         ...(owner ? [{ id: 'series-none', label: t('lectureNoSeries'), icon: <span className="inline-block size-4" />, separator: true, marks: { 'data-series-pick': 'none' }, onClick: () => { void apply(api.series.assign(lecture.id, null)); } }] : []),
       ] },
-      ...(owner && order === 'series' ? [
-        { id: 'series-up', label: t('lectureSeriesUp'), icon: <ArrowUp className="size-4" />, disabled: at <= 0, marks: { 'data-series-up': true }, onClick: () => move(-1) },
-        { id: 'series-down', label: t('lectureSeriesDown'), icon: <ArrowDown className="size-4" />, disabled: at < 0 || at >= ids.length - 1, marks: { 'data-series-down': true }, onClick: () => move(1) },
-      ] : []),
+      {
+        id: 'toggle-heard',
+        label: t(lecture.completed ? 'lectureMarkUnheard' : 'lectureMarkHeard'),
+        icon: lecture.completed ? <Circle className="size-4" /> : <CheckCircle2 className="size-4" />,
+        separator: true,
+        marks: { 'data-lecture-toggle-heard': true },
+        onClick: () => { void toggleHeard(lecture); },
+      },
       { id: 'add-to-ai', label: t('ctxAddToAiConversation'), icon: <Sparkles className="size-4" />, onClick: () => requestAssistant({ sources: [{ target: `media:${lecture.id}`, label: lecture.title }] }) },
       { id: 'remove', label: t('lectureRemove'), icon: <Trash2 className="size-4" />, danger: true, separator: true, marks: { 'data-lecture-remove': true }, onClick: () => onRemove(lecture.id) },
     ];
@@ -280,8 +341,12 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
         {!nothing && loaded && groups.length === 0 && found.length === 0 && !waiting && <p data-lecture-nothing className="text-text-muted">{t('lectureNothingFound')}</p>}
       </div>
     </div>
-    {naming && <NameDialog title={t(naming === 'new' ? 'lectureSeriesNew' : 'lectureSeriesRename')} initial={naming === 'new' ? '' : naming.name} submit={t(naming === 'new' ? 'lectureSeriesCreate' : 'save')} onClose={() => setNaming(null)}
+    {naming && <NameDialog title={t(naming === 'new' ? 'lectureSeriesNew' : 'lectureSeriesRename')} initial={naming === 'new' ? '' : naming.name} label={t('lectureSeriesName')} submit={t(naming === 'new' ? 'lectureSeriesCreate' : 'save')} onClose={() => setNaming(null)}
       onSubmit={name => { void apply(naming === 'new' ? api.series.create(name) : api.series.update(naming.id, { name })); setNaming(null); }} />}
+    {renamingLecture && <NameDialog kind="lecture" title={t('lectureRename')} initial={renamingLecture.title} label={t('lectureNameLabel')} maxLength={300} submit={t('save')} onClose={() => setRenamingLecture(null)}
+      onSubmit={name => { const target = renamingLecture; setRenamingLecture(null); void renameLecture(target, name); }} />}
+    {transcribing && <AutoTranscribeDialog lectureId={transcribing.id} title={transcribing.title} filePath={transcribing.path} onClose={() => setTranscribing(null)}
+      onCompleted={() => {}} onOpenTranscript={() => { const id = transcribing.id; setTranscribing(null); onOpen(id); }} />}
     {fromYouTube && <OnlineLecturesDialog series={fromYouTube === 'new' ? undefined : fromYouTube} onAdded={onOnline} onClose={() => setFromYouTube(null)} />}
     {picturing && <Modal open onClose={() => setPicturing(null)} title={t('lectureSeriesPicture')} description={picturing.name}><CoursePictureButton kind="series" id={picturing.id} title={picturing.name} /></Modal>}
   </div>;

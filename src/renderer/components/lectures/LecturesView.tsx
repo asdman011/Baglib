@@ -2,25 +2,34 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { EyeOff } from 'lucide-react';
-import { MATERIAL_ADDED_EVENT } from '../add-material/open';
+import { MATERIAL_ADDED_EVENT, openAddMaterial } from '../add-material/open';
 import { useOptionalTab, useWorkspace } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import { useToastOptional } from '../ui/Toast';
 import { isTabEventTarget } from '../../utils/study-navigation';
 import { setLectureBlur, useLectureBlur, warmVideoModesty } from '../modesty/VideoModestyOverlay';
 import { consumeLecture, LECTURE_OPEN_EVENT } from '../../utils/lecture-navigation';
-import { splitLectureDrop } from '../../utils/book-drop';
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import type { Lecture } from '../../../shared/lectures';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { readSnapshot } from '../../../shared/workspace-tabs';
+import { classifyLectureDrop, droppedFileName } from './lecture-drop';
 import { LectureHome } from './LectureHome';
 import { LecturePage } from './LecturePage';
 import { offerTranscription } from '../../libs/lecture-transcribing';
 
+interface DropNotice {
+  title: string;
+  books: string[];
+}
+
 /** Local lectures and talks. Audiobooks stay in the reader, paired with their text. */
 export function LecturesView() {
-  const { t, dir, refreshBooks, refreshTags } = useWorkspace();
-  const [dropError, setDropError] = useState(false);
+  const { t, lang, dir, refreshBooks, refreshTags } = useWorkspace();
+  const toast = useToastOptional();
+  const [dropNotice, setDropNotice] = useState<DropNotice | null>(null);
+  const [draggingFiles, setDraggingFiles] = useState(false);
+  const dragDepth = useRef(0);
   const dropping = useRef(false);
   const [series, setSeries] = useState<LectureSeries[]>([]);
   const [lectures, setLectures] = useState<Lecture[]>([]);
@@ -79,6 +88,49 @@ export function LecturesView() {
     return () => window.removeEventListener(MATERIAL_ADDED_EVENT, again);
   }, [api]);
   const lecture = lectures.find(item => item.id === selected?.id);
+  const next = lecture ? nextSeriesLecture(series, lecture.id) : null;
+  const nextDuration = next ? lectures.find(item => item.id === next.next.workId)?.duration : undefined;
+
+  const showDropNotice = useCallback((notice: DropNotice) => {
+    if (toast) {
+      setDropNotice(null);
+      toast.showToast({
+        type: 'warning',
+        duration: notice.books.length ? 10000 : 8000,
+        message: (
+          <div data-lecture-drop-error>
+            <p className="font-medium text-text">{notice.title}</p>
+            <p className="text-text-muted">{t('lectureDropTakesAudioVideo')}</p>
+          </div>
+        ),
+        ...(notice.books.length
+          ? {
+              action: {
+                label: t(notice.books.length === 1 ? 'lectureDropAddToLibrary' : 'lectureDropAddAllToLibrary'),
+                onClick: () => openAddMaterial({ paths: notice.books }),
+              },
+            }
+          : {}),
+      });
+      return;
+    }
+    setDropNotice(notice);
+  }, [t, toast]);
+
+  const formatBookDropTitle = useCallback((books: string[]) => {
+    const name = droppedFileName(books[0]);
+    if (books.length === 1) return t('lectureDropIsBook', { name });
+    if (books.length === 2) return t('lectureDropAreBooksTwo', { name });
+    const locale = lang === 'ar' ? 'ar-EG' : 'en';
+    const form = new Intl.PluralRules(lang).select(books.length);
+    const key = form === 'few' ? 'lectureDropAreBooksFew' : form === 'many' ? 'lectureDropAreBooksMany' : 'lectureDropAreBooksOther';
+    return t(key, {
+      name,
+      count: (books.length - 1).toLocaleString(locale),
+      total: books.length.toLocaleString(locale),
+    });
+  }, [lang, t]);
+
   // One file opens at once; several stand in the list, to choose from.
   const acceptAdded = async (added: string[], open = added.length === 1) => {
     const all = await api.list();
@@ -89,21 +141,53 @@ export function LecturesView() {
     await refreshTags();
     await refreshSeries();
   };
-  const add = (folder = false) => { void api.add(folder).then(added => acceptAdded(added.map((item: Lecture) => item.id))).catch(error => { if (String(error).includes('unsupported-media')) setDropError(true); else setFailed(true); }); };
+  const add = (folder = false) => {
+    void api.add(folder)
+      .then(added => acceptAdded(added.map((item: Lecture) => item.id)))
+      .catch(error => {
+        if (String(error).includes('unsupported-media')) showDropNotice({ title: t('lectureDropTakesAudioVideo'), books: [] });
+        else setFailed(true);
+      });
+  };
   const drop = async (event: React.DragEvent) => {
     event.preventDefault(); event.stopPropagation();
+    dragDepth.current = 0;
+    setDraggingFiles(false);
     if (dropping.current) return;
     dropping.current = true;
-    setDropError(false);
+    setDropNotice(null);
     try {
-      const paths = await Promise.all(Array.from(event.dataTransfer.files).map(resolveDroppedFilePath));
-      const split = splitLectureDrop(paths);
-      if (split.unsupported.length) { setDropError(true); return; }
-      await acceptAdded((await api.addPaths(paths)).map((item: Lecture) => item.id));
-    } catch { setDropError(true); }
-    finally { dropping.current = false; }
+      const files = Array.from(event.dataTransfer.files);
+      const resolved = await Promise.all(files.map(resolveDroppedFilePath));
+      const paths = resolved.map((filePath, index) => filePath || files[index]?.name || '').filter(Boolean);
+      const { media, books, folders, other } = classifyLectureDrop(paths);
+      const candidates = [...media, ...folders];
+      const rejected = [...other];
+      if (candidates.length > 0) {
+        try {
+          const added = await api.addPaths(candidates);
+          if (added.length > 0) await acceptAdded(added.map((item: Lecture) => item.id), books.length === 0 && rejected.length === 0 && added.length === 1);
+        } catch {
+          rejected.push(...(folders.length ? folders : candidates));
+        }
+      }
+      if (books.length > 0) {
+        showDropNotice({ title: formatBookDropTitle(books), books });
+      } else if (rejected.length > 0) {
+        showDropNotice({ title: t('lectureDropNotRecording', { name: droppedFileName(rejected[0]) }), books: [] });
+      }
+    } catch {
+      showDropNotice({ title: t('lectureDropTakesAudioVideo'), books: [] });
+    } finally {
+      dropping.current = false;
+    }
   };
   const remove = (id: string) => { if (window.confirm(t(lectures.find(item => item.id === id)?.online ? 'lectureOnlineRemoveConfirm' : 'lectureRemoveConfirm'))) void api.remove(id).then(() => { setLectures(current => current.filter(item => item.id !== id)); setSelected(null); void refreshSeries(); void refreshBooks(); }).catch(() => setFailed(true)); };
+  const handleLectureUpdated = useCallback((updated: Lecture) => {
+    setLectures(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item));
+    void refreshSeries().catch(() => {});
+    void refreshBooks().catch(() => {});
+  }, [refreshBooks, refreshSeries]);
 
   /** Back to all lectures: what was heard and how far is read again, once the lecture has kept its place. */
   const back = () => {
@@ -114,14 +198,48 @@ export function LecturesView() {
     // KEY-732: only when the picture filter is installed and on; otherwise there is nothing to switch.
     lectureBlur.available ? [{ id: 'lecture-face-blur', label: t('lectureFaceBlur'), icon: <EyeOff className="size-3.5" />, checked: lectureBlur.on, onSelect: () => setLectureBlur(!lectureBlur.on) }] : []} />;
 
-  return <div dir={dir} data-lecture-drop onDragOver={event => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={event => { if (event.dataTransfer.types.includes('Files')) void drop(event); }} className="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
-    {dropError && <p data-lecture-drop-error role="alert" className="shrink-0 px-5 py-2.5 leading-relaxed text-danger">{t('lectureUnsupportedDrop')}</p>}
+  return <div
+    dir={dir}
+    data-lecture-drop
+    onDragEnter={event => { if (!event.dataTransfer.types.includes('Files')) return; dragDepth.current += 1; setDraggingFiles(true); }}
+    onDragLeave={event => { if (!event.dataTransfer.types.includes('Files')) return; dragDepth.current = Math.max(0, dragDepth.current - 1); if (dragDepth.current === 0) setDraggingFiles(false); }}
+    onDragOver={event => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }}
+    onDrop={event => { if (event.dataTransfer.types.includes('Files')) void drop(event); }}
+    className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas"
+  >
+    {draggingFiles && (
+      <div
+        data-lecture-drop-overlay
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-3 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-primary bg-surface/90 text-text shadow-lg"
+      >
+        <p className="font-display text-xl font-semibold text-primary-text">{t('lectureDropHere')}</p>
+      </div>
+    )}
+    {dropNotice && (
+      <div data-lecture-drop-error role="alert" className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-surface px-5 py-2.5 text-sm text-text">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{dropNotice.title}</p>
+          <p className="text-xs text-text-muted">{t('lectureDropTakesAudioVideo')}</p>
+        </div>
+        {dropNotice.books.length > 0 && (
+          <button
+            type="button"
+            data-lecture-drop-to-library
+            onClick={() => { openAddMaterial({ paths: dropNotice.books }); setDropNotice(null); }}
+            className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold text-primary-text hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {t(dropNotice.books.length === 1 ? 'lectureDropAddToLibrary' : 'lectureDropAddAllToLibrary')}
+          </button>
+        )}
+      </div>
+    )}
     {failed && <p role="alert" className="shrink-0 px-5 py-2.5 text-danger">{t('pathwayError')}</p>}
     {lecture ? <LecturePage key={`${lecture.id}:${selected?.seek}`} lecture={lecture} seek={selected?.seek ?? null} autoplay={!!selected?.autoplay} blur={lectureBlur}
-        series={series.find(group => group.items.some(item => item.workId === lecture.id))} next={nextSeriesLecture(series, lecture.id)} onBack={back} onRemove={() => remove(lecture.id)}
-        onNext={() => { const next = nextSeriesLecture(series, lecture.id); if (next) setSelected({ id: next.next.workId, seek: 0, autoplay: true }); }}
-        onChanged={updated => setLectures(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item))} onProgress={refreshSeries} />
-      : <LectureHome lectures={lectures} series={series} loaded={loaded} menu={screenMenu} onAdd={add} onOnline={online => acceptAdded(online.lectureIds, !online.seriesId)} onRemove={remove} onChanged={refreshSeries}
+        series={series.find(group => group.items.some(item => item.workId === lecture.id))} next={next} nextDuration={nextDuration} onBack={back} onRemove={() => remove(lecture.id)}
+        onNext={() => { if (next) setSelected({ id: next.next.workId, seek: 0, autoplay: true }); }}
+        onChanged={handleLectureUpdated} onProgress={refreshSeries} />
+      : <LectureHome lectures={lectures} series={series} loaded={loaded} menu={screenMenu} onAdd={add} onOnline={online => acceptAdded(online.lectureIds, !online.seriesId)} onRemove={remove} onChanged={refreshSeries} onUpdated={handleLectureUpdated}
         onOpen={(id, seconds, play) => setSelected({ id, seek: seconds ?? null, autoplay: play })} onLength={(id, duration) => setLectures(current => current.map(item => item.id === id ? { ...item, duration } : item))} />}
   </div>;
 }

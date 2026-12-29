@@ -131,7 +131,10 @@ export function registerLectureIpc(): void {
     return service.relink(targetId, selected);
   });
   ipcMain.handle('lectures:update', (event, id: unknown, changes: { title?: unknown; sections?: unknown }) => {
-    const title = typeof changes?.title === 'string' && changes.title.trim() && changes.title.length <= 300 ? changes.title.trim() : undefined;
+    if (changes?.title !== undefined && (typeof changes.title !== 'string' || !changes.title.trim() || changes.title.length > 300)) {
+      throw new Error('invalid-request');
+    }
+    const title = typeof changes?.title === 'string' ? changes.title.trim() : undefined;
     return library(event).update(lectureId(id), { title, sections: changes?.sections === undefined ? undefined : validSections(changes.sections) });
   });
   ipcMain.handle('lectures:progress', (event, id: unknown) => library(event).progress(lectureId(id)));

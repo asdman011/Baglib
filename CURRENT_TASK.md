@@ -1,3 +1,13 @@
+### 2026-12-29 — Antigravity (Gemini 4 Neon high), reviewed and finished by Claude Code (Opus 5.6) — KEY-963: six small suggestions of Lectures
+
+**Screens:** BagLib 13 · Lectures › the end of a lecture (`lec-end-01`), LEC-03: a clear card with the name, a ring that counts down, "Play now" and "Stay here"; writing (`lec-one-10`, `lec-note-05`), LEC-04: "Keep" and what Enter does, "Undo" stands above the line; a missing or broken file (`lec-state-03`, `lec-state-05`), LEC-07: one calm message with "Find the file" and "Try again"; a small window (`lec-size-01`, new page `lec-size-06`), LEC-09: a magnifier and the sentence said now; a file that does not fit (`lec-drop-02`), LEC-10: the file is named, a book goes to the Library with one press; the menu of a card (`lec-all-03`, new page `lec-all-10`), LEC-11: another name, earlier and later in the series.
+
+- The new name of a lecture is saved the way the Library saves a title; the file on the disk keeps its name.
+- Claude changed after looking at it live: a file dropped from another program showed the time stamp of its copy in front of its name; two crosses stood side by side in the search of a small window.
+- Checked: whole UI set 1,089 pass; one failure (`translation-keys`) names only words of the unfinished Pathways work of another package (KEY-965), none of this one. Both type checks pass. Live in English and Arabic: all six, with films, sound, a missing and a broken file. After the last two corrections: type check and the lecture tests (26 pass), not looked at live again.
+- Not checked: the window of Windows behind "Find the file"; a real drag from the Explorer; a screen reader.
+- Design: generator 13 with the new "Now" pictures and two new pages; the picture of `lec-drop-02` is taken again with the next build.
+- Database: none. Dependencies: none.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-964: Arabic words for an English one, your books in Statistics, buttons that say what they do
 
 **Screens:** BagLib 18 · Search and dictionary › The dictionary › An English word (`sea-dic-04`), SEA-08: a list of Arabic words, those that mean it first; BagLib 16 · Statistics › Books (`sta-adv-14`), STA-02: the books with their time and pages, the second window is gone (Library and Home open this place); BagLib 20 · Settings › Finding a setting › The first page (`set-sec-general`) and every other section, SET-02: each button says what it does, the modesty filter has its switch in the row.

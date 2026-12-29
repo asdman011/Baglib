@@ -4,7 +4,7 @@
  * is said and one's notes. Everything else is in ⋯.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Check, ExternalLink, EyeOff, FileText, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, RotateCcw, RotateCw, Settings, SkipForward, Trash2, WandSparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ExternalLink, EyeOff, FileText, FileX, FolderOpen, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, RotateCcw, RotateCw, Search, Settings, SkipForward, Trash2, WandSparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { StepCircleOf } from '../steps/StepCircle';
 import { useStepProgress } from '../../hooks/useStepProgress';
@@ -34,20 +34,22 @@ import { LectureMediaControls } from './LectureMediaControls';
 import { keepPicture } from '../../libs/note-pictures';
 import { LectureNoteLine, type LectureNoteLineHandle } from './LectureNoteLine';
 import { OnlineLectureFilm } from './OnlineLectureFilm';
+import { droppedFileName } from './lecture-drop';
 import { notesOfLecture, saidAt } from './lecture-notes';
 
 const SAVE_EVERY_MS = 1000;
 const LECTURE_LINKS_KEY = 'media.lecture-links.v1';
 const quiet = 'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus';
 
-export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBack, onChanged, onNext, onProgress, onRemove }: {
-  lecture: Lecture; seek: number | null; autoplay: boolean; series: LectureSeries | undefined; next: ReturnType<typeof nextSeriesLecture>;
+export function LecturePage({ lecture, seek, autoplay, series, next, nextDuration, blur, onBack, onChanged, onNext, onProgress, onRemove }: {
+  lecture: Lecture; seek: number | null; autoplay: boolean; series: LectureSeries | undefined; next: ReturnType<typeof nextSeriesLecture>; nextDuration?: number;
   blur: { available: boolean; on: boolean }; onBack: () => void; onChanged: (lecture: Lecture) => void; onNext: () => void; onProgress: () => Promise<void>; onRemove: () => void;
 }) {
   const { t, books, openBookForReading } = useWorkspace();
   const { notes } = useStudyNotes();
   // A lecture that plays from YouTube is asked the same things as a file, through its own player (KEY-835).
   const [online] = useState(() => lecture.online ? new YouTubePlayer(lecture.online.videoId) : null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const media = useRef<LecturePlayer | null>(online);
   const file = media as React.RefObject<HTMLVideoElement | null>;
   const line = useRef<LectureNoteLineHandle>(null);
@@ -61,11 +63,34 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const [dialog, setDialog] = useState<'transcribe' | 'sections' | 'book' | null>(null);
   const [fault, setFault] = useState<'subtitles' | 'series' | 'player' | null>(null);
   const [failed, setFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [written, setWritten] = useState(false);
   const [now, setNow] = useState(0);
   const [tab, setTab] = useState<LectureTab>('said');
   const [query, setQuery] = useState('');
+  const [narrow, setNarrow] = useState(false);
+  const [narrowSearch, setNarrowSearch] = useState(false);
   const [linkedWorkId, setLinkedWorkId] = useState('');
+
+  useEffect(() => {
+    const element = pageRef.current;
+    if (!element) return;
+    const measure = (width?: number) => {
+      const current = width ?? element.clientWidth;
+      if (current > 0) {
+        const isNarrow = current <= 820;
+        setNarrow(isNarrow);
+        if (!isNarrow) setNarrowSearch(false);
+      }
+    };
+    measure();
+    const watch = new ResizeObserver(entries => measure(entries[0]?.contentRect?.width));
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+  useEffect(() => {
+    if (narrowSearch) pageRef.current?.querySelector<HTMLInputElement>('[data-transcript-search]')?.focus();
+  }, [narrowSearch]);
 
   const subtitleRequest = useRef(0);
   useEffect(() => {
@@ -215,8 +240,16 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const relink = async () => {
     try {
       const updated = await api.relink(lecture.id);
-      if (updated) { setFailed(false); onChanged(updated); await onProgress(); }
+      if (updated) { setFailed(false); setRetryCount(count => count + 1); onChanged(updated); await onProgress(); }
     } catch { setFailed(true); }
+  };
+  const retry = async () => {
+    try {
+      const fresh = (await api.list()).find((item: Lecture) => item.id === lecture.id);
+      if (fresh) onChanged(fresh);
+    } catch { /* still reload the player */ }
+    setFailed(false);
+    setRetryCount(count => count + 1);
   };
   const playNext = async (enabled: boolean) => {
     if (!series) return;
@@ -224,6 +257,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   };
   const toList = (at: number) => addPlaceToList({ kind: 'lecture', itemRef: lectureListRef(lecture.id, at), label: `${lecture.title} · ${clockTime(at)}` });
 
+  const unavailable = !online && (Boolean(lecture.missing) || failed);
   const linked = useMemo(() => notesOfLecture(notes, lecture.id), [notes, lecture.id]);
   const pins = useMemo(() => linked.map(entry => ({ id: `${entry.note.id}-${entry.seconds}`, seconds: entry.seconds, text: entry.words.replace(/!?\[\[[^\]|]*\|?([^\]]*)\]\]/gu, '$1').slice(0, 160) || t('lectureNote') })), [linked, t]);
   const active = saidAt(cues, now), said = cues[active]?.text;
@@ -237,15 +271,17 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const pathwayItem = useAddToPathway({ reference: `book:${lecture.id}`, title: lecture.title, by: 'seconds', size: lecture.duration });
   const more = (): MenuItemProps[] => [
     { id: 'load-transcript', label: t('lectureLoadSubtitles'), icon: <FileText className={mark} />, marks: { 'data-load-subtitles': true }, onClick: () => { void loadSubtitles(); } },
-    ...(online || beingWritten ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => setDialog('transcribe') }]),
+    ...(online || beingWritten || unavailable ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => setDialog('transcribe') }]),
     { id: 'sections', label: `${t('lectureSections')}…`, icon: <ListOrdered className={mark} />, marks: { 'data-lecture-sections-open': true }, onClick: () => setDialog('sections') },
     ...(pathwayItem ? [{ ...pathwayItem, separator: true }] : []),
     { id: 'linked-book', label: linkedBook ? `${t('lectureLinkedBook')}: ${linkedBook.title}` : `${t('lectureLinkedBook')}…`, icon: <Link2 className={mark} />, marks: { 'data-lecture-book-open': true }, onClick: () => setDialog('book') },
     ...(linkedBook ? [{ id: 'open-book', label: t('lectureOpenLinkedBook'), icon: <BookOpen className={mark} />, marks: { 'data-lecture-open-linked-book': true }, onClick: () => openBookForReading(linkedBook) }] : []),
-    { id: 'to-list', label: t('listsAddMoment'), icon: <ListPlus className={mark} />, marks: { 'data-lecture-add-to-list': true }, onClick: () => toList(media.current?.currentTime ?? 0) },
-    { id: 'back-ten', label: t('lectureBackTen'), icon: <RotateCcw className={mark} />, shortcut: 'J', separator: true, marks: { 'data-lecture-back': true }, onClick: () => step(-10) },
-    { id: 'forward-ten', label: t('lectureForwardTen'), icon: <RotateCw className={mark} />, shortcut: 'L', marks: { 'data-lecture-forward': true }, onClick: () => step(10) },
-    ...(lecture.kind === 'video' && !online && document.pictureInPictureEnabled ? [{ id: 'small-window', label: t('lecturePictureInPicture'), icon: <PictureInPicture2 className={mark} />, marks: { 'data-lecture-pip': true }, onClick: () => { void smallWindow(); } }] : []),
+    ...(unavailable ? [] : [
+      { id: 'to-list', label: t('listsAddMoment'), icon: <ListPlus className={mark} />, marks: { 'data-lecture-add-to-list': true }, onClick: () => toList(media.current?.currentTime ?? 0) },
+      { id: 'back-ten', label: t('lectureBackTen'), icon: <RotateCcw className={mark} />, shortcut: 'J', separator: true, marks: { 'data-lecture-back': true }, onClick: () => step(-10) },
+      { id: 'forward-ten', label: t('lectureForwardTen'), icon: <RotateCw className={mark} />, shortcut: 'L', marks: { 'data-lecture-forward': true }, onClick: () => step(10) },
+    ]),
+    ...(lecture.kind === 'video' && !online && !unavailable && document.pictureInPictureEnabled ? [{ id: 'small-window', label: t('lecturePictureInPicture'), icon: <PictureInPicture2 className={mark} />, marks: { 'data-lecture-pip': true }, onClick: () => { void smallWindow(); } }] : []),
     ...(lecture.online ? [{ id: 'on-youtube', label: t('lectureOnlineBrowser'), icon: <ExternalLink className={mark} />, marks: { 'data-lecture-on-youtube': true }, onClick: () => { void window.electronAPI.openExternal(videoAddress(lecture.online!.videoId, media.current?.currentTime ?? 0)); } }] : []),
     ...(series ? [{ id: 'play-next', label: t('lectureSeriesAutoplay'), icon: series.autoplayNext ? <Check className={mark} /> : <SkipForward className={mark} />, marks: { 'data-lecture-autoplay': series.autoplayNext ? 'on' : 'off' }, onClick: () => { void playNext(!series.autoplayNext); } }] : []),
     ...(blur.available && !online ? [{ id: 'lecture-face-blur', label: t('lectureFaceBlur'), icon: blur.on ? <Check className={mark} /> : <EyeOff className={mark} />, marks: { 'data-lecture-face-blur': blur.on ? 'on' : 'off' }, onClick: () => setLectureBlur(!blur.on) }] : []),
@@ -253,23 +289,87 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     { id: 'remove', label: t('lectureRemove'), icon: <Trash2 className={mark} />, danger: true, marks: { 'data-lecture-remove': true }, onClick: onRemove },
   ];
 
-  return <div data-lecture-page={lecture.id} className="lecture-page flex min-h-0 flex-1 flex-col text-text">
+  return <div ref={pageRef} data-lecture-page={lecture.id} className="lecture-page flex min-h-0 flex-1 flex-col text-text">
     <ScreenBar className="!z-20 !ps-3" name={<><button type="button" data-lecture-back-to-list onClick={onBack} aria-label={t('lectureFolderAll')} title={t('lectureFolderAll')} className={BAR_ICON}><ArrowLeft className="size-[18px] rtl:-scale-x-100" aria-hidden="true" /></button>
-      <BarName dir="auto" title={lecture.title} className="!max-w-[45%] shrink !text-[21px]">{lecture.title}</BarName></>}
-      action={<><StepCircleOf progress={progress} /><BarAction data-lecture-write icon={<PenLine className="size-4" aria-hidden="true" />} onClick={() => line.current?.write()}>{t('lectureNote')}</BarAction></>}
+      <BarName dir="auto" title={lecture.title} className={`${narrowSearch ? 'lecture-wide ' : ''}!max-w-[45%] shrink !text-[21px]`}>{lecture.title}</BarName></>}
+      action={<><StepCircleOf progress={progress} />{!unavailable && <BarAction data-lecture-write icon={<PenLine className="size-4" aria-hidden="true" />} onClick={() => line.current?.write()}>{t('lectureNote')}</BarAction>}</>}
       menu={<Menu portal align="end" items={[]} onOpenMenu={more} trigger={props => <button {...props} type="button" data-lecture-more aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}><MoreHorizontal className="size-[18px]" aria-hidden="true" /></button>} />}>
-      <div className="lecture-wide flex min-w-0 flex-1"><BarSearch value={query} onChange={setQuery} placeholder={t('lectureFind')} inputProps={{ 'data-transcript-search': true }} /></div>
-      <span className="lecture-narrow flex-1" />
+      <div className={`${narrowSearch ? 'lecture-search-narrow flex' : 'lecture-wide flex'} min-w-0 flex-1`}>
+        <BarSearch value={query} onChange={setQuery} placeholder={t('lectureFind')} inputProps={{
+          'data-transcript-search': true,
+          onKeyDown: event => {
+            if (event.key === 'Escape' && narrowSearch) {
+              event.preventDefault();
+              setQuery('');
+              setNarrowSearch(false);
+            }
+          },
+        }} />
+      </div>
+      {!narrowSearch && <span className="lecture-narrow flex-1" />}
+      <span className="lecture-narrow">
+        {narrowSearch ? (
+          <button type="button" data-lecture-search-close aria-label={t('close')} title={t('close')} onClick={() => { setQuery(''); setNarrowSearch(false); }} className={BAR_ICON}>
+            <X className="size-[18px]" aria-hidden="true" />
+          </button>
+        ) : (
+          <button type="button" data-lecture-search-toggle aria-label={t('lectureFind')} title={t('lectureFind')} aria-expanded={false} aria-pressed={Boolean(query) || undefined} onClick={() => setNarrowSearch(true)} className={`${BAR_ICON} ${query ? 'bg-text/6 text-primary-text' : ''}`}>
+            <Search className="size-[18px]" aria-hidden="true" />
+          </button>
+        )}
+      </span>
     </ScreenBar>
-    {lecture.missing && <div role="alert" data-lecture-missing className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-danger/10 px-5 py-2.5"><span dir="auto" className="min-w-0 flex-1 break-words">{t('lectureFileMissing', { path: lecture.path })}</span><button data-lecture-relink type="button" className={quiet} onClick={() => void relink()}><Link2 className="size-4" aria-hidden="true" />{t('lectureRelinkFile')}</button></div>}
-    {failed && !lecture.missing && <div role="alert" data-lecture-unplayable className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-warning/10 px-5 py-2.5"><span className="min-w-0 flex-1">{t('lectureUnplayable')}</span><button data-lecture-relink type="button" className={quiet} onClick={() => void relink()}><Link2 className="size-4" aria-hidden="true" />{t('lectureRelinkFile')}</button></div>}
     {fault && <p role="alert" className="shrink-0 border-b border-border px-5 py-2.5 text-danger">{t(fault === 'subtitles' ? 'lectureSubtitleError' : fault === 'series' ? 'lectureSeriesError' : 'lectureControlError')}</p>}
     <div className="lecture-two">
-      <div className="lecture-left bg-canvas" data-lecture-audio={lecture.kind === 'audio' || undefined} data-lecture-from-youtube={!!online || undefined}>
+      <div className="lecture-left bg-canvas" data-lecture-audio={!unavailable && lecture.kind === 'audio' || undefined} data-lecture-from-youtube={!!online || undefined}>
         <div className="lecture-stage">
-          {online ? <OnlineLectureFilm lecture={lecture} player={online} duration={length} now={now} pins={pins} step={stepSpan} onPin={go} onSeek={seconds => { online.currentTime = seconds; setNow(online.currentTime); void save(); }} />
+          {unavailable ? (
+            <div
+              role="alert"
+              data-lecture-missing={lecture.missing || undefined}
+              data-lecture-unplayable={!lecture.missing && failed || undefined}
+              className="lecture-film relative grid place-items-center overflow-y-auto bg-[#18262c] p-6 text-center text-white"
+            >
+              <div className="max-w-md space-y-4">
+                <FileX className="mx-auto size-9 text-white/60" aria-hidden="true" />
+                <div className="space-y-2">
+                  <h2 className="text-balance text-xl font-bold leading-snug text-white">
+                    {t(lecture.missing ? 'lectureMissingTitle' : 'lectureUnplayableTitle')}
+                  </h2>
+                  <p className="text-sm leading-relaxed text-white/75">
+                    {t(lecture.missing ? 'lectureMissingBody' : 'lectureUnplayableBody')}
+                  </p>
+                </div>
+                <div className="flex flex-wrap justify-center gap-2.5">
+                  <button
+                    data-lecture-relink
+                    type="button"
+                    onClick={() => void relink()}
+                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <FolderOpen className="size-4" aria-hidden="true" />
+                    <span>{t('lectureFindFile')}</span>
+                  </button>
+                  <button
+                    data-lecture-retry
+                    type="button"
+                    onClick={() => void retry()}
+                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-white/25 bg-white/10 px-4 text-sm font-medium text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <RotateCw className="size-4" aria-hidden="true" />
+                    <span>{t('lectureTryAgain')}</span>
+                  </button>
+                </div>
+                {lecture.path && (
+                  <p data-lecture-missing-filename className="text-xs text-white/55">
+                    <bdi dir="ltr">{droppedFileName(lecture.path)}</bdi>
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : online ? <OnlineLectureFilm lecture={lecture} player={online} duration={length} now={now} pins={pins} step={stepSpan} onPin={go} onSeek={seconds => { online.currentTime = seconds; setNow(online.currentTime); void save(); }} />
           : <LectureMediaControls audio={lecture.kind === 'audio'} sections={lecture.sections} pins={pins} step={stepSpan} onPin={go} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: over, toggle: () => setCaptions(!over) }}>
-            <video key={`${lecture.id}:${lecture.path}`} ref={file} src={localAssetUrl(lecture.path)} crossOrigin="anonymous" autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
+            <video key={`${lecture.id}:${lecture.path}:${retryCount}`} ref={file} src={localAssetUrl(lecture.path)} crossOrigin="anonymous" autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
               className={lecture.kind === 'audio' ? 'hidden' : 'absolute inset-0 size-full object-contain'}
               onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}
               onPlay={() => setEnded(null)} onEnded={event => { setEnded(event.timeStamp); void Promise.resolve(save(true)).then(onProgress); }}
@@ -278,13 +378,29 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
             {over && said && lecture.kind === 'video' && <p data-lecture-subtitle dir={isRtlCue(said) ? 'rtl' : 'ltr'} className={`pointer-events-none absolute inset-x-[8%] bottom-[74px] z-[2] m-0 whitespace-pre-wrap text-center leading-relaxed [text-shadow:0_1px_4px_#000,0_0_2px_#000] ${full ? 'text-3xl' : 'text-[21px]'}`}>{said}</p>}
           </LectureMediaControls>}
         </div>
-        <div className="lecture-said"><p data-lecture-said dir={said && isRtlCue(said) ? 'rtl' : 'ltr'} className={`m-0 whitespace-pre-line text-balance px-6 py-2 text-center leading-normal ${said && said.length > 170 ? 'text-xl' : 'text-[26px]'}`}>{said}</p></div>
-        {ended !== null && next && <LectureContinueNext key={ended} title={next.next.title} autoplay={next.series.autoplayNext} onNext={onNext} />}
-        <LectureNoteLine ref={line} lecture={lecture} media={media} workId={linkedWorkId} onShot={shot} />
+        {!unavailable && (ended !== null && next ? (
+          <div className={narrow ? 'px-4 py-3' : 'mt-3 flex-1'}>
+            <LectureContinueNext key={ended} title={next.next.title} seriesName={next.series.name} duration={nextDuration} autoplay={next.series.autoplayNext} onNext={onNext} />
+          </div>
+        ) : (
+          <div
+            className={narrow && said ? 'lecture-said border-b border-border bg-canvas px-4 py-3' : 'lecture-said'}
+            style={narrow && said ? { display: 'flex', flex: 'none', minHeight: 0 } : undefined}
+          >
+            <p
+              data-lecture-said
+              dir={said && isRtlCue(said) ? 'rtl' : 'ltr'}
+              className={`m-0 whitespace-pre-line text-balance text-center ${narrow ? 'text-[17px] leading-relaxed' : `px-6 py-2 leading-normal ${said && said.length > 170 ? 'text-xl' : 'text-[26px]'}`}`}
+            >
+              {said}
+            </p>
+          </div>
+        ))}
+        {!unavailable && <LectureNoteLine ref={line} lecture={lecture} media={media} workId={linkedWorkId} onShot={shot} />}
       </div>
       <LectureColumn lectureId={lecture.id} cues={cues} written={written} onHear={hearCue} onCorrect={correctCue} sections={lecture.sections} notes={linked} allNotes={notes} active={active} query={query} tab={tab} onTab={setTab} onSeek={go} onNote={at => line.current?.write(at)} onList={toList}
-        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: beingWritten.percent }) : t('lectureTranscribeWaits') : t(online ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
-          <div className="flex flex-wrap gap-2">{!online && !beingWritten && <button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
+        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: beingWritten.percent }) : t('lectureTranscribeWaits') : t(online || unavailable ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
+          <div className="flex flex-wrap gap-2">{!online && !unavailable && !beingWritten && <button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
     </div>
     {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} />}
     {dialog === 'book' && <LectureBookDialog books={attachable} value={linkedWorkId} onPick={id => void linkBook(id)} onClose={() => setDialog(null)} />}

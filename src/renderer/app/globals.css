@@ -925,6 +925,7 @@ textarea[dir="auto"]:placeholder-shown {
   .lecture-marks { padding-inline: 14px; }
   .lecture-said, .lecture-wide { display: none; }
   .lecture-narrow { display: block; }
+  .lecture-search-narrow label button { display: none; }
   .lecture-line { margin-top: 0; border-radius: 0; box-shadow: 0 1px 0 var(--color-border) !important; }
   .lecture-side { width: 100% !important; flex: 1; border-inline-start: 0; }
 }

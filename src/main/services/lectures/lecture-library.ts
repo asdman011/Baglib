@@ -160,7 +160,9 @@ export class LectureLibrary {
   }
 
   update(id: string, changes: { title?: string; sections?: LectureSection[] }): Lecture {
-    const lecture = { ...this.find(id), ...(changes.title ? { title: changes.title } : {}), ...(changes.sections ? { sections: changes.sections, sectionSource: changes.sections.length ? 'user' as const : 'none' as const } : {}) };
+    if (changes.title !== undefined && (!changes.title.trim() || changes.title.length > 300)) throw new Error('invalid-request');
+    const title = changes.title?.trim();
+    const lecture = { ...this.find(id), ...(title ? { title } : {}), ...(changes.sections ? { sections: changes.sections, sectionSource: changes.sections.length ? 'user' as const : 'none' as const } : {}) };
     this.db.transaction(() => {
       this.db.prepare('UPDATE work SET title=? WHERE id=?').run(lecture.title, id);
       const saved = this.settings.get<Lecture[]>(LIBRARY_KEY) ?? [];

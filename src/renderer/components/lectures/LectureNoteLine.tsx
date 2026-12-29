@@ -93,6 +93,11 @@ export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
     const guard = registerCloseGuard(async () => { await sendRef.current(); return true; });
     return () => { guard(); void sendRef.current(); };
   }, []);
+  // LEC-04: keep toasts (such as Undo after deleting a note) above the note line.
+  useEffect(() => {
+    document.documentElement.style?.setProperty('--toast-lift', '3.75rem');
+    return () => { document.documentElement.style?.removeProperty('--toast-lift'); };
+  }, []);
 
   const write = useCallback((text: string) => {
     const current = draftRef.current;
@@ -119,6 +124,9 @@ export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
   // The words are drawn again only when they change, not with every tick of the lecture.
   const words = useMemo(() => <NoteWords ref={editor} value={draft.text} onChange={write} onEnter={enter} label={t('lectureNote')} placeholder={t('lectureNoteHint')} card={card} min={38} max={150} className="min-w-0 flex-1 [&_.cm-content]:!px-0" />, [draft.text, write, enter, t, card]);
 
+  const hasDraft = Boolean(draft.text.trim() || draft.shot);
+  const stampAt = draft.at ?? media.current?.currentTime ?? 0;
+
   return <div data-lecture-note-line className="lecture-line shrink-0 rounded-xl bg-surface-raised shadow-[0_0_0_1px_var(--color-border)] focus-within:shadow-[0_0_0_2px_var(--color-focus)]"
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) (document.activeElement as HTMLElement | null)?.blur(); }}>
     <div className="flex items-start gap-3 py-2 pe-2.5 ps-4">
@@ -126,7 +134,22 @@ export function LectureNoteLine({ ref, lecture, media, workId, onShot }: {
       {draft.shot && <span data-lecture-line-shot className="relative w-20 shrink-0 pt-1 [&_img]:!my-0">{notePictures(draft.shot)[0] ? <NotePictureView picture={{ ...notePictures(draft.shot)[0], caption: '' }} /> : <LectureShot shot={draft.shot} />}
         <button type="button" onClick={() => put({ ...draftRef.current, shot: undefined, at: draftRef.current.text.trim() ? draftRef.current.at : null })} aria-label={t('lectureShotRemove')} title={t('lectureShotRemove')} className="absolute -end-1.5 -top-0.5 grid size-5 place-items-center rounded-full bg-text text-surface"><X className="size-3" aria-hidden="true" /></button></span>}
       <div data-lecture-note-editor className="flex min-w-0 flex-1">{words}</div>
-      <button type="button" data-lecture-take-shot hidden={lecture.kind === 'audio' || !!lecture.online} onClick={() => void picture()} aria-label={t('lectureTakeShot')} title={t('lectureTakeShot')} className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-[15px] text-text-muted [&[hidden]]:hidden hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><Camera className="size-[18px]" aria-hidden="true" /><span className="max-sm:hidden">{t('lectureShotNote')}</span></button>
+      {hasDraft && (
+        <div className="flex shrink-0 items-center gap-2.5 self-end">
+          <span data-lecture-note-save-hint className="shrink-0 whitespace-nowrap text-xs tabular-nums text-text-muted max-sm:hidden">
+            {t('lectureNoteEnterKeep', { time: clockTime(stampAt) })}
+          </span>
+          <button
+            type="button"
+            data-lecture-note-save
+            onClick={() => void send()}
+            className="h-9 shrink-0 cursor-pointer rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {t('lectureNoteKeep')}
+          </button>
+        </div>
+      )}
+      <button type="button" data-lecture-take-shot hidden={lecture.kind === 'audio' || !!lecture.online || hasDraft} onClick={() => void picture()} aria-label={t('lectureTakeShot')} title={t('lectureTakeShot')} className="flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-[15px] text-text-muted [&[hidden]]:hidden hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus"><Camera className="size-[18px]" aria-hidden="true" /><span className="max-sm:hidden">{t('lectureShotNote')}</span></button>
     </div>
     {(state === 'failed' || state === 'shot-failed') && <p role="alert" className="px-4 pb-2 text-sm text-danger">{t(state === 'failed' ? 'noteBoxNotSaved' : 'lectureShotFailed')}</p>}
     <p role="status" className="sr-only">{state === 'saved' ? t('noteBoxSaved') : ''}</p>
