@@ -351,9 +351,9 @@ test('KEY-733: PlannerTaskDetails removes Start date and Status and replaces Stu
     assert.equal(window.document.querySelector('[data-study-link-picker]'), null, 'Old StudyLinkPicker removed');
     assert.ok(window.document.querySelector('[data-planner-link-input]'), 'New single-line link input present');
 
-    // Only one date input (Due date) — Start date removed
-    const dateInputs = window.document.querySelectorAll('input[type="date"]');
-    assert.equal(dateInputs.length, 1);
+    // KEY-956: due date and reminder are rows with a name and an answer; a date input opens only with "Pick a date"
+    assert.equal(window.document.querySelectorAll('input[type="date"]').length, 0);
+    assert.ok(window.document.querySelector('[data-planner-detail-due]'));
     // Only one select (Priority) — Status select removed
     const selects = window.document.querySelectorAll('select');
     assert.equal(selects.length, 1);

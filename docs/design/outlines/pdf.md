@@ -6,6 +6,7 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
 - **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-29, version 1798513556-5759
+- **The app has changed since; not shown here yet:** KEY-956: reading a whole scanned book shows the page, the time left and Stop
 - **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.
@@ -158,7 +159,7 @@ Confusing · Medium work · **Waiting for the user** · `pdf-auto-01-now` `pdf-a
 
 ### PDF-20 · Reading a whole book cannot be stopped
 
-Confusing · Small work · **Waiting for the user** · `pdf-scan-07-now` `pdf-scan-07-better` `ar-pdf-scan-07-now` `ar-pdf-scan-07-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `pdf-scan-07-now` `pdf-scan-07-better` `ar-pdf-scan-07-now` `ar-pdf-scan-07-better`
 
 - Now: Once it runs there is no button to stop it, although the app knows how. “1 of 42” stands three times on the screen, but not how long it will take.
 - Change: One card with the page, the time left and “Stop”. What was read stays.

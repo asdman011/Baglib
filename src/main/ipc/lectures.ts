@@ -62,6 +62,11 @@ export function registerLectureIpc(): void {
   ipcMain.handle('lectures:series-remove', (event, id: unknown) => series(event).remove(lectureId(id)));
   ipcMain.handle('lectures:series-assign', (event, workId: unknown, seriesId: unknown) => series(event).assign(lectureId(workId), seriesId === null ? null : lectureId(seriesId)));
   ipcMain.handle('lectures:series-reorder', (event, id: unknown, workIds: unknown) => series(event).reorder(lectureId(id), workIds));
+  ipcMain.handle('lectures:correct', (event, id: unknown, cue: unknown, text: unknown) => {
+    const lecture = library(event).list().find(item => item.id === lectureId(id)), { start, end } = (cue ?? {}) as { start?: unknown; end?: unknown };
+    if (!lecture || typeof start !== 'number' || typeof end !== 'number' || typeof text !== 'string') throw new Error('invalid-request');
+    return new LectureSubtitles(getDatabase()).correct(lecture.id, lecture.path, { start, end, text: '' }, text);
+  });
   ipcMain.handle('lectures:subtitles', async (event, id: unknown, choose: unknown) => {
     const service = library(event);
     const lecture = service.list().find(item => item.id === lectureId(id));

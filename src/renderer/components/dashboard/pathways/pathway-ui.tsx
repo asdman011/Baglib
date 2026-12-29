@@ -15,6 +15,7 @@ import { formatHijriCivilDate } from '../../../../shared/curriculum-exam';
 import type { PathwayItem, PathwayKind } from '../../../../shared/pathways';
 import type { StepPart } from '../../../../shared/step-parts';
 import type { SourceView, StepSource } from './pathway-sources';
+import { announcePlannerChange } from '../PlannerTaskDetails';
 import { usePartWords } from './part-words';
 import type { TranslationKey } from '../../../translations';
 
@@ -65,6 +66,22 @@ export function useDeadlineText() {
   };
 }
 
+/** Says by name what was removed, and offers it back (KEY-956, PTH-04). `refresh` runs now and after "Undo". */
+export function useRemoved() {
+  const { t } = useThemeLanguage();
+  const { showToast } = useToast();
+  return (name: string, key: string, refresh: () => void) => {
+    refresh();
+    announcePlannerChange();
+    showToast({ message: t('pathwayRemovedNamed', { name }), duration: 10_000, action: { label: t('undo'), onClick: async () => {
+      try { await window.electronAPI.pathways.restore(key); } catch { showToast({ message: t('pathwayError') }); return; }
+      refresh();
+      announcePlannerChange();
+      showToast({ message: t('pathwayRestoredNamed', { name }) });
+    } } });
+  };
+}
+
 export const SOURCE_TYPE_LABEL: Record<SourceType, TranslationKey> = { book: 'pwTypeBook', note: 'pwTypeNote', ayah: 'pwTypeAyah', hadith: 'pwTypeHadith', link: 'pwTypeLink', other: 'pwTypeOther' };
 
 export type PathwayActions = {
@@ -96,7 +113,7 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, source, op
   onSet?: (item: PathwayItem) => void;
 }) {
   const { t } = useThemeLanguage();
-  const { showToast } = useToast();
+  const removed = useRemoved();
   const words = usePartWords();
   const api = window.electronAPI.pathways;
   const index = peers.indexOf(item);
@@ -108,7 +125,7 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, source, op
     ...(onSet ? [{ id: 'set', label: t('stepChoose'), icon: <SlidersHorizontal className="size-4" />, onClick: () => onSet(item) }] : []),
     { id: 'up', label: t('pathwayMoveUp'), icon: <ArrowUp className="size-4" />, disabled: index <= 0, onClick: () => actions.move(item, -1) },
     { id: 'down', label: t('pathwayMoveDown'), icon: <ArrowDown className="size-4" />, disabled: index < 0 || index >= peers.length - 1, onClick: () => actions.move(item, 1) },
-    { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => act(api.removeItem(item.id).then(() => showToast({ message: t('feedbackRemoved') }))) },
+    { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => { void api.removeItem(item.id).then(key => removed(item.title, key, actions.refresh)).catch(actions.fail); } },
   ];
   return <ContextMenu as="li" items={menu} data-pathway-item={item.id} data-pathway-item-kind="step"
     className={`group/step flex items-center gap-3.5 px-5 py-3 outline-none focus-visible:outline-2 focus-visible:outline-focus ${highlight ? 'bg-here' : ''}`}>

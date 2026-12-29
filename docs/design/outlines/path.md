@@ -6,7 +6,7 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 
 - **State:** approved and built; new suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R (private to the user) · saved 2026-12-28, version 1798490479-4156
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: removing a step, stage or pathway says its name and offers Undo
 - **Pictures:** 218. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The draft plan by an AI, an organisation account, writing files, choosing a picture, a touch screen, Coursera with an account (tried earlier)
@@ -39,7 +39,7 @@ Confusing · Medium work · **Waiting for the user** · `chk-exam-03-now` `chk-e
 
 ### PTH-04 · Deleting has no way back
 
-Confusing · Medium work · **Waiting for the user** · `chk-del-02-now` `chk-del-02-better` `ar-chk-del-02-now` `ar-chk-del-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-del-02-now` `chk-del-02-better` `ar-chk-del-02-now` `ar-chk-del-02-better`
 
 - Now: A step is gone at once; the message says only “Item removed.” For a stage or a whole pathway a grey window of the system asks. After deleting a pathway all its steps stay behind as loose tasks in “Tasks”.
 - Change: The message names the step and offers “Undo”, for steps, stages and pathways. The steps of a deleted pathway leave “Tasks” with it.

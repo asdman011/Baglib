@@ -1,10 +1,11 @@
 'use client';
 /** KEY-823: beside the video, what is said under the names of its sections, with one's notes at their moments; or the notes alone. */
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Copy, ExternalLink, ListPlus, MoreHorizontal, NotebookPen, Pencil, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, Info, ListPlus, MoreHorizontal, NotebookPen, Pencil, Play, Trash2 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { ContextMenu } from '../ui/ContextMenu';
+import { Button } from '../ui/Button';
 import { NoteWords } from '../notes/NoteBox';
 import { NotePictureView } from '../notes/NotePictureView';
 import { LectureShot, StudyNoteContent } from '../notes/StudyNoteContent';
@@ -24,6 +25,34 @@ const Cue = memo(function Cue({ cue, index, active, onSeek }: { cue: SubtitleCue
   return <button type="button" data-transcript-cue={index} aria-current={active || undefined} dir={isRtlCue(cue.text) ? 'rtl' : 'ltr'} onClick={() => onSeek(cue.start)}
     className="block w-full cursor-pointer whitespace-pre-wrap rounded-lg px-2.5 py-[5px] text-start text-[17px] leading-[1.65] [contain-intrinsic-size:auto_38px] [content-visibility:auto] hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus aria-[current=true]:bg-[#e4ecdf] dark:aria-[current=true]:bg-[#22383a]">{cue.text}</button>;
 });
+
+/** One sentence of the text, corrected where it stands. It can be heard again meanwhile. */
+function CueEditing({ cue, onHear, onSave, onDone }: { cue: SubtitleCue; onHear: () => void; onSave: (text: string) => Promise<void>; onDone: () => void }) {
+  const { t } = useThemeLanguage();
+  const [text, setText] = useState(cue.text), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { box.current?.focus(); }, []);
+  const save = async () => {
+    if (busy || !text.trim()) return;
+    if (text.trim() === cue.text) { onDone(); return; }
+    setBusy(true); setFailed(false);
+    try { await onSave(text); onDone(); } catch { setFailed(true); setBusy(false); }
+  };
+  return <form data-cue-editing onSubmit={event => { event.preventDefault(); void save(); }} onKeyDown={event => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onDone(); }
+    else if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.target === box.current) { event.preventDefault(); void save(); }
+  }} className="my-1.5 rounded-xl border border-focus bg-surface p-2.5">
+    <textarea ref={box} data-cue-text rows={2} maxLength={2000} dir={isRtlCue(text) ? 'rtl' : 'ltr'} aria-label={t('lectureCorrect')} value={text} onChange={event => setText(event.target.value)}
+      className="block w-full resize-none bg-transparent px-1 text-start text-[17px] leading-[1.65] [field-sizing:content] outline-none" />
+    <div className="mt-2 flex items-center gap-2">
+      <button type="button" data-cue-hear onClick={onHear} aria-label={t('lectureHearSentence')} title={t('lectureHearSentence')} className="grid size-8 place-items-center rounded-lg border border-border hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus"><Play className="size-4" aria-hidden="true" /></button>
+      <span className="flex-1" />
+      <Button type="button" size="sm" variant="ghost" onClick={onDone}>{t('cancel')}</Button>
+      <Button type="submit" size="sm" data-cue-save disabled={busy || !text.trim()}>{t('save')}</Button>
+    </div>
+    {failed && <p role="alert" className="mt-1.5 text-sm text-danger">{t('noteBoxNotSaved')}</p>}
+  </form>;
+}
 
 /** The words of a note, changed where they stand; they are kept while they are written. */
 function NoteEditing({ note, lectureId, onDone }: { note: StudyNote; lectureId: string; onDone: () => void }) {
@@ -87,13 +116,15 @@ function NoteCard({ entry, lectureId, notes, onSeek }: { entry: LectureNote; lec
   </ContextMenu>;
 }
 
-export function LectureColumn({ lectureId, cues, sections, notes, allNotes, active, query, tab, onTab, onSeek, onNote, onList, empty }: {
-  lectureId: string; cues: SubtitleCue[]; sections: LectureSection[]; notes: LectureNote[]; allNotes: StudyNote[]; /** The sentence being said. */ active: number; query: string;
+export function LectureColumn({ lectureId, cues, written, onHear, onCorrect, sections, notes, allNotes, active, query, tab, onTab, onSeek, onNote, onList, empty }: {
+  lectureId: string; cues: SubtitleCue[]; /** A computer wrote the text from the sound. */ written: boolean; onHear: (cue: SubtitleCue) => void; onCorrect: (cue: SubtitleCue, text: string) => Promise<void>; sections: LectureSection[]; notes: LectureNote[]; allNotes: StudyNote[]; /** The sentence being said. */ active: number; query: string;
   tab: LectureTab; onTab: (tab: LectureTab) => void; onSeek: (seconds: number) => void; onNote: (seconds: number) => void; onList: (seconds: number) => void; /** Shown while there is no transcript. */ empty: React.ReactNode;
 }) {
   const { t, dir, lang } = useThemeLanguage();
   const list = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; index: number } | null>(null);
+  const [correcting, setCorrecting] = useState<string | null>(null);
+  const cueId = (at: SubtitleCue) => `${lectureId} ${at.start} ${at.end}`;
   const rows = useMemo(() => lectureRows(tab, cues, sections, notes, query), [tab, cues, sections, notes, query]);
   const seekRef = useRef(onSeek);
   useEffect(() => { seekRef.current = onSeek; });
@@ -102,7 +133,7 @@ export function LectureColumn({ lectureId, cues, sections, notes, allNotes, acti
   const touched = useRef(0);
   useEffect(() => {
     const box = list.current, row = box?.querySelector<HTMLElement>('[data-transcript-cue][aria-current="true"]');
-    if (!box || !row || Date.now() - touched.current < 6000 || box.contains(document.activeElement) && document.activeElement?.closest('[data-lecture-note-editing]')) return;
+    if (!box || !row || Date.now() - touched.current < 6000 || box.contains(document.activeElement) && document.activeElement?.closest('[data-lecture-note-editing], [data-cue-editing]')) return;
     const area = box.getBoundingClientRect(), at = row.getBoundingClientRect();
     if (at.top >= area.top + 40 && at.bottom <= area.bottom - 40) return;
     box.scrollTo({ top: box.scrollTop + at.top - area.top - area.height / 3, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -127,7 +158,8 @@ export function LectureColumn({ lectureId, cues, sections, notes, allNotes, acti
       setMenu({ x: event.clientX || area.left + 24, y: event.clientY || area.bottom, index: Number(row.dataset.transcriptCue) });
     }} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6">
       {tab === 'said' && cues.length === 0 && empty}
-      {rows.map(row => row.kind === 'cue' ? <Cue key={row.key} cue={row.cue} index={row.index} active={row.index === active} onSeek={seek} />
+      {tab === 'said' && written && cues.length > 0 && <p data-lecture-written className="mb-2 flex gap-2.5 rounded-xl bg-warning/10 px-3 py-2.5 text-[14.5px] leading-relaxed"><Info className="mt-1 size-4 shrink-0 text-warning" aria-hidden="true" /><span>{t('lectureWritten')}</span></p>}
+      {rows.map(row => row.kind === 'cue' ? correcting === cueId(row.cue) ? <CueEditing key={row.key} cue={row.cue} onHear={() => onHear(row.cue)} onSave={text => onCorrect(row.cue, text)} onDone={() => setCorrecting(null)} /> : <Cue key={row.key} cue={row.cue} index={row.index} active={row.index === active} onSeek={seek} />
         : row.kind === 'section' ? <button key={row.key} type="button" data-lecture-section-jump={row.index} onClick={() => onSeek(row.section.start)} className="flex w-full cursor-pointer items-baseline gap-2.5 rounded-lg px-2.5 pb-1.5 pt-3.5 text-start hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus">
           <span dir="auto" className="min-w-0 flex-1 font-display text-lg font-semibold leading-relaxed">{row.section.title}</span><bdi className="text-[13.5px] text-text-muted">{clockTime(row.section.start)}</bdi></button>
         : <NoteCard key={row.key} entry={row.entry} lectureId={lectureId} notes={allNotes} onSeek={onSeek} />)}
@@ -135,6 +167,7 @@ export function LectureColumn({ lectureId, cues, sections, notes, allNotes, acti
     </div>
     <Menu portal anchor={menu} onClose={() => setMenu(null)} items={cue ? [
       { id: 'cue-note', label: t('lectureNoteHere'), icon: <NotebookPen className="size-4" />, marks: { 'data-transcript-note': true }, onClick: () => { setTimeout(() => onNote(cue.start)); } },
+      { id: 'cue-correct', label: t('lectureCorrect'), icon: <Pencil className="size-4" />, marks: { 'data-transcript-correct': true }, onClick: () => setCorrecting(cueId(cue)) },
       { id: 'cue-list', label: t('listsAddMoment'), icon: <ListPlus className="size-4" />, onClick: () => onList(cue.start) },
       { id: 'cue-copy', label: t('sunnahCopy'), icon: <Copy className="size-4" />, onClick: () => navigator.clipboard.writeText(cue.text) },
     ] : []} />

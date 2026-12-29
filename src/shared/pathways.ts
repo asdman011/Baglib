@@ -30,6 +30,9 @@ export interface PathwayInput { id?: string; name: string; description: string; 
 export interface PathwayItemInput { pathwayId: string; section: string; kind: 'resource' | 'link'; reference?: string; title: string; url?: string }
 export interface PathwayTemplate { id: string; name: string; kind: PathwayKind; outline: string; aiGenerated?: boolean }
 
+/** A planner task that is a step of a pathway. */
+export interface PathwayTask { taskId: string; pathwayId: string; pathway: string }
+
 export interface PlaceInput { pathwayId: string; reference: string; title: string; /** How many parts a course has. */ total?: number }
 /** `itemId` is null when it was there already. */
 export interface Placed { itemId: string | null; section: string; /** The tag with the pathway's name was new on the book, or new altogether. */ tag: 'none' | 'linked' | 'made' }
@@ -37,11 +40,16 @@ export interface Placed { itemId: string | null; section: string; /** The tag wi
 export interface PathwaysAPI {
   list(): Promise<Pathway[]>;
   get(id: string): Promise<PathwayDetail>;
+  /** The planner tasks that are steps, in the order of their pathways. */
+  taskSteps(): Promise<PathwayTask[]>;
   save(input: PathwayInput): Promise<Pathway>;
-  remove(id: string): Promise<void>;
+  /** Its steps leave the planner too. The answer is the key for `restore`. */
+  remove(id: string): Promise<string>;
+  /** Undoes a removal of this session: a step, a source, a stage or a whole pathway. */
+  restore(key: string): Promise<void>;
   addItem(input: PathwayItemInput): Promise<PathwayItem>;
   addStep(pathwayId: string, section: string, title: string): Promise<PathwayItem>;
-  removeItem(id: string): Promise<void>;
+  removeItem(id: string): Promise<string>;
   setPinned(id: string, pinned: boolean): Promise<void>;
   setDone(id: string, done: boolean): Promise<void>;
   /** What a step reads, hears or reviews. New sources are listed in the pathway too. */

@@ -50,9 +50,11 @@ export function registerPathwayIpc(): void {
     return picked ? copyCoursePicture(picked) : null;
   });
   ipcMain.handle('pathways:list', event => service(event).list());
+  ipcMain.handle('pathways:task-steps', event => service(event).taskSteps());
   ipcMain.handle('pathways:get', (event, id: unknown) => service(event).get(pathwayId(id)));
   ipcMain.handle('pathways:save', (event, input: unknown) => service(event).save(validatePathway(input)));
   ipcMain.handle('pathways:remove', (event, id: unknown) => service(event).remove(pathwayId(id)));
+  ipcMain.handle('pathways:restore', (event, key: unknown) => service(event).restore(pathwayId(key)));
   ipcMain.handle('pathways:add-item', (event, input: unknown) => service(event).addItem(validateItem(input)));
   ipcMain.handle('pathways:add-step', (event, id: unknown, section: unknown, title: unknown) => service(event).addStep(pathwayId(id), typeof section === 'string' ? section.trim().slice(0, 200) : '', shortText(title, 300)));
   ipcMain.handle('pathways:remove-item', (event, id: unknown) => service(event).removeItem(pathwayId(id)));

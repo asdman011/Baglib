@@ -4,7 +4,7 @@ import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { DEFAULT_STUDY_RHYTHM, RHYTHM_CHANGED_EVENT, RHYTHM_SETTINGS_KEY, STUDY_PAUSE_EVENT, rhythmWindow, validateRhythm, type StudyRhythm } from '../../../shared/study-rhythm';
+import { DEFAULT_STUDY_RHYTHM, PAUSE_NOW_EVENT, RHYTHM_CHANGED_EVENT, RHYTHM_SETTINGS_KEY, STUDY_PAUSE_EVENT, rhythmWindow, validateRhythm, type StudyRhythm } from '../../../shared/study-rhythm';
 import type { PrayerStatusSnapshot } from '../../../shared/types/athan';
 import { loadedTranslations as translations } from '../../locales/loader';
 
@@ -57,6 +57,7 @@ export function StudyRhythmLayer({ snapshot }: { snapshot: PrayerStatusSnapshot 
   const { t, lang, dir } = useThemeLanguage();
   const [settings, setSettings] = useState<StudyRhythm>(getDefaults);
   const [notificationPauseUntil, setNotificationPauseUntil] = useState(0);
+  const [ownPause, setOwnPause] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [skipped, setSkipped] = useState<string | null>(null);
   const [intention, setIntention] = useState(false);
@@ -78,8 +79,10 @@ export function StudyRhythmLayer({ snapshot }: { snapshot: PrayerStatusSnapshot 
   }, [snapshot, settings, now, saved]);
   useEffect(() => {
     const snooze = () => setNotificationPauseUntil(Date.now() + 10 * 60_000);
+    const pauseNow = (event: Event) => { const minutes = (event as CustomEvent<number | null>).detail; setOwnPause(true); setNotificationPauseUntil(minutes === null ? Infinity : Date.now() + minutes * 60_000); };
     window.addEventListener(NOTIFICATION_SNOOZE_EVENT, snooze);
-    return () => window.removeEventListener(NOTIFICATION_SNOOZE_EVENT, snooze);
+    window.addEventListener(PAUSE_NOW_EVENT, pauseNow);
+    return () => { window.removeEventListener(NOTIFICATION_SNOOZE_EVENT, snooze); window.removeEventListener(PAUSE_NOW_EVENT, pauseNow); };
   }, []);
   const paused = (!!active && active.key !== skipped) || notificationPauseUntil > now;
   const activeKey = active?.key || null;
@@ -119,19 +122,21 @@ export function StudyRhythmLayer({ snapshot }: { snapshot: PrayerStatusSnapshot 
     delete document.documentElement.dataset.studyPaused;
     void window.electronAPI?.studyInsights?.setPaused?.(false).catch(() => undefined);
   }, []);
-  const resume = () => { setNotificationPauseUntil(0); setSkipped(activeKey); setIntention(false); };
+  const own = ownPause && notificationPauseUntil > now;
+  const resume = () => { setNotificationPauseUntil(0); setOwnPause(false); setSkipped(activeKey); setIntention(false); };
   return <dialog ref={dialog} data-study-snooze dir={dir} className="m-auto rounded-2xl border border-subtle bg-surface text-main p-5 max-w-lg w-[calc(100%_-_2rem)] backdrop:bg-black/60" onCancel={event => { event.preventDefault(); resume(); }}>
-    <h2 className="text-xl font-bold">{intention ? t('rhythmIntention') : t(active?.kind === 'zikr' ? 'rhythmZikr' : active?.kind === 'wird' ? 'rhythmWird' : 'rhythmPrayerPause')}</h2>
+    <h2 className="text-xl font-bold">{intention ? t('rhythmIntention') : own ? t('pauseTitle') : t(active?.kind === 'zikr' ? 'rhythmZikr' : active?.kind === 'wird' ? 'rhythmWird' : 'rhythmPrayerPause')}</h2>
     {intention && <p dir="auto" className="whitespace-pre-wrap leading-loose py-4">{lang === 'ar' ? settings.intentionAr : settings.intentionEn}</p>}
     <p className="text-sm py-3">{t('rhythmProgressSafe')}</p>
+    {own && Number.isFinite(notificationPauseUntil) && <p className="pb-3 text-sm">{t('pauseEndsAt', { time: new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US', { hour: 'numeric', minute: '2-digit' }).format(notificationPauseUntil) })}</p>}
     {error && <p role="alert">{t('plannerError')}</p>}
-    <div className="flex flex-wrap gap-3"><button ref={resumeButton} className={field} onClick={resume}>{t('rhythmResume')}</button><button className={field} onClick={async () => {
+    <div className="flex flex-wrap gap-3"><button ref={resumeButton} data-study-resume className={field} onClick={resume}>{t(own ? 'pauseBack' : 'rhythmResume')}</button>{!own && <button className={field} onClick={async () => {
       try {
         const value = { ...settings, enabled: false, launch: false };
         await window.electronAPI.settings.set(RHYTHM_SETTINGS_KEY, value);
         window.dispatchEvent(new Event(RHYTHM_CHANGED_EVENT));
         setSettings(value); resume();
       } catch { setError(true); }
-    }}>{t('rhythmDisable')}</button></div>
+    }}>{t('rhythmDisable')}</button>}</div>
   </dialog>;
 }

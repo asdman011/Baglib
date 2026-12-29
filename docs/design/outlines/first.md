@@ -6,6 +6,7 @@ What someone new sees: the welcome, the first book, the first steps on Home, and
 
 - **State:** drawn; suggestions wait · Jira KEY-940
 - **Design:** https://claude.ai/artifact/LPnXH3YsSHDQWiQyNAvAfk (private to the user) · saved 2026-12-29, version 1798513555-cb07
+- **The app has changed since; not shown here yet:** KEY-956: first book says close, not post; empty library offers to add a book; list of guides in Support
 - **Pictures:** 189. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The installation itself, a person who has never seen BagLib, a touch screen, everything with the keyboard alone
@@ -30,7 +31,7 @@ Broken · Small work · **Repaired on 28 December 2026; the picture shows it now
 
 ### FST-03 · The page says “post it”, but nothing can be posted
 
-Confusing · Small work · **Waiting for the user** · `fst-post-now` `fst-post-better` `ar-fst-post-now` `ar-fst-post-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-post-now` `fst-post-better` `ar-fst-post-now` `ar-fst-post-better`
 
 - Now: The third line of the page tells you to post your answer. That button is gone since the new note box: everything is kept by itself. The guide says “Close it” at the same time.
 - Change: The page says: “Write your answer, and close it. It is kept.”
@@ -38,7 +39,7 @@ Confusing · Small work · **Waiting for the user** · `fst-post-now` `fst-post-
 
 ### FST-05 · The guide explains books that are not there yet
 
-Confusing · Small work · **Waiting for the user** · `fst-l-offer-now` `fst-l-offer-better` `ar-fst-l-offer-now` `ar-fst-l-offer-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-l-offer-now` `fst-l-offer-better` `ar-fst-l-offer-now` `ar-fst-l-offer-better`
 
 - Now: It comes in the empty library. It shows how to search among no books, and says “Press Read to open one. Its three dots have everything else”, where there are none.
 - Change: In the empty library it only shows how to add books. The rest comes when the first book is there.
@@ -46,7 +47,7 @@ Confusing · Small work · **Waiting for the user** · `fst-l-offer-now` `fst-l-
 
 ### FST-06 · “No thanks” cannot be taken back
 
-Confusing · Small work · **Waiting for the user** · `fst-n-offer-now` `fst-n-offer-better` `ar-fst-n-offer-now` `ar-fst-n-offer-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-n-offer-now` `fst-n-offer-better` `ar-fst-n-offer-now` `ar-fst-n-offer-better`
 
 - Now: Each of the nine small guides is offered once. After that it can be found nowhere again. Only the first book can be opened again, from the settings and from “Support”.
 - Change: A list of the guides on the page “Support”, with what you have done.

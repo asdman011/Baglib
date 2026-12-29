@@ -844,7 +844,7 @@ try {
     params: OcrRecognizeDocumentParams,
     onProgress?: (payload: OcrProgressPayload) => void
   ): Promise<OcrDocumentResult> {
-    const { filePath, bookId, startPage = 1, endPage = 10, language = 'auto', autoIndexFts = true, engine = DEFAULT_OCR_ENGINE } = params;
+    const { filePath, bookId, startPage = 1, endPage = 10, language = 'auto', autoIndexFts = true, engine = DEFAULT_OCR_ENGINE, bookPages = endPage } = params;
     const startTime = Date.now();
 
     if (!fs.existsSync(filePath)) {
@@ -856,29 +856,15 @@ try {
 
     const pages: OcrPageResult[] = [];
     let accumulatedText = '';
+    let cancelledAt: number | null = null;
     const totalPages = Math.max(1, endPage - startPage + 1);
 
     for (let current = startPage; current <= endPage; current++) {
       if (this.isDocumentCancelled(cancellationKey)) {
+        // What was read so far is indexed below like a finished run.
         this.cancelledDocuments.delete(cancellationKey);
-        const wordsCount = pages.reduce((sum, p) => sum + p.words.length, 0);
-        onProgress?.({
-          bookId,
-          currentPage: current - 1,
-          totalPages: endPage,
-          percentage: Math.round(((current - startPage) / totalPages) * 100),
-          recognizedWords: wordsCount,
-          status: 'cancelled',
-        });
-        return {
-          bookId,
-          filePath,
-          totalPages,
-          recognizedPages: pages.filter(p => p.words.length > 0).length,
-          pages,
-          fullText: accumulatedText.trim(),
-          durationMs: Date.now() - startTime,
-        };
+        cancelledAt = current - 1;
+        break;
       }
       try {
         let pageResult: OcrPageResult;
@@ -941,7 +927,7 @@ try {
             new BookTextStatusRepository(db).recordOcrUpdate(
               bookId,
               indexedPages.map(p => p.pageNumber),
-              endPage
+              Math.max(endPage, bookPages)
             );
           } catch { /* best-effort status update */ }
         }
@@ -954,11 +940,11 @@ try {
 
     onProgress?.({
       bookId,
-      currentPage: endPage,
+      currentPage: cancelledAt ?? endPage,
       totalPages: endPage,
-      percentage: 100,
+      percentage: cancelledAt === null ? 100 : Math.round(((cancelledAt - startPage + 1) / totalPages) * 100),
       recognizedWords: totalWords,
-      status: 'completed',
+      status: cancelledAt === null ? 'completed' : 'cancelled',
     });
 
     return {

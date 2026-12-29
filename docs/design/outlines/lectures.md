@@ -6,7 +6,7 @@ Films and recordings: series, the player, what is said, notes at a moment, writi
 
 - **State:** drawn; suggestions wait · Jira KEY-917
 - **Design:** https://claude.ai/artifact/HgMGJpLWoHv7mZge11vavo (private to the user) · saved 2026-12-28, version 1798477065-b17a
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
+- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: a line says the text was written from the sound; a sentence can be corrected
 - **Pictures:** 192. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows, the small film above other windows, the blurring of faces, looking for new videos, a lecture of many hours, a touch screen.
@@ -15,7 +15,7 @@ Films and recordings: series, the player, what is said, notes at a moment, writi
 
 ### LEC-01 · The text has mistakes, and you can neither know nor correct them
 
-Confusing · Medium work · **Waiting for the user** · `lec-write-04-now` `lec-write-04-better` `ar-lec-write-04-now` `ar-lec-write-04-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `lec-write-04-now` `lec-write-04-better` `ar-lec-write-04-now` `ar-lec-write-04-better`
 
 - Now: In this lecture “النبي صلى الله عليه وسلم” became “النبي صعصان”. Nothing says that a computer wrote the text and may be wrong, and no sentence can be corrected. Such a mistake is found by the search, goes into your notes, and is quoted.
 - Change: One line says so. Press a sentence with the right button to correct it, and hear it again while you do. Corrected sentences stay when the text is made anew.

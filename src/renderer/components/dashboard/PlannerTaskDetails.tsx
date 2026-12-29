@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, ChevronDown, Clock, MoreVertical, Plus, Star, Sun, Trash2, X } from 'lucide-react';
+import { ChevronDown, Clock, MoreVertical, Plus, Star, Sun, Trash2, X } from 'lucide-react';
 import { useToast } from '../ui/Toast';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -12,7 +12,6 @@ import { playPlannerCompletionSound } from './planner-sound';
 import { restoreDeletedTask } from './planner-helpers';
 
 const control = 'rounded-lg border border-subtle bg-surface p-2 text-sm text-main min-w-0 max-w-full';
-const row = 'flex items-center gap-2 rounded-lg border border-subtle bg-surface px-3 py-2 text-sm';
 
 /** KEY-466: fired after any task change, so views showing tasks (the dashboard calendar) can reload. */
 export const PLANNER_CHANGED_EVENT = 'baglib:planner-changed';
@@ -86,6 +85,8 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   const datalistId = `planner-subjects-${task.id}`;
   const today = civilDate(new Date());
   const inMyDay = details.myDay === today;
+  // Due today counts as My Day by itself when that preference is on; then there is nothing to switch.
+  const dueInMyDay = !inMyDay && prefs.showDueTodayInMyDay && details.dueDate === today;
   const steps = details.steps ?? [];
   const missedUntil = currentOccurrence(task, today);
 
@@ -215,7 +216,6 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
   });
 
   const isCompleted = details.status === 'completed';
-  const overdueDue = !isCompleted && !!details.dueDate && details.dueDate < today;
   const completedDate = task.completedAt ? civilDate(new Date(task.completedAt)) : today;
 
   return <aside data-planner-details className={`min-w-0 flex flex-col self-start rounded-xl border border-subtle bg-surface p-3 space-y-3 ${className}`}>
@@ -268,34 +268,15 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
           </div>
         </div>
 
-        {/* 2. Add to My Day */}
-        <button type="button" data-planner-detail-my-day aria-pressed={inMyDay} onClick={() => updateDetails(prev => ({ ...prev, myDay: inMyDay ? null : today }))} className={`${row} w-full text-start ${inMyDay ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`}>
-          <Sun size={16} aria-hidden />{t(inMyDay ? 'plannerInMyDay' : 'plannerAddToMyDay')}
-          {inMyDay && <X size={14} className="ms-auto" aria-label={t('plannerRemoveFromMyDay')} />}
-        </button>
-
-        {/* 3. Grouped card: Reminder, Due, Repeat */}
+        {/* 2. My Day, due, reminder, repeat and list: each with its name and its answer */}
         <div className="rounded-lg border border-subtle bg-surface divide-y divide-subtle">
-          <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <Bell size={16} aria-hidden className={isCompleted ? 'text-muted shrink-0' : details.reminderAt ? 'text-pale-sky-500 shrink-0' : 'text-muted shrink-0'} />
-            <label className="flex flex-1 items-center gap-2 min-w-0">
-              <span className={`shrink-0 ${isCompleted ? 'text-muted' : details.reminderAt ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`}>{t('plannerReminder')}</span>
-              <input data-planner-detail-reminder type="datetime-local" min="1900-01-01T00:00" max="2200-12-31T23:59" className={`ms-auto min-w-0 bg-transparent text-sm ${isCompleted ? 'text-muted' : details.reminderAt ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`} value={details.reminderAt || ''} onChange={event => updateDetails(prev => ({ ...prev, reminderAt: event.target.value || null }))} />
-            </label>
-            {details.reminderAt && <button type="button" data-planner-clear-reminder aria-label={t('plannerNoReminder')} title={t('plannerNoReminder')} onClick={() => updateDetails(prev => ({ ...prev, reminderAt: null }))} className="p-0.5 text-muted hover:text-main shrink-0"><X size={14} /></button>}
-          </div>
-          <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <CalendarDays size={16} aria-hidden className={overdueDue ? 'text-red-500 shrink-0' : details.dueDate ? 'text-pale-sky-500 shrink-0' : 'text-muted shrink-0'} />
-            <label className="flex flex-1 items-center gap-2 min-w-0">
-              <span className={`shrink-0 ${overdueDue ? 'text-red-500' : details.dueDate ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`}>{t('plannerDue')}</span>
-              <input data-planner-detail-due type="date" min="1900-01-01" max="2200-12-31" className={`ms-auto min-w-0 bg-transparent text-sm ${overdueDue ? 'text-red-500' : details.dueDate ? 'text-pale-sky-600 dark:text-pale-sky-300' : ''}`} value={details.dueDate || ''} onChange={event => { const nextDue = event.target.value || null; updateDetails(prev => ({ ...prev, dueDate: nextDue, ...(nextDue === today && prefs.showDueTodayInMyDay ? { myDay: today } : {}) })); }} />
-            </label>
-            {details.dueDate && <button type="button" data-planner-clear-due aria-label={t('plannerClearDue')} title={t('plannerClearDue')} onClick={() => updateDetails(prev => ({ ...prev, dueDate: null }))} className="p-0.5 text-muted hover:text-main shrink-0"><X size={14} /></button>}
-          </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2">
-            <PlannerScheduleFields value={details} lists={lists} parts={['repeat']} placement="down" showDueTodayInMyDay={prefs.showDueTodayInMyDay} onChange={patch => updateDetails(prev => ({ ...prev, ...patch }))} />
-            {details.recurrence && <button type="button" data-planner-clear-repeat aria-label={t('plannerNeverRepeat')} title={t('plannerNeverRepeat')} onClick={() => updateDetails(prev => ({ ...prev, recurrence: null }))} className="p-0.5 text-muted hover:text-main shrink-0"><X size={14} /></button>}
-          </div>
+          <button type="button" data-planner-detail-my-day disabled={dueInMyDay} aria-pressed={inMyDay || dueInMyDay} aria-label={t(inMyDay ? 'plannerRemoveFromMyDay' : 'plannerAddToMyDay')} title={t(inMyDay ? 'plannerRemoveFromMyDay' : 'plannerAddToMyDay')} onClick={() => updateDetails(prev => ({ ...prev, myDay: inMyDay ? null : today }))} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-hover">
+            <Sun size={16} aria-hidden className="shrink-0 text-muted" />
+            <span className="w-24 shrink-0 text-muted">{t('plannerMyDay')}</span>
+            <span className={`flex-1 ${inMyDay || dueInMyDay ? 'text-main' : 'text-muted'}`}>{t(inMyDay || dueInMyDay ? 'plannerYes' : 'plannerNo')}</span>
+            {dueInMyDay ? null : inMyDay ? <X size={14} aria-hidden className="shrink-0 text-muted" /> : <Plus size={14} aria-hidden className="shrink-0 text-muted" />}
+          </button>
+          <PlannerScheduleFields rows completed={isCompleted} value={details} lists={lists} parts={['due', 'reminder', 'repeat', 'list']} placement="down" showDueTodayInMyDay={prefs.showDueTodayInMyDay} onChange={patch => updateDetails(prev => ({ ...prev, ...patch }))} />
         </div>
 
         {/* Clean up incomplete tasks: directly under Reminder/Due/Repeat card, no close button */}
@@ -308,10 +289,7 @@ export function PlannerTaskDetails({ task, lists, subjects, onSaved, onDeleted, 
           </div>
         </div>}
 
-        {/* 4. List */}
-        <div className={row}><PlannerScheduleFields value={details} lists={lists} parts={['list']} placement="down" onChange={patch => updateDetails(prev => ({ ...prev, ...patch }))} /></div>
-
-        {/* 5. Notes */}
+        {/* 3. Notes */}
         <label className="block text-sm"><span className="sr-only">{t('plannerDescription')}</span><textarea data-planner-detail-description dir="auto" rows={4} maxLength={20000} placeholder={t('plannerAddNote')} aria-label={t('plannerDescription')} className={`${control} block w-full`} value={details.description} onChange={event => updateDetails(prev => ({ ...prev, description: event.target.value }))} /></label>
 
         {typeof studiedSeconds === 'number' && studiedSeconds > 0 && <p data-planner-studied className="flex items-center gap-2 text-xs text-muted"><Clock size={13} aria-hidden />{t('plannerStudied', { time: studyTimeLabel(studiedSeconds, t, lang) })}</p>}

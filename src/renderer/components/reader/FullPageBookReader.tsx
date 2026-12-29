@@ -1,4 +1,5 @@
 'use client';
+import { OcrRunCard, pagesToRead, readPages, type OcrRunProgress } from './OcrBookRun';
 import { createPortal } from 'react-dom';
 import { Layer } from '../ui/Layer';
 import { useProgressFeedback } from '../../hooks/useProgressFeedback';
@@ -614,8 +615,9 @@ const SourceBookReader: React.FC = () => {
   const [isReadingOrderTagged, setIsReadingOrderTagged] = useState<boolean>(false);
   const [a11yReport, setA11yReport] = useState<PdfAccessibilityBaseReport | null>(null);
   const loadPageText = useMemo(() => pdfDocProxy ? (page: number) => pdfDocProxy.textContent(page).then(pageContentText) : undefined, [pdfDocProxy]);
-  const [ocrProgress, setOcrProgress] = useState<{ current: number; total: number; words: number } | null>(null);
-  useProgressFeedback(isOcrRunning, ocrProgress ? t('feedbackOcrProgress', { current: ocrProgress.current, total: ocrProgress.total }) : t('ocrRunningText'));
+  const [ocrProgress, setOcrProgress] = useState<OcrRunProgress | null>(null);
+  // A whole book shows its own card with "Stop"; one page only says that it is being read.
+  useProgressFeedback(isOcrRunning && !ocrProgress, t('ocrRunningText'));
   const [activeOcrWordIndex, setActiveOcrWordIndex] = useState<number | null>(null);
 
   // Pluggable Offline Dictionary & Encyclopedia State (Story 3.3 / KEY-142)
@@ -3348,70 +3350,51 @@ const SourceBookReader: React.FC = () => {
     setShowToast(t('ocrEmbedTextLayerQueued'));
   }, [activeBook?.id, embeddableOcrPages, fileSave, t]);
 
+  // KEY-956, PDF-20: the whole book, page by page. Each page is kept as soon as it is read; leaving the book stops it.
+  const ocrStopRef = useRef(false);
+  const activeBookIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeBookIdRef.current = activeBook?.id ?? null;
+    return () => { activeBookIdRef.current = null; ocrStopRef.current = true; };
+  }, [activeBook?.id]);
+  const stopOcrDocument = () => { ocrStopRef.current = true; setOcrProgress(previous => previous && { ...previous, stopping: true }); };
   const handleRunOcrDocument = async () => {
-    if (!activeBook?.filePath) return;
-    const windowAPI = (window).electronAPI;
-    if (!windowAPI?.ocrRecognizeDocument) return;
-
+    const book = activeBook, api = window.electronAPI;
+    if (!book?.filePath || !api?.ocrRecognizeDocument) return;
+    const { filePath } = book;
+    const pages = pagesToRead(maxBookPages, ocrPages, ocrEngine);
+    const scopeKey = ocrPageScopeKey(currentSourceId, book.id);
+    let fallback: OcrPageResult | undefined, fresh = false;
+    ocrStopRef.current = false;
     setIsOcrRunning(true);
-    setOcrProgress({ current: 1, total: maxBookPages, words: 0 });
-
+    setOcrProgress({ current: pages[0] ?? 1, total: maxBookPages, words: 0 });
     try {
-      const unsub = windowAPI.onOcrProgress?.((payload) => {
-        setOcrProgress({
-          current: payload.currentPage,
-          total: payload.totalPages,
-          words: payload.recognizedWords,
+      const result = await readPages(pages, async page => {
+        const answer: OcrDocumentResult = await api.ocrRecognizeDocument({ filePath, bookId: book.id, startPage: page, endPage: page, bookPages: maxBookPages, language: ocrLanguage, autoIndexFts: true, engine: ocrEngine });
+        return answer?.pages?.[0] ?? null;
+      }, async page => {
+        if (page.fallbackReason) fallback ??= page;
+        if (!page.text) return;
+        if (scopeKey && api.settings?.get && api.settings?.set) await savePersistedOcrPage(scopeKey, page, api.settings.get, api.settings.set);
+        if (!nativePdfTextPages.has(page.pageNumber)) fresh = true;
+        if (activeBookIdRef.current !== book.id) return;
+        setOcrPages(previous => new Map(previous).set(page.pageNumber, page));
+        setExtractedPages(previous => {
+          const next = [...previous];
+          while (next.length < page.pageNumber) next.push('');
+          next[page.pageNumber - 1] = page.text;
+          return next;
         });
+      }, {
+        stopped: () => ocrStopRef.current,
+        progress: (index, words, left) => setOcrProgress(previous => ({ current: pages[index], total: maxBookPages, words, left, stopping: previous?.stopping })),
       });
-
-      const res: OcrDocumentResult = await windowAPI.ocrRecognizeDocument({
-        filePath: activeBook.filePath,
-        bookId: activeBook.id,
-        startPage: 1,
-        endPage: Math.min(maxBookPages, 20),
-        language: ocrLanguage,
-        autoIndexFts: true,
-        engine: ocrEngine,
-      });
-
-      unsub?.();
-
-      if (res && res.pages && res.pages.length > 0) {
-        const newMap = new Map<number, OcrPageResult>();
-        const newExtracted = [...extractedPages];
-
-        for (const p of res.pages) {
-          if (p.text) {
-            newMap.set(p.pageNumber, p);
-            while (newExtracted.length < p.pageNumber) newExtracted.push('');
-            newExtracted[p.pageNumber - 1] = p.text;
-          }
-        }
-
-        setOcrPages((prev) => new Map([...prev, ...newMap]));
-        setExtractedPages(newExtracted);
-        const scopeKey = ocrPageScopeKey(currentSourceId, activeBook?.id);
-        if (scopeKey && windowAPI.settings?.get && windowAPI.settings?.set) {
-          for (const pageRes of newMap.values()) {
-            await savePersistedOcrPage(scopeKey, pageRes, windowAPI.settings.get, windowAPI.settings.set);
-          }
-          const autoEmbed = await windowAPI.settings.get(EMBED_OCR_ON_SAVE_KEY, false).catch(() => false);
-          if (autoEmbed === true && [...newMap.keys()].some(p => !nativePdfTextPages.has(p))) {
-            fileSave.changed();
-          }
-        }
-
-        const totalWords = res.pages.reduce((s, p) => s + (p.words?.length || 0), 0);
-        const fallback = res.pages.find((p) => p.fallbackReason);
-        setShowToast(
-          fallback?.fallbackReason
-            ? ocrFallbackMessage(t, fallback.fallbackReason, fallback.missingPackages, fallback.requestedEngine)
-            : `${t('ocrSuccessBook', { pages: res.pages.length, words: totalWords })} ${t('ocrRanWithEngine', { engine: ocrEngineName(t, ocrEngine) })}`
-        );
-      } else {
-        setShowToast(t('ocrFailedText'));
-      }
+      if (activeBookIdRef.current !== book.id) return;
+      if (fresh && await api.settings?.get?.(EMBED_OCR_ON_SAVE_KEY, false).catch(() => false) === true) fileSave.changed();
+      setShowToast(result.failed ? t('ocrFailedText')
+        : ocrStopRef.current && result.read < pages.length ? t('ocrStopped', { pages: result.read.toLocaleString(dir === 'rtl' ? 'ar-EG' : 'en') })
+          : fallback?.fallbackReason ? ocrFallbackMessage(t, fallback.fallbackReason, fallback.missingPackages, fallback.requestedEngine)
+            : `${t('ocrSuccessBook', { pages: result.read.toLocaleString(dir === 'rtl' ? 'ar-EG' : 'en'), words: result.words.toLocaleString(dir === 'rtl' ? 'ar-EG' : 'en') })} ${t('ocrRanWithEngine', { engine: ocrEngineName(t, ocrEngine) })}`);
     } catch (err) {
       console.warn('[handleRunOcrDocument] Error:', err);
       setShowToast(t('ocrFailedText'));
@@ -5138,15 +5121,7 @@ const SourceBookReader: React.FC = () => {
                         <span>{t('goToNativePdf')}</span>
                       </button>
                     </div>
-                    {ocrProgress && (
-                      <div className="text-xs font-mono text-pale-sky-600 dark:text-pale-sky-400 mt-2">
-                        {t('ocrProgressStatus', {
-                          current: ocrProgress.current,
-                          total: ocrProgress.total,
-                          words: ocrProgress.words,
-                        })}
-                      </div>
-                    )}
+                    {ocrProgress && <OcrRunCard progress={ocrProgress} onStop={stopOcrDocument} />}
                   </div>
                 ) : (
                   <div className="font-serif text-base sm:text-lg text-main leading-loose space-y-4">
@@ -5366,6 +5341,7 @@ const SourceBookReader: React.FC = () => {
                     progress: ocrProgress,
                     onRunOcrPage: () => handleRunOcrPage(readingPage),
                     onRunOcrDocument: handleRunOcrDocument,
+                    onStopOcrDocument: stopOcrDocument,
                     showBoundingBoxes: showOcrDebug,
                     onToggleBoundingBoxes: () => setShowOcrDebug(prev => !prev),
                     onToggleInspector: () => {

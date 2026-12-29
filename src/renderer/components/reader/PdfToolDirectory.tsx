@@ -1,5 +1,6 @@
 'use client';
 
+import { OcrRunCard, type OcrRunProgress } from './OcrBookRun';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   PenTool,
@@ -124,11 +125,12 @@ function getResultHintText(hint: PdfToolResultHint, t: (key: TranslationKey) => 
 
 export interface OcrIntegrationProps {
   pageResult: OcrPageResult | null;
-  progress?: { current: number; total: number; words: number } | null;
+  progress?: OcrRunProgress | null;
   readingPage: number;
   isOcrRunning: boolean;
   onRunOcrPage: () => void;
   onRunOcrDocument?: () => void;
+  onStopOcrDocument?: () => void;
   showBoundingBoxes: boolean;
   onToggleBoundingBoxes: () => void;
   onToggleInspector: () => void;
@@ -254,7 +256,7 @@ export function PdfToolDirectory({
                       <option value="lines">{t('ocrLayoutLines')}</option><option value="columns">{t('ocrLayoutColumns')}</option>
                     </select>
                   </label>}
-                  {ocrIntegration.progress && <p role="status" className="text-xs leading-relaxed text-text-muted">{t('ocrChipProgress', { current: ocrIntegration.progress.current, total: ocrIntegration.progress.total })}</p>}
+                  {ocrIntegration.progress ? <OcrRunCard progress={ocrIntegration.progress} onStop={ocrIntegration.onStopOcrDocument} /> :
                   <div className="flex flex-wrap gap-1.5">
                     <Button
                       variant="primary"
@@ -280,7 +282,7 @@ export function PdfToolDirectory({
                         {t('ocrRecognizeBookBtn')}
                       </Button>
                     )}
-                  </div>
+                  </div>}
 
                   <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border">
                     <Button

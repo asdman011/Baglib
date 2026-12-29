@@ -21,7 +21,7 @@ import { LibraryPicker } from './LibraryPicker';
 import { SourceCover, SourceName } from './SourceCover';
 import { sourceOfStep, sourceViews, stageSources, STRIP, type SourceKind, type SourceView, type StageSource, type StepSource } from './pathway-sources';
 import { usePartWords } from './part-words';
-import { SOURCE_TYPE_LABEL, type PathwayActions } from './pathway-ui';
+import { SOURCE_TYPE_LABEL, useRemoved, type PathwayActions } from './pathway-ui';
 
 /** Which sources are read: marked by hand, or a book finished in the library. */
 export interface SourceReading { isRead: (item: PathwayItem) => boolean; finished: (item: PathwayItem) => boolean; toggle: (id: string, read: boolean) => void }
@@ -63,6 +63,7 @@ function useDetail() {
 /** Right-click on a source: open, keep on top, take out of the pathway. The library keeps it. */
 function useSourceMenu(actions: PathwayActions, open: OpenSource, reading: SourceReading, ordered: PathwayItem[]) {
   const { t } = useWorkspace();
+  const removed = useRemoved();
   const api = window.electronAPI.pathways, act = (work: Promise<unknown>) => { void work.then(actions.refresh).catch(actions.fail); };
   const peers = ordered.filter(item => item.kind !== 'step');
   const move = (item: PathwayItem, delta: number) => {
@@ -76,7 +77,7 @@ function useSourceMenu(actions: PathwayActions, open: OpenSource, reading: Sourc
       ...(reading.finished(view.item) ? [] : [{ id: 'read', label: t(reading.isRead(view.item) ? 'pwMarkUnread' : 'pwMarkRead'), icon: <CheckCircle2 className="size-4" />, onClick: () => reading.toggle(view.item!.id, !reading.isRead(view.item!)) }]),
       { id: 'up', label: t('pathwayMoveUp'), icon: <ArrowUp className="size-4" />, disabled: peers.indexOf(view.item) <= 0, onClick: () => move(view.item!, -1) },
       { id: 'down', label: t('pathwayMoveDown'), icon: <ArrowDown className="size-4" />, disabled: peers.indexOf(view.item) >= peers.length - 1, onClick: () => move(view.item!, 1) },
-      { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, separator: true, onClick: () => act(api.removeItem(view.item!.id)) },
+      { id: 'remove', label: t('pathwayRemoveItem'), icon: <Trash2 className="size-4" />, danger: true, separator: true, onClick: () => { void api.removeItem(view.item!.id).then(key => removed(view.item!.title, key, actions.refresh)).catch(actions.fail); } },
     ] : []),
   ];
 }

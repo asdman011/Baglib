@@ -6,7 +6,7 @@ My Day, the lists, one task, reminders, the calendar and the small window.
 
 - **State:** drawn; suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/7EGs494q4Ui3Vf3R6Vx2m5 (private to the user) · saved 2026-12-28, version 1798490634-4ed5
-- **The app has changed since; not shown here yet:** deleting with Undo, searching, dates, lists, the small timer, the name Tasks (KEY-950)
+- **The app has changed since; not shown here yet:** deleting with Undo, searching, dates, lists, the small timer, the name Tasks (KEY-950); KEY-956: a pathway is one line in Tasks; a task has named rows
 - **Pictures:** 99. A name in `this form` is a picture: `docs/design/previews/tasks/<name>.webp`. Its page is `docs/design/canvases/tasks/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A reminder at its hour, printing and copying a list, dragging, reminders while BagLib is closed, a touch screen, everything with the keyboard alone
@@ -15,7 +15,7 @@ My Day, the lists, one task, reminders, the calendar and the small window.
 
 ### TSK-01 · The steps of a pathway push your own tasks away
 
-Confusing · Medium work · **Waiting for the user** · `tsk-path-01-now` `tsk-path-01-better` `ar-tsk-path-01-now` `ar-tsk-path-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `tsk-path-01-now` `tsk-path-01-better` `ar-tsk-path-01-now` `ar-tsk-path-01-better`
 
 - Now: One pathway puts its eight steps here, before everything else: 5 tasks become 13. No step says which pathway it belongs to. “Go through your cards”: which cards?
 - Change: The pathway stands as one line with its next step. At the side it has a place of its own, with its name.
@@ -31,7 +31,7 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-list-
 
 ### TSK-03 · Rows without a name, and dates in American order
 
-Confusing · Medium work · **Waiting for the user** · `tsk-task-01-now` `tsk-task-01-better` `ar-tsk-task-01-now` `ar-tsk-task-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `tsk-task-01-now` `tsk-task-01-better` `ar-tsk-task-01-now` `ar-tsk-task-01-better`
 
 - Now: The row with two arrows is empty: it means “repeat”. “Study” does not say that it is the list. The reminder shows “mm/dd/yyyy --:-- --”, in Arabic too.
 - Change: Each row has its name and its answer: Due · Today, Repeat · Never, List · Study.

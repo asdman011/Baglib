@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-197 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+188 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (112)
+## Confusing (103)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **FND-09** · Small · Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app. [Foundation](outlines/foundation.md)
@@ -18,7 +18,6 @@
 - **TOP-08** · Medium · Messages are sorted by kind, so an old finished task stands above the newest message. [Top bar, tabs and menus](outlines/top.md)
 - **TOP-09** · Small · In the study tools the same long sentence stands twice and the field does not say what to write. [Top bar, tabs and menus](outlines/top.md)
 - **TOP-10** · Small · In full screen the bar is gone and nothing says how to get it back. [Top bar, tabs and menus](outlines/top.md)
-- **HOM-05** · Medium · The prayer pause always says “active” and has no button to pause. [Home](outlines/home.md)
 - **RDR-08** · Medium · The same marks stand in two lists with two designs. [Reader](outlines/reader.md)
 - **RDR-10** · Small · The window “Reader Plugins” shows program code. [Reader](outlines/reader.md)
 - **RDR-11** · Small · In a PDF most of the text settings do nothing. [Reader](outlines/reader.md)
@@ -32,7 +31,6 @@
 - **PDF-14** · Medium · A second kind of notes that the page does not show. [PDF tools](outlines/pdf.md)
 - **PDF-17** · Small · The page shrinks as soon as you want to place something. [PDF tools](outlines/pdf.md)
 - **PDF-19** · Medium · The screen speaks to programmers. [PDF tools](outlines/pdf.md)
-- **PDF-20** · Small · Reading a whole book cannot be stopped. [PDF tools](outlines/pdf.md)
 - **PDF-23** · Medium · The form for a summary has eight fields. [PDF tools](outlines/pdf.md)
 - **QRN-03** · Medium · Nine parts, and only four can be seen. [Quran](outlines/quran.md)
 - **QRN-04** · Medium · Comparing pushes the page out of sight. [Quran](outlines/quran.md)
@@ -69,7 +67,6 @@
 - **REV-10** · Small · A field with “0” and nothing else. [Review](outlines/review.md)
 - **REV-11** · Medium · A wrong press cannot be taken back. [Review](outlines/review.md)
 - **REV-14** · Medium · New cards are made in seven places. [Review](outlines/review.md)
-- **LEC-01** · Medium · The text has mistakes, and you can neither know nor correct them. [Lectures](outlines/lectures.md)
 - **LEC-02** · Small · Two windows for the same thing, one of them for experts. [Lectures](outlines/lectures.md)
 - **LEC-03** · Small · The next lecture announces itself in tiny letters. [Lectures](outlines/lectures.md)
 - **LEC-04** · Small · Nothing says how a note is kept. [Lectures](outlines/lectures.md)
@@ -80,13 +77,10 @@
 - **PTH-01** · Small · A pathway cannot get another name. [Pathways](outlines/path.md)
 - **PTH-02** · Small · Without internet there is only a white page. [Pathways](outlines/path.md)
 - **PTH-03** · Medium · Two windows for the same exam. [Pathways](outlines/path.md)
-- **PTH-04** · Medium · Deleting has no way back. [Pathways](outlines/path.md)
 - **PTH-05** · Small · Changing a stage or a step is hidden behind the right button. [Pathways](outlines/path.md)
 - **PTH-09** · Small · After the exam nothing changes. [Pathways](outlines/path.md)
 - **PTH-12** · Small · What you search for appears below the edge. [Pathways](outlines/path.md)
 - **PTH-13** · Small · What you search for is cut off in the small window. [Pathways](outlines/path.md)
-- **TSK-01** · Medium · The steps of a pathway push your own tasks away. [Tasks](outlines/tasks.md)
-- **TSK-03** · Medium · Rows without a name, and dates in American order. [Tasks](outlines/tasks.md)
 - **TSK-06** · Large · The calendar is a small window with empty boxes. [Tasks](outlines/tasks.md)
 - **STA-02** · Medium · No list of the books you read. [Statistics](outlines/stats.md)
 - **STA-03** · Large · One page, five screens long. [Statistics](outlines/stats.md)
@@ -115,9 +109,6 @@
 - **SET-05** · Medium · Words only programmers know. [Settings](outlines/settings.md)
 - **SET-08** · Small · The search does not know everyday words. [Settings](outlines/settings.md)
 - **SET-11** · Small · Program code in the settings. [Settings](outlines/settings.md)
-- **FST-03** · Small · The page says “post it”, but nothing can be posted. [First start and tours](outlines/first.md)
-- **FST-05** · Small · The guide explains books that are not there yet. [First start and tours](outlines/first.md)
-- **FST-06** · Small · “No thanks” cannot be taken back. [First start and tours](outlines/first.md)
 
 ## Untidy (77)
 
@@ -210,7 +201,7 @@
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (125)
+## Answered, repaired or recorded as a bug (134)
 
 - **FND-01** · The main button is white on white. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
 - **FND-02** · The chosen tab is dark green on nearly black. Repaired on 28 December 2026; the picture shows it before [Foundation](outlines/foundation.md)
@@ -246,6 +237,7 @@
 - **HOM-02** · The assistant’s button covers a button of the quick note. Repaired on 28 December 2026; the picture shows it now [Home](outlines/home.md)
 - **HOM-03** · The window for the prayer pause shows a number of our own task list. Repaired on 28 December 2026; the picture shows it now [Home](outlines/home.md)
 - **HOM-04** · The prayer times are those of Makkah until you find the setting. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
+- **HOM-05** · The prayer pause always says “active” and has no button to pause. Built on 29 December 2026 (KEY-956) [Home](outlines/home.md)
 - **HOM-06** · The menu of the quick note closes only with the button that opened it. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-07** · The quick note uses technical words. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-08** · A course you have not begun stands before the one you are in. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
@@ -270,6 +262,7 @@
 - **PDF-06** · Replacing Arabic words changes some places and leaves others, without a word. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **PDF-07** · Two buttons are white on white. Repaired on 28 December 2026 (KEY-896) [PDF tools](outlines/pdf.md)
 - **PDF-08** · Comparing two Arabic editions shows the words backwards. Repaired on 29 December 2026 (KEY-897) [PDF tools](outlines/pdf.md)
+- **PDF-20** · Reading a whole book cannot be stopped. Built on 29 December 2026 (KEY-956) [PDF tools](outlines/pdf.md)
 - **PDF-21** · In some Arabic PDFs words run together in the new file. Noted with the bug KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Repaired on 28 December 2026; the picture shows it now [PDF tools](outlines/pdf.md)
 - **QRN-01** · The hadiths listed do not hold the words of the ayah. Repaired on 28 December 2026 (KEY-900) [Quran](outlines/quran.md)
@@ -312,7 +305,11 @@
 - **NOT-02** · A button in this bar erases the words you chose. Repaired on 28 December 2026 (KEY-914) [Notes](outlines/notes.md)
 - **REV-01** · What you typed is never compared. Repaired on 28 December 2026 (KEY-918) [Review](outlines/review.md)
 - **REV-02** · The list shows code in place of the text. Repaired on 28 December 2026 (KEY-919) [Review](outlines/review.md)
+- **LEC-01** · The text has mistakes, and you can neither know nor correct them. Built on 29 December 2026 (KEY-956) [Lectures](outlines/lectures.md)
+- **PTH-04** · Deleting has no way back. Built on 29 December 2026 (KEY-956) [Pathways](outlines/path.md)
+- **TSK-01** · The steps of a pathway push your own tasks away. Built on 29 December 2026 (KEY-956) [Tasks](outlines/tasks.md)
 - **TSK-02** · The window of a list speaks about tasks. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
+- **TSK-03** · Rows without a name, and dates in American order. Built on 29 December 2026 (KEY-956) [Tasks](outlines/tasks.md)
 - **TSK-04** · Dates are figures, and the stars do not stand in one line. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
 - **TSK-05** · The line for a new task lies on the last tasks. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
 - **TSK-07** · Deleting cannot be taken back. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
@@ -337,3 +334,6 @@
 - **SET-07** · It says that the poems are not installed. Repaired on 28 December 2026; the picture shows it now [Settings](outlines/settings.md)
 - **FST-01** · The guide of Pathways cannot go on. Repaired on 28 December 2026; the picture shows it now [First start and tours](outlines/first.md)
 - **FST-02** · Without the PDF tools a message covers “Show answer”. Repaired on 28 December 2026; the picture shows it now [First start and tours](outlines/first.md)
+- **FST-03** · The page says “post it”, but nothing can be posted. Built on 29 December 2026 (KEY-956) [First start and tours](outlines/first.md)
+- **FST-05** · The guide explains books that are not there yet. Built on 29 December 2026 (KEY-956) [First start and tours](outlines/first.md)
+- **FST-06** · “No thanks” cannot be taken back. Built on 29 December 2026 (KEY-956) [First start and tours](outlines/first.md)

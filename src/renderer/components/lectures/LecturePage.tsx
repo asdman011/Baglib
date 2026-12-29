@@ -61,6 +61,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const [dialog, setDialog] = useState<'transcribe' | 'sections' | 'book' | null>(null);
   const [fault, setFault] = useState<'subtitles' | 'series' | 'player' | null>(null);
   const [failed, setFailed] = useState(false);
+  const [written, setWritten] = useState(false);
   const [now, setNow] = useState(0);
   const [tab, setTab] = useState<LectureTab>('said');
   const [query, setQuery] = useState('');
@@ -71,7 +72,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     let alive = true;
     const request = ++subtitleRequest.current;
     void api.subtitles(lecture.id).then(loaded => {
-      if (alive && request === subtitleRequest.current) setCues(loaded?.cues ?? []);
+      if (alive && request === subtitleRequest.current) { setCues(loaded?.cues ?? []); setWritten(!!loaded?.written); }
     }).catch(() => { if (alive && request === subtitleRequest.current) setFault('subtitles'); });
     return () => { alive = false; };
   }, [api, lecture.id, lecture.path]);
@@ -81,7 +82,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     const written = (event: Event) => {
       if ((event as CustomEvent<string>).detail !== lecture.id) return;
       const request = ++subtitleRequest.current;
-      void api.subtitles(lecture.id).then(loaded => { if (request === subtitleRequest.current) setCues(loaded?.cues ?? []); }, () => {});
+      void api.subtitles(lecture.id).then(loaded => { if (request === subtitleRequest.current) { setCues(loaded?.cues ?? []); setWritten(!!loaded?.written); } }, () => {});
     };
     window.addEventListener(LECTURE_TRANSCRIBED_EVENT, written);
     return () => window.removeEventListener(LECTURE_TRANSCRIBED_EVENT, written);
@@ -90,7 +91,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
     const request = ++subtitleRequest.current;
     try {
       const loaded = await api.subtitles(lecture.id, true);
-      if (loaded && request === subtitleRequest.current) { setCues(loaded.cues); setTab('said'); setFault(null); }
+      if (loaded && request === subtitleRequest.current) { setCues(loaded.cues); setWritten(!!loaded.written); setTab('said'); setFault(null); }
     } catch { if (request === subtitleRequest.current) setFault('subtitles'); }
   };
   useEffect(() => {
@@ -179,11 +180,20 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
   const go = (seconds: number) => {
     const element = media.current;
     if (!element) return;
+    until.current = Infinity;
     restoredRef.current = true;
     element.currentTime = seconds;
     setNow(seconds);
     void save();
     void element.play().catch(() => {});
+  };
+  // Hears one sentence, for the one who corrects it: it stops where the sentence ends.
+  const until = useRef(Infinity);
+  useEffect(() => { if (now >= until.current) { until.current = Infinity; media.current?.pause(); } }, [now]);
+  const hearCue = (cue: SubtitleCue) => { go(cue.start); until.current = cue.end; };
+  const correctCue = async (cue: SubtitleCue, text: string) => {
+    const request = ++subtitleRequest.current, loaded = await api.correct(lecture.id, cue, text);
+    if (loaded && request === subtitleRequest.current) { setCues(loaded.cues); setWritten(!!loaded.written); }
   };
   const step = (seconds: number) => { const element = media.current; if (element && Number.isFinite(element.duration)) element.currentTime = Math.max(0, Math.min(element.duration, element.currentTime + seconds)); };
   const smallWindow = async () => {
@@ -272,13 +282,13 @@ export function LecturePage({ lecture, seek, autoplay, series, next, blur, onBac
         {ended !== null && next && <LectureContinueNext key={ended} title={next.next.title} autoplay={next.series.autoplayNext} onNext={onNext} />}
         <LectureNoteLine ref={line} lecture={lecture} media={media} workId={linkedWorkId} onShot={shot} />
       </div>
-      <LectureColumn lectureId={lecture.id} cues={cues} sections={lecture.sections} notes={linked} allNotes={notes} active={active} query={query} tab={tab} onTab={setTab} onSeek={go} onNote={at => line.current?.write(at)} onList={toList}
+      <LectureColumn lectureId={lecture.id} cues={cues} written={written} onHear={hearCue} onCorrect={correctCue} sections={lecture.sections} notes={linked} allNotes={notes} active={active} query={query} tab={tab} onTab={setTab} onSeek={go} onNote={at => line.current?.write(at)} onList={toList}
         empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: beingWritten.percent }) : t('lectureTranscribeWaits') : t(online ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
           <div className="flex flex-wrap gap-2">{!online && !beingWritten && <button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
     </div>
     {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} />}
     {dialog === 'book' && <LectureBookDialog books={attachable} value={linkedWorkId} onPick={id => void linkBook(id)} onClose={() => setDialog(null)} />}
     {dialog === 'transcribe' && <AutoTranscribeDialog lectureId={lecture.id} title={lecture.title} filePath={lecture.path} onClose={() => setDialog(null)}
-      onCompleted={made => { setCues(made); setFault(null); }} onOpenTranscript={made => { setCues(made); setTab('said'); setFault(null); setDialog(null); }} />}
+      onCompleted={made => { setCues(made); setWritten(true); setFault(null); }} onOpenTranscript={made => { setCues(made); setWritten(true); setTab('said'); setFault(null); setDialog(null); }} />}
   </div>;
 }

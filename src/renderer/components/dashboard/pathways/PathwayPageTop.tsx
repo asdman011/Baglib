@@ -7,6 +7,7 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import { Menu } from '../../ui';
 import type { MenuItemProps } from '../../ui';
 import { useToast } from '../../ui/Toast';
+import { useRemoved } from './pathway-ui';
 import { templateFromPathway } from '../../../../shared/pathway-model';
 import type { PathwayDetail, PathwayTemplate, ReferenceFormat } from '../../../../shared/pathways';
 
@@ -20,13 +21,13 @@ export function PathwayPageTop({ pathway, onBack, onRemoved, onTemplateSaved, ch
 }) {
   const { t, setViewMode } = useWorkspace();
   const { showToast } = useToast();
+  const removed = useRemoved();
   const api = window.electronAPI.pathways;
   const steps = pathway.items.filter(item => item.kind === 'step').length;
   const exportAs = (format: ReferenceFormat) => { void api.exportReferences(pathway.id, format).then(saved => { if (saved) showToast({ message: t('pathwayExported') }); }).catch(() => showToast({ message: t('pathwayError') })); };
   const saveTemplate = () => { void api.saveTemplate(templateFromPathway(pathway)).then(saved => { onTemplateSaved(saved); showToast({ message: t('pathwaySavedAsMine') }); }).catch(() => showToast({ message: t('pathwayError') })); };
   const remove = () => {
-    if (!window.confirm(t('pathwayDeleteConfirm'))) return;
-    void api.remove(pathway.id).then(() => { showToast({ message: t('feedbackRemoved') }); onRemoved(); }).catch(() => showToast({ message: t('pathwayError') }));
+    void api.remove(pathway.id).then(key => removed(pathway.name, key, onRemoved)).catch(() => showToast({ message: t('pathwayError') }));
   };
   const items: MenuItemProps[] = [
     ...extraMenu,

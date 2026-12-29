@@ -5,6 +5,8 @@ import { migrations } from '../../src/main/database/migrations';
 import { runMigrations } from '../../src/main/database/migrator';
 import { StudyPlannerRepository } from '../../src/main/database/repositories/study-planner.repository';
 import { PathwayService, referenceText } from '../../src/main/services/pathways';
+import { StudyPrerequisitesService } from '../../src/main/services/study-prerequisites.service';
+import { SqliteSettingsRepository } from '../../src/main/database/repositories/settings.repository';
 import { parseOutline, validateItem, validatePathway, validateTemplate } from '../../src/shared/pathways';
 import { buildCurriculumDraftPrompt } from '../../src/shared/utils/ai-prompts';
 
@@ -69,14 +71,47 @@ test('items keep their order, pins and saved titles, and deleting a book keeps t
   } finally { db.close(); }
 });
 
-test('removing a pathway removes its items and keeps its planner tasks', () => {
+test('removing a pathway takes its steps out of the planner, and undo brings everything back', () => {
   const { db, service, planner } = fixture();
   try {
-    const { id } = service.save({ name: 'x', description: '', kind: 'curriculum', outline: 'قراءة' });
-    service.remove(id);
+    db.prepare("INSERT INTO work(id,title) VALUES('b1','الأم')").run();
+    const own = planner.save({ title: 'mine', description: '', status: 'open', startDate: null, dueDate: null, priority: 0, sortOrder: 0, references: [] });
+    const { id } = service.save({ name: 'x', description: 'd', kind: 'curriculum', outline: '# أولى\nقراءة\nتلخيص' });
+    const [first] = service.get(id).items;
+    service.setParts(first.id, [{ reference: 'book:b1', title: 'الأم', unit: 'pages', start: 1, end: 9 }]);
+    service.setDone(first.id, true);
+    new SqliteSettingsRepository(db).set(`pathways.exam.v1:${id}`, { label: 'end' });
+    const before = service.get(id), tasks = planner.list();
+    const key = service.remove(id);
     assert.equal((db.prepare('SELECT COUNT(*) AS n FROM pathway_item').get() as { n: number }).n, 0);
-    assert.equal(planner.list().length, 1);
+    assert.deepEqual(planner.list().map(task => task.id), [own.id]);
     assert.throws(() => service.get(id), /invalid-request/);
+    service.restore(key);
+    assert.deepEqual(service.get(id), before);
+    assert.deepEqual(planner.list(), tasks);
+    assert.deepEqual(new SqliteSettingsRepository(db).get(`pathways.exam.v1:${id}`), { label: 'end' });
+    assert.throws(() => service.restore(key), /invalid-request/);
+  } finally { db.close(); }
+});
+
+test('a removed step or stage comes back in its place, and a task another step uses stays', () => {
+  const { db, service, planner } = fixture();
+  try {
+    const { id } = service.save({ name: 'x', description: '', kind: 'curriculum', outline: '# A\none\ntwo\n# B\nthree' });
+    const stages = new StudyPrerequisitesService(db);
+    stages.savePrerequisites(id, { B: ['A'] });
+    const before = service.get(id);
+    const step = service.removeItem(before.items[1].id);
+    assert.deepEqual([service.get(id).items.length, planner.list().length], [2, 2]);
+    const stage = stages.deleteSection(id, 'A');
+    assert.deepEqual([service.get(id).items.length, planner.list().length, stages.getPrerequisites(id)], [1, 1, {}]);
+    service.restore(stage);
+    service.restore(step);
+    assert.deepEqual(service.get(id), before);
+    assert.deepEqual(stages.getPrerequisites(id), { B: ['A'] });
+    db.prepare('UPDATE pathway_item SET reference=? WHERE id=?').run(before.items[0].reference, before.items[1].id);
+    service.removeItem(before.items[0].id);
+    assert.ok(planner.list().some(task => `task:${task.id}` === before.items[0].reference));
   } finally { db.close(); }
 });
 

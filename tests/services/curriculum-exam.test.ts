@@ -304,6 +304,12 @@ describe('Curriculum Exam & Adaptive Re-planning (KEY-285)', () => {
           card_id TEXT PRIMARY KEY,
           lapses_count INTEGER DEFAULT 0
         );
+        CREATE TABLE IF NOT EXISTS work_collection (work_id TEXT, collection_id TEXT);
+        CREATE TABLE IF NOT EXISTS knowledge_collection (knowledge_id TEXT, collection_id TEXT);
+        CREATE TABLE IF NOT EXISTS watched_folder (id TEXT PRIMARY KEY, pathway_id TEXT);
+        CREATE TABLE IF NOT EXISTS pathway_step_part (id TEXT PRIMARY KEY, step_id TEXT);
+        CREATE TABLE IF NOT EXISTS study_task (id TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS study_time_log (id TEXT PRIMARY KEY, task_id TEXT);
       `);
 
       taskListsMigration.up(db);

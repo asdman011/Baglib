@@ -6,7 +6,6 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, CalendarDays, ExternalLink, GraduationCap, Plus, Search, Trash2 } from 'lucide-react';
 import { ContextMenu } from '../../ui/ContextMenu';
-import { useToast } from '../../ui/Toast';
 import { useWorkspace, useThemeLanguage } from '../../context/WorkspaceContext';
 import { useAddons } from '../../features/useAddons';
 import { normalizeArabicForSearch } from '../../../../shared/poetry';
@@ -19,20 +18,20 @@ import { PathwaysTabs } from '../../courses/PathwaysTabs';
 import { OnlineCoursesPanel } from '../OnlineCoursesPanel';
 import { fromCourseraCourse } from '../../../../shared/today-courses';
 import type { PathwaysData } from '../PathwaysView';
-import { Bar, KindTag, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
+import { Bar, KindTag, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
 
 type Show = 'all' | 'curriculum' | 'research';
 
 export function PathwaysHome({ data, focus, actions, onOpen, onCreate }: { data: PathwaysData; focus: PathwayFocus; actions: PathwayActions; onOpen: (id: string) => void; onCreate: () => void }) {
   const { t } = useThemeLanguage();
   const { isEnabled } = useAddons();
-  const { showToast } = useToast();
+  const removed = useRemoved();
   const [show, setShow] = useState<Show>('all');
   const [query, setQuery] = useState('');
   const counts = { all: focus.all.length, curriculum: focus.all.filter(row => row.kind === 'curriculum').length, research: focus.all.filter(row => row.kind === 'research').length };
   const remove = (id: string) => {
-    if (!window.confirm(t('pathwayDeleteConfirm'))) return;
-    void window.electronAPI.pathways.remove(id).then(() => { showToast({ message: t('feedbackRemoved') }); actions.refresh(); }).catch(actions.fail);
+    const name = focus.all.find(row => row.id === id)?.name ?? '';
+    void window.electronAPI.pathways.remove(id).then(key => removed(name, key, actions.refresh)).catch(actions.fail);
   };
   const needle = normalizeArabicForSearch(query.trim().toLowerCase());
   const visible = focus.all.filter(row => (show === 'all' || row.kind === show) && (!needle || normalizeArabicForSearch(row.name.toLowerCase()).includes(needle)));

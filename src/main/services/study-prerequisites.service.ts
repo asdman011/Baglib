@@ -1,3 +1,4 @@
+import { removeWithUndo } from './pathway-undo';
 import type Database from 'better-sqlite3';
 import { SqliteSettingsRepository } from '../database/repositories/settings.repository';
 import { StudyProgressService } from './statistics/study-progress.service';
@@ -151,16 +152,14 @@ export class StudyPrerequisitesService {
   /**
    * Propagates section deletion across prerequisites map and dismissal records.
    */
-  deleteSection(pathwayId: string, section: string): void {
+  /** Returns the key that undoes it. */
+  deleteSection(pathwayId: string, section: string): string {
     const clean = section.trim();
-    if (!clean) return;
+    if (!clean) throw new Error('invalid-request');
 
-    this.db.transaction(() => {
-      // 1. Delete items in SQLite
-      this.db
-        .prepare('DELETE FROM pathway_item WHERE collection_id = ? AND section = ?')
-        .run(pathwayId, clean);
-
+    // 1. The items of the stage, with the planner tasks of its steps
+    const items = (this.db.prepare('SELECT id FROM pathway_item WHERE collection_id = ? AND section = ?').all(pathwayId, clean) as { id: string }[]).map(row => row.id);
+    return removeWithUndo(this.db, pathwayId, items, () => {
       // 2. Update prerequisites map in settings
       const mapKey = `${PREREQUISITES_SETTINGS_PREFIX}${pathwayId}`;
       const currentMap = this.getPrerequisites(pathwayId);
@@ -174,7 +173,7 @@ export class StudyPrerequisitesService {
         delete dismissals[clean];
         this.settings.set(dismissKey, dismissals);
       }
-    })();
+    });
   }
 
   /**

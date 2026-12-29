@@ -28,7 +28,7 @@ import {
   type WhisperSettings,
 } from '../../../shared/transcription';
 import { SqliteSettingsRepository } from '../../database/repositories/settings.repository';
-import { LectureSubtitles } from '../lectures/subtitles';
+import { LectureSubtitles, WRITTEN_FOLDER } from '../lectures/subtitles';
 import { checkWhisperAvailability } from './whisper-root';
 
 export interface BuildWhisperArgsOptions {
@@ -485,7 +485,7 @@ export class TranscriptionService {
           request.outputDir ??
           path.join(
             this.options.getUserDataPath ? this.options.getUserDataPath() : os.tmpdir(),
-            'lecture-transcripts'
+            WRITTEN_FOLDER
           );
         await fsp.mkdir(baseDir, { recursive: true });
         const safeId = request.lectureId.replace(/[^A-Za-z0-9_-]/gu, '_');
@@ -496,7 +496,9 @@ export class TranscriptionService {
 
         const db = this.getDb();
         if (db) {
-          await new LectureSubtitles(db).load(request.lectureId, savedVttPath, savedVttPath);
+          // Sentences the person corrected stay corrected when the text is made anew.
+          const kept = await new LectureSubtitles(db).load(request.lectureId, savedVttPath, savedVttPath);
+          if (kept) cues = kept.cues;
         }
       }
 

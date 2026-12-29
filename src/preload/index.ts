@@ -1363,6 +1363,8 @@ export const API = {
     get: id => ipcRenderer.invoke('pathways:get', id),
     save: input => ipcRenderer.invoke('pathways:save', input),
     remove: id => ipcRenderer.invoke('pathways:remove', id),
+    restore: key => ipcRenderer.invoke('pathways:restore', key),
+    taskSteps: () => ipcRenderer.invoke('pathways:task-steps'),
     addItem: input => ipcRenderer.invoke('pathways:add-item', input),
     addStep: (id, section, title) => ipcRenderer.invoke('pathways:add-step', id, section, title),
     removeItem: id => ipcRenderer.invoke('pathways:remove-item', id),
@@ -1397,7 +1399,7 @@ export const API = {
       ipcRenderer.invoke('pathways:save-prerequisites', pathwayId, map),
     renameSection: (pathwayId: string, oldSection: string, newSection: string): Promise<void> =>
       ipcRenderer.invoke('pathways:rename-section', pathwayId, oldSection, newSection),
-    deleteSection: (pathwayId: string, section: string): Promise<void> =>
+    deleteSection: (pathwayId: string, section: string): Promise<string> =>
       ipcRenderer.invoke('pathways:delete-section', pathwayId, section),
     getHints: (): Promise<import('../shared/study-prerequisites').PrerequisiteHint[]> =>
       ipcRenderer.invoke('pathways:get-prerequisite-hints'),
@@ -1449,6 +1451,7 @@ export const API = {
       },
     },
     subtitles: (id, choose = false) => ipcRenderer.invoke('lectures:subtitles', id, choose),
+    correct: (id, cue, text) => ipcRenderer.invoke('lectures:correct', id, { start: cue.start, end: cue.end }, text),
     list: () => ipcRenderer.invoke('lectures:list'),
     add: (folder?: boolean) => ipcRenderer.invoke('lectures:add', folder),
     addPaths: paths => ipcRenderer.invoke('lectures:add-paths', paths),

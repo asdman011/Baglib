@@ -115,6 +115,8 @@ export interface OcrRecognizeDocumentParams {
   bookId?: string;
   startPage?: number;
   endPage?: number;
+  /** How many pages the whole book has, when only some are read now. */
+  bookPages?: number;
   language?: OcrLanguage;
   autoIndexFts?: boolean;
   /** Defaults to the reader's saved choice. */

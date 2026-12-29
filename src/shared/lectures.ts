@@ -24,10 +24,13 @@ export interface Lecture {
 }
 export interface LectureProgress { position: number; rate: number; completed: boolean }
 
+export interface LectureText { path: string; cues: import('./subtitles').SubtitleCue[]; /** A computer wrote it from the sound. */ written?: boolean }
 export interface LecturesAPI {
   series: import('./lecture-series').LectureSeriesAPI;
   online: import('./online-lectures').OnlineLecturesAPI;
-  subtitles(id: string, choose?: boolean): Promise<{ path: string; cues: import('./subtitles').SubtitleCue[] } | null>;
+  subtitles(id: string, choose?: boolean): Promise<LectureText | null>;
+  /** Corrects one sentence of the text and returns the text as it now stands (KEY-956). */
+  correct(id: string, cue: import('./subtitles').SubtitleCue, text: string): Promise<LectureText | null>;
   list(): Promise<Lecture[]>;
   add(folder?: boolean): Promise<Lecture[]>;
   addPaths(paths: string[]): Promise<Lecture[]>;

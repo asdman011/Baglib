@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { StudyPlannerRepository } from '../database/repositories/study-planner.repository';
 import { parseBookTarget } from '../../shared/study-notes';
 import { SqliteSettingsRepository } from '../database/repositories/settings.repository';
-import { parseOutline, type Placed, type PlaceInput, type Pathway, type PathwayDetail, type PathwayInput, type PathwayItem, type PathwayItemInput, type PathwayTemplate, type ReferenceFormat } from '../../shared/pathways';
+import { parseOutline, type Placed, type PlaceInput, type Pathway, type PathwayDetail, type PathwayTask, type PathwayInput, type PathwayItem, type PathwayItemInput, type PathwayTemplate, type ReferenceFormat } from '../../shared/pathways';
 import { hasAiGeneratedMarker } from '../../shared/ai-principles';
 import { deckOfReference, partFinished, partUnderWay, placeInPart, sourceOfReference, type StepPart, type StepPartInput, type StepRef, type StepState } from '../../shared/step-parts';
 import { seriesListRef } from '../../shared/library-series';
 import { listInPathway } from './add-material/just-added';
 import { DURATIONS_KEY } from './lectures/lecture-library';
 import { SqliteTagRepository } from '../database/repositories/tag.repository';
+import { pathwaySettingKeys, removeWithUndo, restoreRemoved } from './pathway-undo';
 
 const TEMPLATES_KEY = 'pathways.templates.v1';
 const KINDS = `c.collection_type IN ('research','curriculum')`;
@@ -51,6 +52,11 @@ export class PathwayService {
   constructor(private db: Database) { this.planner = new StudyPlannerRepository(db); this.settings = new SqliteSettingsRepository(db); }
 
   list(): Pathway[] { return this.db.prepare(`${LIST} GROUP BY c.id ORDER BY c.name`).all() as Pathway[]; }
+
+  taskSteps(): PathwayTask[] {
+    return this.db.prepare(`SELECT substr(i.reference, 6) AS taskId, c.id AS pathwayId, c.name AS pathway FROM pathway_item i JOIN collection c ON c.id=i.collection_id
+      WHERE ${KINDS} AND i.kind='step' AND i.reference LIKE 'task:%' ORDER BY c.name, c.id, i.sort_order, i.created_at, i.id`).all() as PathwayTask[];
+  }
 
   get(id: string): PathwayDetail {
     const pathway = this.db.prepare(`${LIST} AND c.id=? GROUP BY c.id`).get(id) as Pathway | undefined;
@@ -109,14 +115,15 @@ export class PathwayService {
     })();
   }
 
-  /** Planner tasks stay, since they may already carry dates and links. */
-  remove(id: string): void {
+  /** Its steps leave the planner with it. The key returned undoes that. */
+  remove(id: string): string {
     this.assertPathway(id);
-    this.db.prepare('DELETE FROM collection WHERE id=?').run(id);
-    this.settings.delete(`pathways.prerequisites.v1:${id}`);
-    this.settings.delete(`pathways.prerequisites.dismissed.v1:${id}`);
-    this.settings.delete(`pathways.exam.v1:${id}`);
+    return removeWithUndo(this.db, id, 'all', () => {
+      this.db.prepare('DELETE FROM collection WHERE id=?').run(id);
+      for (const key of pathwaySettingKeys(id)) this.settings.delete(key);
+    });
   }
+  restore(key: string): void { restoreRemoved(this.db, key); }
 
   addItem(input: PathwayItemInput): PathwayItem {
     this.assertPathway(input.pathwayId);
@@ -126,7 +133,11 @@ export class PathwayService {
     this.assertPathway(id);
     return this.db.transaction(() => this.insert(id, 'step', section, title, `task:${this.task(title).id}`, null))();
   }
-  removeItem(id: string): void { this.db.prepare('DELETE FROM pathway_item WHERE id=?').run(id); }
+  removeItem(id: string): string {
+    const item = this.db.prepare('SELECT collection_id AS pathway FROM pathway_item WHERE id=?').get(id) as { pathway: string } | undefined;
+    if (!item) throw new Error('invalid-request');
+    return removeWithUndo(this.db, item.pathway, [id]);
+  }
   setPinned(id: string, pinned: boolean): void { this.db.prepare('UPDATE pathway_item SET pinned=? WHERE id=?').run(pinned ? 1 : 0, id); }
 
   /** The planner row is the status. A task removed in the planner is made again for this step. */
@@ -236,7 +247,6 @@ export class PathwayService {
       const item = this.db.prepare(`SELECT i.*, c.name FROM pathway_item i JOIN collection c ON c.id=i.collection_id WHERE i.id=? AND ${KINDS}`).get(itemId) as { kind: string; reference: string | null; name: string } | undefined;
       if (!item) return;
       this.removeItem(itemId);
-      if (item.kind === 'step' && item.reference?.startsWith('task:')) this.db.prepare('DELETE FROM study_task WHERE id=?').run(item.reference.slice(5));
       const work = item.reference?.startsWith('book:') && tag !== 'none' ? item.reference.slice(5) : null;
       if (work) new SqliteTagRepository(this.db).dropTagOfWork(work, item.name, tag === 'made');
     })();

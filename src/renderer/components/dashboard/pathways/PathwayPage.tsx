@@ -9,7 +9,6 @@ import { AlertCircle, CalendarDays, Check, ChevronDown, Edit3, Lock, Network, Re
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button } from '../../ui';
-import { useToast } from '../../ui/Toast';
 import { CoursePictureButton } from '../../courses/CoursePictureButton';
 import { CurriculumExamModal } from '../CurriculumExamModal';
 import { sourceOfStep } from './pathway-sources';
@@ -20,7 +19,7 @@ import type { PathwayDetail, PathwayItem, PathwayTemplate } from '../../../../sh
 import { StageMargin, VerbIcon, type OpenSource, type PathwaySourcesModel } from './PathwaySources';
 import type { Choice } from './ChoiceMenu';
 import { usePartWords } from './part-words';
-import { AddStep, KindTag, StepRow, field, useDates, useDeadlineText, type PathwayActions } from './pathway-ui';
+import { AddStep, KindTag, StepRow, field, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
 import { PathwayPageTop, topButton } from './PathwayPageTop';
 import { DeadlineDialog } from './DeadlineFields';
 
@@ -151,7 +150,7 @@ function StageCard({ sources, stage, current, pathway, sections, prereqs, ordere
 }) {
   const { t, lang } = useThemeLanguage();
   const dates = useDates();
-  const { showToast } = useToast();
+  const removed = useRemoved();
   const [open, setOpen] = useState(current);
   const [showDone, setShowDone] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -171,10 +170,8 @@ function StageCard({ sources, stage, current, pathway, sections, prereqs, ordere
     actions.refresh();
   };
   const removeStage = async () => {
-    if (!window.confirm(`${t('pathwayDeleteSection')} "${stage.name}"?`)) return;
-    await prereqApi?.deleteSection?.(pathway.id, stage.name);
-    showToast({ message: t('feedbackRemoved') });
-    actions.refresh();
+    if (!prereqApi?.deleteSection) return;
+    try { removed(stage.name, await prereqApi.deleteSection(pathway.id, stage.name), actions.refresh); } catch { actions.fail(); }
   };
   const toggleDep = async (dep: string) => {
     const updated = deps.includes(dep) ? deps.filter(row => row !== dep) : [...deps, dep];

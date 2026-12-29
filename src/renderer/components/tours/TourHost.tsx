@@ -32,6 +32,8 @@ export function TourHost({ ready }: { ready: boolean }) {
   const [welcome, setWelcome] = useState(false);
   const [playing, setPlaying] = useState<{ tour: TourId; step?: string; run: number } | null>(null);
   const [offer, setOffer] = useState<TourId | null>(null);
+  // FST-05: in an empty library there is only one thing to show, how a book comes into it. The guide waits for the first book.
+  const [firstBookAsk, setFirstBookAsk] = useState<'no' | 'shown' | 'later'>('no');
   const second = typeof window !== 'undefined' && Boolean(window.electronAPI?.workspaceWindow?.isSecondary);
   const held = second || (typeof window !== 'undefined' && Boolean(window.electronAPI?.workspaceWindow?.holdScreenGuides));
 
@@ -143,10 +145,16 @@ export function TourHost({ ready }: { ready: boolean }) {
     if (!ready || held || welcome || playing || offered || !due) return;
     let timer = 0;
     const look = () => {
+      if (due === 'library' && findMark('[data-library-empty]')) {
+        if (!dialogOpen()) setFirstBookAsk(now => now === 'no' ? 'shown' : now);
+        timer = window.setTimeout(look, 1500);
+        return;
+      }
       // Not over a dialog, and not before what it begins with is on the screen. The example deck is made when the guide begins.
       const known = (step: TourStep) => step.unless && 'mark' in step.unless && findMark(step.unless.mark);
       const there = Boolean(TOURS[due].find(step => !known(step))?.target.marks?.some(mark => findMark(mark))) || Boolean(due === 'cards' && findMark('[data-deck-manager]'));
       if (!there || dialogOpen()) { timer = window.setTimeout(look, 1500); return; }
+      setFirstBookAsk('later');
       setOffer(due);
       void saveOnboarding({ tours: { offered: { [due]: true } } });
     };
@@ -154,6 +162,8 @@ export function TourHost({ ready }: { ready: boolean }) {
     return () => window.clearTimeout(timer);
   }, [ready, held, welcome, playing, offered, due]);
   const offerNow = offer && offer === due && !playing && !welcome ? offer : null;
+
+  const askFirstBook = firstBookAsk === 'shown' && viewMode === 'library' && !offered && !offer && !playing && !welcome;
 
   const addBooks = () => {
     setPlaying(null);
@@ -177,6 +187,17 @@ export function TourHost({ ready }: { ready: boolean }) {
     {welcome && <React.Suspense fallback={null}><WelcomeScreen
       onStart={() => { void saveOnboarding({ seen: true, introDone: true, tours: { firstSteps: 'shown' } }); void start('firstBook'); }}
       onLeave={() => { setWelcome(false); void saveOnboarding({ seen: true, introDone: true, tours: { firstSteps: 'shown' } }); setViewMode('dashboard'); }} /></React.Suspense>}
+    {askFirstBook && <aside dir={dir} data-tour-first-book aria-label={t('tourFirstTitle')} className="tour-card fixed bottom-24 end-5 z-[80] w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-subtle bg-surface p-4 text-start shadow-xl">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted">{t('navLibrary')}</p>
+          <p className="mt-1 text-sm font-semibold leading-relaxed text-text">{t('tourFirstTitle')}</p>
+          <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{t('tourFirstBody')}</p>
+        </div>
+        <button type="button" onClick={() => setFirstBookAsk('later')} aria-label={t('tourLater')} title={t('tourLater')} className="-me-1.5 -mt-1.5 rounded-lg p-1.5 text-muted hover:bg-canvas hover:text-main focus-visible:outline-2 focus-visible:outline-focus"><X className="size-4" aria-hidden="true" /></button>
+      </div>
+      <div className="mt-3 flex gap-2"><Button size="sm" data-tour-first-add onClick={() => { setFirstBookAsk('later'); openAddMaterial(); }}>{t('addBooks')}</Button><Button size="sm" variant="ghost" onClick={() => setFirstBookAsk('later')}>{t('tourLater')}</Button></div>
+    </aside>}
     {offerNow && <aside dir={dir} data-tour-offer={offerNow} aria-label={t('tourOfferTitle', { name: t(TOUR_NAMES[offerNow]) })} className="tour-card fixed bottom-24 end-5 z-[80] w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-subtle bg-surface p-4 text-start text-main shadow-xl">
       <div className="flex items-start gap-2.5">
         <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary-text"><Compass className="size-4" aria-hidden="true" /></span>

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Circle, Copy, FolderPlus, Lightbulb, List, ListChecks, Menu, MoreHorizontal, PanelLeft, PictureInPicture2, Plus, Printer, Repeat, Search, Settings, Star, StickyNote, Sun, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Circle, Copy, FolderPlus, Lightbulb, List, ListChecks, Menu, MoreHorizontal, PanelLeft, PictureInPicture2, Plus, Printer, Repeat, Route, Search, Settings, Star, StickyNote, Sun, Trash2, X } from 'lucide-react';
 import { FeedbackSkeleton } from '../ui/FeedbackSkeleton';
 import { useToastOptional } from '../ui/Toast';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -17,6 +17,8 @@ import { matchesKeyCode } from '../actions/shortcuts';
 import { PlannerCalendar } from './PlannerCalendar';
 import { PlannerScheduleFields } from './PlannerScheduleFields';
 import { PlannerSuggestionsPanel } from './PlannerSuggestionsPanel';
+import { PathwayNav, PathwayTaskCards, pathwayGroups, standsAlone } from './PlannerPathways';
+import type { PathwayTask } from '../../../shared/pathways';
 import { PlannerTaskDetails, announcePlannerChange } from './PlannerTaskDetails';
 import { playPlannerCompletionSound } from './planner-sound';
 import { formatNextOccurrenceWhen, formatTaskDueDate, formatTaskRecurrence, formatTaskReminderTime, reorderTaskLists, restoreDeletedTask } from './planner-helpers';
@@ -53,6 +55,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const toast = useToastOptional();
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [lists, setLists] = useState<TaskList[]>([]);
+  const [pathwaySteps, setPathwaySteps] = useState<PathwayTask[]>([]);
   const [groups, setGroups] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [active, setActive] = useState('all');
@@ -112,6 +115,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     if (!api) throw new Error('missing-api');
     const [rows, taskLists] = await Promise.all([api.list(), api.lists()]);
     setTasks(rows); setLists(taskLists);
+    void window.electronAPI.pathways?.taskSteps?.().then(setPathwaySteps).catch(() => undefined);
     void api.timeTotals?.().then(setStudied).catch(() => undefined);
     return rows;
   }, []);
@@ -206,13 +210,22 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const today = civilDate(new Date());
   const isSearching = search.trim().length > 0;
   const parsedTitleDate = useMemo(() => (prefs.recognizeDatesInTitles ? parsePlannerTitleDate(draft.title) : null), [draft.title, prefs.recognizeDatesInTitles]);
+  // KEY-956, TSK-01: a pathway stands as one line; only its steps for today, starred or late ones stand among one's own tasks.
+  const pathGroups = useMemo(() => pathwayGroups(tasks, pathwaySteps), [tasks, pathwaySteps]);
+  const stepPathway = useMemo(() => new Map(pathwaySteps.map(step => [step.taskId, step])), [pathwaySteps]);
+  const grouped = (task: StudyTask) => stepPathway.has(task.id) && !standsAlone(task, today, DEFAULT_TASK_LIST);
+  const activePathway = normalizedActive.startsWith('pathway:') ? normalizedActive.slice(8) : null;
+  const folds = !isSearching && (normalizedActive === 'all' || normalizedActive === DEFAULT_TASK_LIST);
   const scoped = tasks.filter(task => matchesStudyQuery(`${task.title} ${task.description} ${task.subject || ''}`, search)
     && (!isSearching || !prefs.hideCompletedInSearch || task.status === 'open')
     && (!subject || task.subject === subject)
-    && (normalizedActive === 'all' || normalizedActive === 'today' && isInMyDay(task, today, prefs.showDueTodayInMyDay) || task.listId === normalizedActive));
+    && (normalizedActive === 'all' || normalizedActive === 'today' && isInMyDay(task, today, prefs.showDueTodayInMyDay) || (activePathway ? stepPathway.get(task.id)?.pathwayId === activePathway : task.listId === normalizedActive))
+    && !(folds && grouped(task)));
   const sortConfig = sorts[normalizedActive] ?? { by: 'manual', dir: 'asc' as const };
   const sort = sortConfig.by;
-  const visible = sortPlannerTasks(scoped, sortConfig.by, lang, sortConfig.dir);
+  const stepOrder = new Map(pathwaySteps.map((step, index) => [step.taskId, index]));
+  const visible = activePathway && sort === 'manual' ? [...scoped].sort((a, b) => stepOrder.get(a.id)! - stepOrder.get(b.id)!) : sortPlannerTasks(scoped, sortConfig.by, lang, sortConfig.dir);
+  const cards = folds ? pathGroups.map(group => ({ ...group, tasks: group.tasks.filter(task => grouped(task) && (!subject || task.subject === subject)) })).filter(group => group.tasks.length) : [];
   const openTasks = visible.filter(task => task.status === 'open');
   const completedTasks = visible.filter(task => task.status !== 'open');
   const isCompletedCollapsed = !!completedCollapsed[normalizedActive];
@@ -343,7 +356,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
   const groupNames = [...new Set([...groups, ...lists.map(list => list.groupName).filter((name): name is string => !!name)])];
   const selectedList = lists.find(list => list.id === normalizedActive);
   const listName = (list: TaskList) => list.id === DEFAULT_TASK_LIST && list.name === 'Tasks' ? t('plannerTasks') : list.name;
-  const heading = normalizedActive === 'all' ? t('plannerAll') : normalizedActive === 'today' ? t('plannerMyDay') : selectedList ? listName(selectedList) : t('plannerTasks');
+  const heading = normalizedActive === 'all' ? t('plannerAll') : normalizedActive === 'today' ? t('plannerMyDay') : selectedList ? listName(selectedList) : activePathway ? pathwaySteps.find(step => step.pathwayId === activePathway)?.pathway ?? t('plannerTasks') : t('plannerTasks');
   const theme = selectedList?.theme ? PLANNER_THEME_STYLES[selectedList.theme as keyof typeof PLANNER_THEME_STYLES] : undefined;
   // KEY-478: keep the ⋯ menu open after picking a theme so the user can preview others live.
   const chooseTheme = (value: string | null) => { if (!selectedList) return; void perform(() => window.electronAPI.planner.saveList({ ...selectedList, theme: value, expectedUpdatedAt: selectedList.updatedAt })); };
@@ -610,7 +623,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         </div>
       );
     }
-    const openCount = tasks.filter(task => task.listId === list.id && task.status === 'open').length;
+    const openCount = tasks.filter(task => task.listId === list.id && task.status === 'open' && !grouped(task)).length;
     const isDropTarget = dragOverListId === list.id && dragListId !== null && dragListId !== list.id;
     return (
       <button
@@ -770,7 +783,8 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
     const taskList = lists.find(l => l.id === (task.listId || DEFAULT_TASK_LIST));
     const dueInfo = task.dueDate ? formatTaskDueDate(task.dueDate, today, task.status, lang, t) : null;
     const showMyDayBadge = task.myDay === today && normalizedActive !== 'today';
-    const hasMeta = Boolean(isSearching || dueInfo || task.recurrence || task.reminderAt || task.subject || task.description.trim() || task.references.length > 0 || showMyDayBadge || (task.steps?.length ?? 0) > 0);
+    const showPathway = !activePathway && !(folds && grouped(task)) && stepPathway.has(task.id);
+    const hasMeta = Boolean(isSearching || dueInfo || task.recurrence || task.reminderAt || task.subject || task.description.trim() || task.references.length > 0 || showMyDayBadge || showPathway || (task.steps?.length ?? 0) > 0);
     return (
     <article key={task.id} data-planner-task data-task-id={task.id} tabIndex={0}
       onContextMenu={event => { event.preventDefault(); setContextMenu({ task, x: event.clientX, y: event.clientY }); }}
@@ -784,6 +798,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
       <div className="min-w-0 flex-1">
         <button data-planner-edit className={`block w-full text-start break-words leading-relaxed ${task.status === 'completed' ? 'line-through text-muted' : ''}`} dir="auto" onClick={() => edit(task)}>{renderHighlightedTitle(task.title)}</button>
         {hasMeta && <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted items-center leading-relaxed">
+          {showPathway && <span data-planner-task-pathway className="inline-flex items-center gap-1"><Route size={12} aria-hidden="true" /><bdi>{stepPathway.get(task.id)!.pathway}</bdi></span>}
           {isSearching && taskList && <span data-planner-result-list dir="auto">{listName(taskList)}</span>}
           {dueInfo && task.dueDate && <time dateTime={task.dueDate} data-planner-due-label className={`inline-flex items-center gap-1 ${dueInfo.overdue ? 'text-danger font-medium' : ''}`}><CalendarDays size={12} aria-hidden="true" />{dueInfo.label}</time>}
           {showMyDayBadge && <span className="inline-flex items-center gap-1"><Sun size={12} aria-hidden="true" />{t('plannerMyDay')}</span>}
@@ -816,7 +831,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         </div>
         <div data-planner-sidebar-scroll className="flex-1 min-h-0 overflow-y-auto px-2 py-1 space-y-0.5">
           <button data-planner-my-day className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${normalizedActive === 'today' ? 'bg-pale-sky-500/15 text-pale-sky-500 font-medium' : 'hover:bg-surface-hover'}`} aria-pressed={normalizedActive === 'today'} onClick={() => selectNav('today')}><Sun size={16} className="shrink-0" /><span className="flex-1">{t('plannerMyDay')}</span><span className="text-xs text-muted">{new Intl.NumberFormat(lang).format(tasks.filter(task => isInMyDay(task, today, prefs.showDueTodayInMyDay) && task.status === 'open').length)}</span></button>
-          <button data-planner-all className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${normalizedActive === 'all' ? 'bg-pale-sky-500/15 text-pale-sky-500 font-medium' : 'hover:bg-surface-hover'}`} aria-pressed={normalizedActive === 'all'} onClick={() => selectNav('all')}><List size={16} className="shrink-0" /><span className="flex-1">{t('plannerAll')}</span><span className="text-xs text-muted" aria-label={taskCountLabel(tasks.filter(task => task.status === 'open').length, lang, t)}>{new Intl.NumberFormat(lang).format(tasks.filter(task => task.status === 'open').length)}</span></button>
+          <button data-planner-all className={`w-full flex items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${normalizedActive === 'all' ? 'bg-pale-sky-500/15 text-pale-sky-500 font-medium' : 'hover:bg-surface-hover'}`} aria-pressed={normalizedActive === 'all'} onClick={() => selectNav('all')}><List size={16} className="shrink-0" /><span className="flex-1">{t('plannerAll')}</span><span className="text-xs text-muted" aria-label={taskCountLabel(tasks.filter(task => task.status === 'open' && !grouped(task)).length, lang, t)}>{new Intl.NumberFormat(lang).format(tasks.filter(task => task.status === 'open' && !grouped(task)).length)}</span></button>
           <div data-planner-sidebar-separator className="my-2 border-t border-subtle" />
           {sortedLists.filter(list => !list.groupName).map(listButton)}
           {inlineEdit?.mode === 'create-list' && (
@@ -874,6 +889,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
               {renderInlineInput(inlineEdit.value, t('plannerNewGroup'))}
             </div>
           )}
+          <PathwayNav groups={pathGroups} active={normalizedActive} onSelect={selectNav} />
         </div>
         <div data-planner-sidebar-footer className="shrink-0 flex items-center border-t border-subtle bg-surface">
           <button
@@ -960,7 +976,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
         </header>
         </div>
         <div data-planner-task-list className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-2 space-y-2 min-w-0">
-          {!visible.length && !loading && (isSearching ? (
+          {!visible.length && !cards.length && !loading && (isSearching ? (
             <div data-planner-search-empty className="flex flex-col items-center justify-center py-16 text-center space-y-3">
               <Search size={28} aria-hidden="true" className="text-text-muted" />
               <p data-planner-empty-text className="text-base font-bold text-text">{t('plannerSearchNoMatch', { query: search.trim() })}</p>
@@ -979,6 +995,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
             <div className={`rounded-xl p-4 space-y-2 ${rowSurface}`}><p data-planner-empty-text>{t('plannerEmpty')}</p><button className={control} onClick={() => { setSearch(''); setSubject(''); quickInput.current?.focus(); }}>{t(subject ? 'clearAllFilters' : 'plannerNew')}</button></div>
           ))}
           {openTasks.map((task, index) => renderTaskRow(task, index, openTasks))}
+          <PathwayTaskCards groups={cards} surface={rowSurface} renderTask={task => renderTaskRow(task, 0, [task])} />
           {completedTasks.length > 0 && <div data-planner-completed-section className="pt-2 space-y-2">
             <button type="button" data-planner-completed-toggle aria-expanded={!isCompletedCollapsed} onClick={toggleCompletedCollapsed} className={`inline-flex items-center gap-1.5 rounded-lg border border-subtle ${rowSurface} px-3 py-1.5 text-sm font-medium hover:bg-surface-hover`}>
               <ChevronDown size={14} className={isCompletedCollapsed ? '-rotate-90 rtl:rotate-90' : ''} />
@@ -987,7 +1004,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
             {!isCompletedCollapsed && <div className="space-y-2">{completedTasks.map((task, index) => renderTaskRow(task, index, completedTasks))}</div>}
           </div>}
         </div>
-        <div data-planner-quick-add-bar className="shrink-0 border-t border-subtle/60 px-3 py-2.5 sm:px-5 sm:py-3">
+        {activePathway ? null : <div data-planner-quick-add-bar className="shrink-0 border-t border-subtle/60 px-3 py-2.5 sm:px-5 sm:py-3">
         <form data-planner-quick-add className={`me-16 rounded-xl border border-subtle ${rowSurface} px-2 py-1 shadow-xs space-y-1`} onSubmit={event => { event.preventDefault(); void saveQuick(); }}>
           <fieldset disabled={busy || loading} className="space-y-2 min-w-0">
             <div data-planner-quick-row className="flex min-h-12 gap-1 items-center">
@@ -1033,7 +1050,7 @@ export function StudyPlannerView({ adjustment = 0 }: { adjustment?: number }) {
             {!!draft.title && <><p className="text-xs text-muted leading-relaxed">{t('plannerQuickHint')}{draft.subject && <span dir="auto"> · {draft.subject}</span>}</p></>}
           </fieldset>
         </form>
-        </div>
+        </div>}
       </main>
       {floatDetails && (details || (suggestionsOpen && normalizedActive === 'today')) && <div data-planner-details-backdrop aria-hidden="true" className="absolute inset-0 z-20 bg-black/20" onClick={() => { setDetails(null); setSuggestionsOpen(false); }} />}
       {suggestionsOpen && normalizedActive === 'today' && !details && <div data-planner-suggestions-pane data-floating={floatDetails ? 'true' : undefined} className={`${floatDetails ? 'absolute inset-y-0 [inset-inline-end:0] z-30 w-[min(340px,100%)] shadow-xl' : 'shrink-0 w-[340px]'} min-w-0 overflow-y-auto border-s border-subtle bg-surface`}>

@@ -312,6 +312,12 @@ describe('Curriculum Prerequisites & Hints (KEY-288)', () => {
           context TEXT,
           created_at TEXT
         );
+        CREATE TABLE IF NOT EXISTS work_collection (work_id TEXT, collection_id TEXT);
+        CREATE TABLE IF NOT EXISTS knowledge_collection (knowledge_id TEXT, collection_id TEXT);
+        CREATE TABLE IF NOT EXISTS watched_folder (id TEXT PRIMARY KEY, pathway_id TEXT);
+        CREATE TABLE IF NOT EXISTS pathway_step_part (id TEXT PRIMARY KEY, step_id TEXT);
+        CREATE TABLE IF NOT EXISTS study_task (id TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS study_time_log (id TEXT PRIMARY KEY, task_id TEXT);
       `);
 
       settingsRepo = new SqliteSettingsRepository(db);

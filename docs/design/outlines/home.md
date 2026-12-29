@@ -47,7 +47,7 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-
 
 ### HOM-05 · The prayer pause always says “active” and has no button to pause
 
-Confusing · Medium work · **Waiting for the user** · `home-menu-02-now` `home-menu-02-better` `ar-home-menu-02-now` `ar-home-menu-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `home-menu-02-now` `home-menu-02-better` `ar-home-menu-02-now` `ar-home-menu-02-better`
 
 - Now: It is called “Prayer snooze” and always says “Snooze active”. Nothing is paused, and there is no button for it.
 - Change: The window pauses: until you come back, or for a time. A link leads to the pause at every prayer.

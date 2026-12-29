@@ -2,6 +2,8 @@ import { evaluatePrayerScheduleStatus, prayerClock } from './athan-calculator';
 import type { PrayerStatusSnapshot } from './types/athan';
 
 export const STUDY_PAUSE_EVENT = 'baglib:study-pause';
+/** Pause at once (KEY-956, HOM-05). The detail holds the minutes, or null until the user comes back. */
+export const PAUSE_NOW_EVENT = 'baglib:pause-now';
 export const RHYTHM_CHANGED_EVENT = 'baglib:study-rhythm-changed';
 export const RHYTHM_SETTINGS_KEY = 'dashboard.study.rhythm.v1';
 export interface StudyRhythm { enabled: boolean; prayers: boolean; minutes: number; zikr: string; wird: string; launch: boolean; intentionAr: string; intentionEn: string }
