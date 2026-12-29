@@ -4,14 +4,15 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  CheckCircle,
   ExternalLink,
   MoreHorizontal,
   Pause,
+  Pencil,
   Play,
   Plus,
   RotateCcw,
   Sparkles,
+  Undo2,
   Volume2,
 } from 'lucide-react';
 import { useTabKeysActive, useThemeLanguage } from '../context/WorkspaceContext';
@@ -25,20 +26,17 @@ import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { AnchoredPopup } from '../ui/Layer';
 import { EmptyState } from '../ui/EmptyState';
+import { BAR_ICON, BarName, ScreenBar } from '../ui/ScreenBar';
+import { useToastOptional } from '../ui/Toast';
 import { ReviseNextList } from './ReviseNextList';
-import { AnkiTopBar } from './AnkiTopBar';
 import { DeckOptionsModal } from './DeckOptionsModal';
 import { queueAnkiView } from './SavedCardsPanel';
 import { NoteEditorModal } from './NoteEditorModal';
 import { QuestionCardEditor } from './QuestionCardEditor';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
-import {
-  MISTAKE_CATEGORIES,
-  kindKey,
-  mistakeKey,
-  type MistakeCategory,
-} from '../../../shared/practice';
+import { kindKey, type MistakeCategory } from '../../../shared/practice';
 import { PracticeAnswer } from './PracticeAnswer';
+import { CardInfoDialog, RATING_WORD, ReviewDayDialog, ReviewEnd } from './ReviewWindows';
 import { SafeCardRenderer, cardTextForList, isTemplateHtml } from './SafeCardRenderer';
 import {
   DEFAULT_CONTEXT_CLOZE_TEMPLATE,
@@ -60,8 +58,13 @@ import type {
   ReviewRating,
 } from '../../../shared/srs';
 
+/** REV-17: why an answer was wrong, in words anybody uses. */
+const WHY_WRONG = [['recall', 'reviewWhyForgot'], ['definition', 'reviewWhyMixed'], ['reading', 'reviewWhyMisread'], ['other', 'reviewWhyOther']] as const;
+
 export interface SrsReviewScreenProps {
   deckId?: string | null;
+  /** To the next deck, from the end of this one. */
+  onReviewDeck?: (deckId: string) => void;
   onClose: () => void;
   onCompareSimilar?: (term: string) => void;
   onNavigateSource?: (target: string) => void;
@@ -140,6 +143,7 @@ function formatTimerClock(secs: number): string {
 export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   deckId,
   onClose,
+  onReviewDeck,
   onNavigateSource,
 }) => {
   const { t, dir, lang } = useThemeLanguage();
@@ -163,7 +167,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   // Opt-in BagLib pre-reveal confidence & mistake tag
   const [trackSelfAssessment, setTrackSelfAssessment] = useState(false);
   const [preConfidence, setPreConfidence] = useState<1 | 2 | 3 | 4 | null>(null);
-  const [mistakeTag, setMistakeTag] = useState<MistakeCategory | null>(null);
+  const [askWhy, setAskWhy] = useState(false);
 
   // Timers, Auto Advance, More Menu & Submodals
   const startedAtRef = useRef<number>(0);
@@ -183,7 +187,6 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   const [cardInfoOpen, setCardInfoOpen] = useState(false);
   const [optionsDeck, setOptionsDeck] = useState<DeckTreeNode | null>(null);
   const [dueModalOpen, setDueModalOpen] = useState(false);
-  const [dueDaysInput, setDueDaysInput] = useState('0');
   const [editModalOpen, setEditModalOpen] = useState(false);
 
   const card: ReviewCard | null = queue?.cards[0] ?? null;
@@ -197,7 +200,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     setPracticeDone(false);
     setTypedAnswers({});
     setPreConfidence(null);
-    setMistakeTag(null);
+    setAskWhy(false);
     setAutoAdvanceNotice(null);
     startedAtRef.current = Date.now();
     setElapsedSecs(0);
@@ -406,8 +409,52 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   }, [deckId, t]);
   const stepCircle = <StepCircleOf progress={useStepProgress({ reference: deckId ? deckReference(deckId) : null, place: graded })} />;
 
+  /** REV-11: how many answers of this visit can still be taken back. */
+  const [undoable, setUndoable] = useState(0);
+  const toast = useToastOptional();
+  const undoToastRef = useRef<string | null>(null);
+  const closeUndoToast = useCallback(() => {
+    if (undoToastRef.current) toast?.dismissToast(undoToastRef.current);
+    undoToastRef.current = null;
+  }, [toast]);
+  const closeUndoToastRef = useRef(closeUndoToast);
+  useEffect(() => { closeUndoToastRef.current = closeUndoToast; }, [closeUndoToast]);
+  useEffect(() => () => closeUndoToastRef.current(), []);
+  // The message stands above the row with the answers, never on it.
+  const hasCard = Boolean(card);
+  useEffect(() => {
+    if (!hasCard) return;
+    document.documentElement.style?.setProperty('--toast-lift', '4rem');
+    return () => { document.documentElement.style?.removeProperty('--toast-lift'); };
+  }, [hasCard]);
+  const undoBusyRef = useRef(false);
+  const undoLast = useCallback(async () => {
+    const api = window.electronAPI?.knowledgeCards;
+    if (!api?.undoReview || undoBusyRef.current) return;
+    undoBusyRef.current = true;
+    closeUndoToast();
+    setSubmitting(true);
+    setError(null);
+    try {
+      const previous = await api.undoReview();
+      setQueue(previous);
+      setUndoable(value => Math.max(0, value - 1));
+      setGraded(value => Math.max(0, value - 1));
+      resetCardSessionState();
+      window.dispatchEvent(new Event('baglib:srs-reviewed'));
+      ignoreNextSaveEventRef.current = true;
+      window.dispatchEvent(new Event(KNOWLEDGE_CARD_SAVED));
+    } catch {
+      setUndoable(0);
+      setError(t('reviewUndoFailed'));
+    } finally {
+      undoBusyRef.current = false;
+      setSubmitting(false);
+    }
+  }, [closeUndoToast, resetCardSessionState, t]);
+
   const submitGrade = useCallback(
-    async (rating: ReviewRating) => {
+    async (rating: ReviewRating, mistakeTag?: MistakeCategory) => {
       if (!card || submitting) return;
       setSubmitting(true);
       setError(null);
@@ -419,8 +466,9 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
         const maxTakenMs = (presetExtra.maxTaken || 60) * 1000;
         const durationMs = Math.min(rawMs, maxTakenMs);
 
+        let attemptId: string | undefined;
         if ((card.questionKind ?? 'recall') === 'recall' && !practiceDone && (preConfidence || mistakeTag)) {
-          await api
+          const attempt = await api
             .recordAttempt?.({
               knowledgeId: card.id,
               cardRevision: card.cardRevision,
@@ -431,7 +479,8 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
               durationMs,
               ...(rating <= 2 && mistakeTag ? { mistakeCategory: mistakeTag } : {}),
             })
-            .catch(() => {});
+            .catch(() => undefined);
+          attemptId = attempt?.id;
         }
 
         const nextQueue = await api.gradeReview({
@@ -440,9 +489,24 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
           rating,
           durationMs,
           deckId: card.deckId ?? deckId ?? null,
+          ...(attemptId ? { attemptId } : {}),
         });
         setQueue(nextQueue);
         setGraded(value => value + 1);
+        if (toast) {
+          setUndoable(value => value + 1);
+          closeUndoToast();
+          undoToastRef.current = toast.showToast({
+            message: (
+              <span data-srs-answered className="block min-w-0">
+                <span className="block text-sm">{t('reviewMarked', { answer: t(RATING_WORD[rating]) })}</span>
+                <bdi className="block truncate font-normal text-text-muted">{cardTextForList(renderedContent.front || card.front, 'front', t('noteHasPicture'))}</bdi>
+              </span>
+            ),
+            duration: 6000,
+            action: { label: t('undo'), onClick: () => undoLast() },
+          });
+        }
         resetCardSessionState();
         window.dispatchEvent(new Event('baglib:srs-reviewed'));
         ignoreNextSaveEventRef.current = true;
@@ -458,14 +522,23 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       submitting,
       practiceDone,
       typedAnswer,
+      toast,
+      closeUndoToast,
+      undoLast,
+      renderedContent.front,
       preConfidence,
-      mistakeTag,
       presetExtra.maxTaken,
       deckId,
       t,
       resetCardSessionState,
     ],
   );
+
+  /** "Again" asks why first, for those who switched that on; a second press goes on without a reason. */
+  const answer = useCallback((rating: ReviewRating) => {
+    if (rating === 1 && trackSelfAssessment && !askWhy && !practiceDone && (card?.questionKind ?? 'recall') === 'recall') setAskWhy(true);
+    else void submitGrade(rating);
+  }, [askWhy, card?.questionKind, practiceDone, submitGrade, trackSelfAssessment]);
 
   const handleBuryCard = useCallback(async () => {
     if (!card) return;
@@ -507,11 +580,10 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     setMoreOpen(false);
   }, [card, deckId, resetCardSessionState]);
 
-  const handleSetDueDateSubmit = async () => {
+  const handleSetDueDate = async (days: number) => {
     if (!card) return;
     const api = window.electronAPI?.knowledgeCards;
     if (!api?.setDueDate) return;
-    const days = Math.max(0, Math.floor(Number(dueDaysInput) || 0));
     const next = await api.setDueDate(card.id, days, deckId ?? card.deckId ?? null);
     setQueue(next);
     resetCardSessionState();
@@ -638,6 +710,14 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
         return;
       }
 
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && matchesKeyCode(e, 'z')) {
+        if (undoable > 0) {
+          e.preventDefault();
+          void undoLast();
+        }
+        return;
+      }
+
       if (!card) return;
 
       if (e.key === ' ' || e.key === 'Enter') {
@@ -645,7 +725,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
         if (!revealed) {
           if (canRevealNow) setRevealed(true);
         } else {
-          void submitGrade(3);
+          void submitGrade(askWhy ? 1 : 3);
         }
         return;
       }
@@ -658,7 +738,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
 
       if (revealed && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4')) {
         e.preventDefault();
-        void submitGrade(Number(e.key) as ReviewRating);
+        answer(Number(e.key) as ReviewRating);
         return;
       }
 
@@ -714,6 +794,10 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     optionsDeck,
     cardInfoOpen,
     dueModalOpen,
+    undoable,
+    undoLast,
+    answer,
+    askWhy,
   ]);
 
   const useTemplate = Boolean(
@@ -722,13 +806,10 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       isTemplateHtml(renderedContent.back),
   );
 
-  const isNew = (card?.state ?? 'new') === 'new';
-  const isLearn = card?.state === 'learning' || card?.state === 'relearning';
-  const isDue = Boolean(card && !isNew && !isLearn);
-
   const newCount = queue?.newCount ?? 0;
   const learnCount = queue?.learningCount ?? 0;
   const dueCount = queue?.dueCount ?? 0;
+  const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US');
 
   return (
     <section
@@ -737,28 +818,260 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       data-srs-review
       className="flex flex-col flex-1 min-h-0 h-full bg-canvas text-text"
     >
-      {/* Top Anki Navigation */}
-      <div className="shrink-0 border-b border-border/50 bg-surface/60 px-4">
-        <AnkiTopBar
-          activeView="review"
-          onDecks={() => {
-            queueAnkiView({ view: 'decks' });
-            onClose();
-          }}
-          onAdd={() => {
-            queueAnkiView({ view: 'add' });
-            onClose();
-          }}
-          onBrowse={() => {
-            queueAnkiView({ view: 'browse' });
-            onClose();
-          }}
-          onStats={() => {
-            queueAnkiView({ view: 'stats' });
-            onClose();
-          }}
-        />
-      </div>
+      <ScreenBar
+        data-srs-bar
+        className="!ps-3"
+        name={
+          <>
+            <button type="button" data-srs-exit-button aria-label={t('ankiNavDecks')} title={t('ankiNavDecks')} onClick={onClose} className={BAR_ICON}>
+              {dir === 'rtl' ? <ArrowRight className="size-[18px]" aria-hidden="true" /> : <ArrowLeft className="size-[18px]" aria-hidden="true" />}
+            </button>
+            <BarName className="!max-w-[24rem] !text-base">
+              <bdi>{deckName || t('navNotesCards')}</bdi>
+            </BarName>
+            {card && (
+              <span
+                data-srs-left
+                title={t('reviewLeftParts', { new: number(newCount), learning: number(learnCount), due: number(dueCount) })}
+                className="shrink-0 whitespace-nowrap px-1 text-sm text-text-muted tabular-nums"
+              >
+                {t('reviewLeft', { count: number(newCount + learnCount + dueCount) })}
+              </span>
+            )}
+          </>
+        }
+        end={
+          <>
+            {stepCircle}
+            <button
+              type="button"
+              data-srs-undo
+              disabled={!undoable || submitting}
+              aria-label={t('undo')}
+              title={`${t('undo')} (Ctrl+Z)`}
+              onClick={() => void undoLast()}
+              className={BAR_ICON}
+            >
+              <Undo2 className="size-[18px]" aria-hidden="true" />
+            </button>
+            {card && (
+              <button type="button" data-srs-edit aria-label={t('ankiReviewerEdit')} title={t('ankiReviewerEdit')} onClick={() => setEditModalOpen(true)} className={BAR_ICON}>
+                <Pencil className="size-[17px]" aria-hidden="true" />
+              </button>
+            )}
+          </>
+        }
+        menu={
+          card && (
+          <div className="relative">
+            <button
+              ref={moreBtnRef}
+              type="button"
+              data-srs-more
+              data-srs-card-menu-trigger
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              aria-label={t('ankiReviewerMore')}
+              title={t('ankiReviewerMore')}
+              className={BAR_ICON}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <MoreHorizontal className="size-[18px]" aria-hidden="true" />
+            </button>
+
+            {moreOpen && (
+              <AnchoredPopup
+                anchor={moreBtnRef}
+                align="end"
+                onClose={() => setMoreOpen(false)}
+                className="w-60 rounded-xl border border-border bg-surface p-1.5 shadow-lg z-50"
+              >
+                <div role="menu" className="flex flex-col gap-0.5 text-sm">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-srs-more-info
+                    onClick={() => void handleOpenCardInfo()}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span>{t('ankiMoreCardInfo')}</span>
+                    <span className="text-xs text-text-muted">I</span>
+                  </button>
+
+                  {deckId && deckName && <AddToPathwayRow icon material={{ reference: deckReference(deckId), title: deckName }} onDone={() => setMoreOpen(false)}
+                    className="flex w-full items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-start text-text cursor-pointer" />}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleOpenDeckOptions()}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span>{t('ankiOverviewOptions')}</span>
+                    <span className="text-xs text-text-muted">O</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      replayAudio();
+                    }}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Volume2 className="size-3.5 text-text-muted" aria-hidden="true" />
+                      <span>{t('ankiMoreReplayAudio')}</span>
+                    </span>
+                    <span className="text-xs text-text-muted">R</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAutoAdvanceOn((prev) => !prev);
+                      setMoreOpen(false);
+                    }}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {autoAdvanceOn ? (
+                        <Pause className="size-3.5 text-primary-text" aria-hidden="true" />
+                      ) : (
+                        <Play className="size-3.5 text-text-muted" aria-hidden="true" />
+                      )}
+                      <span>{t('ankiMoreAutoAdvance')}</span>
+                    </span>
+                    <span className="text-xs text-text-muted">Shift+A</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={async () => {
+                      const nextVal = !trackSelfAssessment;
+                      setTrackSelfAssessment(nextVal);
+                      setMoreOpen(false);
+                      await window.electronAPI?.knowledgeCards
+                        ?.setCollectionOptions?.({ trackSelfAssessment: nextVal })
+                        ?.catch(() => {});
+                    }}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span>{t('ankiMoreSelfAssessmentMode')}</span>
+                    <span className="text-xs text-primary-text">
+                      {trackSelfAssessment ? '✓' : ''}
+                    </span>
+                  </button>
+
+                  <div className="my-1 border-t border-border/60" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleBuryCard()}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span>{t('ankiMoreBuryCard')}</span>
+                    <span className="text-xs text-text-muted">-</span>
+                  </button>
+
+                  {card.noteId && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-srs-bury-siblings
+                      onClick={() => void handleBuryNote()}
+                      className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                    >
+                      {t('ankiMoreBuryNote')}
+                    </button>
+                  )}
+
+                  {(queue?.buriedCount ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-srs-unbury
+                      onClick={async () => {
+                        setMoreOpen(false);
+                        await window.electronAPI?.knowledgeCards?.unbury?.(
+                          deckId ?? card.deckId ?? null,
+                        );
+                        await load();
+                      }}
+                      className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                    >
+                      {t('ankiOverviewUnbury')}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleSuspendCard()}
+                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    <span>{t('ankiMoreSuspendCard')}</span>
+                    <span className="text-xs text-text-muted">@</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      setDueModalOpen(true);
+                    }}
+                    className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
+                  >
+                    {t('ankiMoreSetDueDate')}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-srs-forget-card
+                    onClick={() => void handleForgetCard()}
+                    className="text-start px-3 py-2 rounded-lg hover:bg-danger/10 text-danger cursor-pointer"
+                  >
+                    {t('ankiMoreForgetCard')}
+                  </button>
+
+                  {card.sourceRef && onNavigateSource && (
+                    <>
+                      <div className="my-1 border-t border-border/60" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-card-source={card.id}
+                        onClick={() => {
+                          setMoreOpen(false);
+                          onNavigateSource(card.sourceRef!);
+                        }}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-canvas text-primary-text cursor-pointer"
+                      >
+                        <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
+                        <span dir="auto" className="truncate">
+                          {card.sourceLabel || card.sourceKind}
+                        </span>
+                        {dir === 'rtl' ? (
+                          <ArrowLeft className="size-3 ms-auto shrink-0" aria-hidden="true" />
+                        ) : (
+                          <ArrowRight className="size-3 ms-auto shrink-0" aria-hidden="true" />
+                        )}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </AnchoredPopup>
+            )}
+          </div>
+          )
+        }
+      />
 
       {/* Main Card Stage */}
       <div
@@ -771,11 +1084,14 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
             <div className="h-44 rounded-2xl bg-surface animate-pulse" />
           </div>
         ) : error && !queue ? (
-          <div role="alert" className="w-full max-w-[560px] my-auto rounded-2xl border border-danger/30 bg-surface p-8 text-center space-y-4">
-            <div className="inline-flex items-center justify-center size-11 rounded-full bg-danger/10 text-danger">
+          <div role="alert" className="w-full max-w-[560px] my-auto rounded-2xl border border-border bg-surface p-8 text-center space-y-4">
+            <div className="inline-flex items-center justify-center size-11 rounded-full bg-warning/12 text-warning">
               <AlertTriangle className="size-5" aria-hidden="true" />
             </div>
-            <p className="text-sm font-medium text-danger leading-relaxed">{error}</p>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold leading-relaxed text-text">{t('cardsUnreadableTitle')}</h2>
+              <p className="text-sm leading-relaxed text-text-muted">{t('cardsUnreadableHint')}</p>
+            </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button
                 variant="primary"
@@ -793,7 +1109,6 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
           </div>
         ) : !card ? (
           <div className="w-full max-w-[600px] my-auto space-y-6 text-center">
-            <div className="flex justify-center empty:hidden">{stepCircle}</div>
             {!queue?.nextDue && (queue?.reviewedToday ?? 0) === 0 ? (
               <div data-srs-empty-state>
                 <EmptyState
@@ -822,18 +1137,9 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                 />
               </div>
             ) : (
-              <EmptyState
-                icon={<CheckCircle className="size-10 text-emerald-500" />}
-                title={t('ankiCongratsTitle')}
-                description={queue?.nextDue ? `${t('srsNext')} ${new Date(queue.nextDue).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` : t('srsEmpty')}
-                action={
-                  <Button variant="primary" size="sm" data-srs-return-button onClick={onClose}>
-                    {t('ankiNavDecks')}
-                  </Button>
-                }
-              />
+              <ReviewEnd deckId={deckId ?? null} circle={stepCircle} onDecks={onClose} onDeck={onReviewDeck} />
             )}
-            <ReviseNextList />
+            {!queue?.nextDue && (queue?.reviewedToday ?? 0) === 0 && <ReviseNextList />}
           </div>
         ) : (
           <div data-srs-card={card.id} className="w-full max-w-[760px] mx-auto my-auto space-y-6">
@@ -948,29 +1254,27 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                           : 'bg-canvas border-border text-text hover:bg-surface'
                       }`}
                     >
-                      {lvl}
+                      {new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-US').format(lvl)}
                     </button>
                   ))}
                 </div>
               )}
 
-              {/* Optional Mistake Category after reveal when self-assessment enabled */}
-              {trackSelfAssessment && revealed && (
-                <div className="pt-3 flex flex-wrap items-center justify-center gap-1.5">
-                  {MISTAKE_CATEGORIES.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setMistakeTag((prev) => (prev === m ? null : m))}
-                      className={`px-2.5 py-0.5 rounded-lg text-[11px] border cursor-pointer ${
-                        mistakeTag === m
-                          ? 'border-primary bg-primary/12 text-primary-text font-medium'
-                          : 'border-border/60 text-text-muted hover:text-text'
-                      }`}
-                    >
-                      {t(mistakeKey(m))}
+              {/* REV-17: asked only after "Again", with four plain answers. */}
+              {askWhy && revealed && (
+                <div data-srs-why className="space-y-2.5 pt-2">
+                  <p className="text-sm text-text-muted">{(preConfidence ?? 0) >= 3 && `${t('reviewWhySure')} `}{t('reviewWhy')}</p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {WHY_WRONG.map(([category, label]) => (
+                      <button key={category} type="button" data-srs-why-answer={category} disabled={submitting} onClick={() => void submitGrade(1, category)}
+                        className="h-9 cursor-pointer rounded-full border border-border bg-surface-raised px-4 text-[13px] hover:bg-text/6 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+                        {t(label)}
+                      </button>
+                    ))}
+                    <button type="button" data-srs-why-skip disabled={submitting} onClick={() => void submitGrade(1)} className="h-9 cursor-pointer rounded-full px-3 text-[13px] text-text-muted hover:bg-text/6 hover:text-text focus-visible:outline-2 focus-visible:outline-focus">
+                      {t('reviewWhySkip')}
                     </button>
-                  ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -982,53 +1286,13 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
       {card && (
         <footer className="shrink-0 border-t border-border bg-surface/95 ps-4 pe-16 sm:px-6 py-3">
           <div className="max-w-[740px] mx-auto flex items-center justify-between gap-3">
-            {/* Start: Edit */}
-            <div className="w-24 flex justify-start shrink-0">
-              <Button
-                variant="secondary"
-                size="sm"
-                data-srs-edit
-                onClick={() => setEditModalOpen(true)}
-              >
-                {t('ankiReviewerEdit')}
-              </Button>
-            </div>
+            {/* The time and the answers stay in the middle of the row. */}
+            <span className="w-16 shrink-0" aria-hidden="true" />
 
-            {/* Center: Queues + Show Answer OR 4 Rating Buttons with Intervals */}
+            {/* Show the answer, or the four answers with the time until the card comes back */}
             <div className="flex-1 flex flex-col items-center justify-center gap-2 min-w-0">
               {!revealed ? (
                 <>
-                  <div
-                    data-srs-queue-counts
-                    className="flex items-center justify-center gap-3 text-xs font-semibold tabular-nums"
-                  >
-                    <span
-                      data-srs-new-count
-                      className={`text-blue-600 dark:text-blue-400 ${
-                        isNew ? 'underline underline-offset-4 decoration-2' : 'opacity-80'
-                      }`}
-                    >
-                      {newCount}
-                    </span>
-                    <span className="text-text-muted/50">+</span>
-                    <span
-                      data-srs-learning-count
-                      className={`text-rose-600 dark:text-rose-400 ${
-                        isLearn ? 'underline underline-offset-4 decoration-2' : 'opacity-80'
-                      }`}
-                    >
-                      {learnCount}
-                    </span>
-                    <span className="text-text-muted/50">+</span>
-                    <span
-                      data-srs-due-count
-                      className={`text-emerald-600 dark:text-emerald-400 ${
-                        isDue ? 'underline underline-offset-4 decoration-2' : 'opacity-80'
-                      }`}
-                    >
-                      {dueCount}
-                    </span>
-                  </div>
                   <Button
                     variant="primary"
                     data-srs-reveal
@@ -1075,7 +1339,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                           type="button"
                           disabled={submitting}
                           data-srs-rating={r}
-                          onClick={() => void submitGrade(r)}
+                          onClick={() => answer(r)}
                           className={`min-w-[74px] sm:min-w-[84px] h-9 px-3 rounded-xl border text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 ${cls}`}
                         >
                           {label}
@@ -1087,8 +1351,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
               )}
             </div>
 
-            {/* End: Timer + More Menu */}
-            <div className="min-w-28 flex items-center justify-end gap-2 shrink-0">
+            <div className="w-16 flex items-center justify-end shrink-0">
               {presetExtra.showTimer && (
                 <span
                   data-srs-timer
@@ -1098,345 +1361,13 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
                 </span>
               )}
 
-              <div className="relative">
-                <Button
-                  ref={moreBtnRef}
-                  variant="secondary"
-                  size="sm"
-                  data-srs-more
-                  data-srs-card-menu-trigger
-                  icon={<MoreHorizontal className="size-3.5" />}
-                  onClick={() => setMoreOpen((v) => !v)}
-                >
-                  {t('ankiReviewerMore')}
-                </Button>
-
-                {moreOpen && (
-                  <AnchoredPopup
-                    anchor={moreBtnRef}
-                    align="end"
-                    onClose={() => setMoreOpen(false)}
-                    className="w-60 rounded-xl border border-border bg-surface p-1.5 shadow-lg z-50"
-                  >
-                    <div role="menu" className="flex flex-col gap-0.5 text-sm">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-srs-more-info
-                        onClick={() => void handleOpenCardInfo()}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span>{t('ankiMoreCardInfo')}</span>
-                        <span className="text-xs text-text-muted">I</span>
-                      </button>
-
-                      {deckId && deckName && <AddToPathwayRow icon material={{ reference: deckReference(deckId), title: deckName }} onDone={() => setMoreOpen(false)}
-                        className="flex w-full items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-start text-text cursor-pointer" />}
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => void handleOpenDeckOptions()}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span>{t('ankiOverviewOptions')}</span>
-                        <span className="text-xs text-text-muted">O</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMoreOpen(false);
-                          replayAudio();
-                        }}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Volume2 className="size-3.5 text-text-muted" aria-hidden="true" />
-                          <span>{t('ankiMoreReplayAudio')}</span>
-                        </span>
-                        <span className="text-xs text-text-muted">R</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setAutoAdvanceOn((prev) => !prev);
-                          setMoreOpen(false);
-                        }}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          {autoAdvanceOn ? (
-                            <Pause className="size-3.5 text-primary-text" aria-hidden="true" />
-                          ) : (
-                            <Play className="size-3.5 text-text-muted" aria-hidden="true" />
-                          )}
-                          <span>{t('ankiMoreAutoAdvance')}</span>
-                        </span>
-                        <span className="text-xs text-text-muted">Shift+A</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={async () => {
-                          const nextVal = !trackSelfAssessment;
-                          setTrackSelfAssessment(nextVal);
-                          setMoreOpen(false);
-                          await window.electronAPI?.knowledgeCards
-                            ?.setCollectionOptions?.({ trackSelfAssessment: nextVal })
-                            ?.catch(() => {});
-                        }}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span>{t('ankiMoreSelfAssessmentMode')}</span>
-                        <span className="text-xs text-primary-text">
-                          {trackSelfAssessment ? '✓' : ''}
-                        </span>
-                      </button>
-
-                      <div className="my-1 border-t border-border/60" />
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => void handleBuryCard()}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span>{t('ankiMoreBuryCard')}</span>
-                        <span className="text-xs text-text-muted">-</span>
-                      </button>
-
-                      {card.noteId && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-srs-bury-siblings
-                          onClick={() => void handleBuryNote()}
-                          className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                        >
-                          {t('ankiMoreBuryNote')}
-                        </button>
-                      )}
-
-                      {(queue?.buriedCount ?? 0) > 0 && (
-                        <button
-                          type="button"
-                          role="menuitem"
-                          data-srs-unbury
-                          onClick={async () => {
-                            setMoreOpen(false);
-                            await window.electronAPI?.knowledgeCards?.unbury?.(
-                              deckId ?? card.deckId ?? null,
-                            );
-                            await load();
-                          }}
-                          className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                        >
-                          {t('ankiOverviewUnbury')}
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => void handleSuspendCard()}
-                        className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        <span>{t('ankiMoreSuspendCard')}</span>
-                        <span className="text-xs text-text-muted">@</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMoreOpen(false);
-                          setDueDaysInput('0');
-                          setDueModalOpen(true);
-                        }}
-                        className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
-                      >
-                        {t('ankiMoreSetDueDate')}
-                      </button>
-
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-srs-forget-card
-                        onClick={() => void handleForgetCard()}
-                        className="text-start px-3 py-2 rounded-lg hover:bg-danger/10 text-danger cursor-pointer"
-                      >
-                        {t('ankiMoreForgetCard')}
-                      </button>
-
-                      {card.sourceRef && onNavigateSource && (
-                        <>
-                          <div className="my-1 border-t border-border/60" />
-                          <button
-                            type="button"
-                            role="menuitem"
-                            data-card-source={card.id}
-                            onClick={() => {
-                              setMoreOpen(false);
-                              onNavigateSource(card.sourceRef!);
-                            }}
-                            className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-canvas text-primary-text cursor-pointer"
-                          >
-                            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-                            <span dir="auto" className="truncate">
-                              {card.sourceLabel || card.sourceKind}
-                            </span>
-                            {dir === 'rtl' ? (
-                              <ArrowLeft className="size-3 ms-auto shrink-0" aria-hidden="true" />
-                            ) : (
-                              <ArrowRight className="size-3 ms-auto shrink-0" aria-hidden="true" />
-                            )}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </AnchoredPopup>
-                )}
-              </div>
-              {stepCircle}
             </div>
           </div>
         </footer>
       )}
 
-      {/* Card Info Modal */}
-      <Modal
-        open={cardInfoOpen}
-        onClose={() => setCardInfoOpen(false)}
-        title={t('ankiCardInfoTitle')}
-        size="lg"
-      >
-        <div dir={dir} data-card-info-modal className="space-y-4 max-h-[75vh] overflow-y-auto">
-          {cardInfoData ? (
-            <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm rounded-xl border border-border bg-canvas/50 p-3.5">
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiColDeck')}</div>
-                  <div dir="auto" className="font-medium truncate">
-                    {cardInfoData.deckName}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoAdded')}</div>
-                  <div className="font-medium tabular-nums">
-                    {new Date(cardInfoData.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoFirstReview')}</div>
-                  <div className="font-medium tabular-nums">
-                    {cardInfoData.firstReviewAt
-                      ? new Date(cardInfoData.firstReviewAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')
-                      : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoLatestReview')}</div>
-                  <div className="font-medium tabular-nums">
-                    {cardInfoData.lastReviewAt
-                      ? new Date(cardInfoData.lastReviewAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')
-                      : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoDue')}</div>
-                  <div className="font-medium tabular-nums">
-                    {new Date(cardInfoData.dueAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoInterval')}</div>
-                  <div className="font-medium tabular-nums">{cardInfoData.scheduledDays}d</div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoStability')}</div>
-                  <div className="font-medium tabular-nums">{cardInfoData.stability.toFixed(2)}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-text-muted">{t('ankiCardInfoEaseDiff')}</div>
-                  <div className="font-medium tabular-nums">{cardInfoData.difficulty.toFixed(2)}</div>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-4 text-xs text-text-muted">
-                <span>{t('ankiCardInfoReviewsCount', { count: cardInfoData.reviews.length })}</span>
-                <span>{t('ankiCardInfoLapsesCount', { count: cardInfoData.lapses })}</span>
-              </div>
-
-              {cardInfoData.reviews.length > 0 && (
-                <div className="rounded-xl border border-border overflow-hidden">
-                  <table className="w-full text-xs">
-                    <thead className="bg-canvas text-text-muted">
-                      <tr>
-                        <th className="px-3 py-2 text-start">{t('ankiCardInfoLogDate')}</th>
-                        <th className="px-3 py-2 text-start">{t('ankiCardInfoLogType')}</th>
-                        <th className="px-3 py-2 text-end">{t('ankiCardInfoLogRating')}</th>
-                        <th className="px-3 py-2 text-end">{t('ankiCardInfoLogInterval')}</th>
-                        <th className="px-3 py-2 text-end">{t('ankiCardInfoLogTime')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/50">
-                      {cardInfoData.reviews.map((r) => (
-                        <tr key={r.id}>
-                          <td className="px-3 py-1.5 tabular-nums">
-                            {new Date(r.reviewedAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
-                          </td>
-                          <td className="px-3 py-1.5">{r.stateBefore}</td>
-                          <td className="px-3 py-1.5 text-end tabular-nums">{r.rating}</td>
-                          <td className="px-3 py-1.5 text-end tabular-nums">
-                            {r.scheduledDays < 0 ? `${Math.abs(r.scheduledDays)}s` : `${r.scheduledDays}d`}
-                          </td>
-                          <td className="px-3 py-1.5 text-end tabular-nums">
-                            {(r.durationMs / 1000).toFixed(1)}s
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-text-muted py-4 text-center">{t('savedCardsEmpty')}</p>
-          )}
-        </div>
-      </Modal>
-
-      {/* Set Due Date Modal */}
-      <Modal
-        open={dueModalOpen}
-        onClose={() => setDueModalOpen(false)}
-        title={t('ankiMoreSetDueDate')}
-        size="sm"
-      >
-        <div dir={dir} className="space-y-4">
-          <input
-            type="number"
-            min={0}
-            max={36500}
-            value={dueDaysInput}
-            onChange={(e) => setDueDaysInput(e.target.value)}
-            className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm tabular-nums"
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setDueModalOpen(false)}>
-              {t('cancel')}
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => void handleSetDueDateSubmit()}>
-              {t('ankiOptSave')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {cardInfoOpen && <CardInfoDialog info={cardInfoData} interval={minutes => formatInterval(minutes, lang)} onClose={() => setCardInfoOpen(false)} />}
+      {dueModalOpen && <ReviewDayDialog onClose={() => setDueModalOpen(false)} onChoose={handleSetDueDate} />}
 
       {/* Edit Current Card / Note Modal */}
       {card?.noteId && note ? (

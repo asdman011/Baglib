@@ -89,6 +89,21 @@ function compareProp(actual: number, op: PropOperator, expected: number): boolea
   }
 }
 
+/** REV-11: one answer as it was before and after, so that a wrong press can be taken back exactly. */
+interface GradeUndo {
+  id: string;
+  logId: string;
+  /** Scheduling rows of the card and of the siblings the answer buried. */
+  before: Array<Record<string, unknown>>;
+  after: Array<Record<string, unknown>>;
+  leechTagId: string | null;
+  attemptId: string | null;
+  deckId: string | null;
+}
+const MAX_UNDO = 50;
+/** Kept as long as the app runs: a service lives for one call only. */
+const gradeUndos = new WeakMap<Database, GradeUndo[]>();
+
 export class SrsService {
   private deckRepo: DeckRepository;
   private settings: SqliteSettingsRepository;
@@ -1633,6 +1648,9 @@ export class SrsService {
   grade(input: GradeReviewInput): ReviewQueue {
     const validated = validateReview(input);
     let leechAlert: LeechAlert | null = null;
+    const logId = randomUUID();
+    const undo: GradeUndo = { id: validated.id, logId, before: [], after: [], leechTagId: null, attemptId: validated.attemptId ?? null, deckId: validated.deckId ?? null };
+    const stateRow = this.db.prepare('SELECT * FROM srs_state WHERE knowledge_id = ?');
 
     this.db.transaction(() => {
       const now = this.clock();
@@ -1666,6 +1684,7 @@ export class SrsService {
         throw new Error('review-changed');
       }
 
+      undo.before.push(stateRow.get(validated.id) as Record<string, unknown>);
       const { scheduler, preset, effectiveRetention } = this.getSchedulerForCard(validated.id, validated.deckId);
       const collectionOptions = this.getCollectionOptions();
       const card = this.cardFor(row, now);
@@ -1719,7 +1738,7 @@ export class SrsService {
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
-            randomUUID(),
+            logId,
             validated.id,
             now.toISOString(),
             validated.rating,
@@ -1737,7 +1756,7 @@ export class SrsService {
              VALUES (?, ?, ?, ?, ?, ?)`
           )
           .run(
-            randomUUID(),
+            logId,
             validated.id,
             now.toISOString(),
             validated.rating,
@@ -1762,9 +1781,10 @@ export class SrsService {
           | { id: string }
           | undefined;
         if (leechTag) {
-          this.db
+          const tagged = this.db
             .prepare(`INSERT OR IGNORE INTO knowledge_tag (knowledge_id, tag_id) VALUES (?, ?)`)
             .run(validated.id, leechTag.id);
+          if (tagged.changes > 0) undo.leechTagId = leechTag.id;
         }
         const shouldSuspend = preset.leechAction === 'suspend';
         if (shouldSuspend) {
@@ -1847,13 +1867,62 @@ export class SrsService {
               preset.buryInterday &&
               sib.due_at >= buryUntilIso);
           if (shouldBury) {
+            undo.before.push(stateRow.get(sib.knowledge_id) as Record<string, unknown>);
             buryStmt.run(buryUntilIso, sib.knowledge_id);
           }
         }
       }
     })();
 
+    undo.after = undo.before.map(row => stateRow.get(row.knowledge_id as string) as Record<string, unknown>);
+    gradeUndos.set(this.db, [...(gradeUndos.get(this.db) ?? []), undo].slice(-MAX_UNDO));
     return this.queue(validated.deckId, leechAlert);
+  }
+
+  /**
+   * REV-11: takes the last answer back. The card and the siblings it buried get their scheduling rows back exactly as
+   * they were, and the answer leaves the history. When one of them changed since (another answer, a new date, a
+   * deletion), nothing is touched and 'undo-changed' is thrown. The card comes first in the queue again.
+   */
+  undoGrade(): ReviewQueue {
+    const stack = gradeUndos.get(this.db) ?? [];
+    const undo = stack[stack.length - 1];
+    if (!undo) throw new Error('nothing-to-undo');
+    try {
+      this.db.transaction(() => {
+        const alive = this.db.prepare(`SELECT 1 FROM knowledge k WHERE k.id = ?${this.activeKnowledge()}`).get(undo.id);
+        const stateRow = this.db.prepare('SELECT * FROM srs_state WHERE knowledge_id = ?');
+        // An expired burial is cleared when a queue is read, so only the card's own row must match in that column.
+        const same = undo.after.every((row, index) => {
+          const now = stateRow.get(row.knowledge_id as string) as Record<string, unknown> | undefined;
+          return now && Object.keys(row).every(key => now[key] === row[key] || (index > 0 && key === 'buried_until' && now[key] === null));
+        });
+        if (!alive || !same) throw new Error('undo-changed');
+        if (this.db.prepare('DELETE FROM srs_review_log WHERE id = ?').run(undo.logId).changes !== 1) throw new Error('undo-changed');
+        for (const row of undo.before) {
+          const columns = Object.keys(row).filter(key => key !== 'knowledge_id');
+          this.db
+            .prepare(`UPDATE srs_state SET ${columns.map(key => `"${key}" = @${key}`).join(', ')} WHERE knowledge_id = @knowledge_id`)
+            .run(row);
+        }
+        if (undo.attemptId) {
+          this.db.prepare('DELETE FROM practice_attempt WHERE id = ? AND knowledge_id = ?').run(undo.attemptId, undo.id);
+        }
+        if (undo.leechTagId) {
+          this.db.prepare('DELETE FROM knowledge_tag WHERE knowledge_id = ? AND tag_id = ?').run(undo.id, undo.leechTagId);
+        }
+      })();
+    } catch (error) {
+      // What cannot be taken back now cannot be later either, and older answers must not be taken back out of order.
+      if (error instanceof Error && error.message === 'undo-changed') gradeUndos.delete(this.db);
+      throw error;
+    }
+    gradeUndos.set(this.db, stack.slice(0, -1));
+    this.balanceLoads = null;
+    const queue = this.queue(undo.deckId);
+    const at = queue.cards.findIndex(card => card.id === undo.id);
+    if (at > 0) queue.cards.unshift(...queue.cards.splice(at, 1));
+    return queue;
   }
 
   /**
@@ -2048,6 +2117,7 @@ export class SrsService {
       : ` AND r.rating >= 1`;
 
     let deckJoin = '';
+    let deckIds: string[] = [];
     const params: unknown[] = [dayStartIso, dayEndIso];
     if (deckId && this.hasDeckTables()) {
       const target = this.deckRepo.getDeck(deckId);
@@ -2055,9 +2125,19 @@ export class SrsService {
         const subIds = [target.id, ...this.deckRepo.getDescendantIds(target.id)];
         const ph = subIds.map(() => '?').join(',');
         deckJoin = ` JOIN deck_card dc ON dc.knowledge_id = r.knowledge_id AND dc.deck_id IN (${ph})`;
-        params.push(...subIds);
+        params.unshift(...subIds);
+        deckIds = subIds;
       }
     }
+
+    const tomorrowEnd = new Date(dayEnd.getTime() + 86_400_000).toISOString();
+    const tomorrow = (this.db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM srs_state s JOIN knowledge k ON k.id = s.knowledge_id
+         WHERE s.state IN ('learning', 'review', 'relearning') AND s.due_at >= ? AND s.due_at < ?
+           ${deckIds.length ? `AND EXISTS (SELECT 1 FROM deck_card dc WHERE dc.knowledge_id = s.knowledge_id AND dc.deck_id IN (${deckIds.map(() => '?').join(',')}))` : ''}${this.activeKnowledge()}`
+      )
+      .get(dayEndIso, tomorrowEnd, ...deckIds) as { count: number }).count;
 
     const row = this.db
       .prepare(
@@ -2078,6 +2158,7 @@ export class SrsService {
       timeSeconds,
       secondsPerCard: cards > 0 ? Number((timeSeconds / cards).toFixed(1)) : 0,
       againCount: row.againCount ?? 0,
+      tomorrow,
     };
   }
 

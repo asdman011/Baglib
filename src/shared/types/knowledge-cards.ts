@@ -117,12 +117,17 @@ export interface KnowledgeCardsAPI {
   exportDeck(id: string): Promise<boolean>;
   reviewQueue(deckId?: string | null): Promise<import('../srs').ReviewQueue>;
   gradeReview(input: import('../srs').GradeReviewInput): Promise<import('../srs').ReviewQueue>;
+  /** REV-11: takes the last answer back; rejects with nothing-to-undo or undo-changed. */
+  undoReview(): Promise<import('../srs').ReviewQueue>;
   deckTree(): Promise<import('../srs').DeckTreeNode[]>;
   createDeck(input: import('../srs').SaveDeckInput): Promise<import('../srs').DeckItem>;
   createFilteredDeck(input: import('../srs').SaveFilteredDeckInput): Promise<import('../srs').DeckItem>;
   renameDeck(id: string, name: string): Promise<import('../srs').DeckItem>;
   moveDeck(id: string, parentId: string | null): Promise<import('../srs').DeckItem>;
   deleteDeck(id: string, confirmWithCards?: boolean): Promise<boolean>;
+  /** REV-04: its cards move to the deck `keepIn`, or are deleted with it (null). */
+  deleteDeckAndCards(id: string, keepIn: string | null): Promise<boolean>;
+  undoDeleteDeck(): Promise<boolean>;
   assignPreset(deckId: string, presetId: string | null): Promise<import('../srs').DeckItem>;
   listPresets(): Promise<import('../srs').SrsPreset[]>;
   savePreset(input: import('../srs').SaveSrsPresetInput): Promise<import('../srs').SrsPreset>;

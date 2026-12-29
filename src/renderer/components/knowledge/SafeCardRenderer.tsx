@@ -7,6 +7,7 @@ import {
   imageOcclusionFrameScript,
   type ImageOcclusionFrameStrings,
 } from '../../../shared/revision/image-occlusion-frame';
+import { useCardFont } from './card-font';
 export { isTemplateHtml, cardTextForList } from '../../../shared/revision/card-text';
 
 export type CardFrameTheme = 'light' | 'dark';
@@ -151,8 +152,9 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
   const ioScript = useMemo(() => imageOcclusionFrameScript(ioStrings), [ioStrings]);
 
   // Build the sandboxed HTML document
+  const font = useCardFont();
   const srcDoc = useMemo(() => {
-    if (resolvedHtml === null) return '';
+    if (resolvedHtml === null || font === null) return '';
     const escapedTyped = typedAnswer.replace(/["\\]/gu, '\\$&');
 
     return `<!DOCTYPE html>
@@ -163,6 +165,7 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>${ioScript}</script>
   <style>
+    ${font}
     :root {
       color-scheme: light;
       --bg: #ffffff;
@@ -198,7 +201,7 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
       padding: 0;
       background: transparent;
       color: var(--fg);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Amiri", "Traditional Arabic", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "BagLib Amiri", "Amiri", "Traditional Arabic", sans-serif;
       font-size: 18px;
       line-height: 2.2; /* Generous line height to ensure Arabic diacritics never clip */
       box-sizing: border-box;
@@ -208,12 +211,24 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
     body {
       padding: 16px;
       direction: ${rtl ? 'rtl' : 'ltr'};
-      text-align: ${rtl ? 'right' : 'center'};
+      text-align: center;
     }
     .card {
       max-width: 100%;
       margin: 0 auto;
     }
+    /* Each text in its own direction: an English sentence in the Arabic app, an Arabic hadith in the English one (REV-19). */
+    .card, .card :is(div, p, li, td, th, blockquote, h1, h2, h3, h4) { unicode-bidi: plaintext; }
+    /* The text to learn is the largest thing on its card. */
+    .ayah, .hadith, .matn, .poem { font-family: "BagLib Amiri", Amiri, "Traditional Arabic", serif; line-height: 2.1; }
+    /* A short text stands in the middle; a long one fills the card and begins at its own side. */
+    .bab, .hadith, .matn, .sharh { width: fit-content; max-width: 100%; margin-inline: auto; }
+    .ayah { font-size: 1.6em; }
+    .hadith, .matn, .poem { font-size: 1.3em; }
+    .bab { font-family: "BagLib Amiri", Amiri, "Traditional Arabic", serif; font-size: 1.1em; }
+    .surah, .poet { color: var(--muted); }
+    .translation, .notes { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 0.8em; line-height: 1.9; }
+    .surah:empty, .notes:empty, .translation:empty, .sharh:empty { display: none; }
     hr#answer {
       border: 0;
       height: 1px;
@@ -360,7 +375,7 @@ export const SafeCardRenderer: React.FC<SafeCardRendererProps> = ({
   </script>
 </body>
 </html>`;
-  }, [resolvedHtml, css, rtl, typedAnswer, frameId, theme, ioScript]);
+  }, [resolvedHtml, css, rtl, typedAnswer, frameId, theme, ioScript, font]);
 
   const frameKey = useMemo(() => cardFrameKey(srcDoc), [srcDoc]);
 

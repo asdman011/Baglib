@@ -70,7 +70,9 @@ export function KnowledgeCardsView() {
         </div>
       ) : (
         <SrsReviewScreen
+          key={reviewDeckId ?? 'all'}
           deckId={reviewDeckId}
+          onReviewDeck={setReviewDeckId}
           onClose={() => { setReviewDeckId(null); setMode('cards'); }}
           onCompareSimilar={(term) => { setReviewDeckId(null); setInitialSearch(term); setMode('cards'); }}
           onNavigateSource={openTarget}

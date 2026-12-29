@@ -233,7 +233,8 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {/* Toast live region container */}
       <div
         dir={dir}
-        className="fixed bottom-9 start-4 end-4 z-[10000] flex flex-col gap-2 pointer-events-none sm:end-auto sm:w-96"
+        style={{ bottom: 'calc(2.25rem + var(--toast-lift, 0px))' }}
+        className="fixed start-4 end-4 z-[10000] flex flex-col gap-2 pointer-events-none sm:end-auto sm:w-96"
       >
         {toasts.filter(toast => !toast.wide).map((toast) => (
           <SingleToast key={toast.id} toast={toast} onDismiss={dismissToast} />

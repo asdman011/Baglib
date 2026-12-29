@@ -152,6 +152,8 @@ export interface GradeReviewInput {
   rating: ReviewRating;
   durationMs: number;
   deckId?: string | null;
+  /** The practice attempt recorded with this answer; taking the answer back takes it away too. */
+  attemptId?: string;
 }
 
 export function validateReview(input: unknown): GradeReviewInput {
@@ -180,6 +182,7 @@ export function validateReview(input: unknown): GradeReviewInput {
     rating: value.rating,
     durationMs: value.durationMs,
     ...(deckId ? { deckId } : {}),
+    ...(typeof value.attemptId === 'string' && value.attemptId ? { attemptId: value.attemptId.slice(0, 128) } : {}),
   };
 }
 
@@ -455,6 +458,8 @@ export interface StudiedTodayStats {
   timeSeconds: number;
   secondsPerCard: number;
   againCount: number;
+  /** Cards seen before that come back tomorrow (REV-18). */
+  tomorrow?: number;
 }
 
 export interface DeckOverviewData {

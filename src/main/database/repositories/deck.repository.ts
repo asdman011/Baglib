@@ -23,6 +23,21 @@ import {
   type UpdateDeckMetaInput,
 } from '../../../shared/srs';
 import { DEFAULT_PRESET_ID, MEMORIZATION_DECK_ID } from '../migrations/031_decks_and_scheduler';
+import { trashKnowledge, withKnowledgeHistory } from '../../services/knowledge-history';
+
+type Row = Record<string, unknown>;
+/** REV-04: a deck as it was before it was deleted, so that "Undo" brings it back whole. */
+interface DeckUndo {
+  decks: Row[];
+  subscriptions: Row[];
+  links: Row[];
+  /** Links made in the deck that took the cards. */
+  added: Array<{ deckId: string; cardId: string }>;
+  trashed: string[];
+  annotations: Row[];
+}
+/** The last deletion only, as long as the app runs: a repository lives for one call. */
+const deckUndos = new WeakMap<Database, DeckUndo>();
 
 interface PresetRow {
   id: string;
@@ -765,6 +780,85 @@ export class DeckRepository {
     })();
 
     return true;
+  }
+
+  /**
+   * REV-04: deletes a deck and the decks inside it. A card that is in no other deck either moves to `moveTo`, with its
+   * dates and history untouched, or goes to the trash with the deck. No card is left without a deck.
+   */
+  deleteDeckAndCards(id: string, cards: { keepIn: string } | 'delete'): boolean {
+    if (id === MEMORIZATION_DECK_ID) throw new Error('Cannot delete the built-in Memorization deck');
+    if (!this.getDeck(id)) return false;
+    const ids = [id, ...this.getDescendantIds(id)];
+    const marks = ids.map(() => '?').join(',');
+    if (cards !== 'delete') {
+      const target = this.getDeck(cards.keepIn);
+      if (!target || target.kind !== 'normal' || ids.includes(target.id)) throw new Error('invalid-request');
+    }
+    const undo: DeckUndo = { decks: [], subscriptions: [], links: [], added: [], trashed: [], annotations: [] };
+    this.db.transaction(() => {
+      // Parents first, so that they can be put back in this order.
+      undo.decks = ids.map(deckId => this.db.prepare('SELECT * FROM deck WHERE id = ?').get(deckId) as Row);
+      undo.subscriptions = this.db.prepare(`SELECT * FROM deck_subscription WHERE deck_id IN (${marks}) ORDER BY rowid`).all(...ids) as Row[];
+      undo.links = this.db.prepare(`SELECT * FROM deck_card WHERE deck_id IN (${marks}) ORDER BY position, rowid`).all(...ids) as Row[];
+      const alone = (this.db
+        .prepare(
+          `SELECT DISTINCT dc.knowledge_id AS id FROM deck_card dc JOIN knowledge k ON k.id = dc.knowledge_id
+           WHERE dc.deck_id IN (${marks}) AND k.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM deck_card o WHERE o.knowledge_id = dc.knowledge_id AND o.deck_id NOT IN (${marks}))`
+        )
+        .all(...ids, ...ids) as Array<{ id: string }>).map(row => row.id);
+      if (cards === 'delete') {
+        undo.trashed = alone;
+        undo.annotations = alone.flatMap(cardId => this.db.prepare('SELECT * FROM annotations WHERE id = ?').all(cardId) as Row[]);
+        withKnowledgeHistory(this.db, alone, 'trash', () => { for (const cardId of alone) trashKnowledge(this.db, cardId); });
+      } else {
+        const order = new Map(undo.links.map((link, index) => [link.knowledge_id as string, index]));
+        let position = (this.db.prepare('SELECT COALESCE(MAX(position), 0) AS last FROM deck_card WHERE deck_id = ?').get(cards.keepIn) as { last: number }).last;
+        const now = new Date().toISOString();
+        const link = this.db.prepare('INSERT INTO deck_card (deck_id, knowledge_id, position, added_at) VALUES (?, ?, ?, ?)');
+        for (const cardId of [...alone].sort((a, b) => order.get(a)! - order.get(b)!)) {
+          link.run(cards.keepIn, cardId, ++position, now);
+          undo.added.push({ deckId: cards.keepIn, cardId });
+        }
+      }
+      for (const deckId of [...ids].reverse()) this.db.prepare('DELETE FROM deck WHERE id = ?').run(deckId);
+    })();
+    deckUndos.set(this.db, undo);
+    return true;
+  }
+
+  /** Brings the deck deleted last back, with its cards and sources. False when that is not possible any more. */
+  undoDeleteDeck(): boolean {
+    const undo = deckUndos.get(this.db);
+    if (!undo) return false;
+    deckUndos.delete(this.db);
+    const put = (table: string, row: Row) => {
+      const columns = Object.keys(row);
+      this.db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(column => '@' + column).join(', ')})`).run(row);
+    };
+    try {
+      this.db.transaction(() => {
+        for (const row of undo.decks) put('deck', row);
+        for (const row of undo.subscriptions) put('deck_subscription', row);
+        withKnowledgeHistory(this.db, undo.trashed, 'restore', () => {
+          for (const cardId of undo.trashed) {
+            this.db.prepare('UPDATE knowledge SET deleted_at = NULL, updated_at = ? WHERE id = ?').run(new Date().toISOString(), cardId);
+          }
+          for (const row of undo.annotations) put('annotations', row);
+          for (const { deckId, cardId } of undo.added) {
+            this.db.prepare('DELETE FROM deck_card WHERE deck_id = ? AND knowledge_id = ?').run(deckId, cardId);
+          }
+          for (const row of undo.links) {
+            // A card deleted since then stays deleted.
+            if (this.db.prepare('SELECT 1 FROM knowledge WHERE id = ? AND deleted_at IS NULL').get(row.knowledge_id)) put('deck_card', row);
+          }
+        });
+      })();
+      return true;
+    } catch {
+      return false; // for example a new deck with the same name; nothing was changed
+    }
   }
 
   /**

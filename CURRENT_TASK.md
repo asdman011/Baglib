@@ -1,3 +1,15 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-955, part 1: an answer can be taken back, deleting a deck keeps its cards, plain review windows
+
+**Screens:** BagLib 12 · Review › A review from start to end › The answer (`rev-rev-02`), REV-11: undo · More (`rev-rev-03`) · About this card (`rev-rev-04`), REV-16 · Another day for a card (`rev-rev-05`), REV-10 · What went wrong? (`rev-rev-08`), REV-17 · Finished (`rev-rev-10`), REV-18, REV-20 · The decks › A new deck (`rev-decks-04`), Another name (`rev-decks-06`), Into another deck (`rev-decks-07`), Deleting a deck (`rev-decks-08`), REV-04, REV-12 · Kinds of cards (`rev-kind-05`), REV-19 · all screens of Review in Arabic: one word for deck, REV-15
+
+- Undo: `SrsService.undoGrade` puts the card's exact state back and removes the log row (last 50 answers, in memory; refused when the card changed since). Button, toast and Ctrl+Z.
+- Deleting a deck: keep the cards in another deck (default) or delete them too, with Undo. A card that is also in another deck stays. The built-in deck cannot be deleted.
+- `ReviewWindows.tsx`: day, card and end windows. `studiedToday()` also counts tomorrow's cards. "What went wrong?" comes only after "Again" and only with self-assessment on.
+- Cards: Amiri goes to the card frame as data; each text in its own direction; ayah, hadith and verses larger.
+- When cards cannot be read, the screen says so and that nothing is lost.
+- No scheduling formula and no database table changed.
+- Checked: related tests (services 377, screens 81) pass, both type checks, renderer and main build; looked at in the running app in English (light) and Arabic (dark) with made-up cards.
+- Open: REV-03, 05, 06 in the list, 08, 14, 21; the design `review` gets its new pictures with part 2.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: the second account's set of the 28 designs, and "How it was"
 
 **Screens:** none (designs and their tool only; the app did not change)

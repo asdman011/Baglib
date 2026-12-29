@@ -15,10 +15,11 @@ import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddonEnabled } from '../features/useAddons';
 import type { TranslationKey } from '../../translations';
 import { Button } from '../ui/Button';
-import { Modal } from '../ui/Modal';
+import { useToastOptional } from '../ui/Toast';
 import { AnchoredPopup } from '../ui/Layer';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
+import { DeckDeleteDialog, DeckMoveDialog, DeckNameDialog } from './DeckDialogs';
 import { DeckOptionsModal } from './DeckOptionsModal';
 import { FilteredDeckModal } from './FilteredDeckModal';
 import { DeckExercisesDialog } from './DeckExercisesDialog';
@@ -32,7 +33,7 @@ import { AddToPathwayRow } from '../steps/AddToPathway';
 import { deckReference } from '../../../shared/step-parts';
 import type { DeckTreeNode, StudiedTodayStats } from '../../../shared/srs';
 
-import { deckDisplayName } from '../../../shared/deck-display-name';
+import { DEFAULT_DECK_ID, deckDisplayName } from '../../../shared/deck-display-name';
 export interface DeckManagerPanelProps {
   onSelectDeck?: (deck: DeckTreeNode) => void;
   onStudyDeck?: (deckId: string) => void;
@@ -88,6 +89,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
   onAddCard,
 }) => {
   const { t, dir } = useThemeLanguage();
+  const toast = useToastOptional();
   const ankiEnabled = useAddonEnabled('anki');
   const [tree, setTree] = useState<DeckTreeNode[]>([]);
   const [studied, setStudied] = useState<StudiedTodayStats | null>(null);
@@ -97,16 +99,11 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
 
   // Modals & Popups
   const [createOpen, setCreateOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newParentId, setNewParentId] = useState<string>('');
-  const [createBusy, setCreateBusy] = useState(false);
 
   const [filteredModalOpen, setFilteredModalOpen] = useState(false);
   const [optionsDeck, setOptionsDeck] = useState<DeckTreeNode | null>(null);
   const [renameDeck, setRenameDeck] = useState<DeckTreeNode | null>(null);
-  const [renameText, setRenameText] = useState('');
   const [moveDeck, setMoveDeck] = useState<DeckTreeNode | null>(null);
-  const [moveParentId, setMoveParentId] = useState<string>('');
   const [deleteDeck, setDeleteDeck] = useState<DeckTreeNode | null>(null);
 
   const [ankiDialog, setAnkiDialog] = useState<{ deck: { id: string; name: string } | null } | null>(
@@ -199,43 +196,45 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
       ?.catch(() => {});
   };
 
-  const handleCreateDeck = async () => {
-    const trimmed = newName.trim();
-    if (!trimmed) return;
-    setCreateBusy(true);
-    try {
-      await window.electronAPI?.knowledgeCards?.createDeck?.({
-        name: trimmed,
-        parentId: newParentId || null,
-      });
-      setNewName('');
-      setNewParentId('');
-      setCreateOpen(false);
-      await refresh();
-    } finally {
-      setCreateBusy(false);
-    }
+  const handleCreateDeck = async (name: string, parentId: string | null) => {
+    await window.electronAPI?.knowledgeCards?.createDeck?.({ name, parentId });
+    setCreateOpen(false);
+    await refresh();
   };
 
-  const handleRenameSubmit = async () => {
-    if (!renameDeck || !renameText.trim()) return;
-    await window.electronAPI?.knowledgeCards?.renameDeck?.(renameDeck.id, renameText.trim());
+  const handleRename = async (name: string) => {
+    if (!renameDeck) return;
+    await window.electronAPI?.knowledgeCards?.renameDeck?.(renameDeck.id, name);
     setRenameDeck(null);
     await refresh();
   };
 
-  const handleMoveSubmit = async () => {
+  const handleMove = async (parentId: string | null) => {
     if (!moveDeck) return;
-    await window.electronAPI?.knowledgeCards?.moveDeck?.(moveDeck.id, moveParentId || null);
+    await window.electronAPI?.knowledgeCards?.moveDeck?.(moveDeck.id, parentId);
     setMoveDeck(null);
     await refresh();
   };
 
-  const handleDeleteConfirm = async () => {
-    if (!deleteDeck) return;
-    await window.electronAPI?.knowledgeCards?.deleteDeck?.(deleteDeck.id, true);
+  const handleDelete = async (keepIn: string | null) => {
+    const api = window.electronAPI?.knowledgeCards;
+    if (!deleteDeck || !api?.deleteDeckAndCards) return;
+    const name = deckDisplayName(deleteDeck, t('highlightCardDefaultDeck'));
+    await api.deleteDeckAndCards(deleteDeck.id, keepIn);
     setDeleteDeck(null);
-    await refresh();
+    window.dispatchEvent(new Event(KNOWLEDGE_CARD_SAVED));
+    toast?.showToast({
+      message: t('deckDeleted', { name }),
+      duration: 12000,
+      action: {
+        label: t('undo'),
+        onClick: async () => {
+          const back = await api.undoDeleteDeck();
+          window.dispatchEvent(new Event(KNOWLEDGE_CARD_SAVED));
+          if (!back) toast.showToast({ message: t('deckUndoFailed'), type: 'warning' });
+        },
+      },
+    });
   };
 
   const flatRows = flattenVisibleDecks(tree, collapsedIds);
@@ -272,13 +271,16 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
           </div>
         ) : loadError ? (
           <div role="alert" className="px-6 py-10 text-center space-y-3">
-            <div className="inline-flex items-center justify-center size-10 rounded-full bg-danger/10 text-danger">
+            <div className="inline-flex items-center justify-center size-10 rounded-full bg-warning/12 text-warning">
               <AlertTriangle className="size-5" aria-hidden="true" />
             </div>
-            <p className="text-sm font-medium text-danger leading-relaxed">{t('srsFailed')}</p>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold leading-relaxed text-text">{t('cardsUnreadableTitle')}</h2>
+              <p className="text-sm leading-relaxed text-text-muted">{t('cardsUnreadableHint')}</p>
+            </div>
             <div className="flex justify-center">
               <Button
-                variant="secondary"
+                variant="primary"
                 size="sm"
                 data-deck-retry-btn
                 icon={<RotateCcw className="size-3.5" />}
@@ -465,7 +467,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                   onClick={() => {
                     const target = gearDeck;
                     setGearDeck(null);
-                    setRenameText(target.name);
                     setRenameDeck(target);
                   }}
                   className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
@@ -479,7 +480,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                   onClick={() => {
                     const target = gearDeck;
                     setGearDeck(null);
-                    setMoveParentId(target.parentId ?? '');
                     setMoveDeck(target);
                   }}
                   className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
@@ -574,7 +574,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                   onClick={() => {
                     const target = gearDeck;
                     setGearDeck(null);
-                    setRenameText(target.name);
                     setRenameDeck(target);
                   }}
                   className="text-start px-3 py-2 rounded-lg hover:bg-canvas text-text cursor-pointer"
@@ -584,162 +583,33 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
               </>
             )}
 
-            <div className="my-1 border-t border-border/60" />
-            <button
-              type="button"
-              role="menuitem"
-              data-deck-delete={gearDeck.id}
-              onClick={() => {
-                const target = gearDeck;
-                setGearDeck(null);
-                setDeleteDeck(target);
-              }}
-              className="text-start px-3 py-2 rounded-lg hover:bg-danger/10 text-danger cursor-pointer"
-            >
-              {t('deckDeleteBtn')}
-            </button>
+            {/* The built-in deck comes back by itself, so it cannot be deleted. */}
+            {gearDeck.id !== DEFAULT_DECK_ID && (
+              <>
+                <div className="my-1 border-t border-border/60" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-deck-delete={gearDeck.id}
+                  onClick={() => {
+                    const target = gearDeck;
+                    setGearDeck(null);
+                    setDeleteDeck(target);
+                  }}
+                  className="text-start px-3 py-2 rounded-lg hover:bg-danger/10 text-danger cursor-pointer"
+                >
+                  {t('deckDeleteBtn')}
+                </button>
+              </>
+            )}
           </div>
         </AnchoredPopup>
       )}
 
-      {/* Create Deck Modal */}
-      <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title={t('ankiCreateDeck')}
-        size="sm"
-      >
-        <div dir={dir} className="space-y-4">
-          <label className="block space-y-1.5 text-sm">
-            <span className="text-text-muted">{t('ankiColDeck')}</span>
-            <input
-              type="text"
-              data-deck-create-name
-              value={newName}
-              dir="auto"
-              onChange={(e) => setNewName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleCreateDeck();
-              }}
-              autoFocus
-              className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
-            />
-          </label>
-          <label className="block space-y-1.5 text-sm">
-            <span className="text-text-muted">{t('deckTopLevel')}</span>
-            <select
-              data-deck-create-parent
-              value={newParentId}
-              onChange={(e) => setNewParentId(e.target.value)}
-              className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
-            >
-              <option value="">{t('deckTopLevel')}</option>
-              {allNormalDecks.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.fullName}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setCreateOpen(false)}>
-              {t('cancel')}
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              data-deck-create-btn
-              loading={createBusy}
-              onClick={() => void handleCreateDeck()}
-            >
-              {t('ankiOptSave')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Rename Modal */}
-      <Modal
-        open={renameDeck !== null}
-        onClose={() => setRenameDeck(null)}
-        title={t('deckRenameBtn')}
-        size="sm"
-      >
-        <div dir={dir} className="space-y-4">
-          <input
-            type="text"
-            value={renameText}
-            dir="auto"
-            onChange={(e) => setRenameText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleRenameSubmit();
-            }}
-            autoFocus
-            className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
-          />
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setRenameDeck(null)}>
-              {t('cancel')}
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => void handleRenameSubmit()}>
-              {t('ankiOptSave')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Move Modal */}
-      <Modal
-        open={moveDeck !== null}
-        onClose={() => setMoveDeck(null)}
-        title={t('deckMoveBtn')}
-        size="sm"
-      >
-        <div dir={dir} className="space-y-4">
-          <select
-            value={moveParentId}
-            onChange={(e) => setMoveParentId(e.target.value)}
-            className="w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm text-text"
-          >
-            <option value="">{t('deckTopLevel')}</option>
-            {allNormalDecks
-              .filter((d) => d.id !== moveDeck?.id)
-              .map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.fullName}
-                </option>
-              ))}
-          </select>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setMoveDeck(null)}>
-              {t('cancel')}
-            </Button>
-            <Button variant="primary" size="sm" onClick={() => void handleMoveSubmit()}>
-              {t('ankiOptSave')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Delete Confirmation Modal */}
-      <Modal
-        open={deleteDeck !== null}
-        onClose={() => setDeleteDeck(null)}
-        title={t('deckDeleteBtn')}
-        size="sm"
-      >
-        <div dir={dir} className="space-y-4">
-          <p className="text-sm text-text leading-relaxed">{t('deckDeleteConfirmCards')}</p>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setDeleteDeck(null)}>
-              {t('cancel')}
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => void handleDeleteConfirm()}>
-              {t('deckDeleteBtn')}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+      {createOpen && <DeckNameDialog deck={null} decks={allNormalDecks} onClose={() => setCreateOpen(false)} onSave={handleCreateDeck} />}
+      {renameDeck && <DeckNameDialog deck={renameDeck} decks={allNormalDecks} onClose={() => setRenameDeck(null)} onSave={handleRename} />}
+      {moveDeck && <DeckMoveDialog deck={moveDeck} decks={allNormalDecks} onClose={() => setMoveDeck(null)} onSave={handleMove} />}
+      {deleteDeck && <DeckDeleteDialog deck={deleteDeck} decks={allNormalDecks} onClose={() => setDeleteDeck(null)} onDelete={handleDelete} />}
 
       {/* Integrated Sub-Modals */}
       {exercisesDeck && (

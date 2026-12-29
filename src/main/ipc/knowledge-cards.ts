@@ -71,12 +71,15 @@ export function registerKnowledgeCardIpc(): void {
   ipcMain.handle('knowledge-cards:update', (event,id:unknown,input:unknown,revision:number)=>{authorize(event);return repository().update(cardId(id),validateCardInput(input),revision);});
   ipcMain.handle('knowledge-cards:review-queue', (event, deckId?: unknown) => reviewService(event).queue(optionalDeckId(deckId)));
   ipcMain.handle('knowledge-cards:grade-review', (event, input: unknown) => reviewService(event).grade(validateReview(input)));
+  ipcMain.handle('knowledge-cards:undo-review', event => reviewService(event).undoGrade());
   ipcMain.handle('knowledge-cards:deck-tree', event => reviewService(event).deckTree());
   ipcMain.handle('knowledge-cards:create-deck', (event, input: unknown) => deckRepo(event).createDeck((input ?? {}) as SaveDeckInput));
   ipcMain.handle('knowledge-cards:create-filtered-deck', (event, input: unknown) => deckRepo(event).createFilteredDeck((input ?? {}) as SaveFilteredDeckInput));
   ipcMain.handle('knowledge-cards:rename-deck', (event, id: unknown, name: unknown) => deckRepo(event).renameDeck(cardId(id), typeof name === 'string' ? name : ''));
   ipcMain.handle('knowledge-cards:move-deck', (event, id: unknown, parentId: unknown) => deckRepo(event).moveDeck(cardId(id), parentId === null || parentId === undefined || parentId === '' ? null : cardId(parentId)));
   ipcMain.handle('knowledge-cards:delete-deck', (event, id: unknown, confirmWithCards?: unknown) => deckRepo(event).deleteDeck(cardId(id), confirmWithCards === true));
+  ipcMain.handle('knowledge-cards:delete-deck-and-cards', (event, id: unknown, keepIn: unknown) => deckRepo(event).deleteDeckAndCards(cardId(id), keepIn === null ? 'delete' : { keepIn: cardId(keepIn) }));
+  ipcMain.handle('knowledge-cards:undo-delete-deck', event => deckRepo(event).undoDeleteDeck());
   ipcMain.handle('knowledge-cards:assign-preset', (event, deckId: unknown, presetId: unknown) => deckRepo(event).assignPreset(cardId(deckId), presetId === null || presetId === undefined || presetId === '' ? null : cardId(presetId)));
   ipcMain.handle('knowledge-cards:list-presets', event => deckRepo(event).listPresets());
   ipcMain.handle('knowledge-cards:save-preset', (event, input: unknown) => deckRepo(event).savePreset(input));
