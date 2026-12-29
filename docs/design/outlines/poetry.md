@@ -7,8 +7,8 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 - **State:** drawn; suggestions wait · Jira KEY-904
 - **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-29, version 1798511144-ffe1
 - **The app has changed since; not shown here yet:** small suggestions built (KEY-954)
-- **Pictures:** 166. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 163. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A poetry file of your own, a real microphone and sound file, players from the web, the share window of Windows, dragging a verse into a note, adding a verse to a note, answers of an AI, choosing several verses by dragging, a touch screen, everything with the keyboard alone, the copy buttons.
 
 ## Suggestions
@@ -17,24 +17,24 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-910)** · `byn-state-01-now` `ar-byn-state-01-now`
 
-- Now: After a start the first list takes 4 to 10 seconds, and with the filters up to 20, without a word. When the computer is busy, BagLib gives up after 30 seconds, tells you to check the installation, and offers to import a file. This came up three times in our tests.
-- Change: The first list comes at once: the cause is found, it sorts all 254,630 poems to show 40. And if it ever takes long, it says so and offers “Try again”.
+- How it was: After a start the first list takes 4 to 10 seconds, and with the filters up to 20, without a word. When the computer is busy, BagLib gives up after 30 seconds, tells you to check the installation, and offers to import a file. This came up three times in our tests.
+- Now: The first list comes at once: the cause is found, it sorts all 254,630 poems to show 40. And if it ever takes long, it says so and offers “Try again”.
 - Gain: Poetry opens like the other screens.
 
 ### BYN-02 · Your starred poems do not show
 
 Broken · Medium work · **Repaired on 28 December 2026 (KEY-911)** · `byn-list-07-now` `ar-byn-list-07-now`
 
-- Now: Two poems are starred and the bar says “Starred · 2”, but the page stays empty and says nothing. BagLib hides the poems that are not in the list only on the first page of 254,630. A poem that stands further on never appears. It is the same for every list.
-- Change: Show every poem of the list, wherever it stands.
+- How it was: Two poems are starred and the bar says “Starred · 2”, but the page stays empty and says nothing. BagLib hides the poems that are not in the list only on the first page of 254,630. A poem that stands further on never appears. It is the same for every list.
+- Now: Show every poem of the list, wherever it stands.
 - Gain: What you saved, you find again.
 
 ### BYN-03 · Five buttons cover the rhyme
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-02-now` `byn-read-02-better` `ar-byn-read-02-now` `ar-byn-read-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-02-was` `byn-read-02-now` `ar-byn-read-02-was` `ar-byn-read-02-now`
 
-- Now: As soon as the pointer is on a verse, its last word is hidden behind the buttons. In Arabic poetry that word carries the rhyme.
-- Change: Three buttons beside the verse, in the free margin: note, copy, more.
+- How it was: As soon as the pointer is on a verse, its last word is hidden behind the buttons. In Arabic poetry that word carries the rhyme.
+- Now: Three buttons beside the verse, in the free margin: note, copy, more.
 - Gain: The whole verse stays readable.
 
 ### BYN-04 · An old bar covers the title
@@ -63,10 +63,10 @@ Confusing · Medium work · **Waiting for the user** · `byn-panel-01-now` `byn-
 
 ### BYN-07 · Your saved verse shows «[[poetry:ashaar:12271:10:11|»
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-panel-02-now` `byn-panel-02-better` `ar-byn-panel-02-now` `ar-byn-panel-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-panel-02-was` `byn-panel-02-now` `ar-byn-panel-02-was` `ar-byn-panel-02-now`
 
-- Now: Your saved verse begins with «[[poetry:ashaar:12271:10:11|», the link as the computer writes it. You decided it must never show. The list holds saved verses of all poems, not of this one, and of your own note only the title.
-- Change: The verse, then your words. This poem first; one press for all poems.
+- How it was: Your saved verse begins with «[[poetry:ashaar:12271:10:11|», the link as the computer writes it. You decided it must never show. The list holds saved verses of all poems, not of this one, and of your own note only the title.
+- Now: The verse, then your words. This poem first; one press for all poems.
 - Gain: You see what you thought of this poem.
 
 ### BYN-08 · The first poet is called “dataset collectors”
@@ -79,10 +79,10 @@ Confusing · Medium work · **Waiting for the user** · `byn-poets-01-now` `byn-
 
 ### BYN-11 · An empty page and no word
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-poets-04-now` `byn-poets-04-better` `ar-byn-poets-04-now` `ar-byn-poets-04-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-poets-04-was` `byn-poets-04-now` `ar-byn-poets-04-was` `ar-byn-poets-04-now`
 
-- Now: When no poet has this name, nothing at all is shown.
-- Change: One sentence, and two buttons: look in the poems, or clear the search.
+- How it was: When no poet has this name, nothing at all is shown.
+- Now: One sentence, and two buttons: look in the poems, or clear the search.
 - Gain: You know that it looked, and what to do.
 
 ### BYN-16 · The panel covers the poem
@@ -95,18 +95,18 @@ Confusing · Medium work · **Waiting for the user** · `byn-panel-05-now` `byn-
 
 ### BYN-09 · Five labels and two web addresses before the first verse
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-01-now` `byn-read-01-better` `ar-byn-read-01-now` `ar-byn-read-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-01-was` `byn-read-01-now` `ar-byn-read-01-was` `ar-byn-read-01-now`
 
-- Now: Five labels and two web addresses stand before the first verse. The era is there twice. “Source hemistich / line count 154” means 77 verses. The two addresses are for a footnote. The bar only says “Poetry”.
-- Change: One quiet line: metre, rhyme, number of verses. The addresses go behind the “i”. The bar names the poem from the beginning.
+- How it was: Five labels and two web addresses stand before the first verse. The era is there twice. “Source hemistich / line count 154” means 77 verses. The two addresses are for a footnote. The bar only says “Poetry”.
+- Now: One quiet line: metre, rhyme, number of verses. The addresses go behind the “i”. The bar names the poem from the beginning.
 - Gain: The poem begins 160 points higher.
 
 ### BYN-10 · “Previous verses” and “Next verses” turn pages of poems
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-list-03-now` `byn-list-03-better` `ar-byn-list-03-now` `ar-byn-list-03-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-list-03-was` `byn-list-03-now` `ar-byn-list-03-was` `ar-byn-list-03-now`
 
-- Now: They are poems, not verses. The words are plain text at the two edges, and they stand there even when nothing was found or while it loads. Lists of poets and the poems of one poet have them too.
-- Change: One button in the middle, “Show more poems”, with how many you see.
+- How it was: They are poems, not verses. The words are plain text at the two edges, and they stand there even when nothing was found or while it loads. Lists of poets and the poems of one poet have them too.
+- Now: One button in the middle, “Show more poems”, with how many you see.
 - Gain: You know there is more, and how to get it.
 
 ### BYN-12 · The filters show how the data was made
@@ -119,34 +119,34 @@ Untidy · Medium work · **Waiting for the user** · `byn-list-04-now` `byn-list
 
 ### BYN-13 · Buttons that look like words
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-rec-01-now` `byn-rec-01-better` `ar-byn-rec-01-now` `ar-byn-rec-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-rec-01-was` `byn-rec-01-now` `ar-byn-rec-01-was` `ar-byn-rec-01-now`
 
-- Now: “Record my voice”, “Attach audio file” and “Add link” are plain text beside fields. The field for the link explains four websites and HTTPS.
-- Change: Three clear buttons, each with one line. The name is asked after that.
+- How it was: “Record my voice”, “Attach audio file” and “Add link” are plain text beside fields. The field for the link explains four websites and HTTPS.
+- Now: Three clear buttons, each with one line. The name is asked after that.
 - Gain: You see at once what you can do.
 
 ### BYN-14 · The first screen looks unfinished
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-set-01-now` `byn-set-01-better` `ar-byn-set-01-now` `ar-byn-set-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-set-01-was` `byn-set-01-now` `ar-byn-set-01-was` `ar-byn-set-01-now`
 
-- Now: A large orange button, though this colour is for sources only, a second button right under it, and a last line somewhere else. “Import a local poetry pack…” is for people who made one.
-- Change: One sentence, one button, in the middle, like the other empty pages.
+- How it was: A large orange button, though this colour is for sources only, a second button right under it, and a last line somewhere else. “Import a local poetry pack…” is for people who made one.
+- Now: One sentence, one button, in the middle, like the other empty pages.
 - Gain: A good first look at 254,630 poems.
 
 ### BYN-15 · Three large buttons for copying between the letters
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-06-now` `byn-read-06-better` `ar-byn-read-06-now` `ar-byn-read-06-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-06-was` `byn-read-06-now` `ar-byn-read-06-was` `ar-byn-read-06-now`
 
-- Now: Font and size at the top, then “Share poetry”, “Copy the whole poem”, “Copy the selection”, then the marks and numbers. “Copy the selection” is there with nothing selected.
-- Change: Only how the poem looks. Copy, share and learning go into the “…” of the poem.
+- How it was: Font and size at the top, then “Share poetry”, “Copy the whole poem”, “Copy the selection”, then the marks and numbers. “Copy the selection” is there with nothing selected.
+- Now: Only how the poem looks. Copy, share and learning go into the “…” of the poem.
 - Gain: Each thing where you look for it.
 
 ### BYN-17 · Leads to the storage of the whole app
 
 Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09-now` `ar-byn-state-09-now`
 
-- Now: This line opens the storage of the whole app. Nothing there is about reading poems.
-- Change: The reading options of Poetry on a page of their own, or no such line in the menu.
+- How it was: This line opens the storage of the whole app. Nothing there is about reading poems.
+- Now: The reading options of Poetry on a page of their own, or no such line in the menu.
 - Gain: The word keeps its promise.
 
 ## Scenarios
@@ -157,7 +157,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
   - One bar like Notes, Library and Quran, and the ten Mu‘allaqat first. A button leads back to the poem you read last.
 - **Further down** · `byn-list-02-now` `ar-byn-list-02-now`
   - Below the Mu‘allaqat comes the whole library.
-- **The end of the list** · `byn-list-03-now` `byn-list-03-better` `ar-byn-list-03-now` `ar-byn-list-03-better` · BYN-10
+- **The end of the list** · `byn-list-03-was` `byn-list-03-now` `ar-byn-list-03-was` `ar-byn-list-03-now` · BYN-10
 - **The next page** · `byn-list-03b-now` `ar-byn-list-03b-now`
   - Begins at the top again, and the bar stays.
 - **Choosing by era, metre or subject** · `byn-list-04-now` `byn-list-04-better` `ar-byn-list-04-now` `ar-byn-list-04-better` · BYN-12
@@ -171,7 +171,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 - **English poems** · `byn-list-08-now` `ar-byn-list-08-now` · BYN-12
   - BYN-12 here: Offered, but there are none yet.
 - **More options** · `byn-list-10-now` `ar-byn-list-10-now` · BYN-17
-  - BYN-17 here: One line, and it leads to “Storage”.
+  - BYN-17 here: The reading options of Poetry on a page of their own, or no such line in the menu. Gain: The word keeps its promise. How it was: One line, and it leads to “Storage”.
 
 ### The poets
 
@@ -180,7 +180,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
   - BYN-08 here: al-Mutanabbi comes four times, with 322, 198, 121 and 9 poems.
 - **Poets of one era** · `byn-poets-03-now` `ar-byn-poets-03-now` · BYN-08
   - BYN-08 here: The number without a word.
-- **No poet found** · `byn-poets-04-now` `byn-poets-04-better` `ar-byn-poets-04-now` `ar-byn-poets-04-better` · BYN-11
+- **No poet found** · `byn-poets-04-was` `byn-poets-04-now` `ar-byn-poets-04-was` `ar-byn-poets-04-now` · BYN-11
 - **The poems of one poet** · `byn-poets-05-now` `ar-byn-poets-05-now`
   - His name stands under the bar. One press on × shows all poems again.
 - **The menu of a poet** · `byn-poets-06-now` `ar-byn-poets-06-now`
@@ -193,28 +193,28 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
   - Answers in a fifth of a second, also without the vowel marks, and shows the verse with the word marked.
 - **Looking for a poet** · `byn-find-02-now` `byn-find-02-better` `ar-byn-find-02-now` `ar-byn-find-02-better` · BYN-05
 - **Nothing found** · `byn-find-03-now` `ar-byn-find-03-now` · BYN-11
-  - BYN-11 here: One small line, and the two paging words under it.
+  - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: One small line, and the two paging words under it.
 - **In English letters** · `byn-find-04-now` `ar-byn-find-04-now` · BYN-11
-  - BYN-11 here: “Mutanabbi” finds nothing, and nothing says that Arabic letters are needed.
+  - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: “Mutanabbi” finds nothing, and nothing says that Arabic letters are needed.
 - **Opened from a result** · `byn-find-05-now` `ar-byn-find-05-now` · BYN-04
   - BYN-04 here: The bar over it covers the verses above.
   - Goes to the verse and marks it.
 
 ### Reading a poem
 
-- **A poem** · `byn-read-01-now` `byn-read-01-better` `ar-byn-read-01-now` `ar-byn-read-01-better` · BYN-09
+- **A poem** · `byn-read-01-was` `byn-read-01-now` `ar-byn-read-01-was` `ar-byn-read-01-now` · BYN-09
   - The verses stand calm and even, half beside half.
-- **Pointing at a verse** · `byn-read-02-now` `byn-read-02-better` `ar-byn-read-02-now` `ar-byn-read-02-better` · BYN-03
+- **Pointing at a verse** · `byn-read-02-was` `byn-read-02-now` `ar-byn-read-02-was` `ar-byn-read-02-now` · BYN-03
 - **The menu of a verse** · `byn-read-03-now` `ar-byn-read-03-now`
   - The one menu you approved.
 - **A chosen verse** · `byn-read-04-now` `byn-read-04-better` `ar-byn-read-04-now` `ar-byn-read-04-better` · BYN-04
 - **Further down** · `byn-read-05-now` `ar-byn-read-05-now`
   - The name of the poem and the poet now stand in the bar.
 - **The end of a long part** · `byn-read-05b-now` `ar-byn-read-05b-now` · BYN-10
-  - BYN-10 here: Here “Next verses” is right: the poem goes on. It still looks like plain text.
-- **Reading options** · `byn-read-06-now` `byn-read-06-better` `ar-byn-read-06-now` `ar-byn-read-06-better` · BYN-15
-- **Where copying goes** · `byn-read-06b-now` `byn-read-06b-better` · BYN-15
-  - BYN-15 here: The same menu again.
+  - BYN-10 here: One button in the middle, “Show more poems”, with how many you see. Gain: You know there is more, and how to get it. How it was: Here “Next verses” is right: the poem goes on. It still looks like plain text.
+- **Reading options** · `byn-read-06-was` `byn-read-06-now` `ar-byn-read-06-was` `ar-byn-read-06-now` · BYN-15
+- **Where copying goes** · `byn-read-06b-was` `byn-read-06b-now` · BYN-15
+  - BYN-15 here: Only how the poem looks. Copy, share and learning go into the “…” of the poem. Gain: Each thing where you look for it. How it was: The same menu again.
 - **Large letters** · `byn-read-07-now` `ar-byn-read-07-now`
   - Large verses stand one half under the other. Nothing is cut.
 - **Without vowel marks** · `byn-read-07b-now` `ar-byn-read-07b-now`
@@ -227,16 +227,16 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 ### The study panel
 
 - **Commentary** · `byn-panel-01-now` `byn-panel-01-better` `ar-byn-panel-01-now` `ar-byn-panel-01-better` · BYN-06
-- **Notes** · `byn-panel-02-now` `byn-panel-02-better` `ar-byn-panel-02-now` `ar-byn-panel-02-better` · BYN-07
-- **The poet, under “Related”** · `byn-panel-03-now` `byn-panel-03-better` `ar-byn-panel-03-now` `ar-byn-panel-03-better` · BYN-06
+- **Notes** · `byn-panel-02-was` `byn-panel-02-now` `ar-byn-panel-02-was` `ar-byn-panel-02-now` · BYN-07
+- **The poet, under “Related”** · `byn-panel-03-now` `ar-byn-panel-03-now` · BYN-06
   - BYN-06 here: Good to have, hard to find.
 - **His other poems** · `byn-panel-04-now` · BYN-10
-  - BYN-10 here: The paging words again.
+  - BYN-10 here: One button in the middle, “Show more poems”, with how many you see. Gain: You know there is more, and how to get it. How it was: The paging words again.
 - **The panel on the poem** · `byn-panel-05-now` `byn-panel-05-better` `ar-byn-panel-05-now` `ar-byn-panel-05-better` · BYN-16
 
 ### Recitations
 
-- **No recitation yet** · `byn-rec-01-now` `byn-rec-01-better` `ar-byn-rec-01-now` `ar-byn-rec-01-better` · BYN-13
+- **No recitation yet** · `byn-rec-01-was` `byn-rec-01-now` `ar-byn-rec-01-was` `ar-byn-rec-01-now` · BYN-13
 - **A link that does not work** · `byn-rec-02-now` `ar-byn-rec-02-now`
   - Says what works. Long, but clear.
 - **Added** · `byn-rec-03-now` `ar-byn-rec-03-now`
@@ -278,11 +278,11 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 
 ### Setting up
 
-- **Poetry is not set up yet** · `byn-set-01-now` `byn-set-01-better` `ar-byn-set-01-now` `ar-byn-set-01-better` · BYN-14
+- **Poetry is not set up yet** · `byn-set-01-was` `byn-set-01-now` `ar-byn-set-01-was` `ar-byn-set-01-now` · BYN-14
 - **Poets, before that** · `byn-set-02-now` · BYN-14
-  - BYN-14 here: The same.
-- **While it unpacks** · `byn-set-04-now` `byn-set-04-better` `ar-byn-set-04-now` `ar-byn-set-04-better` · BYN-14
-  - BYN-14 here: Both buttons stay, and it still says “Use the button above”.
+  - BYN-14 here: One sentence, one button, in the middle, like the other empty pages. Gain: A good first look at 254,630 poems. How it was: The same.
+- **While it unpacks** · `byn-set-04-was` `byn-set-04-now` `ar-byn-set-04-was` `ar-byn-set-04-now` · BYN-14
+  - BYN-14 here: One sentence, one button, in the middle, like the other empty pages. Gain: A good first look at 254,630 poems. How it was: Both buttons stay, and it still says “Use the button above”.
 - **Cancelled** · `byn-set-05-now` `ar-byn-set-05-now`
   - Nothing is left over, and you can start again.
 
@@ -290,13 +290,13 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 
 - **When the poems take very long** · `byn-state-01-now` `ar-byn-state-01-now` · BYN-01
 - **Loading** · `byn-state-02-now` `ar-byn-state-02-now` · BYN-11
-  - BYN-11 here: The paging words stand here although there is nothing to turn.
   - After six seconds it says that the poems take longer than usual.
+  - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: The paging words stand here although there is nothing to turn.
 - **A smaller window** · `byn-state-03-now`
   - One poem in each row.
 - **A poem in a smaller window** · `byn-state-04-now`
   - Fits.
-- **The panel in a smaller window** · `byn-state-05-now` `byn-state-05-better` · BYN-16
+- **The panel in a smaller window** · `byn-state-05-now` · BYN-16
   - BYN-16 here: Half of the poem is covered.
 - **A chosen verse in a smaller window** · `byn-state-06-now` · BYN-04
   - BYN-04 here: The bar takes a quarter of the height.

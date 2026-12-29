@@ -8,65 +8,65 @@ Reading and marking PDF, EPUB and plain text.
 - **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-29, version 1798513335-4e2d
 - **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956); KEY-956: found words coloured, named actions, whole-book reading; KEY-956: the … menu is one short list
 - **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.
 
 ## Suggestions
 
 ### RDR-01 · “Start Auto-Scroll” jumps to the last page of a PDF
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `read-hear-04-now` `ar-read-hear-04-now`
+Broken · Medium work · **Repaired on 28 December 2026** · `read-hear-04-now` `ar-read-hear-04-now`
 
-- Now: We began on page 11. About a second later the book stood on its last page. The place is lost. In an EPUB it scrolls as it should.
-- Change: The page moves slowly from where you are. A small bar has pause, slower, faster and stop.
+- How it was: We began on page 11. About a second later the book stood on its last page. The place is lost. In an EPUB it scrolls as it should.
+- Now: The page moves slowly from where you are. A small bar has pause, slower, faster and stop.
 - Gain: You can read without touching anything.
 
 ### RDR-02 · Without a voice, reading aloud runs to the last page and your place is lost
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `read-hear-03-now` `ar-read-hear-03-now`
+Broken · Small work · **Repaired on 28 December 2026** · `read-hear-03-now` `ar-read-hear-03-now`
 
-- Now: We began on page 2. No voice could read, so the player counted through every sentence in silence. After four seconds the book stood on its last page. Your computer has voices for English and Japanese, none for Arabic.
-- Change: The player stops at the same sentence, says why, and shows how to add a voice.
+- How it was: We began on page 2. No voice could read, so the player counted through every sentence in silence. After four seconds the book stood on its last page. Your computer has voices for English and Japanese, none for Arabic.
+- Now: The player stops at the same sentence, says why, and shows how to add a voice.
 - Gain: You keep your place, and know what is missing.
 
 ### RDR-03 · Words taken from an Arabic PDF are saved with letters in the wrong order
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better`
+Broken · Medium work · **Repaired on 28 December 2026** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better`
 
-- Now: The page says «نفسها. وهذا سطر»; the saved mark says «هوذا». In a real Arabic book «العالمين» became «العاملني» and «وغيرهما» became «وغريمها». Notes, cards, quotes and the dictionary get the wrong words too.
-- Change: BagLib reads the letters in their true order before it saves them.
+- How it was: The page says «نفسها. وهذا سطر»; the saved mark says «هوذا». In a real Arabic book «العالمين» became «العاملني» and «وغيرهما» became «وغريمها». Notes, cards, quotes and the dictionary get the wrong words too.
+- Now: BagLib reads the letters in their true order before it saves them.
 - Gain: Your notes and cards say what the book says.
 
 ### RDR-04 · The easy reading view shows Arabic PDFs as scattered letters
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `read-look-05-now` `ar-read-look-05-now`
+Broken · Medium work · **Repaired on 28 December 2026** · `read-look-05-now` `ar-read-look-05-now`
 
-- Now: Every letter stands alone and the lines cannot be read. The same happens with your real Arabic book. In English the view works.
-- Change: The words are joined as on the page, chapter by chapter.
+- How it was: Every letter stands alone and the lines cannot be read. The same happens with your real Arabic book. In English the view works.
+- Now: The words are joined as on the page, chapter by chapter.
 - Gain: Large, calm letters for Arabic books, for which this view is most useful.
 
 ### RDR-05 · Two pages of an Arabic EPUB stand in the wrong order
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `ar-read-look-08-now`
+Broken · Small work · **Repaired on 28 December 2026** · `ar-read-look-08-now`
 
-- Now: The first page stands at the left and the second at the right. An Arabic book begins at the right, and Arabic PDFs do it correctly here.
-- Change: The first page at the right.
+- How it was: The first page stands at the left and the second at the right. An Arabic book begins at the right, and Arabic PDFs do it correctly here.
+- Now: The first page at the right.
 - Gain: You can read an Arabic EPUB like an open book.
 
 ### RDR-06 · In some Arabic PDFs the search says that a word is not there, although you see it
 
-Broken · Medium work · **Repaired on 28 December 2026; the picture shows it now** · `ar-read-find-05-now`
+Broken · Medium work · **Repaired on 28 December 2026** · `ar-read-find-05-now`
 
-- Now: «القارئ» stands on this page four times, and BagLib finds nothing. It happens in PDFs saved from a web browser. In your real Arabic book the search works: we tried four words.
-- Change: BagLib puts the letters together the way they are read, then searches.
+- How it was: «القارئ» stands on this page four times, and BagLib finds nothing. It happens in PDFs saved from a web browser. In your real Arabic book the search works: we tried four words.
+- Now: BagLib puts the letters together the way they are read, then searches.
 - Gain: What you see on the page can be found.
 
 ### RDR-07 · The found word is not marked on the page
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-find-02-now` `read-find-02-better` `ar-read-find-02-now` `ar-read-find-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-find-02-was` `read-find-02-now` `read-find-02-better` `ar-read-find-02-was` `ar-read-find-02-now` `ar-read-find-02-better`
 
-- Now: The page opens, but nothing on it shows where the word stands. The Enter key skips the first result and shows the second, “2/120”. In a long list the chosen result scrolls out of sight.
-- Change: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows.
+- How it was: The page opens, but nothing on it shows where the word stands. The Enter key skips the first result and shows the second, “2/120”. In a long list the chosen result scrolls out of sight.
+- Now: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows.
 - Gain: You see the word at once instead of reading the page for it.
 
 ### RDR-08 · The same marks stand in two lists with two designs
@@ -79,10 +79,10 @@ Confusing · Medium work · **Waiting for the user** · `read-panel-04-now` `rea
 
 ### RDR-09 · The bar at selected words has 17 pictures without a word
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-mark-01-was` `read-mark-01-now` `ar-read-mark-01-was` `ar-read-mark-01-now`
 
-- Now: Five colours and twelve small pictures. A book, a stack, a spark, headphones: what each does shows only when the pointer rests on it. Two of them make a card, “Knowledge card” and “Make a card”.
-- Change: Colours first, then five actions with their names: Note, Card, Look up, Ask, Copy with source. The rest is under “…”.
+- How it was: Five colours and twelve small pictures. A book, a stack, a spark, headphones: what each does shows only when the pointer rests on it. Two of them make a card, “Knowledge card” and “Make a card”.
+- Now: Colours first, then five actions with their names: Note, Card, Look up, Ask, Copy with source. The rest is under “…”.
 - Gain: You see what you can do, and nothing is lost.
 
 ### RDR-10 · The window “Reader Plugins” shows program code
@@ -103,10 +103,10 @@ Confusing · Small work · **Waiting for the user** · `read-look-01-now` `read-
 
 ### RDR-12 · The menu “…” hides the useful things behind five groups
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-menu-01-now` `read-menu-01-better` `ar-read-menu-01-now` `ar-read-menu-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-menu-01-was` `read-menu-01-now` `ar-read-menu-01-was` `ar-read-menu-01-now`
 
-- Now: Read aloud, bookmark and lists lie two steps deep, in a group called “Study & panels”. Around 40 entries stand in five groups. Many repeat what the bar already has: pages, size, the panel, PDF tools.
-- Change: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated.
+- How it was: Read aloud, bookmark and lists lie two steps deep, in a group called “Study & panels”. Around 40 entries stand in five groups. Many repeat what the bar already has: pages, size, the panel, PDF tools.
+- Now: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated.
 - Gain: You find “Read aloud” at the first look.
 
 ### RDR-13 · “Fit Entire Page” changes nothing you can see in an EPUB
@@ -119,10 +119,10 @@ Confusing · Medium work · **Waiting for the user** · `read-look-04-now` `read
 
 ### RDR-24 · Copying the source invents an edition
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `read-mark-01-was` `read-mark-01-now` `ar-read-mark-01-was` `ar-read-mark-01-now`
 
-- Now: “Copy Scholarly Citation” copies only the source, not your words. When BagLib does not know the edition, it writes “Private edition”, in Arabic «طبعة خاصة». No message says that something was copied.
-- Change: “Copy with source” copies the words and their source. What BagLib does not know is left out. A short message says “Copied”.
+- How it was: “Copy Scholarly Citation” copies only the source, not your words. When BagLib does not know the edition, it writes “Private edition”, in Arabic «طبعة خاصة». No message says that something was copied.
+- Now: “Copy with source” copies the words and their source. What BagLib does not know is left out. A short message says “Copied”.
 - Gain: You can paste it into your work without correcting it.
 
 ### RDR-14 · With the panel open, an empty block stands above it and the words in the bar are cut
@@ -199,7 +199,7 @@ Untidy · Small work · **Waiting for the user** · `read-mark-11-now` `read-mar
 
 ### RDR-23 · The choices of the search have difficult names and take four lines
 
-Untidy · Small work · **Waiting for the user** · `read-find-02-now` `read-find-02-better` `ar-read-find-02-now` `ar-read-find-02-better`
+Untidy · Small work · **Waiting for the user** · `read-find-02-was` `read-find-02-now` `read-find-02-better` `ar-read-find-02-was` `ar-read-find-02-now` `ar-read-find-02-better`
 
 - Now: “Normalize Diacritics & Morphology” and “Match Whole Word” break into two and three lines, and the count runs into the button “Aa”. Each result says its page twice.
 - Change: The count and the arrows stand below the field. The choices are behind one button, with everyday names. The page stands once, above its results.
@@ -225,7 +225,7 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - Looks like a book too: the same paper, letters and tools.
 - **Two pages side by side** · `read-open-04-now` `ar-read-open-04-now` · RDR-05
   - Two pages of a PDF stand like an open book, in Arabic with the first page at the right.
-  - RDR-05 here: In an Arabic EPUB the two pages change places. See “Two pages of an Arabic EPUB”.
+  - RDR-05 here: The first page at the right. Gain: You can read an Arabic EPUB like an open book. How it was: In an Arabic EPUB the two pages change places. See “Two pages of an Arabic EPUB”. Picture: It already shows the repaired screen. The one from before was not kept.
 - **All pages below each other** · `read-open-05-now` `ar-read-open-05-now`
   - The page number in the bar follows as you scroll.
 - **Reading mode** · `read-open-06-now` `ar-read-open-06-now` · RDR-25
@@ -239,20 +239,20 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 
 ### The menus
 
-- **The menu “…”** · `read-menu-01-now` `read-menu-01-better` `ar-read-menu-01-now` `ar-read-menu-01-better` · RDR-12
+- **The menu “…”** · `read-menu-01-was` `read-menu-01-now` `ar-read-menu-01-was` `ar-read-menu-01-now` · RDR-12
 - **View and layout** · `read-menu-02-now` `ar-read-menu-02-now` · RDR-12
-  - RDR-12 here: Everything here except the last entry is also on the bar. No tick shows which view is on.
+  - RDR-12 here: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated. Gain: You find “Read aloud” at the first look. How it was: Everything here except the last entry is also on the bar. No tick shows which view is on.
 - **Study and panels** · `read-menu-03-now` `ar-read-menu-03-now` · RDR-12
-  - RDR-12 here: Reading aloud is the fifth entry of the second list.
+  - RDR-12 here: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated. Gain: You find “Read aloud” at the first look. How it was: Reading aloud is the fifth entry of the second list.
 - **Document and PDF tools** · `read-menu-04-now` `ar-read-menu-04-now` · RDR-12
   - The versions of the file and undoing the last change are here.
-  - RDR-12 here: The rest is also behind the wrench on the bar.
+  - RDR-12 here: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated. Gain: You find “Read aloud” at the first look. How it was: The rest is also behind the wrench on the bar.
 - **Display and settings** · `read-menu-05-now` `ar-read-menu-05-now` · RDR-12
-  - RDR-12 here: Four entries of which one, the letters, does little in a PDF. See “Letters and light in a PDF”.
+  - RDR-12 here: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated. Gain: You find “Read aloud” at the first look. How it was: Four entries of which one, the letters, does little in a PDF. See “Letters and light in a PDF”.
 - **Add to a pathway** · `read-menu-06-now` `ar-read-menu-06-now`
   - Offers your pathways, or a new one.
 - **Go to a page** · `read-menu-07-now` `ar-read-menu-07-now` · RDR-12
-  - RDR-12 here: All four are on the bar already.
+  - RDR-12 here: One short list. Reading aids first, then keeping the page, then letters and file. What is on the bar is not repeated. Gain: You find “Read aloud” at the first look. How it was: All four are on the bar already.
 - **The menu of the file** · `read-menu-08-now` `ar-read-menu-08-now`
   - Open, save and protect the file. The tools below belong to the area “PDF tools”.
 - **Right-click on the page** · `read-menu-09-now` `ar-read-menu-09-now`
@@ -269,7 +269,7 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - Your bookmarks, with their page.
 - **Marks** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better` · RDR-08, RDR-16, RDR-03
   - RDR-16 here: A note is called “Comment on the page (C)”, with the letter of its key.
-- **Notes** · `read-panel-05-now` `read-panel-05-better` `ar-read-panel-05-now` `ar-read-panel-05-better` · RDR-08, RDR-15
+- **Notes** · `read-panel-05-now` `ar-read-panel-05-now` · RDR-08, RDR-15
   - RDR-08 here: The same three marks as in the place “Marks”, in another design.
   - RDR-15 here: A second title and a second close button.
 - **Cards** · `read-panel-06-now` `ar-read-panel-06-now`
@@ -282,18 +282,18 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 
 - **Open the search** · `read-find-01-now` `ar-read-find-01-now` · RDR-15
   - RDR-15 here: Two titles and two close buttons before the field.
-- **The results** · `read-find-02-now` `read-find-02-better` `ar-read-find-02-now` `ar-read-find-02-better` · RDR-07, RDR-23
+- **The results** · `read-find-02-was` `read-find-02-now` `read-find-02-better` `ar-read-find-02-was` `ar-read-find-02-now` `ar-read-find-02-better` · RDR-07, RDR-23
 - **The next result** · `read-find-03-now` `ar-read-find-03-now` · RDR-07
-  - RDR-07 here: The page is the right one. Where the word stands on it, you must find yourself.
+  - RDR-07 here: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows. Gain: You see the word at once instead of reading the page for it. How it was: The page is the right one. Where the word stands on it, you must find yourself.
 - **Nothing found** · `read-find-04-now` `ar-read-find-04-now`
   - Says so, and what you can try.
 - **A word that is on the page** · `ar-read-find-05-now` · RDR-06
 - **In an EPUB book** · `read-find-06-now` `ar-read-find-06-now` · RDR-07
-  - RDR-07 here: Here too the word is not marked on the page.
+  - RDR-07 here: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows. Gain: You see the word at once instead of reading the page for it. How it was: Here too the word is not marked on the page.
 
 ### Marking
 
-- **Select words** · `read-mark-01-now` `read-mark-01-better` `ar-read-mark-01-now` `ar-read-mark-01-better` · RDR-09, RDR-24
+- **Select words** · `read-mark-01-was` `read-mark-01-now` `ar-read-mark-01-was` `ar-read-mark-01-now` · RDR-09, RDR-24
 - **Highlighted** · `read-mark-02-now` `ar-read-mark-02-now`
   - One press on a colour, and the words are coloured. BagLib writes it into the file by itself.
 - **Press a highlight** · `read-mark-03-now` `ar-read-mark-03-now`
@@ -344,12 +344,12 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - A small box with the meaning, without leaving the line. Here no dictionary is installed.
 - **What BagLib knows about it** · `read-word-05-now` `ar-read-word-05-now` · RDR-19, RDR-09
   - RDR-19 here: The bar stands behind the window.
-  - RDR-09 here: “Knowledge card” is not a card for review. Under “…” its name could be “What BagLib knows about this”.
+  - RDR-09 here: Colours first, then five actions with their names: Note, Card, Look up, Ask, Copy with source. The rest is under “…”. Gain: You see what you can do, and nothing is lost. How it was: “Knowledge card” is not a card for review. Under “…” its name could be “What BagLib knows about this”.
 - **A research question** · `read-word-06-now` `ar-read-word-06-now`
   - One field, saved with the sentence.
 - **Save a quote** · `read-word-07-now` `ar-read-word-07-now` · FND-04
   - Your words, a remark if you like, and a message where it went.
-  - FND-04 here: Its orange button is one more colour of main buttons.
+  - FND-04 here: How it was: Its orange button is one more colour of main buttons.
 
 ### Listen and scroll
 

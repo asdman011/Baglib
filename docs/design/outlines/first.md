@@ -8,49 +8,49 @@ What someone new sees: the welcome, the first book, the first steps on Home, and
 - **Design:** https://claude.ai/artifact/LPnXH3YsSHDQWiQyNAvAfk (private to the user) · saved 2026-12-29, version 1798513555-cb07
 - **The app has changed since; not shown here yet:** KEY-956: first book says close, not post; empty library offers to add a book; list of guides in Support
 - **Pictures:** 189. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The installation itself, a person who has never seen BagLib, a touch screen, everything with the keyboard alone
 
 ## Suggestions
 
 ### FST-01 · The guide of Pathways cannot go on
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `fst-w-stop-now` `ar-fst-w-stop-now`
+Broken · Small work · **Repaired on 28 December 2026** · `fst-w-stop-now` `ar-fst-w-stop-now`
 
-- Now: It waits for the first step of the new pathway, but a new pathway has none since yesterday. “Take me back” finds nothing either.
-- Change: The guide shows “Add step”, lets you write the first one, and then goes on.
+- How it was: It waits for the first step of the new pathway, but a new pathway has none since yesterday. “Take me back” finds nothing either.
+- Now: The guide shows “Add step”, lets you write the first one, and then goes on.
 - Gain: You come to the end.
 
 ### FST-02 · Without the PDF tools a message covers “Show answer”
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `fst-recall-now` `ar-fst-recall-now`
+Broken · Small work · **Repaired on 28 December 2026** · `fst-recall-now` `ar-fst-recall-now`
 
-- Now: Who leaves the PDF tools out while installing sees “PDF engine unavailable” at the bottom of every page, for good. Here it lies on the button that is needed next.
-- Change: What was left out on purpose is not reported. A real fault stands in the corner and can be closed.
+- How it was: Who leaves the PDF tools out while installing sees “PDF engine unavailable” at the bottom of every page, for good. Here it lies on the button that is needed next.
+- Now: What was left out on purpose is not reported. A real fault stands in the corner and can be closed.
 - Gain: The button can be pressed.
 
 ### FST-03 · The page says “post it”, but nothing can be posted
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-post-now` `fst-post-better` `ar-fst-post-now` `ar-fst-post-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-post-was` `fst-post-now` `ar-fst-post-was` `ar-fst-post-now`
 
-- Now: The third line of the page tells you to post your answer. That button is gone since the new note box: everything is kept by itself. The guide says “Close it” at the same time.
-- Change: The page says: “Write your answer, and close it. It is kept.”
+- How it was: The third line of the page tells you to post your answer. That button is gone since the new note box: everything is kept by itself. The guide says “Close it” at the same time.
+- Now: The page says: “Write your answer, and close it. It is kept.”
 - Gain: Page and guide say the same.
 
 ### FST-05 · The guide explains books that are not there yet
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-l-offer-now` `fst-l-offer-better` `ar-fst-l-offer-now` `ar-fst-l-offer-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-l-offer-was` `fst-l-offer-now` `ar-fst-l-offer-was` `ar-fst-l-offer-now`
 
-- Now: It comes in the empty library. It shows how to search among no books, and says “Press Read to open one. Its three dots have everything else”, where there are none.
-- Change: In the empty library it only shows how to add books. The rest comes when the first book is there.
+- How it was: It comes in the empty library. It shows how to search among no books, and says “Press Read to open one. Its three dots have everything else”, where there are none.
+- Now: In the empty library it only shows how to add books. The rest comes when the first book is there.
 - Gain: You try each thing when you have it.
 
 ### FST-06 · “No thanks” cannot be taken back
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-n-offer-now` `fst-n-offer-better` `ar-fst-n-offer-now` `ar-fst-n-offer-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-n-offer-was` `fst-n-offer-now` `ar-fst-n-offer-was` `ar-fst-n-offer-now`
 
-- Now: Each of the nine small guides is offered once. After that it can be found nowhere again. Only the first book can be opened again, from the settings and from “Support”.
-- Change: A list of the guides on the page “Support”, with what you have done.
+- How it was: Each of the nine small guides is offered once. After that it can be found nowhere again. Only the first book can be opened again, from the settings and from “Support”.
+- Now: A list of the guides on the page “Support”, with what you have done.
 - Gain: You learn a place when you need it.
 
 ### FST-04 · The guide begins behind an open window
@@ -69,8 +69,8 @@ Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-
   - FND-10 here: “Baglib” or “BagLib”: one spelling is still to be chosen.
   - One question only: read the first book, or go straight in. Language and light or dark can be chosen at once. It says how long it takes and that nothing leaves the computer.
 - **Home after “Skip it”** · `fst-home-now` `ar-fst-home-now` · HOM-04
-  - HOM-04 here: The prayer times are those of Makkah, and nobody asked where you live.
   - The first steps wait here, with the book beside them. The cross takes them away.
+  - HOM-04 here: How it was: The prayer times are those of Makkah, and nobody asked where you live.
 - **The empty library** · `fst-lib-now` `ar-fst-lib-now`
   - Two clear ways: add books, or read the first book.
 - **Home after the book** · `fst-steps-now` `ar-fst-steps-now`
@@ -112,7 +112,7 @@ Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-
   - It names the picture on the button.
 - **Write your answer** · `fst-answer-now` `ar-fst-answer-now`
   - A few words, or an example.
-- **Close it** · `fst-post-now` `fst-post-better` `ar-fst-post-now` `ar-fst-post-better` · FST-03
+- **Close it** · `fst-post-was` `fst-post-now` `ar-fst-post-was` `ar-fst-post-now` · FST-03
   - It says that your words are already kept.
 - **The tools of the reader** · `fst-tools-now` `ar-fst-tools-now`
   - Three buttons for later, without a lesson about each.
@@ -137,16 +137,16 @@ Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-
 
 ### Library, Notes, Quran
 
-- **Library: the offer** · `fst-l-offer-now` `fst-l-offer-better` `ar-fst-l-offer-now` `ar-fst-l-offer-better` · FST-05, FST-06
-  - FST-06 here: Who says no does not find the guide again.
+- **Library: the offer** · `fst-l-offer-was` `fst-l-offer-now` `ar-fst-l-offer-was` `ar-fst-l-offer-now` · FST-05, FST-06
   - A small card in the corner, once. It covers nothing and takes nothing from your typing.
+  - FST-06 here: A list of the guides on the page “Support”, with what you have done. Gain: You learn a place when you need it. How it was: Who says no does not find the guide again.
 - **Add your books** · `fst-l-add-now` `ar-fst-l-add-now`
   - The first step fits.
 - **Find a book** · `fst-l-search-now` `ar-fst-l-search-now` · FST-05
-  - FST-05 here: There is nothing to find yet.
+  - FST-05 here: In the empty library it only shows how to add books. The rest comes when the first book is there. Gain: You try each thing when you have it. How it was: There is nothing to find yet.
 - **Your books are here** · `fst-l-book-now` `ar-fst-l-book-now` · FST-05
-  - FST-05 here: It speaks about “Read” and three dots, which are not there yet.
-- **Notes: the offer** · `fst-n-offer-now` `fst-n-offer-better` `ar-fst-n-offer-now` `ar-fst-n-offer-better` · FST-06
+  - FST-05 here: In the empty library it only shows how to add books. The rest comes when the first book is there. Gain: You try each thing when you have it. How it was: It speaks about “Read” and three dots, which are not there yet.
+- **Notes: the offer** · `fst-n-offer-was` `fst-n-offer-now` `ar-fst-n-offer-was` `ar-fst-n-offer-now` · FST-06
   - The same small card.
 - **A new note** · `fst-n-new-now` `ar-fst-n-new-now`
   - It points at the button.
@@ -198,7 +198,7 @@ Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-
 - **A new pathway** · `fst-w-new-now` `ar-fst-w-new-now`
   - It points at the button.
 - **Give it a name** · `fst-w-name-now` `ar-fst-w-name-now` · FST-01
-  - FST-01 here: “A ready plan is chosen for you above.” The plan stands below, and “Later” is chosen.
+  - FST-01 here: The guide shows “Add step”, lets you write the first one, and then goes on. Gain: You come to the end. How it was: “A ready plan is chosen for you above.” The plan stands below, and “Later” is chosen. Picture: It already shows the repaired screen. The one from before was not kept.
 - **Create it** · `fst-w-create-now` `ar-fst-w-create-now`
   - The card stands beside the window.
 - **Add the first step** · `fst-w-stop-now` `ar-fst-w-stop-now` · FST-01

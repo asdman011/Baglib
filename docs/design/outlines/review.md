@@ -7,8 +7,8 @@ Cards and decks: today's cards, making cards, the list of cards, options, number
 - **State:** drawn; suggestions wait · Jira KEY-916
 - **Design:** https://claude.ai/artifact/4WoXPWwa1K7dcXtukEtC8j (private to the user) · saved 2026-12-29, version 1798513390-2393
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
-- **Pictures:** 220. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 214. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows (bringing in from Anki, pictures), cards with sound, decks made from a dictionary, a touch screen.
 
 ## Suggestions
@@ -17,16 +17,16 @@ Cards and decks: today's cards, making cards, the list of cards, options, number
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-918)** · `rev-kind-04-now` `ar-rev-kind-04-now`
 
-- Now: You type an answer, press “Show Answer”, and your words have vanished. Only the right answer stands there. That is the whole purpose of this kind of card.
-- Change: Your words stay, with right and wrong letters in two colours, above the answer.
+- How it was: You type an answer, press “Show Answer”, and your words have vanished. Only the right answer stands there. That is the whole purpose of this kind of card.
+- Now: Your words stay, with right and wrong letters in two colours, above the answer.
 - Gain: You see your mistake.
 
 ### REV-02 · The list shows code in place of the text
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-919)** · `rev-list-02-now` `ar-rev-list-02-now`
 
-- Now: “<div class="surah">al-Fatiha 5</div>…” stands where the ayah should be. The same for hadiths, verses, and cards with a hidden or typed word.
-- Change: The plain words of the card, Arabic in Amiri.
+- How it was: “<div class="surah">al-Fatiha 5</div>…” stands where the ayah should be. The same for hadiths, verses, and cards with a hidden or typed word.
+- Now: The plain words of the card, Arabic in Amiri.
 - Gain: You recognise your cards.
 
 ### REV-03 · A card in the list cannot be opened
@@ -234,9 +234,9 @@ Idea · Small work · **Waiting for the user** · `rev-rev-10-now` `rev-rev-10-b
 - **A new card** · `rev-add-01-now` `rev-add-01-better` `ar-rev-add-01-now` `ar-rev-add-01-better` · REV-07
 - **Front and back** · `rev-add-02-now` `ar-rev-add-02-now`
   - You see the card while you write.
-- **Multiple choice** · `rev-add-03-now` `rev-add-03-better` `ar-rev-add-03-now` `ar-rev-add-03-better` · REV-07
+- **Multiple choice** · `rev-add-03-now` `ar-rev-add-03-now` · REV-07
   - REV-07 here: Only a front and a back. It saves an ordinary card.
-- **Hiding words** · `rev-add-04-now` `rev-add-04-better` `ar-rev-add-04-now` `ar-rev-add-04-better` · REV-07
+- **Hiding words** · `rev-add-04-now` `ar-rev-add-04-now` · REV-07
   - REV-07 here: Nothing says how a word is hidden.
 - **If you know how** · `rev-add-05-now` `ar-rev-add-05-now` · REV-07
   - REV-07 here: You have to type “{{c1::631 AH}}”.
@@ -284,7 +284,7 @@ Idea · Small work · **Waiting for the user** · `rev-rev-10-now` `rev-rev-10-b
 
 - **The list** · `rev-list-01-now` `rev-list-01-better` `ar-rev-list-01-now` `ar-rev-list-01-better` · REV-03, REV-15
 - **Ayahs and hadiths in the list** · `rev-list-02-now` `ar-rev-list-02-now` · REV-02
-- **Three cards chosen** · `rev-list-03-now` `rev-list-03-better` `ar-rev-list-03-now` `ar-rev-list-03-better` · REV-03
+- **Three cards chosen** · `rev-list-03-now` `ar-rev-list-03-now` · REV-03
   - REV-03 here: “Suspend”, “Unsuspend”, “Reschedule (days)”: the words are not explained.
   - Moving, tags, setting aside and deleting for many at once.
 - **Deleting them** · `rev-list-04-now` `ar-rev-list-04-now`

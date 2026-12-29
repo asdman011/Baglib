@@ -11,30 +11,6 @@ Colours, letters, buttons, windows, and the eight approved rules every screen fo
 
 ## Suggestions
 
-### FND-01 · The main button is white on white
-
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `fnd-01-now` `fnd-01-better` `ar-fnd-01-now` `ar-fnd-01-better`
-
-- Now: The main button is white on white. Only an empty box shows.
-- Change: Use the app’s own green button.
-- Gain: You can find moved books again.
-
-### FND-02 · The chosen tab is dark green on nearly black
-
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it before** · `fnd-02-now` `fnd-02-better` `ar-fnd-02-now` `ar-fnd-02-better`
-
-- Now: The chosen tab is dark green on nearly black. Measured 1.9 to 1; words need 4.5.
-- Change: The light green the app already has for words at night. 33 places in 13 windows.
-- Gain: You see at once where you are.
-
-### FND-05 · At night “Delete” is white on light red
-
-Confusing · Small work · **Built on 29 December 2026 (KEY-948)** · `fnd-04-now` `fnd-04-better`
-
-- Now: At night “Delete” is white on light red: 2.8 to 1, hard to read, and it glows.
-- Change: A deep red with white words.
-- Gain: The most dangerous button is the clearest.
-
 ### FND-08 · Review and the assistant have the same sparkles
 
 Confusing · Small work · **Waiting for the user** · `fnd-07-now` `fnd-07-better`
@@ -58,14 +34,6 @@ Untidy · Medium work · **Waiting for the user** · `fnd-03-now` `fnd-03-better
 - Now: Five screens have a heading of their own: another letter, another size, another place. Your eye starts again on each.
 - Change: The one bar you approved, with the choices these screens have now. In Statistics, “Simple”, “More statistics” and “Options” move behind the filter button.
 - Gain: Every screen begins the same, and 40 to 140 more pixels for what you came for.
-
-### FND-04 · The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners
-
-Untidy · Medium work · **Built on 29 December 2026 (KEY-948)** · `fnd-04-now` `fnd-04-better`
-
-- Now: The main button is dark green, bright green (1), orange (2), blue (3) or purple (4), with square, soft or round corners.
-- Change: Evergreen everywhere, one shape. In a window with two actions the second is quiet.
-- Gain: You always know which button moves you on.
 
 ### FND-06 · Eleven windows have 3 kinds of corners, 4 sizes of title, 2 kinds of letters, 4 sizes of the closing button (one of them framed), and 5 strengths of shade behind them
 
@@ -132,15 +100,19 @@ Untidy · Small work · **Your decision** · `fnd-09-now` `fnd-09-better` `ar-fn
 
 ### Where the app breaks them
 
-**FND-01 · A button that cannot be seen**
+**FND-01 · A button that could not be seen**
 
-- Now: Storage window, light · `fnd-01-now` `ar-fnd-01-now`
-- Better: Storage window, light · `fnd-01-better` `ar-fnd-01-better`
+- HOW IT WAS · Storage window, light · `fnd-01-was` `ar-fnd-01-was`
+- NOW, DRAWN (ITS PICTURE FOLLOWS) · Storage window, light · `fnd-01-now` `ar-fnd-01-now`
+
+**FND-02 · The chosen tab was the one you could not read**
+
+- HOW IT WAS · Web clipper, Arabic, dark · `ar-fnd-02-was`
 
 **FND-02 in English, light: good as it is**
 
 - Now: Web clipper, light · `fnd-02-now` `ar-fnd-02-now`
-- Better: Web clipper, light, with the one window head · `fnd-02-better` `ar-fnd-02-better`
+- Better: Web clipper, light, with the one window head · `fnd-02-better`
 
 **FND-03 · Every screen begins the same way**
 
@@ -149,8 +121,8 @@ Untidy · Small work · **Your decision** · `fnd-09-now` `fnd-09-better` `ar-fn
 
 **FND-04 · Six colours for one job**
 
-- Now: Main buttons · `fnd-04-now`
-- Better: Main buttons · `fnd-04-better`
+- HOW IT WAS · Main buttons · `fnd-04-was`
+- NOW, DRAWN (ITS PICTURE FOLLOWS) · Main buttons · `fnd-04-now`
 
 **FND-06 · One head for every window**
 

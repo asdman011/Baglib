@@ -6,8 +6,8 @@ The search over everything, the large search window with books online, texts and
 
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/DmTHzhRoaikKRbcxrQNevV (private to the user) · saved 2026-12-29, version 1798510218-25d5
-- **Pictures:** 144. A name in `this form` is a picture: `docs/design/previews/search/<name>.webp`. Its page is `docs/design/canvases/search/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 142. A name in `this form` is a picture: `docs/design/previews/search/<name>.webp`. Its page is `docs/design/canvases/search/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The online libraries with internet, buttons that open a website, the card from Wikipedia, text recognition of scans, poems, own dictionary files, a touch screen, everything with the keyboard alone
 
 ## Suggestions
@@ -16,40 +16,40 @@ The search over everything, the large search window with books online, texts and
 
 Broken · Small work · **Repaired on 29 December 2026 (KEY-935)** · `sea-dic-07-now` `ar-sea-dic-07-now`
 
-- Now: In Hans Wehr and Lane the English sentences start at the right. Brackets and commas jump to the wrong end, and the order of the words is lost.
-- Change: English runs from left to right, and the Arabic words in it keep their own direction.
+- How it was: In Hans Wehr and Lane the English sentences start at the right. Brackets and commas jump to the wrong end, and the order of the words is lost.
+- Now: English runs from left to right, and the Arabic words in it keep their own direction.
 - Gain: The two dictionaries for English readers can be read.
 
 ### SEA-02 · «الصبر» finds nothing in the Quran
 
 Broken · Medium work · **Repaired on 29 December 2026 (KEY-936)** · `sea-pal-02-now` `sea-pal-02-better` `ar-sea-pal-02-now` `ar-sea-pal-02-better`
 
-- Now: A word with «ال» finds only ayahs in which it stands exactly so. «الصبر» gives none, «بالصبر» gives four, and no word tells you that something was left out.
-- Change: The beginnings و ف ب ل ك and ال make no difference.
+- How it was: A word with «ال» finds only ayahs in which it stands exactly so. «الصبر» gives none, «بالصبر» gives four, and no word tells you that something was left out.
+- Now: The beginnings و ف ب ل ك and ال make no difference.
 - Gain: You can trust the search in the Quran.
 
 ### SEA-03 · Without internet it says that there is no such book
 
 Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-11-now` `ar-sea-hub-11-now`
 
-- Now: None of the five libraries answered. The window says “No matching books found”.
-- Change: It says that they could not be reached, and offers to try again.
+- How it was: None of the five libraries answered. The window says “No matching books found”.
+- Now: It says that they could not be reached, and offers to try again.
 - Gain: You do not give up a book that exists.
 
 ### SEA-04 · “View in Library” does not go to the book
 
 Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-09-now` `ar-sea-hub-09-now`
 
-- Now: It only opens the Library, and you search for the book a second time.
-- Change: It opens the details of this book.
+- How it was: It only opens the Library, and you search for the book a second time.
+- Now: It opens the details of this book.
 - Gain: One press instead of a second search.
 
 ### SEA-14 · Some dictionaries show another word
 
 Broken · Medium work · **Repaired on 29 December 2026 (KEY-938)** · `sea-dic-06-now` `ar-sea-dic-06-now`
 
-- Now: For «كتاب» one dictionary shows «تأب»: other letters, another meaning. The same for «كريم» (it shows «ريم»), «فقير» («قير»), «بلاد» («لاد») and «كلام» («لأم»). Nothing says that this is not your word.
-- Change: Only entries that really belong to the word. If a dictionary has none, it is not shown.
+- How it was: For «كتاب» one dictionary shows «تأب»: other letters, another meaning. The same for «كريم» (it shows «ريم»), «فقير» («قير»), «بلاد» («لاد») and «كلام» («لأم»). Nothing says that this is not your word.
+- Now: Only entries that really belong to the word. If a dictionary has none, it is not shown.
 - Gain: You never learn a wrong meaning.
 
 ### SEA-05 · “Find books” is really the search in everything
@@ -221,14 +221,14 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
 - **One dictionary** · `sea-dic-07-now` `ar-sea-dic-07-now` · SEA-01
   - One press chooses the dictionary.
 - **An English word** · `sea-dic-04-now` `sea-dic-04-better` `ar-sea-dic-04-now` `ar-sea-dic-04-better` · SEA-08, SEA-01
-  - SEA-01 here: The same: English from right to left.
+  - SEA-01 here: English runs from left to right, and the Arabic words in it keep their own direction. Gain: The two dictionaries for English readers can be read. How it was: The same: English from right to left. Picture: It already shows the repaired screen. The one from before was not kept.
 - **A word with “the”** · `sea-dic-09-now` `ar-sea-dic-09-now`
   - «الرحمة» is understood as «رحمة».
 - **Three words at once** · `sea-dic-05-now` `ar-sea-dic-05-now`
   - One tab for each word.
 - **Added to revision** · `sea-dic-10-now` `ar-sea-dic-10-now`
   - The word becomes a card in Review.
-- **A word that does not exist** · `sea-dic-03-now` `sea-dic-03-better` `ar-sea-dic-03-now` `ar-sea-dic-03-better` · SEA-06
+- **A word that does not exist** · `sea-dic-03-now` `ar-sea-dic-03-now` · SEA-06
   - SEA-06 here: Three made-up forms of the word are offered, as if they were roots.
   - It says clearly that no dictionary has it.
 - **What it stands for in the Quran** · `sea-px-01-now` `ar-sea-px-01-now`

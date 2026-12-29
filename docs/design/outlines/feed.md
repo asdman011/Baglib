@@ -7,8 +7,8 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 - **State:** drawn; suggestions wait · Jira KEY-928
 - **Design:** https://claude.ai/artifact/18SvaYVTbD2sSjbfx3jH5p (private to the user) · saved 2026-12-29, version 1798508650-4f33
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
-- **Pictures:** 112. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 106. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Real websites and films from the internet, hundreds of sources, the reminder for Raqa'iq, choosing the articles of a page by pointing, files with a list of sources, a touch screen, everything with the keyboard alone
 
 ## Suggestions
@@ -17,32 +17,32 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-930)** · `fed-read-03-now` `ar-fed-read-03-now`
 
-- Now: “The man who knew every book” is a heading, “A book that nobody can find” a quote, and “Put books on one subject together” the first point of a list. Nothing shows it, and there is no space between paragraphs.
-- Change: The same letters and spaces as in the reader: headings, points, quotes.
+- How it was: “The man who knew every book” is a heading, “A book that nobody can find” a quote, and “Put books on one subject together” the first point of a list. Nothing shows it, and there is no space between paragraphs.
+- Now: The same letters and spaces as in the reader: headings, points, quotes.
 - Gain: A long article can be read.
 
 ### FED-02 · Removing a source takes your chosen articles with it, at once
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-931)** · `fed-menu-01-now` `ar-fed-menu-01-now`
 
-- Now: “Remove this source?” sounds like a question, but one press removes it for good, with the articles that you gave a star, put aside or put into a list. There is no way back. Your notes stay.
-- Change: A real question that says what will go. Articles that you chose stay.
+- How it was: “Remove this source?” sounds like a question, but one press removes it for good, with the articles that you gave a star, put aside or put into a list. There is no way back. Your notes stay.
+- Now: A real question that says what will go. Articles that you chose stay.
 - Gain: Nothing you chose is lost by one press.
 
 ### FED-03 · When something fails, the words are wrong or missing
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-932)** · `fed-st-02-now` `ar-fed-st-02-now`
 
-- Now: All six sources failed. The bar says “Synced: sources (0), new (0)” and the list “No items cached yet. Click Refresh All”. Only small triangles tell the truth.
-- Change: It says what happened, what you can do, and when BagLib tries again.
+- How it was: All six sources failed. The bar says “Synced: sources (0), new (0)” and the list “No items cached yet. Click Refresh All”. Only small triangles tell the truth.
+- Now: It says what happened, what you can do, and when BagLib tries again.
 - Gain: You know that it is the internet, not you.
 
 ### FED-04 · The small window is see-through
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-933)** · `fed-sub-01-now` `ar-fed-sub-01-now`
 
-- Now: The subjects and the articles behind them run into each other.
-- Change: A solid menu above everything, as elsewhere in BagLib.
+- How it was: The subjects and the articles behind them run into each other.
+- Now: A solid menu above everything, as elsewhere in BagLib.
 - Gain: The words can be read.
 
 ### FED-05 · Three rows of filters above the list
@@ -121,16 +121,16 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 
 - **Unread** · `fed-l-01-now` `fed-l-01-better` `ar-fed-l-01-now` `ar-fed-l-01-better` · FED-05, FED-10
   - Three columns: where from, what, and the article. Pictures, the first lines and a dot for unread.
-- **One subject** · `fed-fil-02-now` `fed-fil-02-better` `ar-fed-fil-02-now` `ar-fed-fil-02-better` · FED-05
+- **One subject** · `fed-fil-02-now` `ar-fed-fil-02-now` · FED-05
   - FED-05 here: The chosen subject is half hidden at the edge.
 - **Coming back later** · `fed-fil-03-now` `ar-fed-fil-03-now` · FED-05
   - FED-05 here: The filter is still on when you return, and “All Unread 8” above two articles is the only hint.
 - **Only videos** · `fed-fil-01-now` `ar-fed-fil-01-now`
   - Quick and clear.
-- **Searching for a word** · `fed-find-01-now` `fed-find-01-better` `ar-fed-find-01-now` `ar-fed-find-01-better` · FED-03
-  - FED-03 here: There are articles about libraries, but they were read before, and the search looks only at the unread. It says “No items cached yet”.
+- **Searching for a word** · `fed-find-01-now` `ar-fed-find-01-now` · FED-03
+  - FED-03 here: It says what happened, what you can do, and when BagLib tries again. Gain: You know that it is the internet, not you. How it was: There are articles about libraries, but they were read before, and the search looks only at the unread. It says “No items cached yet”. Picture: It already shows the repaired screen. The one from before was not kept.
 - **A word that is nowhere** · `fed-find-02-now` `ar-fed-find-02-now` · FED-03
-  - FED-03 here: The same sentence again.
+  - FED-03 here: It says what happened, what you can do, and when BagLib tries again. Gain: You know that it is the internet, not you. How it was: The same sentence again. Picture: It already shows the repaired screen. The one from before was not kept.
 - **Everything** · `fed-all-01-now` `ar-fed-all-01-now`
   - Read articles are paler.
 - **Giving a subject** · `fed-sub-01-now` `ar-fed-sub-01-now` · FED-04
@@ -142,16 +142,16 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 ### An article
 
 - **Reading** · `fed-read-01-now` `fed-read-01-better` `ar-fed-read-01-now` `ar-fed-read-01-better` · FED-06, FED-01
-  - FED-01 here: The first lines are there, but see further down.
   - Only the article: no advertising, no menus of the website.
+  - FED-01 here: The same letters and spaces as in the reader: headings, points, quotes. Gain: A long article can be read. How it was: The first lines are there, but see further down. Picture: It already shows the repaired screen. The one from before was not kept.
 - **Further down** · `fed-read-03-now` `ar-fed-read-03-now` · FED-01
 - **An Arabic article** · `fed-read-02-now` `ar-fed-read-02-now` · FED-01
-  - FED-01 here: The same here.
   - Its direction is right in both languages.
+  - FED-01 here: The same letters and spaces as in the reader: headings, points, quotes. Gain: A long article can be read. How it was: The same here. Picture: It already shows the repaired screen. The one from before was not kept.
 - **Words selected** · `fed-sel-01-now` `ar-fed-sel-01-now`
   - Colours, a comment, a quote and copying, right beside the words: as in the reader.
 - **Notes beside it** · `fed-know-01-now` `fed-know-01-better` `ar-fed-know-01-now` `ar-fed-know-01-better` · FED-08
-- **With a note** · `fed-know-02-now` `fed-know-02-better` `ar-fed-know-02-now` `ar-fed-know-02-better` · FED-08
+- **With a note** · `fed-know-02-now` `ar-fed-know-02-now` · FED-08
   - FED-08 here: Your note stands at the very bottom, in small letters.
 - **About the author** · `fed-know-03-now` `ar-fed-know-03-now`
   - It says openly that nothing is known about this author.
@@ -166,8 +166,8 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 - **A lecture** · `fed-vid-01-now` `ar-fed-vid-01-now`
   - The film plays here, with a comment at its minute. Without internet it stays black, as in this test.
 - **A paper** · `fed-pap-01-now` `ar-fed-pap-01-now` · FED-01
-  - FED-01 here: Headings are missing here too.
   - A long title has room.
+  - FED-01 here: The same letters and spaces as in the reader: headings, points, quotes. Gain: A long article can be read. How it was: Headings are missing here too. Picture: It already shows the repaired screen. The one from before was not kept.
 - **The website itself** · `fed-br-01-now` `ar-fed-br-01-now`
   - The real page inside BagLib. Pictures are covered until the modesty filter has looked at them.
 - **A page that is gone** · `fed-err-01-now` `ar-fed-err-01-now`

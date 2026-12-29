@@ -7,8 +7,8 @@ Your own words: writing, folders, finding, comments, lists, taking notes out.
 - **State:** drawn; suggestions wait · Jira KEY-912
 - **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-29, version 1798510144-d977
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); a few main buttons are evergreen (KEY-948); a link to a person opens a small window, a new page is needed (KEY-868, Claude Code)
-- **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 179. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A real microphone, choosing files in the windows of Windows, the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, a touch screen, everything with the keyboard alone.
 
 ## Suggestions
@@ -17,16 +17,16 @@ Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-913)** · `not-home-01-now` `ar-not-home-01-now`
 
-- Now: When BagLib has just started and the newest note belongs to a book, it opens with its first words as the title and without tags. Its own title was “Unity of knowledge”, with the tag “method”. As soon as you change a word, the wrong title is saved and the tags are gone. It came three times out of three.
-- Change: The note opens only when it has been read in full.
+- How it was: When BagLib has just started and the newest note belongs to a book, it opens with its first words as the title and without tags. Its own title was “Unity of knowledge”, with the tag “method”. As soon as you change a word, the wrong title is saved and the tags are gone. It came three times out of three.
+- Now: The note opens only when it has been read in full.
 - Gain: What you wrote stays as you wrote it.
 
 ### NOT-02 · A button in this bar erases the words you chose
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-914)** · `not-words-02-now` `ar-not-words-02-now`
 
-- Now: The last button before the three dots turns the words into a second document. BagLib has no second documents, so the words are not saved.
-- Change: The button goes away, in the bar, in the “/” menu and behind “[[”.
+- How it was: The last button before the three dots turns the words into a second document. BagLib has no second documents, so the words are not saved.
+- Now: The button goes away, in the bar, in the “/” menu and behind “[[”.
 - Gain: No press can take your words.
 
 ### NOT-03 · The “/” menu hides what BagLib is best at
@@ -224,7 +224,7 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - NOT-05 here: The green card again. The number 6655 stands in it twice.
 - **Choosing verses** · `not-write-07b-now` · NOT-06
   - NOT-06 here: The poem of Imru’ al-Qays is not first for «قفا نبك» here either.
-- **No dictionary yet** · `not-write-08-now` `not-write-08-better` `ar-not-write-08-now` `ar-not-write-08-better` · NOT-06
+- **No dictionary yet** · `not-write-08-now` `ar-not-write-08-now` · NOT-06
   - NOT-06 here: It says “Search failed”. The truth is that no dictionary has been added.
 - **A person** · `not-write-08b-now`
   - The name becomes a link to the page of this scholar.
@@ -241,7 +241,7 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 - **The bar, without the button that took words away** · `not-words-02-now` `ar-not-words-02-now` · NOT-02
 - **After opening the note again** · `not-words-03-now` `ar-not-words-03-now`
   - Since 28 December 2026 no button takes your words. What an old note lost before can be brought back under Details.
-- **Colours** · `not-words-04-now` `not-words-04-better` `ar-not-words-04-now` `ar-not-words-04-better` · NOT-04
+- **Colours** · `not-words-04-now` `ar-not-words-04-now` · NOT-04
   - NOT-04 here: 18 colours as a list of English words.
 - **Coloured** · `not-words-05-now` `ar-not-words-05-now`
   - The colour is still there when you open the note again, and later.
@@ -270,12 +270,12 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 - **A tag** · `not-find-02-now`
   - Found by its tag.
 - **Nothing found** · `not-find-03-now` `not-find-03-better` `ar-not-find-03-now` `ar-not-find-03-better` · NOT-10
-- **No notes yet** · `not-find-04-now` `not-find-04-better` `ar-not-find-04-now` `ar-not-find-04-better` · NOT-10
+- **No notes yet** · `not-find-04-now` `ar-not-find-04-now` · NOT-10
   - NOT-10 here: The same twice. It does not show how notes begin.
 - **Sort and filter** · `not-find-05-now` `not-find-05-better` `ar-not-find-05-now` `ar-not-find-05-better` · NOT-08
 - **With one tag** · `not-find-06-now` `ar-not-find-06-now`
   - The choice stands under the search, with its own ×.
-- **“Open questions and follow-up”** · `not-find-07-now` `not-find-07-better` `ar-not-find-07-now` `ar-not-find-07-better` · NOT-08
+- **“Open questions and follow-up”** · `not-find-07-now` `ar-not-find-07-now` · NOT-08
   - NOT-08 here: No notes any more, but “versions: 9 · bytes: 15574” and “Knowledge trash”.
 - **“Book-attached notes”** · `not-find-08-now` `ar-not-find-08-now` · NOT-08
   - NOT-08 here: A second box, and still all notes.
@@ -287,13 +287,13 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 - **Linked notes** · `not-know-01-now` `not-know-01-better` `ar-not-know-01-now` `ar-not-know-01-better` · NOT-07
 - **Changes and comments** · `not-know-02-now` `ar-not-know-02-now` · NOT-07
   - NOT-07 here: You chose this part, and get one line to open.
-- **A comment** · `not-know-03-now` `not-know-03-better` `ar-not-know-03-now` `ar-not-know-03-better` · NOT-07
+- **A comment** · `not-know-03-now` `ar-not-know-03-now` · NOT-07
   - NOT-07 here: The comment is small, the technical lines are many.
 - **The note shows it** · `not-know-03b-now`
   - A small number in the list says that a comment is open.
 - **Open questions** · `not-know-04-now` `ar-not-know-04-now` · NOT-07
   - NOT-07 here: Settings and a trash instead of your questions.
-- **An older version** · `not-know-06-now` `not-know-06-better` `ar-not-know-06-now` `ar-not-know-06-better` · NOT-07
+- **An older version** · `not-know-06-now` `ar-not-know-06-now` · NOT-07
   - NOT-07 here: The whole text in a tiny box with its signs. What changed is not shown.
 - **Explain it back** · `not-know-05-now` `ar-not-know-05-now`
   - First your own words, then the comparison. No answer was asked for.

@@ -7,18 +7,18 @@ Films and recordings: series, the player, what is said, notes at a moment, writi
 - **State:** drawn; suggestions wait · Jira KEY-917
 - **Design:** https://claude.ai/artifact/HgMGJpLWoHv7mZge11vavo (private to the user) · saved 2026-12-28, version 1798477065-b17a
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: a line says the text was written from the sound; a sentence can be corrected
-- **Pictures:** 192. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 190. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows, the small film above other windows, the blurring of faces, looking for new videos, a lecture of many hours, a touch screen.
 
 ## Suggestions
 
 ### LEC-01 · The text has mistakes, and you can neither know nor correct them
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `lec-write-04-now` `lec-write-04-better` `ar-lec-write-04-now` `ar-lec-write-04-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `lec-write-04-was` `lec-write-04-now` `ar-lec-write-04-was` `ar-lec-write-04-now`
 
-- Now: In this lecture “النبي صلى الله عليه وسلم” became “النبي صعصان”. Nothing says that a computer wrote the text and may be wrong, and no sentence can be corrected. Such a mistake is found by the search, goes into your notes, and is quoted.
-- Change: One line says so. Press a sentence with the right button to correct it, and hear it again while you do. Corrected sentences stay when the text is made anew.
+- How it was: In this lecture “النبي صلى الله عليه وسلم” became “النبي صعصان”. Nothing says that a computer wrote the text and may be wrong, and no sentence can be corrected. Such a mistake is found by the search, goes into your notes, and is quoted.
+- Now: One line says so. Press a sentence with the right button to correct it, and hear it again while you do. Corrected sentences stay when the text is made anew.
 - Gain: You can trust and quote what stands there.
 
 ### LEC-02 · Two windows for the same thing, one of them for experts
@@ -187,7 +187,7 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
 - **The menu of a note** · `lec-one-04-now` `ar-lec-one-04-now`
   - The same as everywhere.
 - **A press with the right button on a sentence** · `lec-one-05-now` `ar-lec-one-05-now` · LEC-01
-  - LEC-01 here: The sentence can be copied and noted, but not corrected.
+  - LEC-01 here: One line says so. Press a sentence with the right button to correct it, and hear it again while you do. Corrected sentences stay when the text is made anew. Gain: You can trust and quote what stands there. How it was: The sentence can be copied and noted, but not corrected.
 - **Searching in what is said** · `lec-one-06-now` `ar-lec-one-06-now`
   - Shows only the sentences that fit.
 - **Nothing found** · `lec-one-07-now` `ar-lec-one-07-now`
@@ -222,11 +222,11 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
 - **Before** · `lec-write-00-now` `ar-lec-write-00-now`
   - Says what is missing and offers two ways.
 - **Writing it down** · `lec-write-01-now` `lec-write-01-better` `ar-lec-write-01-now` `ar-lec-write-01-better` · LEC-02
-- **While it works** · `lec-write-02-now` `lec-write-02-better` `ar-lec-write-02-now` `ar-lec-write-02-better` · LEC-02
+- **While it works** · `lec-write-02-now` `ar-lec-write-02-now` · LEC-02
   - LEC-02 here: It says how long it has worked, not how long it will still take. The window covers the lecture.
 - **Done** · `lec-write-03-now` · LEC-02
   - LEC-02 here: “Transcription complete (cues: 42)”.
-- **The text** · `lec-write-04-now` `lec-write-04-better` `ar-lec-write-04-now` `ar-lec-write-04-better` · LEC-01
+- **The text** · `lec-write-04-was` `lec-write-04-now` `ar-lec-write-04-was` `ar-lec-write-04-now` · LEC-01
   - The sentences go with the film, and every word can be searched.
 - **In the background** · `lec-write-05-now` `ar-lec-write-05-now`
   - A small card. You can go on listening or do something else, and stop it at any time.

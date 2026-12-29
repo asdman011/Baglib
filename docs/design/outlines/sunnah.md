@@ -8,7 +8,7 @@ Hadith collections, their explanations, search, lists and cards.
 - **Design:** https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY (private to the user) · saved 2026-12-29, version 1798513211-f1ea
 - **The app has changed since; not shown here yet:** small suggestions built (KEY-954)
 - **Pictures:** 167. A name in `this form` is a picture: `docs/design/previews/sunnah/<name>.webp`. Its page is `docs/design/canvases/sunnah/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Importing another file of collections, pages of Shamela on the web, the share window of Windows, dragging a hadith into a note, adding a hadith to a note, answers of an AI, a touch screen, everything with the keyboard alone, the copy buttons.
 
 ## Suggestions
@@ -17,8 +17,8 @@ Hadith collections, their explanations, search, lists and cards.
 
 Broken · Small work · **Repaired on 28 December 2026 (KEY-902)** · `sun-own-10-now` `ar-sun-own-10-now`
 
-- Now: It is kept only in a small store of this one computer. It is not in the backup, not in the sync, not in your notes, and the search does not find it. “Saved locally” does not say so.
-- Change: Keep it in the library like every note, and bring over what is there already.
+- How it was: It is kept only in a small store of this one computer. It is not in the backup, not in the sync, not in your notes, and the search does not find it. “Saved locally” does not say so.
+- Now: Keep it in the library like every note, and bring over what is there already.
 - Gain: Your thoughts on the hadiths survive a new computer.
 
 ### SUN-02 · Four places for your own words
@@ -39,18 +39,18 @@ Confusing · Medium work · **Waiting for the user** · `sun-read-01-now` `sun-r
 
 ### SUN-04 · “Matches in this book” even when it looked everywhere
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-02-now` `sun-find-02-better` `ar-sun-find-02-now`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-02-was` `sun-find-02-now` `ar-sun-find-02-now`
 
-- Now: The line says “this book” for the collection and for all collections too. You see the beginning of each hadith and not the place with your word: in three of the first six it does not show at all.
-- Change: Say where it looked, show the place with the word, and mark it.
+- How it was: The line says “this book” for the collection and for all collections too. You see the beginning of each hadith and not the place with your word: in three of the first six it does not show at all.
+- Now: Say where it looked, show the place with the word, and mark it.
 - Gain: You see at a glance why a hadith was found.
 
 ### SUN-05 · Nothing found, although 17 hadiths have the word
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-01-now` `sun-find-01-better` `ar-sun-find-01-now`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-01-was` `sun-find-01-now` `ar-sun-find-01-now`
 
-- Now: The search looks in this one book only. It says “0” and leaves you there.
-- Change: Say in how many hadiths of the collection it stands, with a button that shows them.
+- How it was: The search looks in this one book only. It says “0” and leaves you there.
+- Now: Say in how many hadiths of the collection it stands, with a button that shows them.
 - Gain: You find what is there.
 
 ### SUN-06 · The commentary begins far down, under lines for programmers
@@ -79,10 +79,10 @@ Confusing · Medium work · **Waiting for the user** · `sun-panel-11-now` `sun-
 
 ### SUN-11 · The settings of this screen lead back to this screen
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-go-09-now` `sun-go-09-better` `ar-sun-go-09-now` `ar-sun-go-09-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-go-09-was` `sun-go-09-now` `ar-sun-go-09-was` `ar-sun-go-09-now`
 
-- Now: “Settings for this screen” opens the settings, and “Configure” there only shows the Sunnah again. There is nothing to choose.
-- Change: The three real choices on this page: one hadith or the whole book, English, and copying with or without the chain.
+- How it was: “Settings for this screen” opens the settings, and “Configure” there only shows the Sunnah again. There is nothing to choose.
+- Now: The three real choices on this page: one hadith or the whole book, English, and copying with or without the chain.
 - Gain: No more going round in a circle.
 
 ### SUN-12 · Thousands of cards without a word
@@ -103,10 +103,10 @@ Confusing · Medium work · **Waiting for the user** · `sun-go-01-now` `sun-go-
 
 ### SUN-17 · Without the collections it asks for “the LK-Hadith-Corpus ZIP”
 
-Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-state-01-now` `sun-state-01-better` `ar-sun-state-01-now` `ar-sun-state-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-state-01-was` `sun-state-01-now` `ar-sun-state-01-was` `ar-sun-state-01-now`
 
-- Now: Nobody knows what that is or where to get it. When the file cannot be read, the message and this welcome stand there together.
-- Change: One sentence and one button. For a fault: your notes are safe, try again.
+- How it was: Nobody knows what that is or where to get it. When the file cannot be read, the message and this welcome stand there together.
+- Now: One sentence and one button. For a fault: your notes are safe, try again.
 - Gain: You know what to do next.
 
 ### SUN-21 · The panel covers the hadith it explains
@@ -119,26 +119,26 @@ Confusing · Medium work · **Waiting for the user** · `sun-state-07-now` `sun-
 
 ### SUN-07 · “Beside the hadith” makes two columns of five words
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-03-now` `sun-panel-03-better` `ar-sun-panel-03-now` `ar-sun-panel-03-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-03-was` `sun-panel-03-now` `ar-sun-panel-03-was` `ar-sun-panel-03-now`
 
-- Now: The narrow panel is split, and one half shows the hadith once more. It stands beside the panel already.
-- Change: Take the button away. A large view of the commentary takes its place.
+- How it was: The narrow panel is split, and one half shows the hadith once more. It stands beside the panel already.
+- Now: Take the button away. A large view of the commentary takes its place.
 - Gain: One button less, and lines you can read.
 
 ### SUN-09 · The sources show names of files
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-13-now` `sun-panel-13-better` `ar-sun-panel-13-now` `ar-sun-panel-13-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-13-was` `sun-panel-13-now` `ar-sun-panel-13-was` `ar-sun-panel-13-now`
 
-- Now: “tools/hadith-alignment/src/master_registry.py”, “row:3 · verbatim”, “Arabic_Comment, Arabic_Grade…”.
-- Change: Four lines a reader understands: text, commentary, rulings, similar. The details can be copied.
+- How it was: “tools/hadith-alignment/src/master_registry.py”, “row:3 · verbatim”, “Arabic_Comment, Arabic_Grade…”.
+- Now: Four lines a reader understands: text, commentary, rulings, similar. The details can be copied.
 - Gain: You can tell someone where it comes from.
 
 ### SUN-13 · Musnad Ahmad leaves half the page empty
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-read-06-now` `sun-read-06-better` `ar-sun-read-06-now` `ar-sun-read-06-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-read-06-was` `sun-read-06-now` `ar-sun-read-06-was` `ar-sun-read-06-now`
 
-- Now: It has no English at all. “English translation is unavailable in this corpus record” is even used as the title of the book.
-- Change: The Arabic takes the whole width. One small line says it once.
+- How it was: It has no English at all. “English translation is unavailable in this corpus record” is even used as the title of the book.
+- Now: The Arabic takes the whole width. One small line says it once.
 - Gain: Twice the room for 28,129 hadiths.
 
 ### SUN-14 · The first subject is not a subject
@@ -151,26 +151,26 @@ Untidy · Medium work · **Waiting for the user** · `sun-go-04-now` `sun-go-04-
 
 ### SUN-15 · An empty band where a bab has no name
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-read-04-now` `sun-read-04-better` `ar-sun-read-04-now` `ar-sun-read-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-read-04-was` `sun-read-04-now` `ar-sun-read-04-was` `ar-sun-read-04-now`
 
-- Now: Only “3” stands in it, twice in English.
-- Change: No band when the source gives no name.
+- How it was: Only “3” stands in it, twice in English.
+- Now: No band when the source gives no name.
 - Gain: No line that looks broken.
 
 ### SUN-18 · “Hadiths in this book: 0” while it loads
 
 Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-state-04-now` `ar-sun-state-04-now`
 
-- Now: It looks as if the book were empty. The list of hadiths is blank too.
-- Change: Say nothing until the number is known.
+- How it was: It looks as if the book were empty. The list of hadiths is blank too.
+- Now: Say nothing until the number is known.
 - Gain: No fright.
 
 ### SUN-19 · Five rulings fill two screens
 
-Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-08-now` `sun-panel-08-better` `ar-sun-panel-08-now` `ar-sun-panel-08-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-panel-08-was` `sun-panel-08-now` `ar-sun-panel-08-was` `ar-sun-panel-08-now`
 
-- Now: Under each stands “Ruling on the hadith” and “Glossary rendering of an English label”.
-- Change: One line for each scholar. Where it comes from is behind one line at the end.
+- How it was: Under each stands “Ruling on the hadith” and “Glossary rendering of an English label”.
+- Now: One line for each scholar. Where it comes from is behind one line at the end.
 - Gain: You compare them at a glance.
 
 ### SUN-20 · Chapter, Kitab and book mean the same thing here
@@ -190,18 +190,18 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
   - Bab by bab, with the names in both languages. The chain is quieter than the words of the Prophet.
 - **Further down the book** · `sun-read-03-now`
   - More hadiths load as you go. The bar stays.
-- **A long hadith, and a bab without a name** · `sun-read-04-now` `sun-read-04-better` `ar-sun-read-04-now` `ar-sun-read-04-better` · SUN-15
+- **A long hadith, and a bab without a name** · `sun-read-04-was` `sun-read-04-now` `ar-sun-read-04-was` `ar-sun-read-04-now` · SUN-15
 - **The last hadith** · `sun-read-05-now`
   - The arrow rests. Before that it goes on into the next book by itself.
-- **A collection without English** · `sun-read-06-now` `sun-read-06-better` `ar-sun-read-06-now` `ar-sun-read-06-better` · SUN-13
+- **A collection without English** · `sun-read-06-was` `sun-read-06-now` `ar-sun-read-06-was` `ar-sun-read-06-now` · SUN-13
 - **The Forty Hadith of al-Nawawi** · `sun-read-07-now` `ar-sun-read-07-now` · SUN-16
   - SUN-16 here: Collection and book have the same name, side by side.
   - Read like any other collection.
 - **Pointing at a narrator** · `sun-read-08-now` `ar-sun-read-08-now`
   - The name only, and “coming soon”. You decided on 27 December to wait with the narrators, so nothing is suggested here.
 - **About the texts** · `sun-read-09-now` `ar-sun-read-09-now` · SUN-09
-  - SUN-09 here: The words are for people who know the data: LK, Itqan, corpus.
   - Says openly what is computed and that no scholar has checked it.
+  - SUN-09 here: Four lines a reader understands: text, commentary, rulings, similar. The details can be copied. Gain: You can tell someone where it comes from. How it was: The words are for people who know the data: LK, Itqan, corpus.
 
 ### Choosing, options and subjects
 
@@ -217,23 +217,23 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
 - **The numbers** · `sun-go-07-now` `ar-sun-go-07-now`
   - All collections with their hadiths, books and commentaries. They come in half a second when the computer has read them once.
 - **More options** · `sun-go-08-now` · SUN-11
-  - SUN-11 here: A menu with one line.
-- **Settings of the Sunnah** · `sun-go-09-now` `sun-go-09-better` `ar-sun-go-09-now` `ar-sun-go-09-better` · SUN-11
+  - SUN-11 here: The three real choices on this page: one hadith or the whole book, English, and copying with or without the chain. Gain: No more going round in a circle. How it was: A menu with one line.
+- **Settings of the Sunnah** · `sun-go-09-was` `sun-go-09-now` `ar-sun-go-09-was` `ar-sun-go-09-now` · SUN-11
 
 ### Searching
 
-- **Looking for a word in this book** · `sun-find-01-now` `sun-find-01-better` `ar-sun-find-01-now` · SUN-05
-- **In the whole collection** · `sun-find-02-now` `sun-find-02-better` `ar-sun-find-02-now` · SUN-04
-- **In all collections** · `sun-find-03-now` `ar-sun-find-03-now` `ar-sun-find-03-better` · SUN-04
-  - SUN-04 here: “In this book”, but these are three collections.
+- **Looking for a word in this book** · `sun-find-01-was` `sun-find-01-now` `ar-sun-find-01-now` · SUN-05
+- **In the whole collection** · `sun-find-02-was` `sun-find-02-now` `ar-sun-find-02-now` · SUN-04
+- **In all collections** · `sun-find-03-now` `ar-sun-find-03-was` `ar-sun-find-03-now` · SUN-04
+  - SUN-04 here: Say where it looked, show the place with the word, and mark it. Gain: You see at a glance why a hadith was found. How it was: “In this book”, but these are three collections.
 - **Very many results** · `sun-find-04-now`
   - Shows the first 200 and says so.
 - **Nothing found** · `sun-find-05-now` `ar-sun-find-05-now` · SUN-05
-  - SUN-05 here: Only “0”.
+  - SUN-05 here: Say in how many hadiths of the collection it stands, with a button that shows them. Gain: You find what is there. How it was: Only “0”.
 - **By its number** · `sun-find-06-now` `ar-sun-find-06-now`
   - A number finds the hadith.
 - **When the search fails** · `sun-find-07-now` · SUN-17
-  - SUN-17 here: Speaks of importing the collections again, and has no “Try again”.
+  - SUN-17 here: One sentence and one button. For a fault: your notes are safe, try again. Gain: You know what to do next. How it was: Speaks of importing the collections again, and has no “Try again”.
 
 ### The study panel
 
@@ -241,16 +241,16 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
 - **Commentary of al-Nawawi on Muslim** · `sun-panel-02-now` · SUN-06
   - SUN-06 here: The same lines above it.
   - Each collection has its own commentary.
-- **“Beside the hadith”** · `sun-panel-03-now` `sun-panel-03-better` `ar-sun-panel-03-now` `ar-sun-panel-03-better` · SUN-07
+- **“Beside the hadith”** · `sun-panel-03-was` `sun-panel-03-now` `ar-sun-panel-03-was` `ar-sun-panel-03-now` · SUN-07
 - **“Compact text area”** · `sun-panel-04-now` · SUN-07
-  - SUN-07 here: The same text in a smaller box. Nobody will miss it.
+  - SUN-07 here: Take the button away. A large view of the commentary takes its place. Gain: One button less, and lines you can read. How it was: The same text in a smaller box. Nobody will miss it.
 - **No commentary** · `sun-panel-05-now` `ar-sun-panel-05-now`
   - Says so, and offers the book on the web.
 - **Translations** · `sun-panel-06-now` `ar-sun-panel-06-now` · SUN-08
   - SUN-08 here: The English that stands beside the panel already.
 - **What stands under a hadith** · `sun-panel-07-now` `ar-sun-panel-07-now`
   - How it was judged, in one line, and a button to the scholars.
-- **Rulings of scholars** · `sun-panel-08-now` `sun-panel-08-better` `ar-sun-panel-08-now` `ar-sun-panel-08-better` · SUN-19
+- **Rulings of scholars** · `sun-panel-08-was` `sun-panel-08-now` `ar-sun-panel-08-was` `ar-sun-panel-08-now` · SUN-19
 - **More rulings** · `sun-panel-09-now`
   - Names the ruling whose scholar is unknown, and says that it may repeat another one.
 - **Related** · `sun-panel-10-now` `sun-panel-10-better` `ar-sun-panel-10-now` `ar-sun-panel-10-better` · SUN-08
@@ -265,7 +265,7 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
   - Opens the Quran at this ayah and marks it.
 - **A similar hadith, opened** · `sun-panel-14-now`
   - In a tab of its own, so that your place is kept.
-- **Sources** · `sun-panel-13-now` `sun-panel-13-better` `ar-sun-panel-13-now` `ar-sun-panel-13-better` · SUN-09
+- **Sources** · `sun-panel-13-was` `sun-panel-13-now` `ar-sun-panel-13-was` `ar-sun-panel-13-now` · SUN-09
 - **The panel cannot be read** · `sun-panel-17-now`
   - Says it, and “Try again” is there.
 
@@ -298,7 +298,7 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
 - **What is copied and shared** · `sun-own-11-now` `ar-sun-own-11-now`
   - English, chain, place, or the source only.
 - **After making a card** · `sun-own-13-now` · QRN-16
-  - QRN-16 here: “Action completed”: it does not say what was made. The repair for the Quran serves here too.
+  - QRN-16 here: How it was: “Action completed”: it does not say what was made. The repair for the Quran serves here too.
 - **Memorising** · `sun-own-14-now` `ar-sun-own-14-now`
   - Hide the words little by little.
 - **Explaining it back** · `sun-own-15-now`
@@ -324,11 +324,11 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
 
 ### When something is missing, and sizes
 
-- **No collections yet** · `sun-state-01-now` `sun-state-01-better` `ar-sun-state-01-now` `ar-sun-state-01-better` · SUN-17
-- **The collections cannot be read** · `sun-state-02-now` `sun-state-02-better` `ar-sun-state-02-now` `ar-sun-state-02-better` · SUN-17
-  - SUN-17 here: Two messages at once.
+- **No collections yet** · `sun-state-01-was` `sun-state-01-now` `ar-sun-state-01-was` `ar-sun-state-01-now` · SUN-17
+- **The collections cannot be read** · `sun-state-02-was` `sun-state-02-now` `ar-sun-state-02-was` `ar-sun-state-02-now` · SUN-17
+  - SUN-17 here: One sentence and one button. For a fault: your notes are safe, try again. Gain: You know what to do next. How it was: Two messages at once.
 - **One book cannot be read** · `sun-state-03-now` `ar-sun-state-03-now` · SUN-18
-  - SUN-18 here: “Hadiths in this book: 0” beside the message.
+  - SUN-18 here: Say nothing until the number is known. Gain: No fright. How it was: “Hadiths in this book: 0” beside the message.
 - **Loading** · `sun-state-04-now` `ar-sun-state-04-now` · SUN-18
 - **A large screen** · `sun-state-05-now`
   - The hadith stays in the middle, the panel at the side.

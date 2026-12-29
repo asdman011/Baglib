@@ -7,8 +7,8 @@ Every page and window of the settings: language and look, messages, space, copie
 - **State:** drawn; suggestions wait · Jira KEY-940
 - **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798513551-1022
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); Quran section and Tasks section (KEY-950, KEY-951); small suggestions built (KEY-953, KEY-954)
-- **Pictures:** 215. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 207. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Signing in to a cloud, a real key for the assistant, putting a copy back after the restart, an empty library, moving BagLib to another drive, browser extensions, Windows Hello, a touch screen, everything with the keyboard alone
 
 ## Suggestions
@@ -17,16 +17,16 @@ Every page and window of the settings: language and look, messages, space, copie
 
 Broken · Small work · **Repaired on 29 December 2026 (KEY-941)** · `set-ai-3-now` `ar-set-ai-3-now`
 
-- Now: BagLib fills in a Claude model that was switched off in October 2025, and suggests a second one switched off in February 2026. Even with a good key the assistant never answers.
-- Change: BagLib proposes a model that exists, offers a list, and repairs an old name by itself.
+- How it was: BagLib fills in a Claude model that was switched off in October 2025, and suggests a second one switched off in February 2026. Even with a good key the assistant never answers.
+- Now: BagLib proposes a model that exists, offers a list, and repairs an old name by itself.
 - Gain: You paste your key and it works.
 
 ### SET-07 · It says that the poems are not installed
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `set-p-packs-now` `ar-set-p-packs-now`
+Broken · Small work · **Repaired on 28 December 2026** · `set-p-packs-now` `ar-set-p-packs-now`
 
-- Now: The poems are there and work; Add-ons shows them as installed at the same moment. This window only knows that Poetry has not been opened yet.
-- Change: The state stands once, in Add-ons, and it is right.
+- How it was: The poems are there and work; Add-ons shows them as installed at the same moment. This window only knows that Poetry has not been opened yet.
+- Now: The state stands once, in Add-ons, and it is right.
 - Gain: Nobody looks for something to install.
 
 ### SET-02 · “Configure” often does not configure
@@ -186,7 +186,7 @@ Untidy · Small work · **Waiting for the user** · `set-snap-4-now` `set-snap-4
 
 ### Copies and export
 
-- **Three doors** · `set-sec-sync-now` `set-sec-sync-better` `ar-set-sec-sync-now` `ar-set-sec-sync-better` · SET-03
+- **Three doors** · `set-sec-sync-now` `ar-set-sec-sync-now` · SET-03
   - SET-03 here: All three are about keeping a copy of your library.
 - **Your own server** · `set-p-sync-now` `ar-set-p-sync-now` · SET-05
   - SET-05 here: The window opens with the hardest way: WebDAV, S3, SFTP. The easy one is the second tab.
@@ -223,7 +223,7 @@ Untidy · Small work · **Waiting for the user** · `set-snap-4-now` `set-snap-4
   - It notices, and nothing is saved.
 - **Switched on** · `set-lock-4-now` `ar-set-lock-4-now`
   - The lock cannot be switched on without a way to open it.
-- **Locked** · `set-lock-5-now` `set-lock-5-better` `ar-set-lock-5-now` `ar-set-lock-5-better` · SET-06
+- **Locked** · `set-lock-5-now` `ar-set-lock-5-now` · SET-06
   - SET-06 here: The first thing you see in the morning looks foreign.
   - Every window is covered at once.
 - **A wrong PIN** · `set-lock-7-now` `ar-set-lock-7-now`
@@ -249,7 +249,7 @@ Untidy · Small work · **Waiting for the user** · `set-snap-4-now` `set-snap-4
 
 ### The places of BagLib
 
-- **Home** · `set-sec-today-now` `set-sec-today-better` `ar-set-sec-today-now` `ar-set-sec-today-better` · SET-02
+- **Home** · `set-sec-today-now` `ar-set-sec-today-now` · SET-02
   - SET-02 here: Three buttons “Configure”: the first and the last close the settings, the middle one opens a window with one closed line in it.
 - **Study pauses** · `set-p-rhythm-now` `ar-set-p-rhythm-now` · SET-04
   - SET-04 here: A window with one line that has to be opened again.
@@ -257,7 +257,7 @@ Untidy · Small work · **Waiting for the user** · `set-snap-4-now` `set-snap-4
   - SET-02 here: You asked to configure something and stand on Home.
 - **Tasks** · `set-sec-planner-now` `ar-set-sec-planner-now`
   - Eight switches, each with one sentence. So it should be everywhere.
-- **Library** · `set-sec-library-now` `set-sec-library-better` `ar-set-sec-library-now` `ar-set-sec-library-better` · SET-02
+- **Library** · `set-sec-library-now` `ar-set-sec-library-now` · SET-02
   - SET-02 here: “Configure” closes the settings and shows the library. The same with Quran, Sunnah and notes.
 - **Reader** · `set-sec-reader-now` `ar-set-sec-reader-now` · SET-02
   - SET-02 here: “Reader preferences” needs an open book.

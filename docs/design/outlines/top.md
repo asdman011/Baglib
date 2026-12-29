@@ -8,33 +8,33 @@ The list of all places, tabs, messages, the assistant, small windows.
 - **Design:** https://claude.ai/artifact/RUNwdGsD8wLeoJrppEBDBh (private to the user) · saved 2026-12-29, version 1798510991-7311
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); the list of shortcuts (press ?) shows this screen's keys first and real key names, and there are new keys (KEY-952, Claude Code)
 - **Pictures:** 87. A name in `this form` is a picture: `docs/design/previews/top/<name>.webp`. Its page is `docs/design/canvases/top/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A real answer from an AI, dragging a tab out of the window or onto another.
 
 ## Suggestions
 
 ### TOP-01 · After a new tab, the menu of the earlier tab acts on both, and Close closes both
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `top-tab-04-now` `top-tab-04-better` `ar-top-tab-04-now` `ar-top-tab-04-better`
+Broken · Small work · **Repaired on 28 December 2026** · `top-tab-04-now` `top-tab-04-better` `ar-top-tab-04-now` `ar-top-tab-04-better`
 
-- Now: You open a new tab, then right-click the earlier one. The menu says “Tabs: 2”, although you chose none. “Close tabs (2)” closes the new tab too.
-- Change: The menu acts on the tab you point at. It acts on several only if you chose several.
+- How it was: You open a new tab, then right-click the earlier one. The menu says “Tabs: 2”, although you chose none. “Close tabs (2)” closes the new tab too.
+- Now: The menu acts on the tab you point at. It acts on several only if you chose several.
 - Gain: You never lose a tab you did not mean.
 
 ### TOP-02 · The words on “Create group” and on “Create” for a new list cannot be seen in the light theme
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `top-tab-05-now` `ar-top-tab-05-now`
+Broken · Small work · **Repaired on 28 December 2026** · `top-tab-05-now` `ar-top-tab-05-now`
 
-- Now: The main button is a dark green bar without words. The words are there, in nearly the same green.
-- Change: White words on green, as on every other main button.
+- How it was: The main button is a dark green bar without words. The words are there, in nearly the same green.
+- Now: White words on green, as on every other main button.
 - Gain: You see what the button does.
 
 ### TOP-03 · Without an AI the assistant says “the model is busy” and names a Google model
 
-Broken · Small work · **Repaired on 28 December 2026; the picture shows it now** · `top-ai-02-now` `ar-top-ai-02-now`
+Broken · Small work · **Repaired on 28 December 2026** · `top-ai-02-now` `ar-top-ai-02-now`
 
-- Now: No AI is set up. Still the assistant says that the model is busy and names one of Google’s. Below it stands “Runs on this computer”. Trying again never helps.
-- Change: It says that no AI is set up yet and offers the two ways, with what each means for your privacy.
+- How it was: No AI is set up. Still the assistant says that the model is busy and names one of Google’s. Below it stands “Runs on this computer”. Trying again never helps.
+- Now: It says that no AI is set up yet and offers the two ways, with what each means for your privacy.
 - Gain: A new user knows what to do and does not wait for nothing.
 
 ### TOP-04 · Before you type, the search shows four keyboard shortcuts first
@@ -161,7 +161,7 @@ Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04
 - **Search for “quran”** · `top-find-02-now` `top-find-02-better` `ar-top-find-02-now` `ar-top-find-02-better` · TOP-05
 - **Look up a word** · `top-find-03-now` `ar-top-find-03-now` · FND-04
   - Opens over the page you are on and keeps your last words. This profile has no dictionaries yet, and the window offers to add them.
-  - FND-04 here: The blue “Close” is one of the five colours of main buttons.
+  - FND-04 here: How it was: The blue “Close” is one of the five colours of main buttons.
 - **The search in its own window** · `top-win-01-now` `ar-top-win-01-now`
   - A small window that stays above your other programs, for copying while you write.
 - **The settings in their own window** · `top-win-02-now` `ar-top-win-02-now`

@@ -1,0 +1,114 @@
+{
+  "reader-layouts": {
+    "slug": "2dc45acc-c82f-47ac-8916-f089f6bf4d25",
+    "url": "https://claude.ai/artifact/6enfZCBXxhTF3RGUtQotUU"
+  },
+  "map": {
+    "slug": "6f38629c-9f07-4ad6-9007-4b5a02f51b58",
+    "url": "https://claude.ai/artifact/Eja1guKfhh5vwoTtH8XBJw"
+  },
+  "foundation": {
+    "slug": "1b2d90b3-7af4-45cd-b018-d90a8ec2af9f",
+    "url": "https://claude.ai/artifact/4MemQNetFPKvx5RfNEmzwG"
+  },
+  "library": {
+    "slug": "7055d4a4-f391-42e4-833f-79265d513984",
+    "url": "https://claude.ai/artifact/EsZCBpb25phYp7haWv5HzB"
+  },
+  "add": {
+    "slug": "3e5a40a2-e425-457b-98a6-f3ccb7babcc6",
+    "url": "https://claude.ai/artifact/8haKGUx6RBbNPoH6uo2cJy"
+  },
+  "scan": {
+    "slug": "b58dbb35-6d94-444f-8038-352ee229e8d3",
+    "url": "https://claude.ai/artifact/PRJaHWa6moAE6NMTNTuA6E"
+  },
+  "top": {
+    "slug": "8af5ca66-bf1d-4ddc-b972-1ff7c774beea",
+    "url": "https://claude.ai/artifact/JAFBWb2DXe3itsat3Z1jxD"
+  },
+  "home": {
+    "slug": "f41e3c9a-e3f7-45f8-aa37-00256eebfb53",
+    "url": "https://claude.ai/artifact/X9PvXrSKxjG52u53YQNoAz"
+  },
+  "reader": {
+    "slug": "398b578e-b796-4c23-bf7a-095ef0c11f5f",
+    "url": "https://claude.ai/artifact/878xzDkx9T7oGTMjsihq5g"
+  },
+  "pdf": {
+    "slug": "08a570bb-7a26-4b85-a78c-1bd59748cc3e",
+    "url": "https://claude.ai/artifact/24vfQ1jS1muCHPAHGasVem"
+  },
+  "quran": {
+    "slug": "93791ffc-d682-4932-be0f-79c2e645feb3",
+    "url": "https://claude.ai/artifact/KDDW3NAWmkGpTLSu4sdkaE"
+  },
+  "sunnah": {
+    "slug": "494cb906-6b4e-4c02-9ddf-b98008091fdd",
+    "url": "https://claude.ai/artifact/A3ymoa55oFzzPLJhTBt6uA"
+  },
+  "poetry": {
+    "slug": "e1afa537-c7d4-410f-bea8-a02879568ba3",
+    "url": "https://claude.ai/artifact/UsPFbXiUrip4SwNF2uvvJn"
+  },
+  "notes": {
+    "slug": "9c8338a1-b48a-4de5-80a6-b890b3fa1fe7",
+    "url": "https://claude.ai/artifact/LKxVbgHXjP8B1fm9rkxLwQ"
+  },
+  "review": {
+    "slug": "f961c788-734e-436e-986c-58c087632373",
+    "url": "https://claude.ai/artifact/Xo6XaDd6MEz9NiUb7q73Ln"
+  },
+  "lectures": {
+    "slug": "5dc90fc5-d143-45c0-b7ee-f73ffe45cc35",
+    "url": "https://claude.ai/artifact/CahZ6kpX69xfkY9jrTCh1W"
+  },
+  "path": {
+    "slug": "72c0771d-2429-4451-94b9-6a5b848feba3",
+    "url": "https://claude.ai/artifact/FAs2ZCRYXbiVFtqZWwhGN6"
+  },
+  "step": {
+    "slug": "3b016960-8927-409a-b352-fd09d1b1e6ab",
+    "url": "https://claude.ai/artifact/8HbxHeM7frawoQneEgC3Fp"
+  },
+  "tasks": {
+    "slug": "af662187-212f-4f3a-9622-01a114ce1a4d",
+    "url": "https://claude.ai/artifact/NfDum2hjYLxoMQkfvPM3sJ"
+  },
+  "stats": {
+    "slug": "30804944-7d32-46b2-bc5b-3bfe09163779",
+    "url": "https://claude.ai/artifact/6zNR84Chx2E2Nt6QtHPbKE"
+  },
+  "feed": {
+    "slug": "71758527-dc3a-45fc-a60d-34a438376c5f",
+    "url": "https://claude.ai/artifact/F1c1tDjrvPaR7UhddyhwVp"
+  },
+  "search": {
+    "slug": "2557d39e-80b2-4996-ba1a-6ee0a9be9df0",
+    "url": "https://claude.ai/artifact/5cTMRQN17s2MUUb2yeJ6P9"
+  },
+  "prayer": {
+    "slug": "94668aa6-4d00-4392-8a59-c192fdbaa33e",
+    "url": "https://claude.ai/artifact/KKrkLuMNjrhDKMk5fmcHLy"
+  },
+  "settings": {
+    "slug": "25fa6677-c0e6-43f9-aba1-b6a60771d3e4",
+    "url": "https://claude.ai/artifact/5h19vcbUzJ6VPrEZccVCG3"
+  },
+  "first": {
+    "slug": "2f6daef0-ec01-4009-a8e6-d0e36eb3a949",
+    "url": "https://claude.ai/artifact/6rgq4tJxYtMSVrxB3EyW7A"
+  },
+  "notes-identity": {
+    "slug": "5bc66930-1cfa-41b7-b860-ce36d00c1340",
+    "url": "https://claude.ai/artifact/CLJT777AjpN84XZbrmEq83"
+  },
+  "note-box": {
+    "slug": "6d99dc73-2375-4fb1-8893-b5785f908725",
+    "url": "https://claude.ai/artifact/EXyP3Z1mJqBPMXuMBq7wwa"
+  },
+  "pathways-first": {
+    "slug": "9f3e705c-1410-4010-b6f5-86a39d14643d",
+    "url": "https://claude.ai/artifact/LfX5z2TzYyr63hefXvtM2k"
+  }
+}

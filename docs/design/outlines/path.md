@@ -7,15 +7,15 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 - **State:** approved and built; new suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R (private to the user) · saved 2026-12-28, version 1798490479-4156
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: removing a step, stage or pathway says its name and offers Undo; KEY-956: one exam window with the plan day by day
-- **Pictures:** 218. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 220. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The draft plan by an AI, an organisation account, writing files, choosing a picture, a touch screen, Coursera with an account (tried earlier)
 
 ## Suggestions
 
 ### PTH-01 · A pathway cannot get another name
 
-Confusing · Small work · **Waiting for the user** · `chk-one-05-now` `chk-one-05-better` `ar-chk-one-05-now` `ar-chk-one-05-better`
+Confusing · Small work · **Waiting for the user** · `chk-one-05-was` `chk-one-05-now` `chk-one-05-better` `ar-chk-one-05-was` `ar-chk-one-05-now` `ar-chk-one-05-better`
 
 - Now: A spelling mistake or a changed plan stays for ever: neither here nor on the card can the name be changed. A stage can be renamed.
 - Change: A pencil beside the name, and “Rename” in this menu.
@@ -31,18 +31,18 @@ Confusing · Small work · **Waiting for the user** · `chk-cour-01-now` `chk-co
 
 ### PTH-03 · Two windows for the same exam
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-exam-03-now` `chk-exam-03-better` `ar-chk-exam-03-now` `ar-chk-exam-03-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-exam-03-was` `chk-exam-03-now` `ar-chk-exam-03-was` `ar-chk-exam-03-now`
 
-- Now: The older one, “Exam Date & Adaptive Re-planning”, asks for minutes of each day, has blue buttons, a date in small typewriter letters and two buttons that save. What you change here also changes the other window.
-- Change: One window. The only thing the old one had alone, the plan day by day, folds out below the sentence “It fits”.
+- How it was: The older one, “Exam Date & Adaptive Re-planning”, asks for minutes of each day, has blue buttons, a date in small typewriter letters and two buttons that save. What you change here also changes the other window.
+- Now: One window. The only thing the old one had alone, the plan day by day, folds out below the sentence “It fits”.
 - Gain: One place, one answer.
 
 ### PTH-04 · Deleting has no way back
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-del-02-now` `chk-del-02-better` `ar-chk-del-02-now` `ar-chk-del-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-del-02-was` `chk-del-02-now` `ar-chk-del-02-was` `ar-chk-del-02-now`
 
-- Now: A step is gone at once; the message says only “Item removed.” For a stage or a whole pathway a grey window of the system asks. After deleting a pathway all its steps stay behind as loose tasks in “Tasks”.
-- Change: The message names the step and offers “Undo”, for steps, stages and pathways. The steps of a deleted pathway leave “Tasks” with it.
+- How it was: A step is gone at once; the message says only “Item removed.” For a stage or a whole pathway a grey window of the system asks. After deleting a pathway all its steps stay behind as loose tasks in “Tasks”.
+- Now: The message names the step and offers “Undo”, for steps, stages and pathways. The steps of a deleted pathway leave “Tasks” with it.
 - Gain: A slip costs nothing, and no traces remain.
 
 ### PTH-05 · Changing a stage or a step is hidden behind the right button
@@ -167,8 +167,8 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - It says what opens it.
 - **The end of the page** · `chk-one-04-now` `ar-chk-one-04-now`
   - Everything else in the order of the stages.
-- **More** · `chk-one-05-now` `chk-one-05-better` `ar-chk-one-05-now` `ar-chk-one-05-better` · PTH-01, PTH-03
-  - PTH-03 here: “Exam & Re-plan” stands directly under the button “Exam & schedule” and opens another window for the same date.
+- **More** · `chk-one-05-was` `chk-one-05-now` `chk-one-05-better` `ar-chk-one-05-was` `ar-chk-one-05-now` `ar-chk-one-05-better` · PTH-01, PTH-03
+  - PTH-03 here: One window. The only thing the old one had alone, the plan day by day, folds out below the sentence “It fits”. Gain: One place, one answer. How it was: “Exam & Re-plan” stands directly under the button “Exam & schedule” and opens another window for the same date.
 - **Saved as a template** · `chk-one-06-now` `ar-chk-one-06-now`
   - One line, and it can be chosen for the next pathway.
 - **After “Mark as done”** · `chk-one-08-now` `ar-chk-one-08-now`
@@ -212,9 +212,9 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - Boxes with the other stages. It cannot be made to wait for itself.
 - **Another name** · `chk-stage-03-now` `ar-chk-stage-03-now`
   - In its place.
-- **Removing a step** · `chk-del-02-now` `chk-del-02-better` `ar-chk-del-02-now` `ar-chk-del-02-better` · PTH-04
+- **Removing a step** · `chk-del-02-was` `chk-del-02-now` `ar-chk-del-02-was` `ar-chk-del-02-now` · PTH-04
 - **Deleting a stage** · `chk-del-01-now` `ar-chk-del-01-now` · PTH-04
-  - PTH-04 here: The question comes in a grey window of the system, which cannot be photographed. The picture shows the page behind it.
+  - PTH-04 here: The message names the step and offers “Undo”, for steps, stages and pathways. The steps of a deleted pathway leave “Tasks” with it. Gain: A slip costs nothing, and no traces remain. How it was: The question comes in a grey window of the system, which cannot be photographed. The picture shows the page behind it.
 
 ### Sources
 
@@ -235,7 +235,7 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - Says at once whether it fits: “6 steps over 34 of your study days”. Very good.
 - **Its earlier exams** · `chk-exam-02-now` `ar-chk-exam-02-now`
   - Added below the date.
-- **Exam & Re-plan** · `chk-exam-03-now` `chk-exam-03-better` `ar-chk-exam-03-now` `ar-chk-exam-03-better` · PTH-03
+- **Exam & Re-plan** · `chk-exam-03-was` `chk-exam-03-now` `ar-chk-exam-03-was` `ar-chk-exam-03-now` · PTH-03
 - **Its plan** · `chk-exam-04-now` `ar-chk-exam-04-now`
   - The list of days is useful. It is the part to keep.
 - **The deadline of a research** · `chk-res-03-now` `ar-chk-res-03-now`

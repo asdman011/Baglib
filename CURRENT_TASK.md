@@ -1,3 +1,12 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: the second account's set of the 28 designs, and "How it was"
+
+**Screens:** none (designs and their tool only; the app did not change)
+
+- Rule of the user (29 December 2026): when a suggestion is built, the old "Now" becomes "How it was", "Better" becomes "Now", and the note beside them gets a change log. Pages that explain the identity, and drawings put there on purpose, are never changed.
+- The 28 designs exist in the second account (`docs/design/own-set.json`). `own-set.mjs` now joins the pictures six to a sheet, so every design stays under the limit of 512 files. `design.mjs` knows the pages `…-was`.
+- 17 designs were filled online (00, 01, 02, 03, 03b, 04, 05, 14b, 15 to 19 and A to D). The user then stopped the sending: "Stop publishing. There is no need." The other 11 (reader, pdf, quran, sunnah, poetry, notes, review, lectures, path, settings, first) are complete on this computer only. Do not send designs until the user asks.
+- Checked: `design.mjs save` for all; the generators find no missing link; 1,437 notes fit their text; identity pages compared with the originals, unchanged. Not checked: the links online.
+- Open: the new "now" pictures of the 20 late designs; until then those pages say "Now, drawn".
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: a second account can build its own set of the designs
 
 **Screens:** none (a tool for the designs; the app did not change)

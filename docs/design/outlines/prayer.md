@@ -7,8 +7,8 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507907-c086
 - **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
-- **Pictures:** 97. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
-- **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
+- **Pictures:** 95. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone
 
 ## Suggestions
@@ -17,24 +17,24 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 
 Broken · Medium work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-02-now` `ar-pra-city-02-now`
 
-- Now: A town you typed kept the place, the time zone and the times of Makkah. The athan and the reminders followed the wrong times too.
-- Change: A town brings its own place, time zone and method. What was saved wrongly before is put right by itself.
+- How it was: A town you typed kept the place, the time zone and the times of Makkah. The athan and the reminders followed the wrong times too.
+- Now: A town brings its own place, time zone and method. What was saved wrongly before is put right by itself.
 - Gain: You can trust the times.
 
 ### PRA-05 · Maghrib was three minutes late, sunrise three minutes early
 
 Broken · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-05-now` `ar-pra-city-05-now`
 
-- Now: BagLib added the height of Makkah above the sea to every town.
-- Change: The times are calculated without the height, as the printed calendars do it.
+- How it was: BagLib added the height of Makkah above the sea to every town.
+- Now: The times are calculated without the height, as the printed calendars do it.
 - Gain: Maghrib is the same as in the mosque.
 
 ### PRA-02 · To get right times you had to know numbers
 
 Confusing · Medium work · **Built on 29 December 2026 (KEY-939)** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
 
-- Now: It asked for your time zone in English, for latitude and longitude, and for the method of calculation.
-- Change: You type your town and choose it from a list, which works without internet. “Find my place” is there as well.
+- How it was: It asked for your time zone in English, for latitude and longitude, and for the method of calculation.
+- Now: You type your town and choose it from a list, which works without internet. “Find my place” is there as well.
 - Gain: Right prayer times in a few seconds.
 
 ### PRA-03 · One window, seven screens long
@@ -81,8 +81,8 @@ Confusing · Small work · **Waiting for the user** · `pra-al-lib-now` `pra-al-
 
 Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-now` `ar-pra-set-02-3-now`
 
-- Now: It said “Minutes from prayer (?)” and “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
-- Change: The right signs are back.
+- How it was: It said “Minutes from prayer (?)” and “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
+- Now: The right signs are back.
 - Gain: It reads as it was meant.
 
 ### PRA-09 · A grey bar, and digits of two kinds
@@ -106,8 +106,8 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
 ### Your place and the times
 
 - **The way there** · `pra-set-01-now` `ar-pra-set-01-now` · HOM-04
-  - HOM-04 here: Nobody asks where you live. Home shows the times of Makkah until you find this button.
   - The prayer times have a place of their own in the settings.
+  - HOM-04 here: How it was: Nobody asks where you live. Home shows the times of Makkah until you find this button.
 - **The window** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better` · PRA-02, PRA-03
   - Your town, and at once its five times. The method of calculation follows the country and can be changed.
 - **Typing a town** · `pra-city-01-now` `ar-pra-city-01-now`
@@ -177,14 +177,14 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
   - One question, one press.
 - **Finished** · `pra-wird-07-now` `ar-pra-wird-07-now`
   - The bar turns green.
-- **Back here** · `pra-wird-08-now` `pra-wird-08-better` `ar-pra-wird-08-now` `ar-pra-wird-08-better` · PRA-08
+- **Back here** · `pra-wird-08-now` `ar-pra-wird-08-now` · PRA-08
   - PRA-08 here: It says that today is complete, twice, and still offers “Read today’s target”. The lower box offers it too.
 - **Going on where you were** · `pra-isl-06-now` `ar-pra-isl-06-now`
   - Each opens at the place where you stopped.
 - **Searching** · `pra-isl-04-now` `ar-pra-isl-04-now` · SEA-02
   - Ayahs with their meaning, then hadiths.
 - **Nothing found** · `pra-isl-05-now` `ar-pra-isl-05-now` · SEA-03
-  - SEA-03 here: “No matching books found” for ayahs and hadiths. Repaired together with KEY-937.
+  - SEA-03 here: How it was: “No matching books found” for ayahs and hadiths. Repaired together with KEY-937. Picture: It already shows the repaired screen. The one from before was not kept.
 
 ### Sizes, themes, switched off
 
