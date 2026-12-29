@@ -3,16 +3,13 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
-  FolderPlus,
-  Filter,
+  Ellipsis,
+  Play,
   Plus,
   RotateCcw,
-  Settings,
   Sparkles,
-  Upload,
 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { useAddonEnabled } from '../features/useAddons';
 import type { TranslationKey } from '../../translations';
 import { Button } from '../ui/Button';
 import { useToastOptional } from '../ui/Toast';
@@ -21,7 +18,6 @@ import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { REVISION_INTENT_EVENT, takeRevisionIntent } from '../../libs/revision-intent';
 import { DeckDeleteDialog, DeckMoveDialog, DeckNameDialog } from './DeckDialogs';
 import { DeckOptionsModal } from './DeckOptionsModal';
-import { FilteredDeckModal } from './FilteredDeckModal';
 import { DeckExercisesDialog } from './DeckExercisesDialog';
 import { DeckSubscriptionsModal } from './DeckSubscriptionsModal';
 import { SyncReviewModal } from './SyncReviewModal';
@@ -36,7 +32,7 @@ import type { DeckTreeNode, StudiedTodayStats } from '../../../shared/srs';
 import { DEFAULT_DECK_ID, deckDisplayName } from '../../../shared/deck-display-name';
 export interface DeckManagerPanelProps {
   onSelectDeck?: (deck: DeckTreeNode) => void;
-  onStudyDeck?: (deckId: string) => void;
+  onStudyDeck?: (deckId: string | null) => void;
   onAddCard?: () => void;
 }
 
@@ -71,26 +67,14 @@ function collectAllNodes(nodes: DeckTreeNode[]): DeckTreeNode[] {
   return out;
 }
 
-function formatStudiedDuration(
-  seconds: number,
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
-): string {
-  const safe = Math.max(0, Math.round(seconds));
-  if (safe < 60) {
-    return t('ankiDurationSec', { count: safe });
-  }
-  const mins = Math.round(safe / 60);
-  return t('ankiDurationMin', { count: mins });
-}
-
 export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
   onSelectDeck,
   onStudyDeck,
   onAddCard,
 }) => {
-  const { t, dir } = useThemeLanguage();
+  const { t, dir, lang } = useThemeLanguage();
+  const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US');
   const toast = useToastOptional();
-  const ankiEnabled = useAddonEnabled('anki');
   const [tree, setTree] = useState<DeckTreeNode[]>([]);
   const [studied, setStudied] = useState<StudiedTodayStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -98,9 +82,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
 
   // Modals & Popups
-  const [createOpen, setCreateOpen] = useState(false);
-
-  const [filteredModalOpen, setFilteredModalOpen] = useState(false);
   const [optionsDeck, setOptionsDeck] = useState<DeckTreeNode | null>(null);
   const [renameDeck, setRenameDeck] = useState<DeckTreeNode | null>(null);
   const [moveDeck, setMoveDeck] = useState<DeckTreeNode | null>(null);
@@ -196,12 +177,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
       ?.catch(() => {});
   };
 
-  const handleCreateDeck = async (name: string, parentId: string | null) => {
-    await window.electronAPI?.knowledgeCards?.createDeck?.({ name, parentId });
-    setCreateOpen(false);
-    await refresh();
-  };
-
   const handleRename = async (name: string) => {
     if (!renameDeck) return;
     await window.electronAPI?.knowledgeCards?.renameDeck?.(renameDeck.id, name);
@@ -247,19 +222,33 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
         value > 0 ? cls : 'text-text-muted/45'
       }`}
     >
-      {value}
+      {value > 0 ? number(value) : <span aria-label={number(0)}>–</span>}
     </span>
   );
 
+  const words = (key: string, count: number) => t(`${key}_${new Intl.PluralRules(lang).select(count)}` as TranslationKey, { count: number(count) });
+  const again = tree.reduce((sum, deck) => sum + (deck.kind === 'normal' ? deck.learningCount + deck.dueCount : 0), 0);
+  const fresh = tree.reduce((sum, deck) => sum + (deck.kind === 'normal' ? deck.newCount : 0), 0);
+  // What an answer took today says how long the rest takes; before the first answer, a quarter of a minute each.
+  const minutes = Math.max(1, Math.round(((again + fresh) * (studied?.cards && studied.secondsPerCard > 0 ? Math.min(60, Math.max(4, studied.secondsPerCard)) : 15)) / 60));
+
   return (
-    <div dir={dir} data-deck-manager className="max-w-[700px] mx-auto w-full space-y-5">
+    <div dir={dir} data-deck-manager className="mx-auto w-full max-w-[860px] space-y-4">
+      {!loading && !loadError && onStudyDeck && again + fresh > 0 && (
+        <div data-review-today className="flex flex-wrap items-center gap-4 rounded-xl bg-primary/8 px-5 py-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-xl font-semibold leading-relaxed">{t('decksToday', { cards: words('reviewCards', again + fresh) })}</h2>
+            <p className="text-sm leading-relaxed text-text-muted">{[again > 0 && t('decksTodayAgain', { count: number(again) }), fresh > 0 && t('decksTodayNew', { count: number(fresh) }), t('decksTodayTime', { time: words('reviewMinutes', minutes) })].filter(Boolean).join(' · ')}</p>
+          </div>
+          <Button data-review-start-all icon={<Play className="size-4 rtl:-scale-x-100" />} onClick={() => onStudyDeck(null)}>{t('decksStart')}</Button>
+        </div>
+      )}
       <div className="rounded-2xl border border-border bg-surface shadow-xs overflow-hidden">
         {/* Table Column Header */}
         <div className="flex items-center px-4 py-2.5 border-b border-border bg-canvas/55 text-xs font-semibold text-text-muted">
-          <div className="flex-1 min-w-0 text-start">{t('ankiColDeck')}</div>
+          <div className="flex-1 min-w-0 text-start">{t('decksColName')}</div>
+          <div className="w-20 text-end shrink-0">{t('decksColAgain')}</div>
           <div className="w-14 sm:w-16 text-end shrink-0">{t('ankiColNew')}</div>
-          <div className="w-14 sm:w-16 text-end shrink-0">{t('ankiColLearn')}</div>
-          <div className="w-14 sm:w-16 text-end shrink-0">{t('ankiColDue')}</div>
           <div className="w-9 shrink-0" />
         </div>
 
@@ -364,9 +353,8 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                     </button>
                   </div>
 
-                  {countCell(node.newCount, 'text-blue-600 dark:text-blue-400', 'data-deck-new', node.id)}
-                  {countCell(node.learningCount, 'text-rose-600 dark:text-rose-400', 'data-deck-learn', node.id)}
-                  {countCell(node.dueCount, 'text-emerald-600 dark:text-emerald-400', 'data-deck-due', node.id)}
+                  {countCell(node.learningCount + node.dueCount, 'text-emerald-700 dark:text-emerald-400', 'data-deck-due', node.id)}
+                  {countCell(node.newCount, 'text-blue-700 dark:text-blue-400', 'data-deck-new', node.id)}
 
                   <div className="w-9 flex justify-end shrink-0">
                     <button
@@ -379,7 +367,7 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
                       }}
                       className="size-7 inline-flex items-center justify-center rounded-lg text-text-muted opacity-75 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-surface hover:text-text cursor-pointer"
                     >
-                      <Settings className="size-3.5" aria-hidden="true" />
+                      <Ellipsis className="size-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -390,49 +378,9 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
       </div>
 
       {/* Studied Today Summary */}
-      {studied && (
-        <p className="text-center text-xs text-text-muted tabular-nums">
-          {t('ankiStudiedTodayLine', {
-            cards: studied.cards,
-            duration: formatStudiedDuration(studied.timeSeconds, t),
-          })}
-        </p>
+      {studied && studied.cards > 0 && (
+        <p data-studied-today className="text-center text-[13px] text-text-muted">{t('decksDone', { cards: words('reviewCards', studied.cards), time: words('reviewMinutes', Math.max(1, Math.round(studied.timeSeconds / 60))) })}</p>
       )}
-
-      {/* Centered Bottom Action Bar (Anki Style) */}
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
-        <Button
-          variant="secondary"
-          size="sm"
-          data-create-deck-btn
-          icon={<FolderPlus className="size-3.5" />}
-          onClick={() => setCreateOpen(true)}
-        >
-          {t('ankiCreateDeck')}
-        </Button>
-
-        {ankiEnabled && (
-          <Button
-            variant="secondary"
-            size="sm"
-            data-import-file-btn
-            icon={<Upload className="size-3.5" />}
-            onClick={() => setAnkiDialog({ deck: null })}
-          >
-            {t('ankiImportFile')}
-          </Button>
-        )}
-
-        <Button
-          variant="secondary"
-          size="sm"
-          data-create-filtered-btn
-          icon={<Filter className="size-3.5" />}
-          onClick={() => setFilteredModalOpen(true)}
-        >
-          {t('ankiCreateFiltered')}
-        </Button>
-      </div>
 
       {/* Single Per-Row Gear Popup */}
       {gearDeck && (
@@ -606,7 +554,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
         </AnchoredPopup>
       )}
 
-      {createOpen && <DeckNameDialog deck={null} decks={allNormalDecks} onClose={() => setCreateOpen(false)} onSave={handleCreateDeck} />}
       {renameDeck && <DeckNameDialog deck={renameDeck} decks={allNormalDecks} onClose={() => setRenameDeck(null)} onSave={handleRename} />}
       {moveDeck && <DeckMoveDialog deck={moveDeck} decks={allNormalDecks} onClose={() => setMoveDeck(null)} onSave={handleMove} />}
       {deleteDeck && <DeckDeleteDialog deck={deleteDeck} decks={allNormalDecks} onClose={() => setDeleteDeck(null)} onDelete={handleDelete} />}
@@ -669,14 +616,6 @@ export const DeckManagerPanel: React.FC<DeckManagerPanelProps> = ({
         onSaved={() => void refresh()}
       />
 
-      <FilteredDeckModal
-        open={filteredModalOpen}
-        onClose={() => setFilteredModalOpen(false)}
-        onCreated={(deckId) => {
-          void refresh();
-          if (onStudyDeck) onStudyDeck(deckId);
-        }}
-      />
     </div>
   );
 };

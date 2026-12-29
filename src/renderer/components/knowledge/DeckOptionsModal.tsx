@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, HelpCircle, MoreHorizontal } from 'lucide-react';
+import { ChevronDown, ChevronRight, HelpCircle, Info, MoreHorizontal } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
 import { Button } from '../ui/Button';
@@ -7,6 +7,7 @@ import { Modal } from '../ui/Modal';
 import { AnchoredPopup } from '../ui/Layer';
 import { readBalance, type DayShare } from '../../../shared/srs-balance';
 import type { DeckTreeNode, SrsPreset } from '../../../shared/srs';
+import { deckDisplayName } from '../../../shared/deck-display-name';
 import {
   DEFAULT_ANKI_PRESET_EXTRA,
   DEFAULT_COLLECTION_OPTIONS,
@@ -121,13 +122,26 @@ function OptionRow({
   );
 }
 
+/** REV-05: one of the few questions that matter, with a sentence that says what it does. */
+function Question({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border/70 py-3.5">
+      <div className="min-w-0 flex-1 basis-56"><p className="text-sm font-semibold leading-relaxed">{title}</p><p className="text-[13px] leading-relaxed text-text-muted">{hint}</p></div>
+      {children}
+    </div>
+  );
+}
+
+/** How much of what is reviewed should be remembered: three answers instead of a number. */
+const CERTAINTY: ReadonlyArray<readonly [number, TranslationKey]> = [[0.8, 'reviewOptLess'], [0.9, 'reviewOptNormal'], [0.95, 'reviewOptSure']];
+
 export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
   open,
   deck,
   onClose,
   onSaved,
 }) => {
-  const { t, dir } = useThemeLanguage();
+  const { t, dir, lang } = useThemeLanguage();
   const [presets, setPresets] = useState<SrsPreset[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('');
   const [collectionOpts, setCollectionOpts] = useState<SrsCollectionOptions>({
@@ -159,30 +173,22 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
   const [deckDesiredRetention, setDeckDesiredRetention] = useState<string>('');
   const [rescheduleOnSave, setRescheduleOnSave] = useState(false);
 
+  /** The form as it was read; null: read it now. Tells whether anything is not saved yet. */
+  const [asSaved, setAsSaved] = useState<string | null>('');
+  const [allOpen, setAllOpen] = useState(false);
+  const [inside, setInside] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
   // UI state
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
-  const [saveMenuOpen, setSaveMenuOpen] = useState(false);
   const [renameMode, setRenameMode] = useState(false);
   const [newPresetModalOpen, setNewPresetModalOpen] = useState(false);
   const [newPresetNameInput, setNewPresetNameInput] = useState('');
-  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
-    daily: true,
-    new: true,
-    lapses: true,
-    display: true,
-    fsrs: true,
-    bury: true,
-    audio: true,
-    timers: true,
-    autoAdvance: true,
-    easyDays: true,
-    advanced: true,
-  });
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   const presetMenuBtnRef = useRef<HTMLButtonElement>(null);
-  const saveMenuBtnRef = useRef<HTMLButtonElement>(null);
 
   const hydrateFromPreset = (p: SrsPreset) => {
     setSelectedPresetId(p.id);
@@ -276,6 +282,10 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
         setNewTab('preset');
         setRevTab('preset');
         setRetentionTab('preset');
+        setAllOpen(false);
+        setInside(false);
+        setLeaving(false);
+        setAsSaved(null);
       } catch {
         if (alive) setError(t('srsFailed'));
       }
@@ -288,6 +298,21 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
 
   const activePreset = presets.find((p) => p.id === selectedPresetId);
   const disabledSortOrders = getDisabledNewSortOrders(extra.newGatherPriority);
+
+  const form = JSON.stringify([selectedPresetId, presetName, newPerDay, reviewsPerDay, learnStepsText, relearnStepsText, desiredRetention, maximumInterval, leechThreshold, leechAction, fsrsParamsText, extra, rolloverHour, collectionOpts, deckNewLimit, deckRevLimit, todayNewLimit, todayRevLimit, deckDesiredRetention, rescheduleOnSave, inside]);
+  if (asSaved === null) setAsSaved(form);
+  const changed = Boolean(asSaved) && asSaved !== form;
+  const leave = () => { if (changed && !saving) setLeaving(true); else onClose(); };
+
+  const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB');
+  const plural = (key: string, count: number) => t(`${key}_${new Intl.PluralRules(lang).select(count)}` as TranslationKey, { count: number(count) });
+  const presetWord = (preset: { id: string; name: string }) => (preset.id === 'default' && preset.name === 'Default' ? t('reviewOptUsual') : preset.name);
+  // A deck may have a number of its own; then that is the one it goes by, and the one that is changed here.
+  const certainty = Number(deckDesiredRetention || desiredRetention);
+  const setCertainty = (value: number) => { if (deckDesiredRetention) setDeckDesiredRetention(String(value)); else setDesiredRetention(value); };
+  const others = activePreset ? Math.max(0, (activePreset.deckCount ?? 0) - (deck?.effectivePresetId === activePreset.id ? 1 : 0)) : 0;
+  const numberField = 'h-9 w-20 rounded-lg border border-border bg-surface-raised px-2 text-center text-sm font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-focus';
+  const onlyHere = () => { if (!deck) return; setSelectedPresetId(''); setPresetName(deckDisplayName(deck, t('highlightCardDefaultDeck'))); };
 
   const toggleSection = (key: string) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -472,10 +497,36 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
     Math.min(9999, (Number(newPerDay) || 0) * 10) > (Number(reviewsPerDay) || 0);
 
   return (
-    <Modal open={open} onClose={onClose} title={t('deckOptionsTitle')} size="xl">
-      <div dir={dir} data-deck-options-modal className="flex flex-col max-h-[calc(90vh-120px)]">
-        {/* Sticky Preset Selector & Save Header */}
-        <div className="sticky top-0 z-10 -mx-6 px-6 pb-3 pt-1 bg-surface border-b border-border flex flex-wrap items-center justify-between gap-3">
+    <Modal open={open} onClose={leave} title={t('reviewOptTitle')} description={deck ? <bdi>{deckDisplayName(deck, t('highlightCardDefaultDeck'))}</bdi> : undefined} size="xl">
+      <div dir={dir} data-deck-options-modal>
+        <Question title={t('reviewOptNew')} hint={t('reviewOptNewHint')}>
+          <input type="number" min={0} max={9999} data-review-opt="new" aria-label={t('reviewOptNew')} value={deckNewLimit || newPerDay} onChange={event => { if (deckNewLimit) setDeckNewLimit(event.target.value || '0'); else setNewPerDay(Number(event.target.value)); }} className={numberField} />
+        </Question>
+        <Question title={t('reviewOptAgain')} hint={t('reviewOptAgainHint')}>
+          <input type="number" min={0} max={9999} data-review-opt="again" aria-label={t('reviewOptAgain')} value={deckRevLimit || reviewsPerDay} onChange={event => { if (deckRevLimit) setDeckRevLimit(event.target.value || '0'); else setReviewsPerDay(Number(event.target.value)); }} className={numberField} />
+        </Question>
+        {collectionOpts.fsrsEnabled && <Question title={t('reviewOptSureness')} hint={t('reviewOptSurenessHint', { count: number(Math.round(certainty * 100)), all: number(100) })}>
+          <div role="radiogroup" aria-label={t('reviewOptSureness')} className="flex rounded-xl border border-border bg-surface-raised p-1">
+            {CERTAINTY.map(([value, label]) => <button key={value} type="button" role="radio" data-review-opt-sure={value} aria-checked={certainty === value} onClick={() => setCertainty(value)} className={`h-8 cursor-pointer rounded-lg px-3 text-[13px] focus-visible:outline-2 focus-visible:outline-focus ${certainty === value ? 'bg-text/8 font-semibold' : 'hover:bg-text/4'}`}>{t(label)}</button>)}
+          </div>
+        </Question>}
+        <Question title={t('reviewOptLight')} hint={t('reviewOptLightHint')}>
+          <div role="group" aria-label={t('reviewOptLight')} className="flex gap-1.5">
+            {ANKI_DAY_KEYS.map(row => {
+              const light = (extra.easyDaysPercentages[row.ankiIndex] ?? 1) < 1;
+              return <button key={row.ankiIndex} type="button" data-review-opt-day={row.jsDay} aria-pressed={light} aria-label={t(row.labelKey)} title={t(row.labelKey)}
+                onClick={() => setExtra(value => { const days = [...value.easyDaysPercentages] as AnkiPresetExtra['easyDaysPercentages']; days[row.ankiIndex] = light ? 1 : 0.5; return { ...value, easyDaysPercentages: days }; })}
+                className={`grid size-9 cursor-pointer place-items-center rounded-full border text-[13px] font-semibold focus-visible:outline-2 focus-visible:outline-focus ${light ? 'border-primary bg-primary text-primary-contrast' : 'border-border bg-surface-raised hover:bg-text/4'}`}>{new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'narrow' }).format(new Date(2026, 0, 4 + row.jsDay))}</button>;
+            })}
+          </div>
+        </Question>
+
+        <button type="button" data-review-opt-all aria-expanded={allOpen} onClick={() => setAllOpen(value => !value)} className="flex w-full cursor-pointer flex-wrap items-center gap-x-2 rounded-lg py-3.5 text-start text-sm focus-visible:outline-2 focus-visible:outline-focus">
+          {allOpen ? <ChevronDown className="size-4 text-text-muted" aria-hidden="true" /> : <ChevronRight className="size-4 text-text-muted rtl:rotate-180" aria-hidden="true" />}
+          <span className="font-semibold">{t('reviewOptAll')}</span><span className="text-[13px] text-text-muted">{t('reviewOptAllHint')}</span>
+        </button>
+        {allOpen && <div className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border/60 py-3">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {renameMode ? (
               <input
@@ -498,9 +549,10 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
                 }}
                 className="h-9 max-w-[260px] rounded-xl border border-border bg-canvas px-3 text-sm font-medium text-text"
               >
+                {!selectedPresetId && <option value="">{presetName}</option>}
                 {presets.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {`${p.name} — ${t('ankiOptUsedByDecks', { count: p.deckCount ?? 0 })}`}
+                    {`${presetWord(p)} · ${plural('reviewOptUsed', p.deckCount ?? 0)}`}
                   </option>
                 ))}
               </select>
@@ -573,49 +625,6 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
             </div>
           </div>
 
-          {/* Split Save Button */}
-          <div className="inline-flex items-center rounded-xl overflow-hidden shadow-xs">
-            <button
-              type="button"
-              disabled={saving}
-              data-preset-save-btn
-              onClick={() => void handleSave(false)}
-              className="h-9 px-4 bg-primary text-primary-contrast text-sm font-semibold hover:opacity-95 disabled:opacity-50 cursor-pointer"
-            >
-              {t('ankiOptSave')}
-            </button>
-            <div className="relative border-s border-primary-contrast/25 bg-primary">
-              <button
-                ref={saveMenuBtnRef}
-                type="button"
-                aria-label={t('ankiOptSaveToSubdecks')}
-                onClick={() => setSaveMenuOpen((v) => !v)}
-                className="h-9 px-2 text-primary-contrast hover:opacity-95 cursor-pointer flex items-center"
-              >
-                <ChevronDown className="size-4" aria-hidden="true" />
-              </button>
-              {saveMenuOpen && (
-                <AnchoredPopup
-                  anchor={saveMenuBtnRef}
-                  align="end"
-                  onClose={() => setSaveMenuOpen(false)}
-                  className="w-60 rounded-xl border border-border bg-surface p-1.5 shadow-lg z-50"
-                >
-                  <button
-                    type="button"
-                    data-preset-save-subdecks-btn
-                    onClick={() => {
-                      setSaveMenuOpen(false);
-                      void handleSave(true);
-                    }}
-                    className="w-full text-start px-3 py-2 rounded-lg text-sm hover:bg-canvas text-text cursor-pointer"
-                  >
-                    {t('ankiOptSaveToSubdecks')}
-                  </button>
-                </AnchoredPopup>
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Inline Preset Create Mini-Bar if opened */}
@@ -639,14 +648,8 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
           </div>
         )}
 
-        {error && (
-          <div role="alert" className="mt-3 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
-            {error}
-          </div>
-        )}
-
         {/* Scrollable 11-Section Anki Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden divide-y divide-border/50 pe-1">
+        <div className="divide-y divide-border/50">
           {/* 1. Daily Limits */}
           <SectionShell
             id="daily"
@@ -1536,11 +1539,26 @@ export const DeckOptionsModal: React.FC<DeckOptionsModalProps> = ({
             </OptionRow>
           </SectionShell>
 
-          {activePreset && (
-            <div className="pt-3 pb-1 text-xs text-text-muted text-end">
-              {activePreset.name}
-            </div>
-          )}
+        </div>
+        </div>}
+
+        {(others > 0 || (deck && !selectedPresetId)) && <div data-review-opt-shared className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-primary/8 px-4 py-2.5 text-[13px]">
+          <Info className="size-4 shrink-0 text-primary-text" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{selectedPresetId ? plural('reviewOptOthers', others) : t('reviewOptOnlyHere')}</span>
+          {selectedPresetId && deck && <button type="button" data-review-opt-only onClick={onlyHere} className="cursor-pointer rounded-lg px-2 py-1 font-semibold text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-focus">{t('reviewOptOnly')}</button>}
+        </div>}
+        {deck && deck.children.length > 0 && <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" data-preset-save-subdecks-btn checked={inside} onChange={event => setInside(event.target.checked)} className="size-[18px] accent-[var(--color-primary)]" />{t('reviewOptInside')}</label>}
+        {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+
+        <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface px-4 py-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5">
+          {leaving && changed ? <>
+            <p role="alert" data-review-opt-leaving className="min-w-0 flex-1 basis-56 text-sm font-semibold">{t('reviewOptLeave')}</p>
+            <Button variant="ghost" data-review-opt-drop onClick={onClose}>{t('reviewOptDrop')}</Button>
+          </> : <>
+            <p role="status" className="min-w-0 flex-1 basis-56 text-[13px] text-text-muted">{changed ? t('reviewOptUnsaved') : ''}</p>
+            <Button variant="ghost" onClick={leave}>{t('cancel')}</Button>
+          </>}
+          <Button data-preset-save-btn loading={saving} disabled={!asSaved} onClick={() => void handleSave(inside)}>{t('ankiOptSave')}</Button>
         </div>
       </div>
     </Modal>

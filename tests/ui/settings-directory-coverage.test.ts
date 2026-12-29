@@ -21,7 +21,7 @@ const sources = (directory: string): string[] => fs.readdirSync(directory, { wit
   if (entry.isDirectory()) return ['.next', 'out', 'node_modules'].includes(entry.name) ? [] : sources(full);
   return /\.tsx?$/.test(entry.name) && entry.name !== 'translations.ts' ? [full] : [];
 });
-const operational = new Set(['notes.folders.v1', 'baglib.panel-widths.v1', 
+const operational = new Set(['notes.folders.v1', 'srs.customStudyDeck.v1', 'baglib.panel-widths.v1', 
   'quran.bookmarks.v1', // The reader's bookmarks in the Mushaf and the khatmahs' colours, made and changed on the Quran screen (KEY-817).
   'quran.recite.v1', // How recitation was repeated and its speed, chosen in the player (KEY-817).
   'quran.view.v1', // How the Quran screen was left: its side list, page size, themes and book, all chosen on the screen (KEY-814).

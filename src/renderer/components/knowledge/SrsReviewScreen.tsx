@@ -37,18 +37,13 @@ import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
 import { kindKey, type MistakeCategory } from '../../../shared/practice';
 import { PracticeAnswer } from './PracticeAnswer';
 import { CardInfoDialog, RATING_WORD, ReviewDayDialog, ReviewEnd } from './ReviewWindows';
-import { SafeCardRenderer, cardTextForList, isTemplateHtml } from './SafeCardRenderer';
-import {
-  DEFAULT_CONTEXT_CLOZE_TEMPLATE,
-  contextClozeCardFields,
-  renderTemplate,
-} from '../../../shared/revision/template-engine';
+import { SafeCardRenderer, cardTextForList } from './SafeCardRenderer';
+import { useCardContent } from './card-content';
 import {
   DEFAULT_ANKI_PRESET_EXTRA,
   DEFAULT_COLLECTION_OPTIONS,
   type AnkiPresetExtra,
 } from '../../../shared/srs-options';
-import type { CardNote, CardNoteTemplate, CardNoteType } from '../../../shared/types/card-notes';
 import type { CardDeck } from '../../../shared/types/knowledge-cards';
 import type {
   CardInfoData,
@@ -161,8 +156,8 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [practiceDone, setPracticeDone] = useState(false);
   const [typedAnswers, setTypedAnswers] = useState<Record<string, string>>({});
-  const [note, setNote] = useState<CardNote | null>(null);
-  const [noteType, setNoteType] = useState<CardNoteType | null>(null);
+  /** Counts up after a card was corrected, so that its new words are read. */
+  const [edited, setEdited] = useState(0);
 
   // Opt-in BagLib pre-reveal confidence & mistake tag
   const [trackSelfAssessment, setTrackSelfAssessment] = useState(false);
@@ -261,94 +256,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     return () => window.clearTimeout(timer);
   }, [queue, load]);
 
-  // Load backing note + note type for rich/cloze templates
-  useEffect(() => {
-    let alive = true;
-    const noteId = card?.noteId;
-    if (!noteId || !window.electronAPI?.cardNotes?.getNote || !window.electronAPI?.cardNotes?.listTypes) {
-      const timer = window.setTimeout(() => {
-        if (!alive) return;
-        setNote(null);
-        setNoteType(null);
-      }, 0);
-      return () => {
-        alive = false;
-        window.clearTimeout(timer);
-      };
-    }
-    void (async () => {
-      try {
-        const [n, types] = await Promise.all([
-          window.electronAPI.cardNotes.getNote(noteId),
-          window.electronAPI.cardNotes.listTypes(),
-        ]);
-        if (!alive) return;
-        setNote(n ?? null);
-        setNoteType(types.find((nt: CardNoteType) => nt.id === n?.noteTypeId) ?? null);
-      } catch {
-        if (alive) {
-          setNote(null);
-          setNoteType(null);
-        }
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [card?.id, card?.noteId]);
-
-  const renderedContent = useMemo(() => {
-    if (!card) return { front: '', back: '', css: '' };
-    const currentNote = note && note.id === card.noteId ? note : null;
-    const currentNoteType =
-      currentNote && noteType && noteType.id === currentNote.noteTypeId ? noteType : null;
-
-    if (currentNote && currentNoteType) {
-      try {
-        const cardOrd = card.ord ?? 0;
-        let template: Pick<CardNoteTemplate, 'ord' | 'name' | 'front' | 'back'> | undefined =
-          currentNoteType.templates[cardOrd];
-        let clozeNum = cardOrd + 1;
-
-        if (currentNoteType.kind === 'cloze') {
-          template = currentNoteType.templates[0] || {
-            ord: 0,
-            name: 'Cloze',
-            front: '{{cloze:Text}}',
-            back: '{{cloze:Text}}<br>{{Back Extra}}',
-          };
-        } else if (currentNoteType.kind === 'context_cloze') {
-          template = currentNoteType.templates[0] || DEFAULT_CONTEXT_CLOZE_TEMPLATE;
-        }
-
-        if (template) {
-          let fields = { ...currentNote.fields };
-          if (currentNoteType.kind === 'context_cloze') {
-            const cardFields = contextClozeCardFields(fields, cardOrd);
-            if (cardFields) {
-              fields = cardFields;
-              clozeNum = 1;
-            }
-          }
-          const frontHtml = renderTemplate(template.front, { fields, cardOrd, clozeNum }, 'front');
-          const backHtml = renderTemplate(
-            template.back,
-            { fields, cardOrd, clozeNum, frontRendered: frontHtml, typedAnswer },
-            'back',
-          );
-          return { front: frontHtml, back: backHtml, css: currentNoteType.css };
-        }
-      } catch {
-        // Fallback to card front/back
-      }
-    }
-
-    return {
-      front: card.front,
-      back: card.back || card.front,
-      css: '',
-    };
-  }, [card, note, noteType, typedAnswer]);
+  const { note, noteType, content: renderedContent, useTemplate } = useCardContent(card, typedAnswer, edited);
 
   // Live timer ticking per second
   useEffect(() => {
@@ -800,11 +708,6 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
     askWhy,
   ]);
 
-  const useTemplate = Boolean(
-    renderedContent.css ||
-      isTemplateHtml(renderedContent.front) ||
-      isTemplateHtml(renderedContent.back),
-  );
 
   const newCount = queue?.newCount ?? 0;
   const learnCount = queue?.learningCount ?? 0;
@@ -1377,6 +1280,7 @@ export const SrsReviewScreen: React.FC<SrsReviewScreenProps> = ({
           onClose={() => setEditModalOpen(false)}
           onSaved={() => {
             setEditModalOpen(false);
+            setEdited(value => value + 1);
             void load();
           }}
         />

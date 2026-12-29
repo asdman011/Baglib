@@ -190,6 +190,7 @@ export function registerKnowledgeCardIpc(): void {
       amount,
       ...(typeof obj.tag === 'string' ? { tag: obj.tag } : {}),
       ...(mode ? { mode } : {}),
+      ...(typeof obj.sessionName === 'string' ? { sessionName: obj.sessionName } : {}),
     });
   });
   ipcMain.handle('knowledge-cards:rebuild-filtered-deck', (event, deckId: unknown) =>
@@ -265,6 +266,8 @@ export function registerKnowledgeCardIpc(): void {
     authorize(event);
     return new RevisionBrowserService(getDatabase()).browse((query ?? {}) as RevisionBrowseQuery);
   });
+  ipcMain.handle('knowledge-cards:get-card', (event, id: unknown) => { authorize(event); return repository().get(cardId(id)); });
+  ipcMain.handle('knowledge-cards:count-search', (event, search: unknown) => reviewService(event).countSearch(typeof search === 'string' ? search.slice(0, 500) : ''));
   ipcMain.handle('knowledge-cards:bulk-action', (event, input: unknown) => {
     authorize(event);
     return new RevisionBrowserService(getDatabase()).bulkAction((input ?? {}) as RevisionBulkAction);

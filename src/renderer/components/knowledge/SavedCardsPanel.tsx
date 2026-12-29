@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Archive, BarChart2, BookOpen, Ellipsis, FileUp, Filter, FolderPlus, Languages, Layers, List, Plus, RefreshCw, ScrollText, Settings, Shapes, SquarePlus, UserRound } from 'lucide-react';
 import { featureEnabled } from '../../../shared/feature-flags';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import { useAddons } from '../features/useAddons';
@@ -6,7 +7,12 @@ import { AddonRequiredCard } from '../features/AddonRequiredCard';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { KNOWLEDGE_CARD_SAVED } from '../../libs/knowledge-card-context';
-import { AnkiTopBar } from './AnkiTopBar';
+import { useToastOptional } from '../ui/Toast';
+import { Menu, type MenuItemProps } from '../ui/Menu';
+import { BAR_ICON, BarAction, BarName, BarSearch, BarViews, ScreenBar } from '../ui/ScreenBar';
+import { openSettingsWindow, SCREEN_SETTINGS_SECTION } from '../../utils/settings-navigation';
+import { DeckNameDialog } from './DeckDialogs';
+import { FilteredDeckModal } from './FilteredDeckModal';
 import { DeckManagerPanel } from './DeckManagerPanel';
 import { DeckOverviewScreen } from './DeckOverviewScreen';
 import { DeckOptionsModal } from './DeckOptionsModal';
@@ -35,13 +41,19 @@ export { ANKI_VIEW_EVENT, queueAnkiView, type AnkiViewIntent };
 export interface SavedCardsPanelProps {
   initialSearch?: string;
   onStartReview?: (deckId?: string | null) => void;
+  /** Opens the place a card was made from. */
+  onOpenSource?: (target: string) => void;
 }
+
+const normal = (nodes: DeckTreeNode[]): DeckTreeNode[] => nodes.flatMap(node => (node.kind === 'normal' ? [node, ...normal(node.children)] : []));
 
 export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
   initialSearch = '',
   onStartReview,
+  onOpenSource,
 }) => {
-  const { t, dir } = useThemeLanguage();
+  const { t, dir, lang } = useThemeLanguage();
+  const toast = useToastOptional();
   const { isEnabled: isAddonOn } = useAddons();
   const ankiEnabled = isAddonOn('anki');
   const statsEnabled = isAddonOn('statistics');
@@ -52,7 +64,12 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
   const [browseSearch, setBrowseSearch] = useState(initialSearch);
   const [optionsDeck, setOptionsDeck] = useState<DeckTreeNode | null>(null);
 
-  // Top-bar triggered modals
+  const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
+  /** The decks a new one may stand in; null while the window is closed. */
+  const [newDeckIn, setNewDeckIn] = useState<DeckTreeNode[] | null>(null);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+
+  // Windows opened from the bar
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [noteTypeManagerOpen, setNoteTypeManagerOpen] = useState(false);
@@ -121,35 +138,48 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
     };
   }, [applyViewIntent]);
 
-  return (
-    <section
-      dir={dir}
-      data-saved-cards
-      className="flex flex-col w-full max-w-5xl mx-auto space-y-5 pb-10"
-    >
-      <AnkiTopBar
-        activeView={view === 'browse' ? 'browse' : 'decks'}
-        onDecks={() => {
-          setSelectedDeckId(null);
-          setView('decks');
-        }}
-        onAdd={() => setAddModalOpen(true)}
-        onBrowse={() => setView('browse')}
-        onStats={() => setStatsModalOpen(true)}
-        onOpenImportExport={ankiEnabled ? () => setAnkiDialogOpen(true) : undefined}
-        onOpenNoteTypes={() => setNoteTypeManagerOpen(true)}
-        onOpenSyncReview={() => setSyncReviewOpen(true)}
-        onOpenBookRevision={() => setSourceGenModalOpen(true)}
-        onOpenPersonDeck={() => setPersonDialogOpen(true)}
-        onOpenLexiconDeck={() => setLexiconDialogOpen(true)}
-        onOpenSunnahDeck={featureEnabled('narratorInfo') ? () => setNarratorDialogOpen(true) : undefined}
-        onOpenPreserved={() => {
-          void loadPreserved();
-          setPreservedModalOpen(true);
-        }}
-        preservedCount={preserved.length}
-      />
+  const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US');
+  const changed = () => window.dispatchEvent(new Event(KNOWLEDGE_CARD_SAVED));
+  const openNewDeck = async () => {
+    try { setNewDeckIn(normal((await window.electronAPI?.knowledgeCards?.deckTree?.()) ?? [])); } catch { toast?.showToast({ message: t('cardsUnreadableTitle'), type: 'warning' }); }
+  };
+  const show = (next: 'decks' | 'browse') => { setSelectedDeckId(null); setView(next); };
+  const some = (items: (MenuItemProps | false)[]) => items.filter((item): item is MenuItemProps => !!item);
+  // REV-14: everything that makes cards is behind "New"; the rest is behind ⋯.
+  const make = some([
+    { id: 'card', label: t('newCard'), icon: <SquarePlus size={15} />, marks: { 'data-anki-nav': 'add' }, onClick: () => setAddModalOpen(true) },
+    { id: 'deck', label: t('newDeck'), icon: <FolderPlus size={15} />, marks: { 'data-create-deck-btn': true }, onClick: () => void openNewDeck() },
+    { id: 'practice', label: t('newPracticeDeck'), icon: <Filter size={15} />, marks: { 'data-create-filtered-btn': true }, onClick: () => setPracticeOpen(true) },
+    { id: 'book', label: t('cardsFromBook'), icon: <BookOpen size={15} />, separator: true, marks: { 'data-anki-tool': 'book-revision' }, onClick: () => setSourceGenModalOpen(true) },
+    featureEnabled('narratorInfo') && { id: 'hadith', label: t('cardsFromHadith'), icon: <ScrollText size={15} />, marks: { 'data-anki-tool': 'sunnah-deck' }, onClick: () => setNarratorDialogOpen(true) },
+    { id: 'person', label: t('cardsFromPeople'), icon: <UserRound size={15} />, marks: { 'data-anki-tool': 'person-deck' }, onClick: () => setPersonDialogOpen(true) },
+    { id: 'lexicon', label: t('cardsFromDictionary'), icon: <Languages size={15} />, marks: { 'data-anki-tool': 'lexicon-deck' }, onClick: () => setLexiconDialogOpen(true) },
+    ankiEnabled && { id: 'anki', label: t('cardsFromAnki'), icon: <FileUp size={15} />, separator: true, marks: { 'data-anki-tool': 'import-export' }, onClick: () => setAnkiDialogOpen(true) },
+  ]);
+  const more = some([
+    { id: 'stats', label: t('ankiNavStats'), icon: <BarChart2 size={15} />, marks: { 'data-anki-nav': 'stats' }, onClick: () => setStatsModalOpen(true) },
+    { id: 'types', label: t('ankiToolNoteTypes'), icon: <Shapes size={15} />, marks: { 'data-anki-tool': 'note-types' }, onClick: () => setNoteTypeManagerOpen(true) },
+    { id: 'sync', label: t('ankiToolSourceSync'), icon: <RefreshCw size={15} />, marks: { 'data-anki-tool': 'source-sync' }, onClick: () => setSyncReviewOpen(true) },
+    { id: 'preserved', label: t('ankiToolPreservedCards'), icon: <Archive size={15} />, note: preserved.length > 0 ? number(preserved.length) : undefined, marks: { 'data-anki-tool': 'preserved' }, onClick: () => { void loadPreserved(); setPreservedModalOpen(true); } },
+    { id: 'settings', label: t('settingsForThisScreen'), icon: <Settings size={15} />, separator: true, marks: { 'data-screen-settings-entry': SCREEN_SETTINGS_SECTION.cards }, onClick: () => openSettingsWindow({ section: SCREEN_SETTINGS_SECTION.cards }) },
+  ]);
 
+  return (
+    <section dir={dir} data-saved-cards className="flex min-h-0 w-full flex-1 flex-col">
+      <ScreenBar
+        data-anki-topbar
+        name={<BarName>{t('navNotesCards')}</BarName>}
+        end={<><div ref={setFilterSlot} className="shrink-0 empty:hidden" />
+          <BarViews attribute="data-anki-nav" label={t('navNotesCards')} value={view === 'browse' ? 'browse' : 'decks'} onChange={show}
+            options={[{ value: 'decks', label: t('ankiNavDecks'), icon: <Layers className="size-[18px]" /> }, { value: 'browse', label: t('ankiNavBrowse'), icon: <List className="size-[18px]" /> }]} /></>}
+        action={<Menu portal align="end" items={make} trigger={({ onClick, ref, ...props }) => <BarAction ref={ref} onClick={onClick} {...props} data-cards-new icon={<Plus className="size-4" aria-hidden="true" />}>{t('cardsNew')}</BarAction>} />}
+        menu={<Menu portal align="end" items={more} trigger={({ onClick, ref, ...props }) => <button type="button" ref={ref} onClick={onClick} {...props} data-anki-nav="tools" aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}><Ellipsis className="size-[18px]" aria-hidden="true" /></button>} />}
+      >
+        <BarSearch value={browseSearch} onChange={value => { setBrowseSearch(value); if (value.trim() && view !== 'browse') show('browse'); }} placeholder={t('cardsSearch')} inputProps={{ 'data-revision-search': true }} />
+      </ScreenBar>
+
+      {view === 'browse' && <RevisionBrowserPanel search={browseSearch} onSearch={setBrowseSearch} barSlot={filterSlot} onOpenSource={onOpenSource} />}
+      <div className={view === 'browse' ? 'hidden' : 'min-h-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24'}>
       {view === 'decks' && (
         <DeckManagerPanel
           onSelectDeck={(deck) => {
@@ -174,7 +204,10 @@ export const SavedCardsPanel: React.FC<SavedCardsPanelProps> = ({
         />
       )}
 
-      {view === 'browse' && <RevisionBrowserPanel key={browseSearch} initialSearch={browseSearch} />}
+      </div>
+
+      {newDeckIn && <DeckNameDialog deck={null} decks={newDeckIn} onClose={() => setNewDeckIn(null)} onSave={async (name, parentId) => { await window.electronAPI.knowledgeCards.createDeck({ name, parentId }); setNewDeckIn(null); show('decks'); changed(); }} />}
+      {practiceOpen && <FilteredDeckModal onClose={() => setPracticeOpen(false)} onCreated={deckId => { changed(); onStartReview?.(deckId); }} />}
 
       {/* Modals */}
       <NoteEditorModal

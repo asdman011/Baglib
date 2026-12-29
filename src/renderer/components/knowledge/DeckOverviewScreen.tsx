@@ -139,6 +139,7 @@ export const DeckOverviewScreen: React.FC<DeckOverviewScreenProps> = ({
         deckId: data.deck.id,
         action: customAction,
         amount: Math.max(0, Number(customAmount) || 0),
+        sessionName: t('extraReviewDeckName'),
         ...(customAction === 'study_by_state' ? { tag: customTag.trim(), mode: customStateMode } : {}),
       });
       setCustomModalOpen(false);

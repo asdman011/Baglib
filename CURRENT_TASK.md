@@ -1,3 +1,16 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-955, part 2: one bar for Review, a card opens beside the list, practice decks and deck options in plain words
+
+**Screens:** BagLib 12 · Review › The decks › Your decks (`rev-decks-01`), REV-09: what today asks, and Start · A new deck (`rev-decks-04`) · Tools › The menu (`rev-tools-01`), REV-14: "New" and one ⋯ menu · All cards › The list (`rev-list-01`), REV-03: a card opens beside it · Three cards chosen (`rev-list-03`) · Practice › A deck from a search (`rev-own-01`), REV-08 · Options of a deck › The window (`rev-opt-01`), REV-05 · The deck it makes (`rev-deck-03b`), REV-15 · Faults, sizes and themes › The cards cannot be read (`rev-state-01`), REV-06 · The list in it (`rev-size-03`), REV-21
+
+- `SavedCardsPanel` has the common `ScreenBar`: search, Decks / All cards, "New", ⋯. `AnkiTopBar.tsx` and the buttons under the decks are gone. The marks `data-anki-nav` and `data-anki-tool` stay for guides and scripts; cards, decks and Anki files are now behind `data-cards-new`.
+- `RevisionBrowserPanel` is written anew: two-line rows, the day in words, filters behind one button, the card beside the list (in a narrow window over it) with Edit, its place, another day, pause, delete. `card-content.ts` holds what a card shows, shared with the review.
+- When cards cannot be read, the list says so and no longer "0 cards".
+- `FilteredDeckModal`: four choices with their number of cards (`knowledge-cards:count-search`); a search of your own stays. The same choice again fills the same deck.
+- `DeckOptionsModal`: four questions; all other options are folded. It asks before changes are lost, says how many decks share the options, and can set them for one deck only.
+- The extra review deck has its name in the language of the app (setting `srs.customStudyDeck.v1`); a deck the user renamed is left alone.
+- No scheduling formula and no database table changed.
+- Checked: 107 screen tests and 230 service tests pass after one fix (the new setting was missing in the list of internal ones), both type checks, renderer and main build; looked at live in English and Arabic, light and dark, normal and small window, with made-up cards.
+- Not checked: the guide "Review" run live from start to end with the new "New" button. Open: REV-13 (numbers) and REV-07; the pictures of the design `review`.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-955, part 1: an answer can be taken back, deleting a deck keeps its cards, plain review windows
 
 **Screens:** BagLib 12 · Review › A review from start to end › The answer (`rev-rev-02`), REV-11: undo · More (`rev-rev-03`) · About this card (`rev-rev-04`), REV-16 · Another day for a card (`rev-rev-05`), REV-10 · What went wrong? (`rev-rev-08`), REV-17 · Finished (`rev-rev-10`), REV-18, REV-20 · The decks › A new deck (`rev-decks-04`), Another name (`rev-decks-06`), Into another deck (`rev-decks-07`), Deleting a deck (`rev-decks-08`), REV-04, REV-12 · Kinds of cards (`rev-kind-05`), REV-19 · all screens of Review in Arabic: one word for deck, REV-15

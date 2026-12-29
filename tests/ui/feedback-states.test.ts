@@ -106,7 +106,7 @@ for (const language of ['ar', 'en'] as const) {
       const browseBtn = window.document.querySelector('[data-anki-nav="browse"]') as HTMLButtonElement;
       await act(async () => browseBtn.click());
       await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
-      const input = window.document.querySelector('[data-revision-browser] input[placeholder]')!;
+      const input = window.document.querySelector('[data-revision-search]')!;
       assert.ok(window.document.body.textContent?.includes(translations[language].loading));
       await act(async () => properties(input).onChange({ target: { value: 'عِلْم Knowledge' } }));
       await act(async () => new Promise(resolve => setTimeout(resolve, 10)));

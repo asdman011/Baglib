@@ -61,13 +61,12 @@ export function KnowledgeCardsView() {
   return (
     <section data-knowledge-cards-view className="flex-1 min-h-0 flex flex-col bg-canvas overflow-hidden" dir={dir}>
       {mode === 'cards' ? (
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <SavedCardsPanel
             key={initialSearch}
             initialSearch={initialSearch}
             onStartReview={(deckId) => { setReviewDeckId(deckId ?? null); setMode('review'); }}
+            onOpenSource={openTarget}
           />
-        </div>
       ) : (
         <SrsReviewScreen
           key={reviewDeckId ?? 'all'}

@@ -40,7 +40,7 @@ export function BarSearch({ value, onChange, placeholder, label = placeholder, i
 }
 
 /** The one main action of a screen. In a narrow bar its icon stands for it. */
-export function BarAction({ icon, children, className = '', ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ReactNode } & Record<`data-${string}`, unknown>) {
+export function BarAction({ icon, children, className = '', ...rest }: React.ComponentPropsWithRef<'button'> & { icon: React.ReactNode } & Record<`data-${string}`, unknown>) {
   return <button type="button" title={typeof children === 'string' ? children : undefined} {...rest} className={`ms-1 inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-primary px-3.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50 @max-3xl:size-9 @max-3xl:px-0 ${className}`}>{icon}<span className="@max-3xl:sr-only">{children}</span></button>;
 }
 

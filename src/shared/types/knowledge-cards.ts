@@ -128,6 +128,9 @@ export interface KnowledgeCardsAPI {
   /** REV-04: its cards move to the deck `keepIn`, or are deleted with it (null). */
   deleteDeckAndCards(id: string, keepIn: string | null): Promise<boolean>;
   undoDeleteDeck(): Promise<boolean>;
+  getCard(id: string): Promise<KnowledgeCard | null>;
+  /** How many cards a practice deck with this search would hold. */
+  countSearch(search: string): Promise<number>;
   assignPreset(deckId: string, presetId: string | null): Promise<import('../srs').DeckItem>;
   listPresets(): Promise<import('../srs').SrsPreset[]>;
   savePreset(input: import('../srs').SaveSrsPresetInput): Promise<import('../srs').SrsPreset>;

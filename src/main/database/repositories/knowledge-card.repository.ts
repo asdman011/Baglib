@@ -71,6 +71,11 @@ export class KnowledgeCardRepository {
     return rows.map(toCard);
   }
 
+  get(id: string): KnowledgeCard | null {
+    const row = this.db.prepare(`${getCardSelect(this.db)} WHERE k.id = ? AND k.deleted_at IS NULL`).get(id) as CardRow | undefined;
+    return row ? toCard(row) : null;
+  }
+
   /** Saving the same text from the same source returns the existing card. */
   save(input: SaveCardInput): KnowledgeCard {
     input=validateCardInput(input);
@@ -165,9 +170,8 @@ export class KnowledgeCardRepository {
 
       return id;
     },{id,revision:expectedRevision});
-    return this.get(id);
+    return this.get(id)!;
   }
-  private get(id:string):KnowledgeCard { return toCard(this.db.prepare(`${getCardSelect(this.db)} WHERE k.id=?`).get(id) as CardRow); }
 
   /** KEY-651: the cards made from one book, newest first (the reader's Cards list). */
   forWork(workId: string): KnowledgeCard[] {

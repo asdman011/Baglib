@@ -1,184 +1,101 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Filter } from 'lucide-react';
+import React, { useEffect, useId, useState } from 'react';
+import { ChevronDown, Play } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import type { TranslationKey } from '../../translations';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
-import type { FilteredDeckOrder } from '../../../shared/srs';
+import type { DeckTreeNode, FilteredDeckOrder } from '../../../shared/srs';
+import { ChoiceCard } from './ChoiceCard';
 
 export interface FilteredDeckModalProps {
-  open: boolean;
   onClose: () => void;
   onCreated: (deckId: string) => void;
 }
 
-export const FilteredDeckModal: React.FC<FilteredDeckModalProps> = ({
-  open,
-  onClose,
-  onCreated,
-}) => {
-  const { t, dir } = useThemeLanguage();
+const WAYS = [
+  { id: 'weakest', label: 'practiceWeakest', hint: 'practiceWeakestHint', search: 'prop:r<0.85', order: 'retrievability_asc' },
+  { id: 'missed', label: 'practiceMissed', hint: 'practiceMissedHint', search: 'rated:7:1', order: 'lapses_desc' },
+  { id: 'week', label: 'practiceWeek', hint: 'practiceWeekHint', search: 'is:review prop:due<=7', order: 'due' },
+] as const satisfies readonly { id: string; label: TranslationKey; hint: TranslationKey; search: string; order: FilteredDeckOrder }[];
+type Way = typeof WAYS[number]['id'] | 'tag' | 'own';
+const FIELD = 'w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text focus-visible:outline-2 focus-visible:outline-focus';
+const tagSearch = (tag: string) => `tag:"${tag.replace(/"/gu, '')}"`;
+
+/** REV-08: a deck that collects cards from the others, chosen in words; the search with its signs is behind "Your own search". */
+export const FilteredDeckModal: React.FC<FilteredDeckModalProps> = ({ onClose, onCreated }) => {
+  const { t, dir, lang } = useThemeLanguage();
+  const group = useId();
+  const [way, setWay] = useState<Way>('weakest');
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [tags, setTags] = useState<string[]>([]);
+  const [tag, setTag] = useState('');
+  const [own, setOwn] = useState('');
   const [name, setName] = useState('');
-  const [filterSearch, setFilterSearch] = useState('prop:r<0.85');
-  const [filterLimit, setFilterLimit] = useState(100);
-  const [filterOrder, setFilterOrder] = useState<FilteredDeckOrder>('due');
-  const [filterReschedule, setFilterReschedule] = useState(true);
+  const [limit, setLimit] = useState(100);
+  const [order, setOrder] = useState<FilteredDeckOrder>('due');
+  const [reschedule, setReschedule] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const applyPreset = (presetName: string, query: string, order: FilteredDeckOrder) => {
-    if (!name.trim()) setName(presetName);
-    setFilterSearch(query);
-    setFilterOrder(order);
-  };
+  useEffect(() => {
+    let alive = true;
+    const api = window.electronAPI?.knowledgeCards;
+    for (const row of WAYS) void api?.countSearch?.(row.search).then(count => { if (alive) setCounts(value => ({ ...value, [row.search]: count })); }, () => {});
+    void api?.browse?.({ limit: 1 }).then(found => { const names = found.facets.sciences.filter(row => row.kind === 'tag').map(row => row.label); if (alive) { setTags(names); setTag(names[0] ?? ''); } }, () => {});
+    return () => { alive = false; };
+  }, []);
+  const chosen = WAYS.find(row => row.id === way);
+  const search = chosen?.search ?? (way === 'tag' ? tag && tagSearch(tag) : own.trim());
+  useEffect(() => {
+    if (!search || chosen) return;
+    let alive = true;
+    const timer = window.setTimeout(() => void window.electronAPI?.knowledgeCards?.countSearch?.(search).then(count => { if (alive) setCounts(value => ({ ...value, [search]: count })); }, () => {}), 200);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [chosen, search]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || !filterSearch.trim()) return;
+  const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB');
+  const cards = (key: string) => (counts[key] === undefined ? '' : counts[key] === 0 ? t('cardsNone') : t(`reviewCards_${new Intl.PluralRules(lang).select(counts[key])}` as TranslationKey, { count: number(counts[key]) }));
+  const start = async () => {
+    if (!search || busy) return;
     setBusy(true);
-    setError(null);
+    setFailed(false);
     try {
-      const created = await window.electronAPI.knowledgeCards.createFilteredDeck({
-        name: name.trim(),
-        filterSearch: filterSearch.trim(),
-        filterLimit: Number(filterLimit) || 100,
-        filterOrder,
-        filterReschedule,
-      });
-      setName('');
-      onCreated(created.id);
+      const label = way === 'own' && name.trim() ? name.trim() : chosen ? t(chosen.label) : way === 'tag' ? tag : t('practiceDeckTitle');
+      // The same choice again fills the same deck again, so that they do not pile up.
+      const decks = await window.electronAPI.knowledgeCards.deckTree().catch((): DeckTreeNode[] => []);
+      const same = decks.find((deck: DeckTreeNode) => deck.kind === 'filtered' && deck.name === label && deck.filterSearch === search);
+      const made = await window.electronAPI.knowledgeCards.createFilteredDeck({ ...(same ? { id: same.id } : {}), name: label, filterSearch: search, filterLimit: way === 'own' ? Math.max(1, Math.min(9999, limit || 100)) : 100, filterOrder: way === 'own' ? order : chosen?.order ?? 'due', filterReschedule: reschedule });
+      if (same) await window.electronAPI.knowledgeCards.rebuildFilteredDeck(made.id);
+      onCreated(made.id);
       onClose();
-    } catch (err) {
-      setError((err as Error)?.message || t('knowledgeCardFailed'));
-    } finally {
-      setBusy(false);
-    }
+    } catch { setFailed(true); setBusy(false); }
   };
-
   return (
-    <Modal open={open} onClose={onClose} title={t('filteredDeckTitle')}>
-      <form
-        dir={dir}
-        data-filtered-deck-modal
-        onSubmit={e => void handleSubmit(e)}
-        className="space-y-4 p-4 text-sm text-main"
-      >
-        {error && (
-          <p role="alert" className="rounded-lg bg-danger/10 border border-danger/30 p-2 text-xs text-danger">
-            {error}
-          </p>
-        )}
-
-        {/* Quick Search Presets */}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            data-filtered-preset="weakest"
-            onClick={() => applyPreset(t('filteredPresetWeakest'), 'prop:r<0.85', 'retrievability_asc')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-3 py-1 text-xs hover:bg-surface cursor-pointer"
-          >
-            <Filter className="size-3 text-amber-500" />
-            <span>{t('filteredPresetWeakest')}</span>
-          </button>
-          <button
-            type="button"
-            data-filtered-preset="lapsed"
-            onClick={() => applyPreset(t('filteredPresetLapsed'), 'is:lapsed', 'lapses_desc')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-3 py-1 text-xs hover:bg-surface cursor-pointer"
-          >
-            <Filter className="size-3 text-danger" />
-            <span>{t('filteredPresetLapsed')}</span>
-          </button>
-          <button
-            type="button"
-            data-filtered-preset="sunnah"
-            onClick={() => applyPreset(t('filteredPresetSunnahDue'), 'is:due source:sunnah', 'due')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-subtle bg-canvas px-3 py-1 text-xs hover:bg-surface cursor-pointer"
-          >
-            <Filter className="size-3 text-emerald-500" />
-            <span>{t('filteredPresetSunnahDue')}</span>
-          </button>
+    <Modal open onClose={onClose} title={t('practiceDeckTitle')} size="md">
+      <form dir={dir} data-filtered-deck-modal className="space-y-4" onSubmit={event => { event.preventDefault(); void start(); }}>
+        <p className="text-sm leading-relaxed text-text-muted">{t('practiceDeckHint')}</p>
+        <div role="radiogroup" aria-label={t('practiceDeckTitle')} className="space-y-2.5">
+          {WAYS.map(row => <ChoiceCard key={row.id} name={group} data-filtered-preset={row.id} checked={way === row.id} onChoose={() => setWay(row.id)} title={t(row.label)} hint={t(row.hint)} end={cards(row.search)} />)}
+          {tags.length > 0 && <ChoiceCard name={group} data-filtered-preset="tag" checked={way === 'tag'} onChoose={() => setWay('tag')} title={t('practiceTag')} hint={t('practiceTagHint')} end={way === 'tag' && tag ? cards(tagSearch(tag)) : ''}>
+            <select data-filtered-tag aria-label={t('practiceTag')} value={tag} onChange={event => setTag(event.target.value)} className={FIELD}>{tags.map(row => <option key={row} value={row}>{row}</option>)}</select>
+          </ChoiceCard>}
+          <ChoiceCard name={group} data-filtered-preset="own" checked={way === 'own'} onChoose={() => setWay('own')} title={<span className="inline-flex items-center gap-1.5">{t('practiceOwn')}<ChevronDown className="size-4 text-text-muted" aria-hidden="true" /></span>} hint={t('practiceOwnHint')} end={way === 'own' && search ? cards(search) : ''}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-[13px] sm:col-span-2"><span className="text-text-muted">{t('filteredDeckSearch')}</span><input dir="ltr" data-filtered-deck-search value={own} onChange={event => setOwn(event.target.value)} placeholder="is:lapsed source:sunnah" className={`${FIELD} font-mono`} /></label>
+              <label className="space-y-1 text-[13px] sm:col-span-2"><span className="text-text-muted">{t('deckFieldName')}</span><input dir="auto" data-filtered-deck-name value={name} onChange={event => setName(event.target.value)} className={FIELD} /></label>
+              <label className="space-y-1 text-[13px]"><span className="text-text-muted">{t('filteredDeckLimit')}</span><input type="number" min={1} max={9999} data-filtered-deck-limit value={limit} onChange={event => setLimit(Number(event.target.value))} className={FIELD} /></label>
+              <label className="space-y-1 text-[13px]"><span className="text-text-muted">{t('filteredDeckOrder')}</span><select data-filtered-deck-order value={order} onChange={event => setOrder(event.target.value as FilteredDeckOrder)} className={FIELD}>
+                <option value="due">{t('filteredDeckOrderDue')}</option><option value="retrievability_asc">{t('filteredDeckOrderRetrievability')}</option><option value="lapses_desc">{t('filteredDeckOrderLapses')}</option><option value="added">{t('filteredDeckOrderAdded')}</option><option value="random">{t('deckNewOrderRandom')}</option>
+              </select></label>
+            </div>
+          </ChoiceCard>
         </div>
-
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold">{t('cardDeckName')}</span>
-          <input
-            dir="auto"
-            data-filtered-deck-name
-            value={name}
-            onChange={e => setName(e.target.value)}
-            className="w-full rounded-lg border border-subtle bg-canvas p-2 text-sm text-main"
-            required
-          />
-        </label>
-
-        <label className="block space-y-1 text-xs">
-          <span className="font-semibold">{t('filteredDeckSearch')}</span>
-          <input
-            dir="ltr"
-            data-filtered-deck-search
-            value={filterSearch}
-            onChange={e => setFilterSearch(e.target.value)}
-            placeholder="prop:r<0.85 source:sunnah"
-            className="w-full rounded-lg border border-subtle bg-canvas p-2 text-sm text-main font-mono"
-            required
-          />
-        </label>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-semibold">{t('filteredDeckLimit')}</span>
-            <input
-              type="number"
-              min={1}
-              max={9999}
-              data-filtered-deck-limit
-              value={filterLimit}
-              onChange={e => setFilterLimit(Number(e.target.value))}
-              className="rounded-lg border border-subtle bg-canvas p-2 text-sm text-main"
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="font-semibold">{t('filteredDeckOrder')}</span>
-            <select
-              data-filtered-deck-order
-              value={filterOrder}
-              onChange={e => setFilterOrder(e.target.value as FilteredDeckOrder)}
-              className="rounded-lg border border-subtle bg-canvas p-2 text-sm text-main"
-            >
-              <option value="due">{t('filteredDeckOrderDue')}</option>
-              <option value="retrievability_asc">{t('filteredDeckOrderRetrievability')}</option>
-              <option value="lapses_desc">{t('filteredDeckOrderLapses')}</option>
-              <option value="added">{t('filteredDeckOrderAdded')}</option>
-              <option value="random">{t('deckNewOrderRandom')}</option>
-            </select>
-          </label>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            data-filtered-deck-reschedule
-            checked={filterReschedule}
-            onChange={e => setFilterReschedule(e.target.checked)}
-          />
-          <span>{t('filteredDeckReschedule')}</span>
-        </label>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-subtle">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-            {t('cancel')}
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            disabled={busy || !name.trim() || !filterSearch.trim()}
-            data-filtered-deck-submit
-          >
-            {t('deckCreateFiltered')}
-          </Button>
+        {failed && <p role="alert" className="text-sm text-danger">{t('knowledgeCardFailed')}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" role="switch" data-filtered-deck-reschedule checked={reschedule} onChange={event => setReschedule(event.target.checked)} className="size-[18px] accent-[var(--color-primary)]" />{t('practiceReschedule')}</label>
+          <Button type="submit" data-filtered-deck-submit loading={busy} disabled={!search || counts[search] === 0} icon={<Play className="size-4 rtl:-scale-x-100" />}>{t('decksStart')}</Button>
         </div>
       </form>
     </Modal>

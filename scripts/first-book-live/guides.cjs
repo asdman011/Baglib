@@ -249,7 +249,7 @@ module.exports = async ({ js, until, shot, click, box, input, type, step, win, c
       await begin('notes-cards', 'cards');
       await step('deck'); await click('[data-deck-open="baglib-example-deck"]'); await step('study'); await click('[data-deck-study-now]');
       await step('recall'); await click('[data-srs-reveal]'); await step('rate'); await click('[data-srs-rating]');
-      await step('add'); await click('[data-anki-nav="add"]'); await step('write', ['[data-save-note-btn]', '[data-field-name="Back"]']); await click('footer [data-close-note-editor]');
+      await step('add'); await click('[data-cards-new]'); await pause(400); await click('[data-anki-nav="add"]'); await step('write', ['[data-save-note-btn]', '[data-field-name="Back"]']); await click('footer [data-close-note-editor]');
       await step('browse'); await click('[data-anki-nav="browse"]'); await step('end');
       check('the example deck holds four cards', (await js("window.electronAPI.knowledgeCards.browse({ deckId: 'baglib-example-deck', limit: 50 }).then(r => r.items.length)")) === 4);
       await click('[data-tour-tidy]'); await ended('cards'); await pause(900);

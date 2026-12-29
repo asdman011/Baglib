@@ -204,6 +204,29 @@ describe('Anki options, scheduler parity & Deck Overview', () => {
     }
   });
 
+  it('KEY-955: the extra review deck is named in the language of the app, and a renamed one is left alone', () => {
+    const { db, cleanup } = createDb();
+    try {
+      const srs = new SrsService(db, () => new Date('2026-12-01T12:00:00.000Z'));
+      const repo = new DeckRepository(db);
+      const deck = repo.createDeck({ name: 'Extra' });
+      insertCard(db, { id: 'x1', deckId: deck.id, state: 'new' });
+      const run = (sessionName?: string) => srs.customStudy({ deckId: deck.id, action: 'preview_new', amount: 2, ...(sessionName ? { sessionName } : {}) }).deckId;
+      const first = run();
+      assert.equal(run('مراجعة إضافية'), first);
+      assert.equal(repo.getDeck(first)!.name, 'مراجعة إضافية');
+      assert.equal(run('Extra review'), first);
+      repo.renameDeck(first, 'Mine');
+      assert.notEqual(run('Extra review'), first);
+      assert.equal(repo.getDeck(first)!.name, 'Mine');
+      assert.equal(srs.countSearch('is:new'), 1);
+      assert.equal(srs.countSearch('is:review prop:due<=7'), 0);
+      assert.equal(srs.countSearch(' '), 0);
+    } finally {
+      cleanup();
+    }
+  });
+
   it('enforces per-deck limits, today-only limits, ignore-review-limit, and limitsStartFromTop in SrsService', () => {
     const { db, cleanup } = createDb();
     try {

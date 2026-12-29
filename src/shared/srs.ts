@@ -495,6 +495,8 @@ export interface CustomStudyInput {
   tag?: string;
   /** Selection mode for `study_by_state`: `'new' | 'due' | 'all' | 'random'`. */
   mode?: 'new' | 'due' | 'all' | 'random';
+  /** What the deck it makes is called, in the language of the app. */
+  sessionName?: string;
 }
 
 export interface CardInfoData {

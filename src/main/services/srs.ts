@@ -104,6 +104,8 @@ const MAX_UNDO = 50;
 /** Kept as long as the app runs: a service lives for one call only. */
 const gradeUndos = new WeakMap<Database, GradeUndo[]>();
 
+const CUSTOM_STUDY_DECK_SETTING = 'srs.customStudyDeck.v1';
+
 export class SrsService {
   private deckRepo: DeckRepository;
   private settings: SqliteSettingsRepository;
@@ -696,6 +698,14 @@ export class SrsService {
     ).count;
 
     return { newDone, reviewsDone };
+  }
+
+  /** REV-08: how many cards a practice deck with this search would hold. */
+  countSearch(search: string): number {
+    if (!search.trim()) return 0;
+    const now = this.clock();
+    const { dayStart, dayEnd } = getSrsDayBounds(now, this.getRolloverHour());
+    return this.evaluateFilteredDeck({ id: 'count', filterSearch: search, filterLimit: 100_000, filterOrder: 'due' } as DeckItem, now, dayStart, dayEnd).cards.length;
   }
 
   /**
@@ -2358,10 +2368,13 @@ export class SrsService {
       filterReschedule = input.mode !== 'new';
     }
 
-    const sessionName = 'Custom Study Session';
+    // REV-15: the deck is named in the language of the app; it is known again by its id and the name it got, so a deck the user renamed is left alone.
+    const sessionName = input.sessionName?.trim().slice(0, 120) || 'Custom Study Session';
+    const known = this.settings.get<{ id: string; name: string } | null>(CUSTOM_STUDY_DECK_SETTING, null);
     const existing = this.deckRepo
       .listDecks()
-      .find((d) => d.kind === 'filtered' && d.fullName === sessionName);
+      .find((d) => d.kind === 'filtered' && ((d.id === known?.id && d.name === known.name) || d.fullName === 'Custom Study Session' || d.fullName === sessionName));
+    if (existing && existing.name !== sessionName) this.deckRepo.renameDeck(existing.id, sessionName);
 
     let sessionDeck: DeckItem;
     const nowIso = now.toISOString();
@@ -2391,6 +2404,7 @@ export class SrsService {
         filterReschedule,
       });
     }
+    this.settings.set(CUSTOM_STUDY_DECK_SETTING, { id: sessionDeck.id, name: sessionName });
 
     const { dayStart, dayEnd } = getSrsDayBounds(now, rolloverHour);
     const evaluated = this.evaluateFilteredDeck(sessionDeck, now, dayStart, dayEnd);

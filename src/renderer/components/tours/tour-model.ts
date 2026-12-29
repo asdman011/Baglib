@@ -167,7 +167,7 @@ export const TOURS: Readonly<Record<TourId, readonly TourStep[]>> = {
     { id: 'study', title: 'tourCardsStudyTitle', body: 'tourCardsStudyBody', target: { marks: ['[data-deck-study-now]'] }, end: { by: 'shown', mark: '[data-srs-reveal]' }, at: 'below', retry: 'deck' },
     { id: 'recall', title: 'tourRecallTitle', body: 'tourRecallBody', target: { marks: ['[data-srs-reveal]'] }, end: { by: 'shown', mark: '[data-srs-rating]' }, at: 'above' },
     { id: 'rate', title: 'tourRateTitle', body: 'tourRateBody', target: { marks: ['[data-srs-rating]'], all: true }, end: { by: 'event', name: REVIEWED }, at: 'above' },
-    { id: 'add', title: 'tourCardsAddTitle', body: 'tourCardsAddBody', target: { marks: ['[data-anki-nav="add"]'] }, end: { by: 'shown', mark: '[data-save-note-btn]' }, at: 'below', focus: true },
+    { id: 'add', title: 'tourCardsAddTitle', body: 'tourCardsAddBody', target: { marks: ['[data-anki-nav="add"]', '[data-cards-new]'] }, end: { by: 'shown', mark: '[data-save-note-btn]' }, at: 'below', focus: true },
     { id: 'write', title: 'tourCardsWriteTitle', body: 'tourCardsWriteBody', target: { marks: ['[data-field-name="Front"]', '[data-field-name]'] }, end: { by: 'gone', mark: '[data-save-note-btn]' }, at: 'side' },
     { id: 'browse', title: 'tourCardsBrowseTitle', body: 'tourCardsBrowseBody', target: { marks: ['[data-anki-nav="browse"]'] }, end: { by: 'shown', mark: '[data-revision-browser]' }, at: 'below', focus: true },
     { id: 'end', title: 'tourCardsEndTitle', body: 'tourCardsEndBody', target: { marks: ['[data-anki-nav="decks"]'] }, end: { by: 'next' }, at: 'below', focus: true, next: 'tourKeepDeck', tidy: true },
