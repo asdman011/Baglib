@@ -5,9 +5,8 @@
 The search over everything, the large search window with books online, texts and phrases, the dictionary, and the card for one word while reading.
 
 - **State:** drawn; suggestions wait · Jira KEY-934
-- **Design:** https://claude.ai/artifact/DmTHzhRoaikKRbcxrQNevV (private to the user) · saved 2026-12-29, version 1798495372-da14
-- **The app has changed since; not shown here yet:** the dictionary shows the right word, English explanations from left to right, the message without internet, View in library opens the book (KEY-935, 936, 937, 938)
-- **Pictures:** 152. A name in `this form` is a picture: `docs/design/previews/search/<name>.webp`. Its page is `docs/design/canvases/search/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/DmTHzhRoaikKRbcxrQNevV (private to the user) · saved 2026-12-29, version 1798510218-25d5
+- **Pictures:** 144. A name in `this form` is a picture: `docs/design/previews/search/<name>.webp`. Its page is `docs/design/canvases/search/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The online libraries with internet, buttons that open a website, the card from Wikipedia, text recognition of scans, poems, own dictionary files, a touch screen, everything with the keyboard alone
 
@@ -15,7 +14,7 @@ The search over everything, the large search window with books online, texts and
 
 ### SEA-01 · English explanations run from right to left
 
-Broken · Small work · **Repaired on 29 December 2026 (KEY-935)** · `sea-dic-07-now` `sea-dic-07-better` `ar-sea-dic-07-now` `ar-sea-dic-07-better`
+Broken · Small work · **Repaired on 29 December 2026 (KEY-935)** · `sea-dic-07-now` `ar-sea-dic-07-now`
 
 - Now: In Hans Wehr and Lane the English sentences start at the right. Brackets and commas jump to the wrong end, and the order of the words is lost.
 - Change: English runs from left to right, and the Arabic words in it keep their own direction.
@@ -31,7 +30,7 @@ Broken · Medium work · **Repaired on 29 December 2026 (KEY-936)** · `sea-pal-
 
 ### SEA-03 · Without internet it says that there is no such book
 
-Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-11-now` `sea-hub-11-better` `ar-sea-hub-11-now` `ar-sea-hub-11-better`
+Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-11-now` `ar-sea-hub-11-now`
 
 - Now: None of the five libraries answered. The window says “No matching books found”.
 - Change: It says that they could not be reached, and offers to try again.
@@ -39,7 +38,7 @@ Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-1
 
 ### SEA-04 · “View in Library” does not go to the book
 
-Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-09-now` `sea-hub-09-better` `ar-sea-hub-09-now` `ar-sea-hub-09-better`
+Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-09-now` `ar-sea-hub-09-now`
 
 - Now: It only opens the Library, and you search for the book a second time.
 - Change: It opens the details of this book.
@@ -47,7 +46,7 @@ Broken · Small work · **Repaired on 29 December 2026 (KEY-937)** · `sea-hub-0
 
 ### SEA-14 · Some dictionaries show another word
 
-Broken · Medium work · **Repaired on 29 December 2026 (KEY-938)** · `sea-dic-06-now` `sea-dic-06-better` `ar-sea-dic-06-now` `ar-sea-dic-06-better`
+Broken · Medium work · **Repaired on 29 December 2026 (KEY-938)** · `sea-dic-06-now` `ar-sea-dic-06-now`
 
 - Now: For «كتاب» one dictionary shows «تأب»: other letters, another meaning. The same for «كريم» (it shows «ريم»), «فقير» («قير»), «بلاد» («لاد») and «كلام» («لأم»). Nothing says that this is not your word.
 - Change: Only entries that really belong to the word. If a dictionary has none, it is not shown.
@@ -167,13 +166,13 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
 - **Opened** · `sea-hub-01-now` `sea-hub-01-better` `ar-sea-hub-01-now` `ar-sea-hub-01-better` · SEA-05
 - **Only my library** · `sea-hub-12-now` `ar-sea-hub-12-now` · SEA-05
   - SEA-05 here: This tab and the last one both search your books: one the titles, one the words.
-- **A book you own** · `sea-hub-09-now` `sea-hub-09-better` `ar-sea-hub-09-now` `ar-sea-hub-09-better` · SEA-04
+- **A book you own** · `sea-hub-09-now` `ar-sea-hub-09-now` · SEA-04
   - It says that the book is in your library.
-- **After pressing “View in Library”** · `sea-px-05-now` `ar-sea-px-05-now` · SEA-04
-  - SEA-04 here: All 27 items. The book from the search is nowhere marked.
-- **Books online, nothing found** · `sea-hub-02-now` `ar-sea-hub-02-now` · SEA-03
-  - SEA-03 here: The internet was off in this test, and the window does not say so.
-- **Without internet** · `sea-hub-11-now` `sea-hub-11-better` `ar-sea-hub-11-now` `ar-sea-hub-11-better` · SEA-03
+- **After pressing “View in Library”** · `sea-px-05-now` `ar-sea-px-05-now`
+  - Since 29 December 2026 the details of this very book open.
+- **Books online, nothing found** · `sea-hub-02-now` `ar-sea-hub-02-now`
+  - The internet was off in this test. Since 29 December 2026 the window says which libraries did not answer, and offers to try again.
+- **Without internet** · `sea-hub-11-now` `ar-sea-hub-11-now` · SEA-03
 - **Choosing the websites** · `sea-px-09-now` `ar-sea-px-09-now`
   - Each can be turned off.
 - **Other websites** · `sea-hub-10-now` `ar-sea-hub-10-now`
@@ -218,8 +217,8 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
   - Works.
 - **An Arabic word** · `sea-dic-02-now` `sea-dic-02-better` `ar-sea-dic-02-now` `ar-sea-dic-02-better` · SEA-06, SEA-07
   - Ten dictionaries at once, from the oldest to the newest.
-- **At the end** · `sea-dic-06-now` `sea-dic-06-better` `ar-sea-dic-06-now` `ar-sea-dic-06-better` · SEA-14
-- **One dictionary** · `sea-dic-07-now` `sea-dic-07-better` `ar-sea-dic-07-now` `ar-sea-dic-07-better` · SEA-01
+- **At the end** · `sea-dic-06-now` `ar-sea-dic-06-now` · SEA-14
+- **One dictionary** · `sea-dic-07-now` `ar-sea-dic-07-now` · SEA-01
   - One press chooses the dictionary.
 - **An English word** · `sea-dic-04-now` `sea-dic-04-better` `ar-sea-dic-04-now` `ar-sea-dic-04-better` · SEA-08, SEA-01
   - SEA-01 here: The same: English from right to left.

@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { inspectPdfFile } from '../services/pdf-editor/inspection';
 import { bookPdfFile } from '../services/book-files';
 import { compareEditions, type CompareResult } from '../../shared/text-compare';
+import { editionPageText } from '../../shared/utils/pdf-page-text';
 
 const authorize = (event: IpcMainInvokeEvent) => {
   const frame = event.senderFrame;
@@ -29,7 +30,8 @@ export function registerPdfCompareIpc(): void {
       if (running) throw new Error('busy');
       running = true;
       try {
-        const [left, right] = [await inspectPdfFile(a.path, passwordA, () => {}), await inspectPdfFile(b.path, passwordB, () => {})];
+        // KEY-897: both editions are read the same way, Arabic lines in reading order.
+        const [left, right] = [await inspectPdfFile(a.path, passwordA, () => {}, undefined, editionPageText), await inspectPdfFile(b.path, passwordB, () => {}, undefined, editionPageText)];
         const result = compareEditions(left.pages.map(({ page, text }) => ({ page, text })), right.pages.map(({ page, text }) => ({ page, text })), { ignoreDiacritics });
         return { ok: true, data: { ...result, hunks: result.hunks.slice(0, 2000), limited: left.pages.length >= MAX_PAGES || right.pages.length >= MAX_PAGES || result.hunks.length > 2000 } };
       } finally { running = false; }

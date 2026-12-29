@@ -87,6 +87,13 @@ export function pageContentText(content: { items: readonly unknown[] } | null | 
   return plainLetters(pdfPageText((content?.items ?? []).filter((item): item is PdfTextItem => typeof (item as PdfTextItem | null)?.str === 'string' && Array.isArray((item as PdfTextItem).transform))));
 }
 
+/**
+ * The text of a page for Compare two editions (KEY-897): a page with a right-to-left line is read as the library reads it,
+ * its Arabic words in reading order; any other page keeps the text it had, so two English books compare as before.
+ */
+export const editionPageText = (raw: string, content: { items: readonly unknown[] } | null | undefined): string =>
+  raw.split('\n').some(isRtlLine) ? pageContentText(content) : raw;
+
 /** Pieces that are drawn again on the same place. */
 function once(line: Piece[]): Piece[] {
   const kept: Piece[] = [];

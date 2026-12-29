@@ -308,7 +308,7 @@
 - **PDF-05** · Four entries lead nowhere. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **PDF-06** · Replacing Arabic words changes some places and leaves others, without a word. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **PDF-07** · Two buttons are white on white. Repaired on 28 December 2026 (KEY-896) [PDF tools](outlines/pdf.md)
-- **PDF-08** · Comparing two Arabic editions shows the words backwards. Recorded as a bug: KEY-897 [PDF tools](outlines/pdf.md)
+- **PDF-08** · Comparing two Arabic editions shows the words backwards. Repaired on 29 December 2026 (KEY-897) [PDF tools](outlines/pdf.md)
 - **PDF-21** · In some Arabic PDFs words run together in the new file. Noted with the bug KEY-897 [PDF tools](outlines/pdf.md)
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Repaired on 28 December 2026; the picture shows it before [PDF tools](outlines/pdf.md)
 - **QRN-01** · The hadiths listed do not hold the words of the ayah. Repaired on 28 December 2026 (KEY-900) [Quran](outlines/quran.md)

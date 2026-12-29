@@ -9,7 +9,11 @@ export function inspectionHtml(inspection: PdfInspection, language: 'ar' | 'en')
   return `<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${htmlEscape(labels.pdfSuiteTitle)}</title><style>body{max-width:64rem;margin:auto;padding:2rem;font-family:system-ui,sans-serif;line-height:2}section{border-block-end:1px solid #ccc;padding-block:1rem}p{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><main>${inspection.pages.map(page => `<section id="page-${page.page}" data-page="${page.page}"><h2>${htmlEscape(labels.page)} ${page.page}</h2><p dir="auto">${htmlEscape(page.text)}</p></section>`).join('')}</main></body></html>`;
 }
 
-export async function inspectPdfFile(filename: string, password: string | undefined, progress: (current: number, total: number) => void, selectedPages?: number[]): Promise<PdfInspection> {
+/**
+ * `readText`, when given, chooses the text of each fully read page from its raw text and what the PDF reader gives for it
+ * (KEY-897: Compare two editions reads Arabic lines in reading order). Without it nothing changes.
+ */
+export async function inspectPdfFile(filename: string, password: string | undefined, progress: (current: number, total: number) => void, selectedPages?: number[], readText?: (raw: string, content: { items: readonly unknown[] }) => string): Promise<PdfInspection> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const loading = pdfjs.getDocument({ data: new Uint8Array(await readFile(filename)), password, isEvalSupported: false, enableXfa: false, useSystemFonts: false, verbosity: 0 });
   try {
@@ -47,7 +51,8 @@ export async function inspectPdfFile(filename: string, password: string | undefi
         }
         text.push(item.str); previous = position;
       }
-      pages.push({ page: number, width: viewport.width, height: viewport.height, rotation: page.rotate, text: text.join('').trim(), blocks });
+      const raw = text.join('').trim();
+      pages.push({ page: number, width: viewport.width, height: viewport.height, rotation: page.rotate, text: readText && !limited ? readText(raw, content) : raw, blocks });
       page.cleanup(); progress(pages.length, pageNumbers.length);
       if (limited || characters >= 2_000_000) break;
     }

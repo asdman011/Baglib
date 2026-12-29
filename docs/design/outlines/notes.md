@@ -5,9 +5,8 @@
 Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 - **State:** drawn; suggestions wait · Jira KEY-912
-- **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-28, version 1798474662-b3fa
-- **The app has changed since; not shown here yet:** NOT-01 and NOT-02 are repaired (28 December 2026); the pictures still show the app before it
-- **Pictures:** 195. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-29, version 1798510144-d977
+- **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A real microphone, choosing files in the windows of Windows, the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, a touch screen, everything with the keyboard alone.
 
@@ -15,7 +14,7 @@ Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 ### NOT-01 · A note on a book can lose its title and its tags
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-913)** · `not-home-01-now` `not-home-01-better` `ar-not-home-01-now` `ar-not-home-01-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-913)** · `not-home-01-now` `ar-not-home-01-now`
 
 - Now: When BagLib has just started and the newest note belongs to a book, it opens with its first words as the title and without tags. Its own title was “Unity of knowledge”, with the tag “method”. As soon as you change a word, the wrong title is saved and the tags are gone. It came three times out of three.
 - Change: The note opens only when it has been read in full.
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-913)** · `not-home-
 
 ### NOT-02 · A button in this bar erases the words you chose
 
-Broken · Small work · **Repaired on 28 December 2026 (KEY-914)** · `not-words-02-now` `not-words-02-better` `ar-not-words-02-now` `ar-not-words-02-better`
+Broken · Small work · **Repaired on 28 December 2026 (KEY-914)** · `not-words-02-now` `ar-not-words-02-now`
 
 - Now: The last button before the three dots turns the words into a second document. BagLib has no second documents, so the words are not saved.
 - Change: The button goes away, in the bar, in the “/” menu and behind “[[”.
@@ -177,10 +176,10 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 
 ### Opening and folders
 
-- **Opening Notes** · `not-home-01-now` `not-home-01-better` `ar-not-home-01-now` `ar-not-home-01-better` · NOT-01
+- **Opening Notes** · `not-home-01-now` `ar-not-home-01-now` · NOT-01
   - The three panes you approved: folders, notes, and the open note with its passage and its source.
-- **After the start: a title of your own is lost** · `not-home-02-now` · NOT-01
-  - NOT-01 here: The title in the list and the one in the note are not the same any more.
+- **After the start: a title of your own stays** · `not-home-02-now` `ar-not-home-02-now`
+  - Since 28 December 2026 your own title and your tags stay, also after a start.
 - **All folders open** · `not-fold-01-now` `ar-not-fold-01-now`
   - The books, the surahs and your own folders in one tree.
 - **A folder of your own** · `not-fold-02-now` `ar-not-fold-02-now`
@@ -238,9 +237,9 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 ### Chosen words
 
 - **The bar over chosen words** · `not-words-01-now` `not-words-01-better` `ar-not-words-01-now` `ar-not-words-01-better` · NOT-04
-- **“Create Linked Doc” takes your words away** · `not-words-02-now` `not-words-02-better` `ar-not-words-02-now` `ar-not-words-02-better` · NOT-02
-- **After opening the note again** · `not-words-03-now` `ar-not-words-03-now` · NOT-02
-  - NOT-02 here: “Deleted doc” stands where your words were. An earlier version can be brought back under Details.
+- **The bar, without the button that took words away** · `not-words-02-now` `ar-not-words-02-now` · NOT-02
+- **After opening the note again** · `not-words-03-now` `ar-not-words-03-now`
+  - Since 28 December 2026 no button takes your words. What an old note lost before can be brought back under Details.
 - **Colours** · `not-words-04-now` `not-words-04-better` `ar-not-words-04-now` `ar-not-words-04-better` · NOT-04
   - NOT-04 here: 18 colours as a list of English words.
 - **Coloured** · `not-words-05-now` `ar-not-words-05-now`
@@ -252,8 +251,7 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - The one menu you approved, in four groups.
 - **Right-click in the list** · `not-menu-02-now` `ar-not-menu-02-now`
   - The same menu.
-- **Save to lists** · `not-menu-03-now` `ar-not-menu-03-now` · NOT-01
-  - NOT-01 here: The title above is the wrong one from the start.
+- **Save to lists** · `not-menu-03-now` `ar-not-menu-03-now`
   - Starred, your lists, or a new one.
 - **Add to a folder** · `not-menu-04-now` `ar-not-menu-04-now`
   - With the way to it: “Sunday lesson › Chapter three”.
@@ -280,8 +278,8 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - NOT-08 here: No notes any more, but “versions: 9 · bytes: 15574” and “Knowledge trash”.
 - **“Book-attached notes”** · `not-find-08-now` `ar-not-find-08-now` · NOT-08
   - NOT-08 here: A second box, and still all notes.
-- **“With a link that leads nowhere”** · `not-find-09-now` · NOT-02
-  - NOT-02 here: It finds nothing, although this note has lost its words to such a link.
+- **“With a link that leads nowhere”** · `not-find-09-now` `ar-not-find-09-now`
+  - Finds notes with a link that leads nowhere; here there is none.
 
 ### Details, comments and older versions
 
@@ -322,8 +320,8 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 ### Waiting, faults, sizes and settings
 
 - **Notes could not be read** · `not-state-01-now` `not-state-01-better` `ar-not-state-01-now` `ar-not-state-01-better` · NOT-11
-- **Loading** · `not-state-02-now` `not-state-02-better` `ar-not-state-02-now` `ar-not-state-02-better` · NOT-01
-  - NOT-01 here: The notes under the grey bars have wrong titles and can already be opened.
+- **Loading** · `not-state-02-now` `ar-not-state-02-now`
+  - Since 28 December 2026 grey bars stand until the notes have been read in full.
 - **Changed in two places** · `not-state-03-now` `ar-not-state-03-now`
   - Nothing is lost. You choose which text stays, and the other one is in the older versions.
 - **A smaller window** · `not-size-01-now` `ar-not-size-01-now`

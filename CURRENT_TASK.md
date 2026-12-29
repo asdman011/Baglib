@@ -1,3 +1,12 @@
+### 2026-12-29 — Antigravity (Claude Opus 5.5, medium) and Claude Code (Opus 5.6, review) — KEY-897: Compare two editions shows Arabic the right way round
+
+**Screens:** BagLib 07 · PDF tools › Several tools at once, comparing › The differences (`pdf-auto-06`), PDF-08: Arabic words stand in reading order in both columns.
+
+- Cause: the comparison joined the pieces of a line in the order in which the PDF draws them. A page with an Arabic line now goes through the library's own reading (`editionPageText` in pdf-page-text.ts, handed to `inspectPdfFile` as an optional last argument). Its other users, passwords and the limit of 200 pages stay as they were.
+- Measured on the real files: two English books give exactly the same result as before; an Arabic book against itself without its first page gives one difference of 16 words, before and after. The count of words falls because loose points and brackets were counted as words before.
+- Checked: new test pdf-compare-arabic-key897 (fails without the repair); 57 tests of PDF text, comparison and passwords pass; both type checks; the build.
+- Open: seen in the running app with the next pictures of PDF tools (that design is marked late). Where a font draws a sign such as ﷺ without text, two words can still join; that is so in the whole library's reading.
+- Notes (11) and Search (18) show the repaired app, here and online.
 ### 2026-12-29 — Antigravity (Gemini 4 Neon, high) and Claude Code (Opus 5.6, review) — KEY-929, KEY-942, KEY-925, KEY-924, KEY-943, KEY-944: six small repairs before version one
 
 **Screens:** BagLib 16 · Statistics › The reading window › Opened from the Library or Home (`sta-log-01`), STA-01: pages are counted as pages.
