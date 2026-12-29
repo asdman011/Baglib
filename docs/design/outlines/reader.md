@@ -6,7 +6,7 @@ Reading and marking PDF, EPUB and plain text.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-29, version 1798513335-4e2d
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956)
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956); KEY-956: found words coloured, named actions, whole-book reading
 - **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.

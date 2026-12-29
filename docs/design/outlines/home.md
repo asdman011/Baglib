@@ -6,7 +6,7 @@ What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-29, version 1798510871-1c97
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the quick note, the prayer card, the greeting and the wording (KEY-950)
+- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the quick note, the prayer card, the greeting and the wording (KEY-950); KEY-956: Pause for prayer lets you choose how long and really pauses
 - **Pictures:** 71. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).

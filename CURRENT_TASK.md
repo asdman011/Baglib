@@ -1,3 +1,8 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: repair of the message after a whole book was read
+
+**Screens:** BagLib 07 · PDF tools › Scanned pages › Read the whole book (`pdf-scan-07`): the message at the end.
+
+- Commit a9779d3a was pushed with a type error (a name that does not exist) in `FullPageBookReader.tsx`: the message at the end of a run would have said that reading failed, although the pages were kept. Repaired here; both type checks are clean now. The commit script had gone on without waiting for them; they stop it from now on.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-956: nine important suggestions in Pathways, Tasks, PDF tools, Home, Lectures and First start
 
 **Screens:** BagLib 14 · Pathways › Stages › Removing a step (`chk-del-02`), PTH-04: says the name and offers Undo; BagLib 15 · Tasks › The lists › With a pathway (`tsk-path-01`), TSK-01: a pathway is one line that unfolds, with a place of its own; BagLib 15 · Tasks › One task › Opening it (`tsk-task-01`), TSK-03: named rows; BagLib 07 · PDF tools › Scanned pages › Read the whole book (`pdf-scan-07`), PDF-20: page, time left, Stop; BagLib 05 · Home › The menu of Home › Pause for prayer (`home-menu-02`), HOM-05: really pauses; BagLib 13 · Lectures › The text of what is said › The text (`lec-write-04`) and One lecture › A press with the right button on a sentence (`lec-one-05`), LEC-01: correct a sentence; BagLib 21 · First start and tours › Your first book › Close it (`fst-post`), FST-03; › Library: the offer (`fst-l-offer`), FST-05; › Notes: the offer (`fst-n-offer`), FST-06: the guides are listed in About and support.

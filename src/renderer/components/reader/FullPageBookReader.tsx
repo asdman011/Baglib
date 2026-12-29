@@ -3392,9 +3392,9 @@ const SourceBookReader: React.FC = () => {
       if (activeBookIdRef.current !== book.id) return;
       if (fresh && await api.settings?.get?.(EMBED_OCR_ON_SAVE_KEY, false).catch(() => false) === true) fileSave.changed();
       setShowToast(result.failed ? t('ocrFailedText')
-        : ocrStopRef.current && result.read < pages.length ? t('ocrStopped', { pages: result.read.toLocaleString(dir === 'rtl' ? 'ar-EG' : 'en') })
+        : ocrStopRef.current && result.read < pages.length ? t('ocrStopped', { pages: result.read.toLocaleString(workspaceLang === 'ar' ? 'ar-EG' : 'en') })
           : fallback?.fallbackReason ? ocrFallbackMessage(t, fallback.fallbackReason, fallback.missingPackages, fallback.requestedEngine)
-            : `${t('ocrSuccessBook', { pages: result.read.toLocaleString(dir === 'rtl' ? 'ar-EG' : 'en'), words: result.words.toLocaleString(dir === 'rtl' ? 'ar-EG' : 'en') })} ${t('ocrRanWithEngine', { engine: ocrEngineName(t, ocrEngine) })}`);
+            : `${t('ocrSuccessBook', { pages: result.read.toLocaleString(workspaceLang === 'ar' ? 'ar-EG' : 'en'), words: result.words.toLocaleString(workspaceLang === 'ar' ? 'ar-EG' : 'en') })} ${t('ocrRanWithEngine', { engine: ocrEngineName(t, ocrEngine) })}`);
     } catch (err) {
       console.warn('[handleRunOcrDocument] Error:', err);
       setShowToast(t('ocrFailedText'));
