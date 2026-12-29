@@ -5,7 +5,7 @@
 The prayer times and their place, the athan and its messages, the lock at prayer, dhikr times, and the Islamic studies page with the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-934
-- **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507238-0936
+- **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507907-c086
 - **Pictures:** 97. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-better` the drawn suggestion, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone

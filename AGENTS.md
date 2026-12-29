@@ -27,7 +27,7 @@ You are working collaboratively with another AI coding agent on this local proje
    - A new screen gets its page in the design first, and then its name from there. A change on every screen: `**Screens:** all (the top bar)`. Nothing to see for the user: `**Screens:** none` and why.
    - The commit message and the Jira comment name the same screens. The message to the user names them in plain words, without identifiers.
    - `design.mjs check` lists the entries from 30 December 2026 on that leave this out.
-5. WHAT EACH FILE IS FOR: `CURRENT_TASK.md` is the log of all finished work: one dated entry for each task, newest first. `IMPLEMENTATION_PLAN.md` holds the plan and where it stands; big decisions and finished milestones get an entry at the top of its "Recent Agent Updates". Neither is ever started afresh: never delete or rewrite older entries.
+5. WHAT EACH FILE IS FOR: `CURRENT_TASK.md` is the log of all finished work: one dated entry for each task, newest first. `IMPLEMENTATION_PLAN.md` holds the plan and where it stands; big decisions and finished milestones get an entry at the top of its "Recent Agent Updates". Neither is ever started afresh: never delete or rewrite older entries. Both are long: at the start read the newest entries only (about the first 150 lines), and search the rest for a Jira key or a screen when you need its history.
 6. COMMIT & JIRA PRE-REQUISITE: Before staging, committing, or managing Jira tasks, you MUST read and understand `CURRENT_TASK.md` and `IMPLEMENTATION_PLAN.md`. Cross-reference the recorded task boundaries, rationale, and agent attributions to ensure Git commit messages, scope separation, and Jira records accurately represent the collaborative work rather than inferring them solely from raw git diffs.
 
 ---
@@ -101,10 +101,10 @@ Every design of BagLib is in `docs/design/`: its outline, its pictures and what 
 - **Build only what is approved.** A suggestion that waits is not a task. When the user answers one, write the answer into `docs/design/designs.json` first.
 - **Every change to how BagLib looks or behaves changes its design in the same task**, so that the designs always show the app as it is now. This holds for features, repairs and small changes, for every agent. The task is not done before it:
   1. Before the commit, run `node docs/design/tools/design.mjs touched`. It names the designs your change belongs to.
-  2. Bring the copy in `docs/design/` up to date: new pictures of the changed screens in both languages, the words beside them, and the answer of the suggestion you built. A new screen gets a page of its own.
-  3. The artifact online must show the same. Claude Code, signed in as the user, sends it at once. Any other agent runs `design.mjs tosend <key> "what changed (KEY-…, agent)"` and says so in its handoff; the next Claude Code session sends it before other work on designs.
+  2. Bring the copy in `docs/design/` up to date: retake the "now" pictures (`…-now`, `ar-…-now`) of every changed screen in both languages, the words beside them, and the answer of the suggestion you built. A new screen gets a page of its own.
+  3. The artifact online must show the same "now" pictures. Claude Code, signed in as the user, sends it at once. Any other agent runs `design.mjs tosend <key> "what changed (KEY-…, agent)"` and says so in its handoff; the next Claude Code session sends it before other work on designs.
   4. If you cannot take the pictures, never leave it silent: run `design.mjs late <key> "what changed"`. That design then says itself that it is out of date.
-- **A new or changed design is saved there in the same task**: its pages, its entry in `designs.json`, then `save`. `node docs/design/tools/design.mjs check` must pass before the commit.
+- **A new or changed design is saved there in the same task**: its pages, its entry in `designs.json`, then `save`. `node docs/design/tools/design.mjs check` must pass before the commit. It also names every design whose code is newer than its "now" pictures: never leave such a line standing for work of your own.
 - **The pictures and pages never go into Git** and are never uploaded (Jira, Confluence, a website): some show pages of the user's real files. In a worktree, use those of the main folder.
 
 How it all works, and how to change a design: [docs/design/README.md](docs/design/README.md).

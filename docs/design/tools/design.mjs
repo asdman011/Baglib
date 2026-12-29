@@ -7,7 +7,7 @@
 //   node docs/design/tools/design.mjs picture <key> <page> <file.png>   puts a new picture of the app in place of the one the page shows
 //   node docs/design/tools/design.mjs late <key> "words"      the app has changed and this design does not show it yet
 //   node docs/design/tools/design.mjs tosend <key> "words"    the design here is right, the artifact online is not yet
-//   node docs/design/tools/design.mjs done <key> [version]    clears "late"; with the new version of the artifact also "tosend"
+//   node docs/design/tools/design.mjs done <key> [version]    clears "late"; with the new version of the artifact also "tosend". Without a version it also says: I looked, and nothing the user sees has changed
 // Hand-written: designs.json, README.md, decisions.md. Written by this file: outlines/, suggestions.md, the table in README.md, previews/index.html.
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync, spawnSync } from 'node:child_process'; import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), { stamp, isNote } = require('./stamp.cjs');
@@ -99,6 +99,13 @@ function unnamed() {
     const wrong = [...line.matchAll(/\(`([\w-]+)`\)/g)].map(m => m[1]).filter(id => !ids.has(id)); if (wrong.length) out.push(`names screens that no design has (${wrong.join(', ')}): ${head.slice(0, 90)}`); }
   return out;
 }
+/** Designs whose code was changed after their "now" pictures were made, and that nobody has marked. */
+function newer() {
+  const out = []; for (const d of designs) { const since = Math.max(Number(String(d.version ?? '').slice(0, 10)) || 0, d.looked ?? 0); if (!d.code || !since || d.late || d.toSend) continue; let log = '';
+    try { log = execFileSync('git', ['-c', 'core.quotepath=off', 'log', `--since=@${since + 1}`, '--format=#%h %s', '--name-only', '--', 'src', 'research-editor'], { cwd: repo, encoding: 'utf8' }); } catch { continue; }
+    const hits = log.split(/^#/m).slice(1).filter(c => c.split('\n').slice(1).some(f => f && !/\.test\.|\/vendor\//.test(f) && new RegExp(d.code, 'i').test(f))).map(c => c.split('\n')[0].slice(0, 70)); if (hits.length) out.push(`${d.key}: ${hits.slice(0, 4).join(' | ')}${hits.length > 4 ? ` and ${hits.length - 4} more` : ''}`); }
+  return out;
+}
 /** One design is one line of designs.json, so that two agents seldom change the same line. */
 function write(key, change) {
   const f = at('designs.json'), t = fs.readFileSync(f, 'utf8'), nl = t.includes('\r\n') ? '\r\n' : '\n', lines = t.split(nl), i = lines.findIndex(l => l.includes(`"key": "${key}"`));
@@ -125,7 +132,7 @@ if (task === 'picture') {
   console.log(`${shots[0]} is new; shown by ${same.join(', ')}. Look at the marks and the words of these pages, then: design.mjs save ${key}`); process.exit(0);
 }
 if (['late', 'tosend'].includes(task)) { const [key, ...w] = rest, words = w.join(' ').trim(); if (!words) { console.log(`${task} <key> "what changed (KEY-..., agent)"`); process.exit(1); } write(key, d => { const k = task === 'late' ? 'late' : 'toSend'; d[k] = add(d[k], words); }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
-if (task === 'done') { const [key, version] = rest; write(key, d => { d.late = undefined; if (version) { d.toSend = undefined; d.version = version; d.saved = today(); } }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
+if (task === 'done') { const [key, version] = rest; write(key, d => { d.late = undefined; d.looked = Math.floor(Date.now() / 1000); if (version) { d.toSend = undefined; d.version = version; d.saved = today(); } }); console.log(`written; now: design.mjs save ${key}`); process.exit(0); }
 if (!['save', 'check'].includes(task)) { console.log('save, find, screens, check, touched, picture, late, tosend or done'); process.exit(1); }
 for (const d of designs) if (!has(at('outlines', d.key + '.md')) && task === 'check') problems.push(`outlines/${d.key}.md is missing`);
 if (store) {
@@ -137,6 +144,7 @@ if (store) {
 if (has(path.join(repo, 'DESIGN.md'))) colours(); else problems.push('DESIGN.md is missing');
 for (const f of ['README.md', 'decisions.md']) if (has(at(f))) for (const [, u] of read(at(f)).matchAll(/\]\((?!https?:|#)([^)]+)\)/g)) if (!has(path.resolve(root, decodeURI(u.split('#')[0])))) problems.push(`${f} links to ${u}, which does not exist`);
 const inGit = execFileSync('git', ['ls-files', 'docs/design/previews', 'docs/design/canvases'], { cwd: repo, encoding: 'utf8' }).trim(); if (inGit) problems.push('pictures or pages are in Git and must not be: ' + inGit.split('\n').slice(0, 3).join(', '));
+if (task === 'check') for (const w of newer()) console.log(`its code is newer than its "now" pictures; retake them, or say "done <key>" when nothing the user sees has changed: ${w}`);
 if (task === 'check') for (const w of unnamed()) console.log('an entry of CURRENT_TASK.md ' + w);
 for (const d of designs) { if (d.late) console.log(`the app has changed, the design has not: ${d.key}: ${d.late}`); if (d.toSend) console.log(`to send online: ${d.key}: ${d.toSend}`); }
 console.log(problems.length ? problems.join('\n') : `${designs.length} designs, all up to date`); process.exit(problems.length ? 1 : 0);

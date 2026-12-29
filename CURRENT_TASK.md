@@ -1,3 +1,10 @@
+### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: a change of the app always reaches the "now" pictures
+
+**Screens:** BagLib 19 · Prayer and Islamic studies › the place window (the suggestion that is built was taken off); otherwise rules and the design tool only.
+
+- Asked by the user. AGENTS.md now says in so many words: every changed screen gets new "now" pictures in both languages, here and in the artifact online, in the same task.
+- `design.mjs check` compares the time of each design with the commits of its code and names every design whose code is newer than its pictures and that nobody marked. It found Foundation, Add material and Scan at once; Add and Scan are marked late, the pictures are being retaken.
+- AGENTS.md: both logs are long, so agents read the newest entries and search the rest.
 ### 2026-12-29 — Claude Code (Opus 5.6) — KEY-921: every entry names the screens it changed
 
 **Screens:** none; rules and the design tool only.
