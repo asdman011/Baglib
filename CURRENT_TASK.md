@@ -1,3 +1,11 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-972: how BagLib could open PowerPoint files (research only)
+
+**Screens:** none; a plan, nothing built.
+
+- Asked by the user. Gemini searched with sources; sizes, versions and licences of the npm packages and repositories were read again by Claude. Plan: docs/features/feature - PowerPoint files.md.
+- Recommended: an installed PowerPoint, then an installed LibreOffice, makes a PDF for BagLib's reader (no new part); without them `@meshesha/pptxjs` (MIT, about 0.4 MB, needs only fflate) shows PPTX.
+- Nothing was downloaded or added. Waits for the user: the way, the new dependency, and real PowerPoint files for the tests.
+- Jira: KEY-970, KEY-971 (KEY-867) and KEY-972 (KEY-655, phase-2) created.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-970: a larger Mushaf page, a compact window for the marks, a quiet scroll bar
 
 **Screens:** BagLib 08 · Quran › the page of the Mushaf (`qrn-read-02`, `qrn-read-09`): larger text, the names and the page number close to it; no scroll bars between the pages when zoomed in; Your bookmarks (`qrn-mark-07`), notes (`qrn-mark-09`), highlights, lists (`qrn-mark-12`): a small window as high as its list. BagLib 01 · Home › the Quran card: the same closer page.
