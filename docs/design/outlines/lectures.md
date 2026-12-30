@@ -6,7 +6,7 @@ Films and recordings: series, the player, what is said, notes at a moment, writi
 
 - **State:** drawn; suggestions wait · Jira KEY-917
 - **Design:** https://claude.ai/artifact/HgMGJpLWoHv7mZge11vavo (private to the user) · saved 2026-12-28, version 1798477065-b17a
-- **Pictures:** 204. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 209. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows, the small film above other windows, the blurring of faces, looking for new videos, a lecture of many hours, a touch screen.
 
@@ -22,10 +22,10 @@ Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `lec-writ
 
 ### LEC-02 · Two windows for the same thing, one of them for experts
 
-Confusing · Small work · **Waiting for the user** · `lec-write-01-now` `lec-write-01-better` `ar-lec-write-01-now` `ar-lec-write-01-better`
+Confusing · Small work · **Built on 30 December 2026 (KEY-974)** · `lec-write-01-was` `lec-write-01-now` `ar-lec-write-01-was` `ar-lec-write-01-now`
 
-- Now: After adding a lecture BagLib asks a clear question. From the page of a lecture another window comes: “Auto-transcription”, “Whisper model small-q8_0”, a button in another green, and “OK” to leave. While it works it stands in the middle and you cannot listen.
-- Change: The good question everywhere, with the time it will take. The model moves to Settings.
+- How it was: After adding a lecture BagLib asks a clear question. From the page of a lecture another window comes: “Auto-transcription”, “Whisper model small-q8_0”, a button in another green, and “OK” to leave. While it works it stands in the middle and you cannot listen.
+- Now: The good question everywhere, with the time it will take. The model moves to Settings.
 - Gain: One press, and you go on listening.
 
 ### LEC-03 · The next lecture announces itself in tiny letters
@@ -223,19 +223,19 @@ Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `lec-state-06
 
 - **Before** · `lec-write-00-now` `ar-lec-write-00-now`
   - Says what is missing and offers two ways.
-- **Writing it down** · `lec-write-01-now` `lec-write-01-better` `ar-lec-write-01-now` `ar-lec-write-01-better` · LEC-02
-- **While it works** · `lec-write-02-now` `ar-lec-write-02-now` · LEC-02
-  - LEC-02 here: It says how long it has worked, not how long it will still take. The window covers the lecture.
-- **Done** · `lec-write-03-now` · LEC-02
-  - LEC-02 here: “Transcription complete (cues: 42)”.
+- **Writing it down** · `lec-write-01-was` `lec-write-01-now` `ar-lec-write-01-was` `ar-lec-write-01-now` · LEC-02
+- **While it works** · `lec-write-02-was` `lec-write-02-now` `ar-lec-write-02-was` `ar-lec-write-02-now` · LEC-02
+  - LEC-02 here: The good question everywhere, with the time it will take. The model moves to Settings. Gain: One press, and you go on listening. How it was: It says how long it has worked, not how long it will still take. The window covers the lecture.
+- **Done** · `lec-write-03-was` `lec-write-03-now` · LEC-02
+  - LEC-02 here: The good question everywhere, with the time it will take. The model moves to Settings. Gain: One press, and you go on listening. How it was: “Transcription complete (cues: 42)”.
 - **The text** · `lec-write-04-was` `lec-write-04-now` `ar-lec-write-04-was` `ar-lec-write-04-now` · LEC-01
   - The sentences go with the film, and every word can be searched.
 - **In the background** · `lec-write-05-now` `ar-lec-write-05-now`
   - A small card. You can go on listening or do something else, and stop it at any time.
 - **Made smaller** · `lec-write-06-now` `ar-lec-write-06-now`
   - Only the number is left.
-- **Doing it again** · `lec-write-07-now` `ar-lec-write-07-now` · LEC-02
-  - LEC-02 here: It does not say that the present text will be replaced.
+- **Doing it again** · `lec-write-07-was` `lec-write-07-now` `ar-lec-write-07-was` `ar-lec-write-07-now` · LEC-02
+  - LEC-02 here: The good question everywhere, with the time it will take. The model moves to Settings. Gain: One press, and you go on listening. How it was: It does not say that the present text will be replaced.
 
 ### Tools of a lecture
 

@@ -15,7 +15,7 @@ The list of all places, tabs, messages, the assistant, small windows.
 
 ### TOP-01 · After a new tab, the menu of the earlier tab acts on both, and Close closes both
 
-Broken · Small work · **Repaired on 28 December 2026** · `top-tab-04-now` `top-tab-04-better` `ar-top-tab-04-now` `ar-top-tab-04-better`
+Broken · Small work · **Repaired on 28 December 2026** · `top-tab-04-was` `top-tab-04-now` `ar-top-tab-04-was` `ar-top-tab-04-now`
 
 - How it was: You open a new tab, then right-click the earlier one. The menu says “Tabs: 2”, although you chose none. “Close tabs (2)” closes the new tab too.
 - Now: The menu acts on the tab you point at. It acts on several only if you chose several.
@@ -79,18 +79,18 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-966)** · `top-size-
 
 ### TOP-06 · In the list of all places two places stand alone on a row, and one name stands twice
 
-Untidy · Small work · **Waiting for the user** · `top-place-02-now` `top-place-02-better` `ar-top-place-02-now` `ar-top-place-02-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-973)** · `top-place-02-was` `top-place-02-now` `ar-top-place-02-was` `ar-top-place-02-now`
 
-- Now: Statistics and Lectures each stand alone on a row. “Islamic Studies” is the name of a group and of a place in it. “Al-Bayan (Literature)” needs two lines.
-- Change: Four places side by side, one row for each group, and group names that are not names of places. All places and their colours stay.
+- How it was: Statistics and Lectures each stand alone on a row. “Islamic Studies” is the name of a group and of a place in it. “Al-Bayan (Literature)” needs two lines.
+- Now: Four places side by side, one row for each group, and group names that are not names of places. All places and their colours stay.
 - Gain: You find a place at a glance, and the list is shorter.
 
 ### TOP-07 · Some lines of the tab menu have no picture, so the words do not line up
 
-Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04-better` `ar-top-tab-04-now` `ar-top-tab-04-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-973)** · `top-tab-04-was` `top-tab-04-now` `ar-top-tab-04-was` `ar-top-tab-04-now`
 
-- Now: “Duplicate” and “Close other tabs” have no picture before them. Their words begin further out than the rest.
-- Change: Every line has one, in three groups: this tab, keep it, close.
+- How it was: “Duplicate” and “Close other tabs” have no picture before them. Their words begin further out than the rest.
+- Now: Every line has one, in three groups: this tab, keep it, close.
 - Gain: The eye runs down one edge.
 
 ## Scenarios
@@ -99,7 +99,7 @@ Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04
 
 - **The bar at rest** · `top-place-01-now` `ar-top-place-01-now`
   - Quiet and short: the list of all places, five pinned places, one search, and at the end tabs, full screen, language and theme. The place you are in is marked.
-- **The list of all places** · `top-place-02-now` `top-place-02-better` `ar-top-place-02-now` `ar-top-place-02-better` · TOP-06
+- **The list of all places** · `top-place-02-was` `top-place-02-now` `ar-top-place-02-was` `ar-top-place-02-now` · TOP-06
 - **Point at a place** · `top-place-06-now` `ar-top-place-06-now`
   - Only then the pin and, for the Quran and the Sunnah, their own search appear.
 - **Make something new** · `top-place-03-now` `ar-top-place-03-now`
@@ -119,7 +119,7 @@ Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04
   - A new tab starts with Home.
 - **Point at the plus** · `top-tab-03-now` `ar-top-tab-03-now`
   - A short list appears by itself: the places you use most and the books you had open last.
-- **Right-click a tab** · `top-tab-04-now` `top-tab-04-better` `ar-top-tab-04-now` `ar-top-tab-04-better` · TOP-01, TOP-07
+- **Right-click a tab** · `top-tab-04-was` `top-tab-04-now` `ar-top-tab-04-was` `ar-top-tab-04-now` · TOP-01, TOP-07
 - **Make a group of tabs** · `top-tab-05-now` `ar-top-tab-05-now` · TOP-02
   - Eight colours, and a group can be folded up.
 - **Save tabs as a list** · `top-tab-06-now` `ar-top-tab-06-now`

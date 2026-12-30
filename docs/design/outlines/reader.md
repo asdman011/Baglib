@@ -166,10 +166,10 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-more-02
 
 ### RDR-19 · The bar stays behind the card window
 
-Untidy · Small work · **Waiting for the user** · `read-word-01-now` `read-word-01-better` `ar-read-word-01-now` `ar-read-word-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-973)** · `read-word-01-was` `read-word-01-now` `ar-read-word-01-was` `ar-read-word-01-now`
 
-- Now: The bar of the selected words stays open and looks out from under the window, here and in “Knowledge card”. The window lies on the sentence the card is about.
-- Change: The bar goes when a window opens, and the window stands beside the page.
+- How it was: The bar of the selected words stays open and looks out from under the window, here and in “Knowledge card”. The window lies on the sentence the card is about.
+- Now: The bar goes when a window opens, and the window stands beside the page.
 - Gain: You can read the sentence while you write the question.
 
 ### RDR-20 · The head of the note box cuts off the page number
@@ -334,7 +334,7 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 
 ### Words and cards
 
-- **Make a card** · `read-word-01-now` `read-word-01-better` `ar-read-word-01-now` `ar-read-word-01-better` · RDR-19
+- **Make a card** · `read-word-01-was` `read-word-01-now` `ar-read-word-01-was` `ar-read-word-01-now` · RDR-19
 - **The card is saved** · `read-word-02-now` `ar-read-word-02-now`
   - A short message, and the page stays where it was.
 - **Look up a word** · `read-word-03-now` `ar-read-word-03-now`
@@ -342,7 +342,7 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 - **Quick look: Alt and a press** · `read-word-04-now` `ar-read-word-04-now`
   - A small box with the meaning, without leaving the line. Here no dictionary is installed.
 - **What BagLib knows about it** · `read-word-05-now` `ar-read-word-05-now` · RDR-19, RDR-09
-  - RDR-19 here: The bar stands behind the window.
+  - RDR-19 here: The bar goes when a window opens, and the window stands beside the page. Gain: You can read the sentence while you write the question. How it was: The bar stands behind the window.
   - RDR-09 here: Colours first, then five actions with their names: Note, Card, Look up, Ask, Copy with source. The rest is under “…”. Gain: You see what you can do, and nothing is lost. How it was: “Knowledge card” is not a card for review. Under “…” its name could be “What BagLib knows about this”.
 - **A research question** · `read-word-06-now` `ar-read-word-06-now`
   - One field, saved with the sentence.

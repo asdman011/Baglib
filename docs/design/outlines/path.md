@@ -111,10 +111,10 @@ Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `chk-cour-01-
 
 ### PTH-10 · An empty pathway speaks of a template, but offers none
 
-Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-better` `ar-chk-new-08-now` `ar-chk-new-08-better`
+Idea · Small work · **Built on 30 December 2026 (KEY-973)** · `chk-new-08-was` `chk-new-08-now` `ar-chk-new-08-was` `ar-chk-new-08-now`
 
-- Now: “Add a step below, or create a new pathway from a template.” For a plan you would have to delete this pathway and begin again.
-- Change: Three ways to begin, here on the page: a first step, a ready plan, or an outline.
+- How it was: “Add a step below, or create a new pathway from a template.” For a plan you would have to delete this pathway and begin again.
+- Now: Three ways to begin, here on the page: a first step, a ready plan, or an outline.
 - Gain: A pathway made in a hurry can still get a plan.
 
 ## Scenarios
@@ -155,7 +155,7 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - PTH-07 here: The button keeps its place at the foot of the window. Only the middle scrolls. Beside it stands what will be made: “2 stages, 3 steps”. Gain: You always see how to finish. How it was: Again without its button.
 - **New material** · `chk-new-09-now` `ar-chk-new-09-now`
   - The same window as in the Library.
-- **It is made** · `chk-new-08-now` `chk-new-08-better` `ar-chk-new-08-now` `ar-chk-new-08-better` · PTH-10
+- **It is made** · `chk-new-08-was` `chk-new-08-now` `ar-chk-new-08-was` `ar-chk-new-08-now` · PTH-10
 
 ### One pathway
 

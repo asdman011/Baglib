@@ -30,10 +30,10 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-914)** · `not-words
 
 ### NOT-03 · The “/” menu hides what BagLib is best at
 
-Confusing · Medium work · **Waiting for the user** · `not-write-02-now` `not-write-02-better` `ar-not-write-02-now` `ar-not-write-02-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-975)** · `not-write-02-was` `not-write-02-now` `ar-not-write-02-was` `ar-not-write-02-now`
 
-- Now: Of about 60 commands you see three. They begin with “Attachment”, “PDF” and “Link”. Ayah, hadith, poem and book come last. About 45 names are only in English, also in the Arabic app.
-- Change: Three small groups, all to be seen: from your library, write, add. In your language, with the short word to type.
+- How it was: Of about 60 commands you see three. They begin with “Attachment”, “PDF” and “Link”. Ayah, hadith, poem and book come last. About 45 names are only in English, also in the Arabic app.
+- Now: Three small groups, all to be seen: from your library, write, add. In your language, with the short word to type.
 - Gain: An ayah in your note with one press.
 
 ### NOT-04 · Nine signs without names, some only in English
@@ -214,9 +214,9 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 
 - **A new note** · `not-write-01-now` `ar-not-write-01-now`
   - Ready to write at once. It goes into the folder you are in.
-- **The menu behind “/”** · `not-write-02-now` `not-write-02-better` `ar-not-write-02-now` `ar-not-write-02-better` · NOT-03
+- **The menu behind “/”** · `not-write-02-was` `not-write-02-now` `ar-not-write-02-was` `ar-not-write-02-now` · NOT-03
 - **Looking for “/qu”** · `not-write-03-was` `not-write-03-now` `ar-not-write-03-was` `ar-not-write-03-now` · NOT-03, NOT-18
-  - NOT-03 here: “Inline equation” and “Equation” come before the Quran.
+  - NOT-03 here: Three small groups, all to be seen: from your library, write, add. In your language, with the short word to type. Gain: An ayah in your note with one press. How it was: “Inline equation” and “Equation” come before the Quran.
 - **Choosing an ayah** · `not-write-04-now` `ar-not-write-04-now` · NOT-06
   - NOT-06 here: A window in the plain grey style of another program. Before you type it says “No results”.
 - **The ayah in your note** · `not-write-05-now` `not-write-05-better` `ar-not-write-05-now` `ar-not-write-05-better` · NOT-05

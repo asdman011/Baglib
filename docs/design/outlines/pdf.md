@@ -6,7 +6,7 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
 - **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-29, version 1798513556-5759
-- **Pictures:** 176. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 175. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.
 
@@ -118,10 +118,10 @@ Confusing · Medium work · **Waiting for the user** · `pdf-scan-01-now` `pdf-s
 
 ### PDF-12 · Four tools in the large window only say “Close this window”
 
-Confusing · Small work · **Waiting for the user** · `pdf-find-11-now` `pdf-find-11-better` `ar-pdf-find-11-now` `ar-pdf-find-11-better`
+Confusing · Small work · **Built on 30 December 2026 (KEY-973)** · `pdf-find-11-was` `pdf-find-11-now` `ar-pdf-find-11-was` `ar-pdf-find-11-now`
 
-- Now: “Arrange pages by sight”, “Compare two files”, “Cover parts by hand” and “Sign by hand” open a window without anything to do. You must close it and look for the tool in the other list.
-- Change: The window has a button that takes you there.
+- How it was: “Arrange pages by sight”, “Compare two files”, “Cover parts by hand” and “Sign by hand” open a window without anything to do. You must close it and look for the tool in the other list.
+- Now: The window has a button that takes you there.
 - Gain: One press in place of a search.
 
 ### PDF-13 · The list to edit the contents starts empty
@@ -182,18 +182,18 @@ Untidy · Medium work · **Waiting for the user** · `pdf-write-10-now` `pdf-wri
 
 ### PDF-16 · Every saved file is called “document”
 
-Untidy · Small work · **Waiting for the user** · `pdf-write-04-was` `pdf-write-04-now` `pdf-write-04-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-973)** · `pdf-write-04-was` `pdf-write-04-now`
 
-- Now: Word file, web page or PDF: the proposal is always “document.pdf”, “document.docx”. After three of them you no longer know which is which.
-- Change: The name of the book and what was done: “Introduction to Linear Algebra – numbered.pdf”.
+- How it was: Word file, web page or PDF: the proposal is always “document.pdf”, “document.docx”. After three of them you no longer know which is which.
+- Now: The name of the book and what was done: “Introduction to Linear Algebra – numbered.pdf”.
 - Gain: You find your files again.
 
 ### PDF-18 · Messages that do not fit what went wrong
 
-Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-other-03-better` `ar-pdf-other-03-now` `ar-pdf-other-03-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-973)** · `pdf-other-03-was` `pdf-other-03-now` `ar-pdf-other-03-was` `ar-pdf-other-03-now`
 
-- Now: A wrong web address is answered with “Check the page numbers”. Other places say “run Repair a file first”, which is always grey, or that LibreOffice is missing. While a tool works: “Processing page 0 of 0”, and every entry in the list says “Wait for the document…” in red.
-- Change: The message says what is wrong and stands at the field. While a tool works, one line and “Stop”.
+- How it was: A wrong web address is answered with “Check the page numbers”. Other places say “run Repair a file first”, which is always grey, or that LibreOffice is missing. While a tool works: “Processing page 0 of 0”, and every entry in the list says “Wait for the document…” in red.
+- Now: The message says what is wrong and stands at the field. While a tool works, one line and “Stop”.
 - Gain: You know what to change.
 
 ## Scenarios
@@ -222,7 +222,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
   - A star keeps the tools you use.
 - **Choose another file** · `pdf-find-10-now` `ar-pdf-find-10-now`
   - Drop a file, or pick a book from your library.
-- **A tool that sends you away** · `pdf-find-11-now` `pdf-find-11-better` `ar-pdf-find-11-now` `ar-pdf-find-11-better` · PDF-12
+- **A tool that sends you away** · `pdf-find-11-was` `pdf-find-11-now` `ar-pdf-find-11-was` `ar-pdf-find-11-now` · PDF-12
 
 ### The file
 
@@ -249,7 +249,7 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 - **Replace words: done** · `pdf-write-02-was` `pdf-write-02-now` · PDF-09
 - **Replace Arabic words** · `ar-pdf-write-03-now` · PDF-06, PDF-09
   - PDF-09 here: The tool stays open. At its foot: what was done, that nothing is saved yet, and “Save in this book”, “Save as a new file…”, “Undo”. Gain: You see at once that it worked, and the next step is under your hand. How it was: The panel is back at the list, as in English.
-- **Save** · `pdf-write-04-was` `pdf-write-04-now` `pdf-write-04-better` · PDF-09, PDF-16
+- **Save** · `pdf-write-04-was` `pdf-write-04-now` · PDF-09, PDF-16
   - You choose between a new file and this book. The old version is kept.
   - PDF-09 here: The tool stays open. At its foot: what was done, that nothing is saved yet, and “Save in this book”, “Save as a new file…”, “Undo”. Gain: You see at once that it worked, and the next step is under your hand. How it was: This is the place at the very end of the panel.
 - **The word is not in the book** · `ar-pdf-write-14-now`
@@ -296,11 +296,11 @@ Untidy · Small work · **Waiting for the user** · `pdf-other-03-now` `pdf-othe
 
 - **To Word** · `pdf-other-01-now` `ar-pdf-other-01-now` · PDF-10, PDF-16, PDF-21
   - PDF-10 here: The list gave each kind its own entry. Here all eight stand again as buttons, and the one you chose is among them.
-  - PDF-16 here: The file is called “document.docx”. The bar says “Unsaved changes”, although the book did not change.
   - Text, headings and tables arrive in Word. So do Excel, PowerPoint, a web page, plain text.
+  - PDF-16 here: The name of the book and what was done: “Introduction to Linear Algebra – numbered.pdf”. Gain: You find your files again. How it was: The file is called “document.docx”. The bar says “Unsaved changes”, although the book did not change.
 - **No tables, no pictures** · `pdf-other-02-now` `ar-pdf-other-02-now`
   - “No tables were found in this file.” No empty file, no error.
-- **A web page as a PDF** · `pdf-other-03-now` `pdf-other-03-better` `ar-pdf-other-03-now` `ar-pdf-other-03-better` · PDF-18
+- **A web page as a PDF** · `pdf-other-03-was` `pdf-other-03-now` `ar-pdf-other-03-was` `ar-pdf-other-03-now` · PDF-18
 
 ### Protect and sign
 

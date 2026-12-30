@@ -18,14 +18,6 @@ Confusing · Small work · **Waiting for the user** · `fnd-07-now` `fnd-07-bett
 - Change: Review gets a stack of cards.
 - Gain: One glance is enough.
 
-### FND-09 · Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app
-
-Confusing · Small work · **Waiting for the user** · `fnd-09-now` `fnd-09-better` `ar-fnd-09-now` `ar-fnd-09-better`
-
-- Now: Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app. Under it stands “No matching results”.
-- Change: Say what happened, whether anything is lost, and what to do.
-- Gain: You are never left with a riddle.
-
 ### FND-03 · Five screens have a heading of their own
 
 Untidy · Medium work · **Waiting for the user** · `fnd-03-now` `fnd-03-better` `ar-fnd-03-now` `ar-fnd-03-better`
@@ -52,7 +44,7 @@ Untidy · Medium work · **Waiting for the user** · `fnd-07-now` `fnd-07-better
 
 ### FND-10 · The app calls itself “Baglib” 162 times and “BagLib” 8 times in English
 
-Untidy · Small work · **Your decision** · `fnd-09-now` `fnd-09-better` `ar-fnd-09-now` `ar-fnd-09-better`
+Untidy · Small work · **Your decision** · `fnd-09-was` `fnd-09-now` `ar-fnd-09-was` `ar-fnd-09-now`
 
 - Now: The app calls itself “Baglib” 162 times and “BagLib” 8 times in English.
 - Change: One spelling. Tell me which one is right.
@@ -136,5 +128,5 @@ Untidy · Small work · **Your decision** · `fnd-09-now` `fnd-09-better` `ar-fn
 
 **FND-09 and FND-10 · Words**
 
-- Now: A message for programmers · `fnd-09-now` `ar-fnd-09-now`
-- Better: A message for people · `fnd-09-better` `ar-fnd-09-better`
+- HOW IT WAS · A message for programmers · `fnd-09-was` `ar-fnd-09-was`
+- Now: A message for people · `fnd-09-now` `ar-fnd-09-now`
