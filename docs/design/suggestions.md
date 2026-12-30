@@ -117,7 +117,7 @@
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (218)
+## Answered, repaired or recorded as a bug (221)
 
 - **FND-01** · The app’s own green button. FND-01 [Foundation](outlines/foundation.md)
 - **FND-02** · The light green the app already has for words at night, in 33 places in 13 windows. FND-02 [Foundation](outlines/foundation.md)
@@ -212,6 +212,9 @@
 - **QRN-19** · “Arabic” for the themes is grey and nothing says why. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
 - **QRN-20** · The choices have the names of files. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
 - **QRN-22** · When sharing fails it speaks of installing. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
+- **QRN-23** · The page is small and its edges are empty. Built on 30 December 2026 (KEY-970) [Quran](outlines/quran.md)
+- **QRN-24** · Scroll bars between the pages. Built on 30 December 2026 (KEY-970) [Quran](outlines/quran.md)
+- **QRN-25** · A strip from top to bottom for one line. Built on 30 December 2026 (KEY-970) [Quran](outlines/quran.md)
 - **SUN-01** · What you write here is in no backup. Repaired on 28 December 2026 (KEY-902) [Sunnah](outlines/sunnah.md)
 - **SUN-04** · “Matches in this book” even when it looked everywhere. Built on 29 December 2026 (KEY-954) [Sunnah](outlines/sunnah.md)
 - **SUN-05** · Nothing found, although 17 hadiths have the word. Built on 29 December 2026 (KEY-954) [Sunnah](outlines/sunnah.md)

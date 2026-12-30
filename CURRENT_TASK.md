@@ -1,3 +1,9 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-970: the Quran design shows the larger page and the compact window
+
+**Screens:** BagLib 08 · Quran › Reading the Mushaf › A page of the Mushaf (`qrn-read-02`), QRN-23; Larger (`qrn-read-10`), QRN-24; Your marks › Your bookmarks (`qrn-mark-07`), QRN-25; new pictures also of the first page, one page at a time, themes, full screen, large and small windows, the other marks, pressing an ayah.
+
+- 20 screens retaken in English and Arabic; where something was built, "How it was" stands beside "Now".
+- Screens where the Mushaf only stands behind a window (tafsir, recitation, wird, books) keep their pictures: what they are about did not change.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-972: how BagLib could open PowerPoint files (research only)
 
 **Screens:** none; a plan, nothing built.

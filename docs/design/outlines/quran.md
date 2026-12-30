@@ -6,7 +6,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
 - **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-29, version 1798513209-11e3
-- **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 235. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.
 
@@ -188,18 +188,41 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
 - Change: While this window is open the button stands beside it.
 - Gain: Every line can be read.
 
+### QRN-23 · The page is small and its edges are empty
+
+Untidy · Small work · **Built on 30 December 2026 (KEY-970)** · `qrn-read-02-was` `qrn-read-02-now` `ar-qrn-read-02-was` `ar-qrn-read-02-now`
+
+- How it was: The names of the juz and the surah stand far over the text, the page number far under it, and the text is small.
+- Now: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed.
+- Gain: You read with less strain, and see the same page.
+
+### QRN-24 · Scroll bars between the pages
+
+Untidy · Small work · **Built on 30 December 2026 (KEY-970)** · `qrn-read-10-was` `qrn-read-10-now`
+
+- How it was: Made larger, each page gets a scroll bar of its own, in the middle of the screen.
+- Now: One thin line at the edge of the screen. It shows where you are and can be dragged.
+- Gain: Only the Quran stands in the middle.
+
+### QRN-25 · A strip from top to bottom for one line
+
+Untidy · Small work · **Built on 30 December 2026 (KEY-970)** · `qrn-mark-07-was` `qrn-mark-07-now` `ar-qrn-mark-07-was` `ar-qrn-mark-07-now`
+
+- How it was: Bookmarks, notes, highlights and lists open as a high strip, even with one line in it, and push the page aside.
+- Now: A small window beside the bar, as high as what is in it. The page stays where it is.
+- Gain: You look something up without losing your place.
+
 ## Scenarios
 
 ### Reading the Mushaf
 
-- **The first time you open it** · `qrn-read-01-now` `ar-qrn-read-01-now`
-  - Al-Fatihah on its page, nothing in the way. One bar, one small bar at the side, one line at the bottom.
-- **A page of the Mushaf** · `qrn-read-02-now` `ar-qrn-read-02-now`
-  - The page stands in the middle; the pages beside it are pale until you move to them.
+- **The first time you open it** · `qrn-read-01-was` `qrn-read-01-now` `ar-qrn-read-01-was` `ar-qrn-read-01-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
+- **A page of the Mushaf** · `qrn-read-02-was` `qrn-read-02-now` `ar-qrn-read-02-was` `ar-qrn-read-02-now` · QRN-23
 - **Pointing at a word** · `qrn-read-03-now`
   - Two small buttons come above the word: its meaning, and more.
 - **The options of the page** · `qrn-read-04-was` `qrn-read-04-now` `ar-qrn-read-04-was` `ar-qrn-read-04-now` · QRN-19
-- **Themes of the ayahs** · `qrn-read-05-now` `ar-qrn-read-05-now` · QRN-19
+- **Themes of the ayahs** · `qrn-read-05-was` `qrn-read-05-now` `ar-qrn-read-05-was` `ar-qrn-read-05-now` · QRN-19
   - Ayahs of one theme share a pale colour, and the theme stands beside the page.
 - **The meaning of a word under the pointer** · `qrn-read-06-now`
   - Off, English or Arabic. The menu names the book the Arabic meaning comes from.
@@ -207,12 +230,11 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
   - Where it came down, its place in the order, its ayahs, and a summary. In Arabic it says that a machine made the translation.
 - **About the surah, all of it** · `qrn-read-08-now`
   - Opens in place, with its headings.
-- **One page at a time** · `qrn-read-09-now`
-  - For those who do not want the pages to float. The arrows stand at both sides, and the keys work too.
-- **Larger** · `qrn-read-10-now`
-  - The page grows as far as the window is wide, the bars stay.
-- **Full screen** · `qrn-read-11-now` `ar-qrn-read-11-now`
-  - Only the Quran and its bar are left.
+- **One page at a time** · `qrn-read-09-was` `qrn-read-09-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
+- **Larger** · `qrn-read-10-was` `qrn-read-10-now` · QRN-24
+- **Full screen** · `qrn-read-11-was` `qrn-read-11-now` `ar-qrn-read-11-was` `ar-qrn-read-11-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
 - **Pages coloured by the rules of tajwid** · `qrn-read-12-now`
   - A second Mushaf with colours. It keeps your marks.
 - **What the page uses** · `qrn-read-13-was` `qrn-read-13-now` `ar-qrn-read-13-was` `ar-qrn-read-13-now` · QRN-20
@@ -239,8 +261,8 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
 
 ### Working with an ayah
 
-- **Pressing an ayah** · `qrn-ayah-01-now` `ar-qrn-ayah-01-now`
-  - The ayah gets a colour and a small bar with the eight things you do most.
+- **Pressing an ayah** · `qrn-ayah-01-was` `qrn-ayah-01-now` `ar-qrn-ayah-01-was` `ar-qrn-ayah-01-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
 - **The menu of an ayah** · `qrn-ayah-02-now` `ar-qrn-ayah-02-now`
   - The same menu wherever an ayah stands.
 - **What to recite** · `qrn-ayah-03-now`
@@ -308,22 +330,21 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
   - A tick and the number.
 - **A bookmark** · `qrn-mark-03-now`
   - A name if you like, and a colour.
-- **The ribbon** · `qrn-mark-04-now` `ar-qrn-mark-04-now`
-  - Hangs at the top of the page, like in a book.
+- **The ribbon** · `qrn-mark-04-was` `qrn-mark-04-now` `ar-qrn-mark-04-was` `ar-qrn-mark-04-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
 - **Highlighting** · `qrn-mark-05-now`
   - Five colours, one press.
 - **A note** · `qrn-mark-06-now` `ar-qrn-mark-06-now`
   - The note box you approved. It saves by itself.
-- **Your bookmarks** · `qrn-mark-07-now` `ar-qrn-mark-07-now`
-  - This page, this surah, or the whole Quran.
-- **No notes yet** · `qrn-mark-08-now`
-  - Says how to make one.
-- **Your notes** · `qrn-mark-09-now` `ar-qrn-mark-09-now`
-  - The beginning of each note with its ayah; a small sheet stands beside the page.
+- **Your bookmarks** · `qrn-mark-07-was` `qrn-mark-07-now` `ar-qrn-mark-07-was` `ar-qrn-mark-07-now` · QRN-25
+- **No notes yet** · `qrn-mark-08-was` `qrn-mark-08-now` · QRN-25
+  - QRN-25 here: A small window beside the bar, as high as what is in it. The page stays where it is. Gain: You look something up without losing your place. How it was: It opened as a strip from top to bottom.
+- **Your notes** · `qrn-mark-09-was` `qrn-mark-09-now` `ar-qrn-mark-09-was` `ar-qrn-mark-09-now` · QRN-25
+  - QRN-25 here: A small window beside the bar, as high as what is in it. The page stays where it is. Gain: You look something up without losing your place. How it was: It opened as a strip from top to bottom.
 - **All notes** · `qrn-mark-10-now`
   - In the order of the surahs, with a search.
-- **Your highlights** · `qrn-mark-11-now` `ar-qrn-mark-11-now`
-  - Each in its colour.
+- **Your highlights** · `qrn-mark-11-was` `qrn-mark-11-now` `ar-qrn-mark-11-was` `ar-qrn-mark-11-now` · QRN-25
+  - QRN-25 here: A small window beside the bar, as high as what is in it. The page stays where it is. Gain: You look something up without losing your place. How it was: It opened as a strip from top to bottom.
 - **Lists and subjects** · `qrn-mark-12-now` `qrn-mark-12-better` `ar-qrn-mark-12-now` `ar-qrn-mark-12-better` · QRN-07
 - **Changing a bookmark** · `qrn-mark-13-now`
   - The bookmark of your wird follows your reading by itself.
@@ -397,10 +418,10 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
 - **The page cannot be read** · `qrn-state-02-was` `qrn-state-02-now` `ar-qrn-state-02-was` `ar-qrn-state-02-now` · QRN-11
 - **Loading** · `qrn-state-03-now`
   - Quiet grey lines in the place of the text.
-- **A large screen** · `qrn-state-04-now`
-  - The page grows, and its neighbours show.
-- **A small window** · `qrn-state-05-now` `ar-qrn-state-05-now`
-  - Everything fits; the places at the top become pictures.
+- **A large screen** · `qrn-state-04-was` `qrn-state-04-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
+- **A small window** · `qrn-state-05-was` `qrn-state-05-now` `ar-qrn-state-05-was` `ar-qrn-state-05-now` · QRN-23
+  - QRN-23 here: Names and number come close to the text, and the page grows into the room that is left. The text is about a quarter larger; not one letter of it changed. Gain: You read with less strain, and see the same page. How it was: The page was smaller, with empty edges.
 - **A small window with the window of an ayah** · `qrn-state-06-now` `ar-qrn-state-06-now` · QRN-04
   - QRN-04 here: The list of surahs closes when a second column opens, and comes back afterwards. Gain: The ayah and both tafsirs side by side, which is what comparing is for. How it was: The window lies on the page and hides the ayah it speaks of.
 - **A small window with your lists** · `qrn-state-07-was` `qrn-state-07-now` `ar-qrn-state-07-was` `ar-qrn-state-07-now` · QRN-04
