@@ -1,3 +1,14 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-980: one bar in the Sunnah, and one place for your own words on a hadith (SUN-03, SUN-02)
+
+**Screens:** BagLib 09 · Sunnah › all (the bar at the top), SUN-03: one bar with the collection as the name, the book, "1 of 7" with the arrows, the search and where it looks. The menu of a hadith (`sun-own-01`), SUN-02: "Comment" is gone, "Take a note" is the one way. The notes part of the panel (`sun-own-17`) and My comments and reflections (`sun-own-10`), SUN-02: "My notes". My personal commentary (`sun-own-12`) and A comment (`sun-own-16`), SUN-02: no longer places of their own.
+
+- `SunnahView.tsx`, `sunnah.css`: the second row is gone. "1 of 7" is the list of the hadiths itself (it opens under it); in "whole book" it counts the books, as the arrows do. The three lists, the order of the scopes and every shortcut stay.
+- `HadithNotes.tsx` (new, in place of `HadithReflection.tsx`): all notes, comments and reflections on the hadith in one list, whatever way they were written; pressing one goes on in the note box. "Take a note", or with a kind: reflection, question, academic reference. The box has the other kinds.
+- `NotePanelRequest` has `kind` and `open`; `commentaryKindOf` is shared. Nothing stored changes: comments under `hadith:12` and `sunnah:…` both show; words of the old store that cannot be moved are still shown.
+- "My personal commentary" is gone from Related; in the Quran it stays.
+- The word "Take a note" is used as everywhere in BagLib, not "Write a note" as in the drawing.
+- Checked: 3 new tests, 13 of the comments' services, all UI tests (1 fails only for words KEY-979 is adding at this moment), both type checks, both builds; live in English/light and Arabic/dark at 1440, 1024 and 520 wide: an older comment shows, a question and a note written, kept and listed, a note opened again.
+- Not run: the older live scripts, adapted (`four-repairs-live`, `sunnah-live`, `key783-784-live`, `ux-journeys-live`). `wave5-live` still looks for the field that was in Related.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-978: five parts that always fit in the window beside the Quran (QRN-03)
 
 **Screens:** BagLib 08 · Quran › The window about an ayah › Tafsir (`qrn-win-01`), QRN-03: Tafsir, Translation, Words, Related, Notes in place of nine names; quran.ai is "More…" beside the books. The same row in Translation (`qrn-win-02`), Meanings of the words (`qrn-win-03`), Grammar (`qrn-win-04`), Other places of a root (`qrn-win-05`), Subjects of the ayah (`qrn-win-06`), Similar ayahs (`qrn-win-09`), Hadith (`qrn-win-10`), quran.ai (`qrn-win-11`), Your notes on the ayah (`qrn-win-12`), Comparing two tafsirs (`qrn-win-13`).

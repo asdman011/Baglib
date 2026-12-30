@@ -8,7 +8,7 @@ import { KnowledgeHistoryService } from '../../src/main/services/knowledge-histo
 import { PersonalCommentaryService } from '../../src/main/services/personal-commentary';
 import { validCommentaryReference, validateCommentary, type CommentaryInput } from '../../src/shared/personal-commentary';
 import { commentaryTarget } from '../../src/shared/note-targets';
-import { HadithReflectionNote, moveHadithReflections } from '../../src/renderer/libs/hadith-reflections';
+import { moveHadithReflections } from '../../src/renderer/libs/hadith-reflections';
 import { collectAnnotationsForTarget } from '../../src/renderer/utils/share-with-annotations';
 import { FakeDropbox } from '../helpers/fake-clouds';
 import { backupLibrary } from '../helpers/backup-library';
@@ -82,27 +82,6 @@ test('a very long text is kept whole, and a key that names no hadith is left alo
   const parts = db.prepare("SELECT COALESCE(s.content,n.content) FROM knowledge k LEFT JOIN study_note_detail s ON s.knowledge_id=k.id LEFT JOIN note_detail n ON n.knowledge_id=k.id ORDER BY k.rowid").pluck().all() as string[];
   assert.equal(parts.join(''), long);
   assert.deepEqual([...store.keys()], [`${OLD}Unknown:1:3`]);
-});
-
-test('the box reads, writes on, survives a change made in Notes, and gives its note to the trash', async () => {
-  const note = new HadithReflectionNote(AT);
-  assert.equal(await note.read(), '');
-  await note.save('one'); await note.save('one two');
-  assert.equal(service.list(AT).length, 1);
-  assert.equal(await new HadithReflectionNote(AT).read(), 'one two');
-  const [entry] = service.list(AT);
-  service.save({ id: entry.id, reference: AT, kind: 'reflection', text: 'from Notes', expectedRevision: entry.revision });
-  await note.save('one two three');
-  assert.deepEqual(service.list(AT).map(item => [item.id, item.text]), [[entry.id, 'one two three']]);
-  assert.ok(new KnowledgeHistoryService(db).list(entry.id).length >= 4, 'the words from Notes are in its history');
-  service.remove(entry.id);
-  await note.save('again');
-  assert.deepEqual(service.list(AT).map(item => item.text), ['again']);
-  assert.equal(await note.remove(), true);
-  assert.deepEqual(service.list(AT), []);
-  // Only this hadith: 1:3 is not 1:30.
-  service.save({ reference: 'sunnah:Bukhari:1:Bukhari:1:30', kind: 'reflection', text: 'other' });
-  assert.equal(await note.read(), '');
 });
 
 test('sharing the hadith takes the reflection from the library, once', async () => {

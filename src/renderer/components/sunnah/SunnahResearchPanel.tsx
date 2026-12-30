@@ -12,7 +12,6 @@ import type { TranslationKey } from '../../translations';
 import { SunnahNarratorCard, tierKeys } from './SunnahNarratorCard';
 import { commentaryStart } from '../../../shared/commentary-lead';
 import { featureEnabled } from '../../../shared/feature-flags';
-import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { SunnahGradingList, SunnahSourcesList } from './SunnahGradingPanel';
 
 const matchMethodKeys: Record<string, TranslationKey> = { shamela_inline_footnote: 'sunnahMatchInline', exact_hadith_num: 'sunnahMatchNumber', exact_window: 'sunnahMatchWindow', tfidf_window: 'sunnahMatchSimilar', sub_narration_ffill: 'sunnahMatchSubNarration' };
@@ -131,7 +130,6 @@ export function SunnahResearchPanel({ id, initialOpen, showGrading, sourceBook, 
     <summary>{t('sunnahResearch')}{!sourceBook && <span>{t('sunnahResearchSource')}</span>}</summary>
     {open && <div className="sunnah-research-body">
       <p className="sunnah-research-notice">{t('sunnahResearchNotice')}</p>
-      <PersonalCommentary reference={`hadith:${id}`} />
       {failed && <p role="alert">{t('sunnahResearchError')} <button type="button" className="sunnah-button" onClick={() => { setFailed(false); setRetry(n => n + 1); }}>{t('sunnahRetry')}</button></p>}
       {!data && !failed && <p role="status">{t('sunnahLoading')}</p>}
       {data && <>

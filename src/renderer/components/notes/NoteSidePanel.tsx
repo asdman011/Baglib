@@ -15,7 +15,7 @@ import { useUndoFeedback } from '../../hooks/useUndoFeedback';
 import { usePassageHighlightActions, usePassageHighlights } from '../../hooks/usePassageHighlights';
 import { noteHashtags, parsePoetryTarget, parseQuranTarget, studyLinkText, studyNoteExcerpt, studyNoteHeading, type StudyNote } from '../../../shared/study-notes';
 import { quranRangeLocation, type PassageHighlightColor } from '../../../shared/passage-highlights';
-import { COMMENTARY_KINDS, type CommentaryKind } from '../../../shared/personal-commentary';
+import { COMMENTARY_KINDS, commentaryKindOf, type CommentaryKind } from '../../../shared/personal-commentary';
 import { passageTarget, sameWords, wordsOfTarget } from '../../../shared/passage-words';
 import { noteSource, quotation, titleIsDerived, withSource } from '../../../shared/note-source';
 import { notesForTarget } from '../../../shared/note-targets';
@@ -77,15 +77,15 @@ function markLocation(target: string): string | null {
 }
 const cardKind = (target: string): CardSourceKind => target.startsWith('quran:') ? 'quran' : target.startsWith('sunnah:') ? 'hadith' : target.startsWith('poetry:') ? 'poetry' : 'note';
 /** The kind of a personal comment, or null for a note. */
-const kindOf = (note: StudyNote): CommentaryKind | null => note.sourceRef?.startsWith('commentary:') ? COMMENTARY_KINDS.find(kind => note.sourceRef!.endsWith(`:${kind}`)) ?? null : null;
+const kindOf = (note: StudyNote): CommentaryKind | null => commentaryKindOf(note.sourceRef);
 
 function PassageNote({ request, near, onClose, onPinned }: { request: NotePanelRequest; near: Pressed | null; onClose: () => void; onPinned: (pinned: boolean) => void }) {
   const { notes, ready } = useStudyNotes();
   // Opened to read: the note that is there is the one in the box. The list is read first, so that no empty box flashes by.
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(request.open ?? null);
   const existing = notesForTarget(notes.filter(note => !note.tags.includes('bookmark')), request.target);
   const [fresh] = useState(() => crypto.randomUUID());
-  if (request.reading && !ready) return null;
+  if ((request.reading || request.open) && !ready) return null;
   const id = chosen ?? (request.reading ? existing.find(note => Boolean(kindOf(note)) === Boolean(request.comment))?.id ?? existing[0]?.id : undefined) ?? fresh;
   return <PassageBox key={id} id={id} note={existing.find(note => note.id === id)} others={existing.filter(note => note.id !== id)} request={request} near={near} onChoose={setChosen} onClose={onClose} onPinned={onPinned} />;
 }
@@ -98,7 +98,7 @@ function PassageBox({ id, note: found, others, request, near, onChoose, onClose,
   useSourceFacts([request.target]);
   const [opened] = useState(found);
   const [source] = useState(() => opened ? noteSource(opened.content, passageOf(request.target)) : null);
-  const commentKind = opened ? kindOf(opened) : request.comment ? 'reflection' : null;
+  const commentKind = opened ? kindOf(opened) : request.comment ? request.kind ?? 'reflection' : null;
   const [kind, setKind] = useState<CommentaryKind | null>(commentKind);
   const kindRef = useRef(kind);
   const from = cite(request.target, request.label, { lang, t, books });

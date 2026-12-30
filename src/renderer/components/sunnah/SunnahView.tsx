@@ -7,7 +7,7 @@ import { saveContinueReading } from '../islamic/continue-reading';
 import { HadithActions } from './HadithActions';
 import { SunnahResearchCommentary, SunnahResearchPanel } from './SunnahResearchPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, ArrowRight, BookOpenText, Check, FolderOpen, Languages, LoaderCircle, RefreshCw, Search, Upload } from 'lucide-react';
+import { AlertTriangle, BookOpenText, Check, ChevronLeft, ChevronRight, FolderOpen, Languages, LoaderCircle, RefreshCw, Search, Type, Upload } from 'lucide-react';
 import type { SunnahAPI, SunnahCatalog, SunnahChapter, SunnahCollectionId } from '../../../shared/types/sunnah';
 import type { TranslationKey } from '../../translations';
 import { useScreenShortcuts } from '../actions/use-screen-shortcuts';
@@ -259,23 +259,36 @@ export function SunnahView() {
       if (target) selectChapter(target.number);
     }
   };
+  const number = (value: number) => new Intl.NumberFormat(lang, { useGrouping: false }).format(value);
   // KEY-952: the arrows go the way the page is read, as in the Quran.
   const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight', back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
   useScreenShortcuts('sunnah', { ['sunnah-' + forward]: () => { if (!nextDisabled) move(1); }, ['sunnah-' + back]: () => { if (!previousDisabled) move(-1); } });
 
   return <section className="sunnah-workspace flex-1 min-h-0 flex flex-col" dir={dir} aria-label={t('navSunnah')}>
-    <IslamicReaderHeader title={t('navSunnah')} settingsScreen="sunnah" t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={catalog && <div className="grid min-w-0 w-full grid-cols-1 gap-2 sm:grid-cols-3 [&_label]:min-w-0 [&_label>span]:sr-only [&_select]:w-full">      <label><span>{t('sunnahCollection')}</span><select value={position.collection} disabled={importing} onChange={event => {
+    <IslamicReaderHeader title={t('navSunnah')} settingsScreen="sunnah" settingsIcon={<Type size={18} />} t={t} panelOpen={panelOpen} onPanelToggle={() => setPanelOpen(value => !value)} picker={catalog && <div data-sunnah-bar className="sunnah-bar">
+      <label className="sunnah-bar-name"><span className="sr-only">{t('sunnahCollection')}</span><select value={position.collection} disabled={importing} onChange={event => {
         const next = catalog.collections.find(item => item.id === event.target.value)!;
         setPosition(previous => ({ ...previous, collection: next.id, chapter: next.chapters[0].number, hadith: '' }));
         setQuery('');
       }}>{catalog.collections.map(item => <option key={item.id} value={item.id}>{t(collectionKeys[item.id])}</option>)}</select></label>
-      <label className="sunnah-chapter-select"><span>{t('sunnahChapter')}</span><select value={position.chapter} disabled={importing} onChange={event => selectChapter(Number(event.target.value))}>
+      <label className="sunnah-chapter-select"><span className="sr-only">{t('sunnahChapter')}</span><select value={position.chapter} disabled={importing} onChange={event => selectChapter(Number(event.target.value))}>
         {collection?.chapters.map(item => <option key={item.number} value={item.number}>{item.number} · {item.title[lang] || item.title.ar || item.title.en}</option>)}
       </select></label>
-      <label><span>{t('sunnahHadith')}</span><select value={hadith?.id || ''} disabled={loading || importing || !chapter} onChange={event => focusHadith(event.target.value)}>
-        {chapter?.hadiths.map((item, index) => <option key={item.id} value={item.id}>{t('sunnahHadithPosition', { number: item.number || '—', index: index + 1, total: chapter.hadiths.length })}</option>)}
-      </select></label>
-</div>} settings={<div className="space-y-4">        <div className="sunnah-mode" role="group" aria-label={t('sunnahViewMode')}>
+      <div className="sunnah-navigation">
+        <button type="button" className="sunnah-step" disabled={previousDisabled} onClick={() => move(-1)} title={t(position.mode === 'single' ? 'sunnahPreviousHadith' : 'sunnahPreviousChapter')} aria-label={t(position.mode === 'single' ? 'sunnahPreviousHadith' : 'sunnahPreviousChapter')}><ChevronLeft className="rtl:rotate-180" size={18} /></button>
+        {/* The short place stands on the list of the hadiths, which opens under it. */}
+        {position.mode === 'single'
+          ? <label className="sunnah-place"><span aria-hidden="true" data-sunnah-place>{chapter ? t('sunnahPlace', { index: number(hadithIndex + 1), total: number(chapter.hadiths.length) }) : '…'}</span><select aria-label={t('sunnahHadith')} value={hadith?.id || ''} disabled={loading || importing || !chapter} onChange={event => focusHadith(event.target.value)}>
+            {chapter?.hadiths.map((item, index) => <option key={item.id} value={item.id}>{t('sunnahHadithPosition', { number: item.number || '—', index: index + 1, total: chapter.hadiths.length })}</option>)}
+          </select></label>
+          : <span data-sunnah-place className="sunnah-place">{collection ? t('sunnahPlace', { index: number(chapterIndex + 1), total: number(collection.chapters.length) }) : '…'}</span>}
+        <button type="button" className="sunnah-step" disabled={nextDisabled} onClick={() => move(1)} title={t(position.mode === 'single' ? 'sunnahNextHadith' : 'sunnahNextChapter')} aria-label={t(position.mode === 'single' ? 'sunnahNextHadith' : 'sunnahNextChapter')}><ChevronRight className="rtl:rotate-180" size={18} /></button>
+      </div>
+      <div className="sunnah-search"><Search size={16} aria-hidden="true" /><input data-sunnah-search type="search" maxLength={500} value={query} onChange={event => setQuery(event.target.value)} placeholder={t('sunnahBarSearch')} title={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} aria-label={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} disabled={loading || importing} />
+        <select data-sunnah-scope aria-label={t('sunnahScope')} title={t('sunnahScope')} value={scope} onChange={event => setScope(event.target.value as SunnahSearchScope)}>
+          <option value="chapter">{t('sunnahScopeChapter')}</option><option value="collection">{t('sunnahScopeCollection')}</option><option value="all">{t('sunnahScopeAll')}</option>
+        </select></div>
+    </div>} settings={<div className="space-y-4">        <div className="sunnah-mode" role="group" aria-label={t('sunnahViewMode')}>
           {(['single', 'chapter'] as const).map(mode => <button type="button" key={mode} aria-pressed={position.mode === mode}
             onClick={() => { setPosition(previous => ({ ...previous, mode })); setQuery(''); }}>
             {t(mode === 'single' ? 'sunnahSingle' : 'sunnahContinuous')}
@@ -308,20 +321,7 @@ export function SunnahView() {
         setQuery('');
         setInsights(false);
       }} />}
-      {catalog && <div className="sunnah-navigation">
-        <div className="flex items-center gap-2 flex-wrap">
-          <button type="button" className="sunnah-icon-button" disabled={previousDisabled} onClick={() => move(-1)} aria-label={t(position.mode === 'single' ? 'sunnahPreviousHadith' : 'sunnahPreviousChapter')}><ArrowLeft className="rtl:rotate-180" size={18} /></button>
-          {!loading && chapter && <span data-sunnah-record-count className="text-xs text-muted">{t('sunnahRecordCount', { count: chapter.hadithCount })}</span>}
-          <button type="button" className="sunnah-icon-button" disabled={nextDisabled} onClick={() => move(1)} aria-label={t(position.mode === 'single' ? 'sunnahNextHadith' : 'sunnahNextChapter')}><ArrowRight className="rtl:rotate-180" size={18} /></button>
-        </div>
-        <div className="flex flex-wrap gap-2 min-w-0">
-          <label className="text-sm"><span className="sr-only">{t('sunnahScope')}</span><select data-sunnah-scope className="sunnah-button max-w-full" value={scope} onChange={event => setScope(event.target.value as SunnahSearchScope)}>
-            <option value="all">{t('sunnahScopeAll')}</option><option value="collection">{t('sunnahScopeCollection')}</option><option value="chapter">{t('sunnahScopeChapter')}</option>
-          </select></label>
-          <label className="sunnah-search"><Search size={16} /><input data-sunnah-search type="search" maxLength={500} value={query} onChange={event => setQuery(event.target.value)} placeholder={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} aria-label={t(catalog.research ? 'sunnahResearchSearch' : 'sunnahBasicSearch')} disabled={loading || importing} /></label>
-        </div>
-      </div>}
-      {catalog && <ListFilterBar kind="hadith" lists={lists} filter={listFilter} className="px-5 pb-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => undefined); }} />}
+      {catalog && <ListFilterBar kind="hadith" lists={lists} filter={listFilter} className="px-5 py-3" onOpen={(item, options) => { void openLink(item.itemRef, { ...options, title: item.label }).catch(() => undefined); }} />}
       {!loading && !importing && error && <div role="alert" data-sunnah-error className="sunnah-welcome">
         <span className="grid size-12 place-items-center rounded-2xl bg-surface text-primary-text border border-subtle"><AlertTriangle size={24} aria-hidden="true" /></span>
         <h2 className="font-display">{t('sunnahOpenFailedTitle')}</h2>

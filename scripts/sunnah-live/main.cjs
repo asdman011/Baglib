@@ -139,7 +139,7 @@ app.whenReady().then(async () => {
   await until("document.querySelector('[data-hadith-id=\"Bukhari:3:2\"]')");
   assert.equal(networkRequests, 0);
   await search('knowledge');
-  await evaluate("(() => { const select = document.querySelector('.sunnah-navigation select'); select.value = 'all'; select.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  await evaluate("(() => { const select = document.querySelector('[data-sunnah-scope]'); select.value = 'all'; select.dispatchEvent(new Event('change', { bubbles: true })); })()");
   await until("document.querySelector('.sunnah-scroll > .p-4 button')");
   await evaluate("document.querySelector('.sunnah-scroll > .p-4 button').click()");
   await until("document.querySelector('article footer textarea')");

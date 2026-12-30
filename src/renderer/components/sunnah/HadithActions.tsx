@@ -8,10 +8,9 @@ import { shortenArabicChain, splitSunnahPassage } from '../../libs/sunnah/text';
 import type { TranslationKey } from '../../translations';
 import { loadedTranslations as translations } from '../../locales/loader';
 import { collectionKeys as names } from '../../utils/sunnah-collections';
-import { passageNote } from '../actions/passage-actions';
 import { getSunnahIsnadScope, setSunnahIsnadScope } from '../../utils/corpus-lookup';
 import { formatPassageWithAnnotations, getShareSourceOnlyPref } from '../../utils/share-with-annotations';
-import { HadithReflection } from './HadithReflection';
+import { HadithNotes } from './HadithNotes';
 import { openExplainBack } from '../ai/ExplainBackModal';
 
 export function formatHadith(
@@ -46,6 +45,7 @@ export function formatHadith(
 }
 
 export function HadithActions({ chapter, hadith, showEnglish, t }: { chapter: SunnahChapter; hadith: SunnahHadith; showEnglish: boolean; t: SunnahTranslate }) {
+  const target = `sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`, label = `${t(names[chapter.collection])} · ${hadith.number}`;
   const [englishOverride, setEnglishOverride] = useState<boolean | null>(null);
   const [includeIsnad, setIncludeIsnad] = useState(() => {
     return getSunnahIsnadScope() !== 'matn_only';
@@ -69,7 +69,6 @@ export function HadithActions({ chapter, hadith, showEnglish, t }: { chapter: Su
     setStatus(null);
     if (share) setSharing(true);
     try {
-      const target = `sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`;
       const formatted = await formatPassageWithAnnotations(
         output,
         { target, hadithId: hadith.id, hadithResearchId: hadith.researchId },
@@ -88,17 +87,17 @@ export function HadithActions({ chapter, hadith, showEnglish, t }: { chapter: Su
     } catch (error) { if ((error as Error).name !== 'AbortError') setStatus('sunnahActionFailed'); }
     finally { if (share) setSharing(false); }
   };
-  return <footer className="mt-5 border-t border-subtle pt-3 space-y-3 text-sm font-sans">
+  return <><HadithNotes key={hadith.id} target={target} hadithId={hadith.id} label={label} t={t} />
+  <footer className="mt-5 border-t border-subtle pt-3 space-y-3 text-sm font-sans">
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="sunnah-button" onClick={() => passageNote(`sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`, `${t(names[chapter.collection])} · ${hadith.number}`)}>{t('studyCaptureReference')}</button>
       <button
         type="button"
         className="sunnah-button"
         data-hadith-explain-back
         onClick={() => openExplainBack({
           kind: 'hadith',
-          target: `sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`,
-          label: `${t(names[chapter.collection])} · ${hadith.number}`,
+          target,
+          label,
           sourceText: hadith.text.ar.full || hadith.text.ar.matn,
         })}
       >
@@ -126,6 +125,5 @@ export function HadithActions({ chapter, hadith, showEnglish, t }: { chapter: Su
           void getShareSourceOnlyPref().then(setSourceOnly);
         }}>{t('sunnahResetOptions')}</button>
       </div>}
-    <HadithReflection key={hadith.id} target={`sunnah:${chapter.collection}:${chapter.number}:${hadith.id}`} hadithId={hadith.id} t={t} />
-  </footer>;
+  </footer></>;
 }

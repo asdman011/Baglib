@@ -1,7 +1,7 @@
 'use client';
 
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Focus, GripVertical, BookOpen, Copy, EyeOff, FileText, Layers, Link2, MessageSquare, MessageSquareQuote, NotebookPen, Share2, Sparkles } from 'lucide-react';
+import { Focus, GripVertical, BookOpen, Copy, EyeOff, FileText, Layers, Link2, MessageSquareQuote, NotebookPen, Share2, Sparkles } from 'lucide-react';
 import { highlightItem, listsItem, oneMenu } from '../actions/one-menu';
 import { citation } from '../../../shared/note-source';
 import type { SunnahChapter, SunnahHadith, SunnahLanguage, SunnahPassage, SunnahText } from '../../../shared/types/sunnah';
@@ -11,7 +11,7 @@ import { isnadTokens, splitSunnahPassage } from '../../libs/sunnah/text';
 import { ContextMenu } from '../ui/ContextMenu';
 import { contextActions } from '../actions/context-actions';
 import { chosenHadithWords, pressedHadithWord, type HadithWords } from '../../utils/hadith-words';
-import { addPassageToSrs, openPassageComment, passageNote, linkPassageToNote, sharePassage } from '../actions/passage-actions';
+import { addPassageToSrs, passageNote, linkPassageToNote, sharePassage } from '../actions/passage-actions';
 import type { ReaderTab } from '../islamic/reader-chrome';
 import { MoreHorizontal } from 'lucide-react';
 import { collectionKeys } from '../../utils/sunnah-collections';
@@ -173,7 +173,6 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
           highlightItem(t, color => highlightActions.save(target, color, words()), mine.length ? () => highlightActions.remove(mine.map(item => item.id)) : null),
           { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => passageNote(on.address, on.label, on.text) },
           !!word && { id: 'note-word', label: t('noteOnWord'), icon: <NotebookPen size={15} />, onClick: () => { const one = about(word); passageNote(one.address, one.label, one.text); } },
-          !!hadith.researchId && { id: 'comment', label: t('quranMenuComment'), icon: <MessageSquare size={15} />, onClick: () => openPassageComment(`hadith:${hadith.researchId}${chosen?.address ?? ''}`, on.address, on.label, false, on.text) },
         ],
         take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, onClick: () => { const chosen = selectionIn(hadith.id); return chosen ? navigator.clipboard.writeText(`${chosen}\n— ${cited}`) : written(reference).then(out => navigator.clipboard.writeText(out)); } }],
         more: [
@@ -225,7 +224,7 @@ export function SunnahChapterView({ lists = [], onListFilter, calm = false, onSt
             <p className="font-reading text-lg leading-loose mt-2 whitespace-pre-wrap" dir="rtl" lang="ar">{hadith.comment}</p>
           </details>}
           {!calm && hadith.researchId !== undefined && <SunnahResearchPanel key={hadith.researchId} id={hadith.researchId} matn={hadith.text.ar.matn || hadith.text.ar.full} initialOpen={single} showGrading={gradingRequest.id === hadith.researchId ? gradingRequest.count : undefined} sourceBook={Boolean(hadith.sourceBook)} t={t} />}
-          {calm ? <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"><button type="button" aria-label={t('ribbonMoreActions')} onClick={event => { const surface = event.currentTarget.closest('[data-context-surface]'); const r = event.currentTarget.getBoundingClientRect(); surface?.dispatchEvent(new MouseEvent('contextmenu', { bubbles:true, cancelable:true, clientX:r.x, clientY:r.bottom })); }} className="rounded-lg p-2"><MoreHorizontal size={18} /></button><button type="button" onClick={() => { onFocus(hadith.id); onStudy?.('notes'); }} className="rounded-lg p-2 text-xs">{t('sunnahReflection')}</button></div> : <HadithActions chapter={chapter} hadith={hadith} showEnglish={showEnglish} t={t} />}
+          {calm ? <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100"><button type="button" aria-label={t('ribbonMoreActions')} onClick={event => { const surface = event.currentTarget.closest('[data-context-surface]'); const r = event.currentTarget.getBoundingClientRect(); surface?.dispatchEvent(new MouseEvent('contextmenu', { bubbles:true, cancelable:true, clientX:r.x, clientY:r.bottom })); }} className="rounded-lg p-2"><MoreHorizontal size={18} /></button><button type="button" onClick={() => { onFocus(hadith.id); onStudy?.('notes'); }} className="rounded-lg p-2 text-xs">{t('sunnahMyNotes')}</button></div> : <HadithActions chapter={chapter} hadith={hadith} showEnglish={showEnglish} t={t} />}
         </article>
       </ContextMenu>;
     })}

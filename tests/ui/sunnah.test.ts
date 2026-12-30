@@ -94,12 +94,15 @@ for (const language of ['ar', 'en'] as const) {
     assert.equal(document.querySelectorAll('.sunnah-bilingual').length, 0);
     assert.equal(document.querySelectorAll('article > div button').length, 0);
     // Additional scholarly actions must not remove or duplicate the established controls.
-    for (const key of ['studyCaptureReference', 'sunnahCopy', 'sunnahShare'] as const) {
+    for (const key of ['sunnahCopy', 'sunnahShare'] as const) {
       assert.equal([...document.querySelectorAll('article footer button')].filter(button => button.textContent === translations[language][key]).length, 1);
     }
-    assert.ok([...document.querySelectorAll('article footer button')].some(button => button.textContent === translations[language].studyCaptureReference));
+    // SUN-02: one place for the user's own words, with one button to begin and the kinds beside it.
+    assert.equal(document.querySelectorAll('article [data-hadith-notes]').length, 1);
+    assert.equal(document.querySelector('article [data-hadith-note-new]')?.textContent, translations[language].quranTakeNote);
+    assert.equal(document.querySelectorAll('article [data-hadith-note-kind]').length, 3);
     assert.equal(document.querySelector('article footer button[aria-expanded]')?.getAttribute('aria-expanded'), 'false');
-    assert.equal(document.querySelector('article footer textarea')?.getAttribute('rows'), '2');
+    assert.equal(document.querySelectorAll('article textarea').length, 0);
     assert.equal(document.querySelectorAll('article footer details').length, 0);
     assert.equal(document.querySelectorAll('.sunnah-grade').length, 0);
   });

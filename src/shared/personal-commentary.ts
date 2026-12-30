@@ -46,3 +46,6 @@ export function validateCommentary(input: unknown): CommentaryInput {
 export function commentaryReferenceKey(reference: string): string {
   return reference.replace(/^quran:(\d)/u, 'quran:hafs:$1');
 }
+
+/** The kind of a personal comment, from where it is kept; null for a note. */
+export const commentaryKindOf = (sourceRef?: string): CommentaryKind | null => sourceRef?.startsWith('commentary:') ? COMMENTARY_KINDS.find(kind => sourceRef.endsWith(`:${kind}`)) ?? null : null;

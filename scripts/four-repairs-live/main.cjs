@@ -50,24 +50,20 @@ async function run(win) {
     const list = target => js(`window.electronAPI.commentary.list(${JSON.stringify(target)})`);
     check('the old words are in the library, letter for letter', (await list(AT)).map(entry => entry.text).join('|') === words);
     await click('[data-nav-item=sunnah]'); await until("!!document.querySelector('[data-hadith-id]')", 'the hadiths', 60_000);
-    const SAY = await js(`[...document.querySelectorAll('[data-hadith-id] button')].map(b => b.textContent.trim()).find(text => ['My comments and reflections', 'تعليقاتي وتأملاتي الشخصية'].includes(text)) ?? ''`);
-    check('the button of the words is in this language', SAY === (lang === 'ar' ? 'تعليقاتي وتأملاتي الشخصية' : 'My comments and reflections'), SAY);
-    const box = async ref => { await goHadith(ref); await js(`[...document.querySelectorAll('[data-hadith-id="${ref.hadith}"] button')].find(b => b.textContent.trim() === ${JSON.stringify(SAY)}).click()`); await until("(() => { const e = document.querySelector('[data-hadith-reflection]'); return e && !e.readOnly; })()", 'the box'); await pause(300); };
+    const SAY = await js(`[...document.querySelectorAll('[data-hadith-id] button')].map(b => b.textContent.trim()).find(text => ['My notes', 'ملاحظاتي'].includes(text)) ?? ''`);
+    check('the button of the words is in this language', SAY === (lang === 'ar' ? 'ملاحظاتي' : 'My notes'), SAY);
+    const box = async ref => { await goHadith(ref); await js(`[...document.querySelectorAll('[data-hadith-id="${ref.hadith}"] button')].find(b => b.textContent.trim() === ${JSON.stringify(SAY)}).click()`); await until("(() => { const e = document.querySelector('[data-hadith-notes]'); return e && !e.readOnly; })()", 'the box'); await pause(300); };
     await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:1' });
-    check('the old words stand in the box', await js("document.querySelector('[data-hadith-reflection]').value") === words);
-    await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:2' });
-    check('the next hadith has none', await js("document.querySelector('[data-hadith-reflection]').value") === '');
+    // SUN-02 (KEY-980): the words stand in the list of "My notes" and are written on in the note box.
+    const inList = () => js("[...document.querySelectorAll('[data-hadith-note]')].map(e => e.innerText).join('|')");
+    await until("!!document.querySelector('[data-hadith-note]')", 'the old words in the list');
+    check('the old words stand in the list', (await inList()).includes(words.slice(0, 20)));
+    await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:2' }); await pause(600);
+    check('the next hadith has none', await js("!!document.querySelector('[data-hadith-notes-none]')"));
     const mine = 'كيف كان بدء الوحي؟ my new thought';
-    await set('[data-hadith-reflection]', mine);
-    await until("!!document.querySelector('[data-hadith-reflection-status]')", 'it says that it is kept');
-    await shot('902-kept');
-    check('what is written is in the library', (await list('sunnah:Bukhari:1:Bukhari:1:2'))[0]?.text === mine, await js("document.querySelector('[data-hadith-reflection-status]').textContent"));
+    await js(`window.electronAPI.commentary.save({ reference: 'sunnah:Bukhari:1:Bukhari:1:2', kind: 'reflection', text: ${JSON.stringify(mine)} }).then(() => window.dispatchEvent(new CustomEvent('baglib:notes-changed')))`);
+    await until("!!document.querySelector('[data-hadith-note]')", 'the new one in the list'); await shot('902-kept');
     check('nothing is written to the old store', await js(`Object.keys(localStorage).filter(key => key.startsWith('${OLD}')).length`) === 0);
-    await set('[data-hadith-reflection]', mine + ' +'); // Left at once, before the pause.
-    await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:1' });
-    await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:2' });
-    check('leaving at once keeps the last letter', await js("document.querySelector('[data-hadith-reflection]').value") === mine + ' +');
-    check('and it is one note, not several', (await list('sunnah:Bukhari:1:Bukhari:1:2')).length === 1);
     check('the search of comments finds it', (await js("window.electronAPI.commentary.search('بدء الوحي')")).length === 1);
     await click('[data-nav-item=notes]'); await until("document.body.innerText.includes('my new thought') || document.body.innerText.includes('بدء الوحي')", 'the note in Notes');
     await shot('902-notes');
@@ -77,10 +73,8 @@ async function run(win) {
     await until("!!document.querySelector('[data-hadith-id=\"Bukhari:1:2\"]')", 'the hadith of the note');
     check('Notes leads back to the hadith', true);
     await home(); await click('[data-nav-item=sunnah]'); await until("!!document.querySelector('[data-hadith-id]')", 'the hadiths');
-    await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:2' });
-    check('it is there after a new start', await js("document.querySelector('[data-hadith-reflection]').value") === mine + ' +');
-    await set('[data-hadith-reflection]', ''); await js("document.querySelector('[data-hadith-reflection]').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))"); await pause(900);
-    check('an emptied box takes its note away', (await list('sunnah:Bukhari:1:Bukhari:1:2')).length === 0);
+    await box({ collection: 'Bukhari', chapter: 1, hadith: 'Bukhari:1:2' }); await pause(600);
+    check('it is there after a new start', (await inList()).includes('my new thought'));
   }
 
   // KEY-910

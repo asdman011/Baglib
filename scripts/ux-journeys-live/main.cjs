@@ -718,8 +718,8 @@ app.on('browser-window-created', (_, win) => {
         await ui.nav('sunnah', '.sunnah-workspace');
         await until('!!document.querySelector("[data-hadith-id]")', 200);
         const scrollBefore = await evaluate('document.querySelector(".sunnah-scroll").scrollTop');
-        await step('open the reflection panel of the first hadith', async () => { await evaluate('(()=>{const a=document.querySelector("[data-hadith-id] article");const b=[...a.querySelectorAll("button")].find(x=>x.textContent.trim()===' + JSON.stringify(tr('sunnahReflection')) + ');b.click();})()'); await until('!!document.querySelector("[data-islamic-reader-panel]")'); });
-        await ui.clickText('capture the reference', '[data-islamic-reader-panel] button', tr('studyCaptureReference'));
+        await step('open the reflection panel of the first hadith', async () => { await evaluate('(()=>{const a=document.querySelector("[data-hadith-id] article");const b=[...a.querySelectorAll("button")].find(x=>x.textContent.trim()===' + JSON.stringify(tr('sunnahMyNotes')) + ');b.click();})()'); await until('!!document.querySelector("[data-islamic-reader-panel]")'); });
+        await ui.clickText('capture the reference', '[data-islamic-reader-panel] button', tr('quranTakeNote'));
         await until('document.querySelector("[data-note-side-panel]")?.dataset.noteTarget?.startsWith("sunnah:")', 80);
         const hadithTarget = await evaluate('document.querySelector("[data-note-side-panel]").dataset.noteTarget');
         await ui.type('write the hadith note', '[data-note-side-panel] .cm-content', words[config.lang] + ' — hadith');

@@ -17,10 +17,6 @@
 .sunnah-browser label > span { font-size: .75rem; line-height:1.9; font-weight:600; color: var(--text-muted); }
 .sunnah-browser .sunnah-chapter-select { flex: 2 1 14rem; }
 .sunnah-browser select { width: 100%; min-width: 0; border: 1px solid var(--border-subtle); border-radius: .65rem; padding: .55rem; background: var(--bg-surface); font-size: .85rem; line-height: 1.8; text-overflow: ellipsis; }
-.sunnah-navigation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; }
-.sunnah-search { display: flex; flex: 0 1 24rem; min-width: 0; align-items: center; gap: .5rem; color: var(--text-muted); padding: .5rem .75rem; border: 1px solid var(--border-subtle); border-radius: .7rem; background: var(--bg-surface); }
-.sunnah-search input { min-width: 0; width: 100%; outline: none; font-size: .85rem; line-height: 1.8; }
-.sunnah-search:focus-within { outline:2px solid #3d8c8e; outline-offset:2px; }
 .sunnah-chapter { max-width: 90rem; margin-inline: auto; padding: 0 1.5rem 1.5rem; }
 .sunnah-parallel { display: grid; grid-template-columns: minmax(0, 1fr); }
 .sunnah-bilingual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -50,7 +46,7 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 .sunnah-source { margin-inline: auto; max-width: 80rem; padding: 1.5rem; color: var(--text-muted); font-size: .75rem; }
 .sunnah-source summary { cursor: pointer; }
 @media (max-width: 700px) {
-  .sunnah-toolbar, .sunnah-browser, .sunnah-navigation { padding: .8rem; }
+  .sunnah-toolbar, .sunnah-browser { padding: .8rem; }
   .sunnah-chapter { padding-inline: .65rem; }
   .sunnah-hadith, .sunnah-section-heading { padding: .7rem; }
   .sunnah-bilingual > .sunnah-arabic, .sunnah-english { padding-inline-end: .65rem; }
@@ -63,9 +59,6 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 .sunnah-chapter { max-width:76rem; }
 .sunnah-toolbar { padding-block:.8rem; }
 .sunnah-browser { padding-block:.7rem; }
-.sunnah-navigation { gap:.6rem; padding-block:.7rem; }
-.sunnah-navigation > div { flex:1 1 18rem; }
-.sunnah-search { flex:1 1 16rem; }
 .sunnah-hadith { box-shadow:0 3px 15px rgb(0 0 0 / 3%); padding:clamp(.9rem,2vw,1.8rem); }
 .sunnah-research { margin-block-start:1.5rem; border:1px solid var(--border-subtle); border-radius:.85rem; background:var(--bg-canvas); overflow:hidden; }
 .sunnah-research > summary { cursor:pointer; padding:.85rem 1rem; font-size:.9rem; font-weight:600; line-height:1.8; }
@@ -142,14 +135,12 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 .sunnah-hadith > footer { padding-block-start:1rem; }
 .sunnah-hadith > footer textarea { min-block-size:5rem; max-block-size:24rem; }
 .sunnah-hadith > footer .sunnah-button { min-block-size:2.25rem; }
-.sunnah-navigation { border-block-end:1px solid var(--border-subtle); margin-block-end:.75rem; }
 .sunnah-research > summary:hover { background:var(--bg-surface); }
 @media (max-width:600px) {
   .sunnah-bilingual { grid-template-columns:minmax(0,1fr); gap:1rem; }
   .sunnah-bilingual > .sunnah-arabic { grid-column:1; grid-row:1; border-inline-end:0; padding-inline-end:0; }
   .sunnah-bilingual > .sunnah-english { grid-column:1; grid-row:2; padding-inline-end:0; border-block-start:1px solid var(--border-subtle); padding-block-start:1rem; }
   .sunnah-toolbar-actions { inline-size:100%; }
-  .sunnah-search { flex-basis:100%; }
   .sunnah-chapter-heading h2, .sunnah-section-heading h3 { overflow-wrap:anywhere; }
 }
 
@@ -170,3 +161,23 @@ html:not(.dark) .sunnah-narrator { color: #1d6a6c; }
 @media (min-width: 1100px) {
   .sunnah-workspace:has([data-islamic-reader-panel]) .sunnah-scroll { padding-inline-end: 26.75rem; }
 }
+
+/* SUN-03: one bar, as in the Quran, the Library and the notes. */
+.sunnah-bar { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; gap:.25rem .5rem; min-width:0; padding-block:.5rem; }
+.sunnah-bar label { position:relative; min-width:0; }
+.sunnah-bar select { max-width:100%; min-height:2.25rem; text-overflow:ellipsis; field-sizing:content; cursor:pointer; }
+.sunnah-bar .sunnah-bar-name select { padding-inline:.35rem; border-color:transparent; background-color:transparent; font-family:var(--font-display); font-size:1.25rem; font-weight:700; line-height:1.6; }
+.sunnah-bar .sunnah-bar-name select:hover { background-color:var(--bg-canvas); }
+.sunnah-bar .sunnah-chapter-select { flex:0 1 auto; max-width:min(18rem, 100%); }
+.sunnah-bar .sunnah-navigation { display:flex; flex:none; align-items:center; }
+.sunnah-step { display:grid; place-items:center; inline-size:2.25rem; block-size:2.25rem; border-radius:.5rem; color:var(--text-muted); }
+.sunnah-step:hover:not(:disabled) { background:var(--bg-canvas); color:var(--text-main); }
+.sunnah-place { display:grid; place-items:center; min-height:2.25rem; padding-inline:.35rem; border-radius:.5rem; font-size:.85rem; line-height:1.8; white-space:nowrap; }
+label.sunnah-place:hover { background:var(--bg-canvas); }
+label.sunnah-place:focus-within { outline:2px solid #3d8c8e; }
+.sunnah-bar .sunnah-place select { position:absolute; inset:0; inline-size:100%; opacity:0; field-sizing:fixed; }
+.sunnah-bar .sunnah-search { display:flex; flex:1 1 16rem; min-width:0; align-items:center; gap:.5rem; padding-inline:.6rem .15rem; border:1px solid transparent; border-radius:.6rem; color:var(--text-muted); }
+.sunnah-bar .sunnah-search:hover, .sunnah-bar .sunnah-search:focus-within { border-color:var(--border-subtle); background:var(--bg-canvas); }
+.sunnah-bar .sunnah-search > svg { flex:none; }
+.sunnah-bar .sunnah-search input { flex:1 1 auto; min-width:4rem; min-height:2.25rem; background:transparent; color:var(--text-main); font-size:.85rem; line-height:1.8; outline:none; }
+.sunnah-bar .sunnah-search select { flex:0 1 auto; max-width:11rem; border-color:transparent; background-color:transparent; color:var(--text-muted); font-size:.78rem; }

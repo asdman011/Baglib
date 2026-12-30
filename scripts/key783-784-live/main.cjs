@@ -50,7 +50,7 @@ async function run(win) {
       if (await js("!!document.querySelector('[data-sunnah-own-note]')")) { if (long > 100) notes++; await shot(`note-${lang}`); }
       check(`${at}: hadith ${n} in turn, commentary tab`, shown && (long > 100 || empty || await js("!!document.querySelector('[data-sunnah-own-note]')")), `${long} letters${empty ? ', says none is linked' : ''}: ${text.slice(0, 60).replace(/\n/g, ' ')}`);
       if (n === 2) { check(`${at}: the second one shows its commentary`, long > 100); await shot(`sunnah-${lang}`); }
-      await js("document.querySelectorAll('.sunnah-navigation .sunnah-icon-button')[1].click()"); await pause(1200);
+      await js("document.querySelectorAll('.sunnah-navigation button')[1].click()"); await pause(1200);
     }
   }
   // Bukhari 7 has both; Bukhari 4 has only its note, and the data links no commentary to it.
