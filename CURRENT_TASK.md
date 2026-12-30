@@ -1,3 +1,13 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-977: one small bar at the bottom for chosen verses in Poetry (BYN-04)
+
+**Screens:** BagLib 10 · Poetry › Reading a poem › A chosen verse (`byn-read-04`), BYN-04: a small bar at the bottom in place of the panel over the title. The menu of a verse (`byn-read-03`): "Save verse to notes" is gone, "Take a note" has its key. Opened from a result (`byn-find-05`), BYN-04: the found verse with the new bar.
+
+- `PoetrySelectionBar.tsx` (new): how many verses, one more verse, take a note, copy, save to lists, five colours, more (share, card, memorise, assistant, add to a note, remove highlight), close. English poems keep their reading aloud in a second line of it.
+- One way to write a note: the note box, for one verse or all that are chosen. The key N opens it too. The field "My personal note" and the buttons for note, quote and bookmark are gone. Nothing saved is deleted: `poetry.saveKnowledge`, `saved` and the Notes tab of the panel stay; no database change.
+- Shift and a press extends the choice, Escape in a verse ends it. "More" in the menu and in the bar come from one function; for several chosen verses it now acts on all of them.
+- The chosen verses are easier to see in the dark theme.
+- Checked: 3 new tests, all UI tests (before the last colour change), 607 related tests after it, both type checks, both builds, live in English/light and Arabic/dark with the real poems: one and more verses, Shift, colours, both menus, note box, a verse opened from a search.
+- Not checked: reading an English poem aloud from the bar; `scripts/poetry-live` and `scripts/poetry-acceptance-live` were adapted, not run.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-976: prayer times and alerts in one short window (PRA-03)
 
 **Screens:** BagLib 19 · Prayer and Islamic studies › Your place and the times › The window (`pra-set-02`), PRA-03: the town is one card with "Change". The screens of that card (`pra-city-01`, `pra-city-02`, `pra-city-03`, `pra-city-04`, `pra-city-06`, `pra-city-06-wrong`, `pra-city-07`, `pra-tz-01`): same work, new frame. Athan and reminders › Each prayer (`pra-set-02-1`), PRA-03: one line for each prayer. Dhikr times (`pra-set-02-3`), The end of the window (`pra-set-02-5`), A reminder of your own (`pra-cus-01`), Saved (`pra-cus-02`): one step further, kept at once, with the Hijri day below.

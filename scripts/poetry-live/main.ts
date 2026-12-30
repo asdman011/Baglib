@@ -211,16 +211,16 @@ app.whenReady().then(async () => {
     assert.equal(await evaluate('document.querySelector("[data-poetry-narration]")'), null);
     assert.equal(voiceInitializations, 0, 'Arabic poems must not initialize TTS voices');
     assert.equal(narrationRequests.length, 0);
-    await evaluate(`(()=>{const input=document.querySelector('textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'تأمل شخصي — Personal reflection');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
-    await evaluate(`Array.from(document.querySelectorAll('[role=toolbar] button')).find(button=>button.textContent===window.poetryLive.t('bayanSaveNote')).click()`);
-    await until(`document.body.innerText.includes(window.poetryLive.t('bayanSaved'))`);
+    const describedLayout = database.prepare('SELECT layout_type FROM poems WHERE id=?').get(described.id) as { layout_type: string };
+    // BYN-04: notes are written in the note box now; what was saved the old way must stay readable.
+    assert.equal(await evaluate(`document.querySelectorAll('[data-poetry-selection-toolbar] textarea').length`), 0);
+    await evaluate(`window.electronAPI.poetry.saveKnowledge({poemId:${described.id},from:0,to:${describedLayout.layout_type === 'bayt' ? 3 : 1},type:'note',note:'تأمل شخصي — Personal reflection'})`);
     assert.equal(knowledge.list().items.length, 1);
     assert.ok(knowledge.list().items[0].note?.includes('تأمل شخصي — Personal reflection'));
-    const describedLayout = database.prepare('SELECT layout_type FROM poems WHERE id=?').get(described.id) as { layout_type: string };
     assert.equal(knowledge.list().items[0].reference, `poetry:ashaar:${described.id}:0:${describedLayout.layout_type === 'bayt' ? 3 : 1}`);
-    for (const key of ['bayanSaveQuote', 'bayanSaveBookmark']) {
-      await evaluate(`Array.from(document.querySelectorAll('[role=toolbar] button')).find(button=>button.textContent===window.poetryLive.t('${key}')).click()`);
-      await until(`window.electronAPI.poetry.saved().then(result=>result.ok&&result.data.items.length===${key === 'bayanSaveQuote' ? 2 : 3})`);
+    for (const key of ['quote', 'bookmark'] as const) {
+      await evaluate(`window.electronAPI.poetry.saveKnowledge({poemId:${described.id},from:0,to:0,type:'${key}'})`);
+      await until(`window.electronAPI.poetry.saved().then(result=>result.ok&&result.data.items.length===${key === 'quote' ? 2 : 3})`);
     }
     const noteFilename = path.join(directory, 'notes.sqlite');
     const reopened = new Database(noteFilename, { readonly: true });

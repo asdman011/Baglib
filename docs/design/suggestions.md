@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-84 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+83 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (47)
+## Confusing (46)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **LIB-04** · Medium · “Export” saves a technical file that no reading program opens. [Library](outlines/library.md)
@@ -33,7 +33,6 @@
 - **SUN-12** · Medium · Thousands of cards without a word. [Sunnah](outlines/sunnah.md)
 - **SUN-16** · Medium · Long plain lists to choose from. [Sunnah](outlines/sunnah.md)
 - **SUN-21** · Medium · The panel covers the hadith it explains. [Sunnah](outlines/sunnah.md)
-- **BYN-04** · Medium · An old bar covers the title. [Poetry](outlines/poetry.md)
 - **BYN-06** · Medium · The first part of the panel says “Unavailable”. [Poetry](outlines/poetry.md)
 - **BYN-08** · Medium · The first poet is called “dataset collectors”. [Poetry](outlines/poetry.md)
 - **BYN-16** · Medium · The panel covers the poem. [Poetry](outlines/poetry.md)
@@ -97,7 +96,7 @@
 - **NOT-17** · Medium · “[[” does not offer your own notes. [Notes](outlines/notes.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (241)
+## Answered, repaired or recorded as a bug (242)
 
 - **FND-01** · The app’s own green button. FND-01 [Foundation](outlines/foundation.md)
 - **FND-02** · The light green the app already has for words at night, in 33 places in 13 windows. FND-02 [Foundation](outlines/foundation.md)
@@ -219,6 +218,7 @@
 - **BYN-01** · Says the poems are not installed, although they are. Repaired on 28 December 2026 (KEY-910) [Poetry](outlines/poetry.md)
 - **BYN-02** · Your starred poems do not show. Repaired on 28 December 2026 (KEY-911) [Poetry](outlines/poetry.md)
 - **BYN-03** · Five buttons cover the rhyme. Built on 29 December 2026 (KEY-954) [Poetry](outlines/poetry.md)
+- **BYN-04** · An old bar covers the title. Built on 30 December 2026 (KEY-977) [Poetry](outlines/poetry.md)
 - **BYN-05** · Looking for al-Mutanabbi brings poems of others first. Built on 30 December 2026 (KEY-969) [Poetry](outlines/poetry.md)
 - **BYN-07** · Your saved verse shows «[[poetry:ashaar:12271:10:11|». Built on 29 December 2026 (KEY-954) [Poetry](outlines/poetry.md)
 - **BYN-09** · Five labels and two web addresses before the first verse. Built on 29 December 2026 (KEY-954) [Poetry](outlines/poetry.md)

@@ -31,6 +31,7 @@ import { POETRY_LINE_ACTIONS, runPoetryLineAction, type PoetryLineActionHandlers
 import { EnglishPoetryNarration } from './EnglishPoetryNarration';
 import { PoetryNarrations } from './PoetryNarrations';
 import { SavedPoetryNotes } from './SavedPoetryNotes';
+import { PoetrySelectionBar } from './PoetrySelectionBar';
 import { PoetBiography } from './PoetBiography';
 import { openMemorise } from '../knowledge/MemoriseModal';
 import { PoemDeckDialog, type PoemDeckSource } from '../knowledge/PoemDeckDialog';
@@ -76,19 +77,8 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const [offset, setOffset] = useState(() => Math.floor(targetRow / 100) * 100);
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [personalNote, setPersonalNote] = useState('');
-  const saveNative = async (from: number, to: number, type: 'note' | 'quote' | 'bookmark') => {
-    try {
-      const result = await window.electronAPI.poetry.saveKnowledge({ poemId: poem.id, from, to, type, note: type === 'bookmark' ? undefined : personalNote });
-      if (!result.ok) throw new Error(result.error);
-      window.dispatchEvent(new CustomEvent('baglib:notes-changed'));
-      setSaved(true); setCopied(false); setFailed(false);
-    } catch { setFailed(true); }
-  };
   const [selection, setSelection] = useState<[number, number] | null>(() => initialVerse === undefined || !verses.length ? null : [targetRow, endRow]);
   const anchor = React.useRef(targetRow);
-  const saveNote = async (row: PoetryRowModel) => { await saveNative(row.sourceFrom, row.sourceTo, 'note'); };
   const [panelOpen, setPanelOpen] = useState(false);
   const [readerTab, setReaderTab] = useState<ReaderTab>('commentary');
   const [font, setFont] = useState(poem.language === 'ar' ? 'Amiri' : 'EB Garamond');
@@ -138,14 +128,10 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
     const overlapping = highlights.filter(item => { const range = poetryRange(item.location); return range && !range.word && range.from <= to && from <= range.to; });
     return highlightItem(t, async color => { if (overlapping.length) await highlightActions.remove(overlapping.map(item => item.id)); await highlightActions.save('poetry:ashaar:' + poem.id + ':' + from + ':' + to, color, poetryCopyText(chosen, poem)); }, overlapping.length ? () => highlightActions.remove(overlapping.map(item => item.id)) : null);
   };
-  const saveSelection = async (type: 'note' | 'quote' | 'bookmark') => {
-    if (!selection || !selectedRows.length) return;
-    await saveNative(selectedRows[0].sourceFrom, selectedRows[selectedRows.length - 1].sourceTo, type);
-  };
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopied(true); setSaved(false); setFailed(false);
+      setCopied(true); setFailed(false);
     } catch { setFailed(true); }
   };
   const copyRow = (row: Pick<PoetryRowModel, 'sadr' | 'ajuz'>) => copyText(poetryCopyText([row], poem));
@@ -174,6 +160,22 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
     document.addEventListener('pointerdown', close); document.addEventListener('keydown', escape);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
   }, [actionsRow]);
+  const poemLabel = [poem.poet_name, poem.title].filter(Boolean).join(' — ');
+  const targetOf = (lines: readonly PoetryRowModel[]) => 'poetry:ashaar:' + poem.id + ':' + lines[0].sourceFrom + ':' + lines[lines.length - 1].sourceTo;
+  /** BYN-04: one way to write a note, in the note box, for one line or for all that are chosen. */
+  const noteOn = (lines: readonly PoetryRowModel[]) => passageNote(targetOf(lines), poem.poet_name || poem.title || poemLabel, poetryCopyText(lines, poem));
+  /** "More" for one line in its menu, and for the chosen lines in the bar. */
+  const moreItems = (lines: readonly PoetryRowModel[]) => {
+    const verses = lines.filter(item => item.sadr.trim() || item.ajuz?.trim());
+    return [
+      { id: 'srs', label: t('ctxAddSrs'), icon: <Layers size={15} />, onClick: () => addPassageToSrs({ text: poetryCopyText(verses, poem), sourceKind: 'poetry', sourceRef: targetOf(lines), sourceLabel: poemLabel, language: poem.language }) },
+      { ...memoriseItem(lines[0].index), icon: <EyeOff size={15} /> },
+      { id: 'addToAi', label: t('ctxAddToAiConversation'), icon: <Sparkles size={15} />, onClick: () => requestAssistant({ sources: [{ target: targetOf(lines), label: poemLabel }] }) },
+      { id: 'manuscript', label: t('ctxSendToManuscript'), icon: <FileText size={15} />, onClick: () => requestSendToManuscript(createPoetryVersePayload({ poemId: poem.id, from: (verses[0] ?? lines[0]).sourceFrom, to: (verses[verses.length - 1] ?? lines[0]).sourceTo, poetName: poem.poet_name || '', poemTitle: poem.title || '', verses: verses.map(item => ({ sadr: item.sadr, ajuz: item.ajuz || '' })) })) },
+    ];
+  };
+  React.useEffect(() => { setCopied(false); }, [selection]);
+  const chosenColors = selectedRows.length ? highlightItems(selectedRows[0]) : null;
   const selectRow = (row: PoetryRowModel, extend: boolean) => {
     if (extend) setSelection([Math.min(anchor.current, row.index), Math.max(anchor.current, row.index)]);
     else { anchor.current = row.index; setSelection(selection?.[0] === row.index && selection[1] === row.index ? null : [row.index, row.index]); }
@@ -182,7 +184,7 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
   const lineHandlers: PoetryLineActionHandlers = {
     share: row => { void shareRows([row]); },
     copy: row => { void copyRow(row); },
-    saveNote: row => { void saveNote(rows[row.index]); },
+    saveNote: row => noteOn([rows[row.index]]),
     select: row => selectRow(rows[row.index], false),
   };
   const moveFocus = (index: number) => {
@@ -333,23 +335,19 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
         />
       }
     />
-    {selection && <div role="toolbar" data-poetry-selection-toolbar aria-label={t('bayanSelectVerse')} className="absolute inset-x-4 top-20 z-20 flex flex-wrap gap-3 rounded-xl border border-subtle bg-surface p-3 pe-12 shadow-lg">
-      <button type="button" data-poetry-selection-close onClick={() => { setSelection(null); setSaved(false); setCopied(false); }} title={t('bayanSelectionClose')} aria-label={t('bayanSelectionClose')} className="absolute end-2 top-2 rounded-lg p-2 text-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-pale-sky-500"><X size={16} aria-hidden="true" /></button>
-      <button type="button" onClick={() => void copySelection()}>{t('bayanCopyVerse')}</button>
-      <button type="button" onClick={() => void saveSelection('note')}>{t('bayanSaveNote')}</button>
-      <button type="button" onClick={() => void saveSelection('quote')}>{t('bayanSaveQuote')}</button>
-      <button type="button" onClick={() => void saveSelection('bookmark')}>{t('bayanSaveBookmark')}</button>
-      <label className="w-full text-sm">{t('bayanPersonalNote')}<textarea rows={2} maxLength={50000} value={personalNote} onChange={event => setPersonalNote(event.target.value)} className="block w-full rounded border border-subtle bg-canvas p-2 text-start" dir="auto" /></label>
-      {(saved || copied) && <p role="status" className="w-full text-sm text-primary-text">{t(saved ? 'bayanSaved' : 'bayanCopied')}</p>}
+    {selection && selectedRows.length > 0 && <PoetrySelectionBar count={selectedRows.length} copied={copied} canAdd={selection[1] < rows.length - 1} onAdd={() => setSelection([selection[0], selection[1] + 1])}
+      onNote={() => noteOn(selectedRows)} onCopy={() => void copySelection()} lists={listsItem(poemListItem, lists, poemMembership[poemRef] ?? [], t)} colors={chosenColors?.swatches ?? []}
+      more={[{ id: 'share', label: t('sunnahShare'), icon: <Share2 size={15} />, onClick: () => void shareRows(selectedRows) }, ...moreItems(selectedRows), ...(chosenColors?.children ?? []).filter(item => item.id === 'highlight-remove')]}
+      onClose={() => { setSelection(null); setCopied(false); }}>
       {poem.language === 'en' && <EnglishPoetryNarration key={selection.join(':')} sentences={selectedRows.map(row => row.sadr)} />}
-    </div>}
+    </PoetrySelectionBar>}
     {panelOpen && <IslamicReaderPanel active={readerTab} onTab={tab => { setReaderTab(tab); }} onClose={() => setPanelOpen(false)} t={t} tabs={POEM_TABS} labels={POEM_TAB_LABELS}>
       {readerTab === 'commentary' && <p dir="auto" className="whitespace-pre-wrap font-reading text-xl leading-[2.4]">{description || t('quranWordUnavailable')}</p>}
       {readerTab === 'notes' && <SavedPoetryNotes poem={poem} />}
       <PoetryNarrations key={poem.id} poem={poem} hidden={readerTab !== 'recitation'} />
       {readerTab === 'related' && <PoetBiography poem={poem} onPoet={onPoet} onClose={() => setPanelOpen(false)} />}
     </IslamicReaderPanel>}
-    <div ref={poemScroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
+    <div ref={poemScroller} className={`min-h-0 flex-1 overflow-y-auto px-4 pt-5 ${selection ? 'pb-28' : 'pb-5'}`}>
       <div data-poetry-header className="mx-auto mb-5 max-w-3xl text-center">
         <ContextMenu items={titleMenu} data-poem-heading><h1 dir="auto" className="mb-1 text-2xl sm:text-3xl font-semibold leading-[1.7]">{poem.title || poem.poet_name}</h1></ContextMenu>
         <ContextMenu items={deckMenu} data-poem-poet dir="auto" className="mb-1.5 text-base text-muted">
@@ -376,11 +374,6 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
           if (row.kind === 'single' && !row.sadr.trim()) return <div key={row.index} aria-hidden="true" className="h-6" />;
           const selected = !!selection && row.index >= selection[0] && row.index <= selection[1];
           const number = lineNumber(row);
-          const versePayload = () => {
-            const picked = selected && selection ? rows.slice(selection[0], selection[1] + 1) : [row];
-            const bayts = picked.filter(item => item.sadr.trim() || item.ajuz?.trim());
-            return createPoetryVersePayload({ poemId: poem.id, from: bayts[0]?.sourceFrom ?? row.sourceFrom, to: bayts[bayts.length - 1]?.sourceTo ?? row.sourceTo, poetName: poem.poet_name || '', poemTitle: poem.title || '', verses: bayts.map(item => ({ sadr: item.sadr, ajuz: item.ajuz || '' })) });
-          };
           const lineTarget = 'poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, lineLabel = [poem.poet_name, poem.title].filter(Boolean).join(' — ');
           const poetLabel = poem.poet_name || poem.title || lineLabel;
           const noteLines = selected && selectedRows.length > 1 ? 'poetry:ashaar:' + poem.id + ':' + selectedRows[0].sourceFrom + ':' + selectedRows[selectedRows.length - 1].sourceTo : lineTarget;
@@ -392,18 +385,14 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
             keep: [
               listsItem(poemListItem, lists, poemMembership[poemRef] ?? [], t),
               highlightItems(row),
-              { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, onClick: () => some ? passageNote(`${lineTarget}#w${some.from}${some.to > some.from ? `-${some.to}` : ''}`, `${poetLabel} · ${some.text}`, some.text) : passageNote(noteLines, poetLabel) },
+              { id: 'note', label: t('quranTakeNote'), icon: <NotebookPen size={15} />, shortcut: shortcutHint('poetry-saveNote'), onClick: () => some ? passageNote(`${lineTarget}#w${some.from}${some.to > some.from ? `-${some.to}` : ''}`, `${poetLabel} · ${some.text}`, some.text) : passageNote(noteLines, poetLabel) },
               ...(word ? [{ id: 'note-word', label: t('noteOnWord'), icon: <NotebookPen size={15} />, onClick: () => passageNote(`${lineTarget}#w${word.index}`, `${poetLabel} · ${word.text}`, word.text) }] : []),
             ],
             take: [{ id: 'copy', label: t('sunnahCopy'), icon: <Copy size={15} />, shortcut: shortcutHint('poetry-copy'), onClick: () => lineHandlers.copy(row) }],
             more: [
               { id: 'copy-line', label: t('poetryCopyHalf'), icon: <Copy size={15} />, onClick: () => copyRow({ sadr: row.sadr, ajuz: null }) },
               { id: 'share', label: t('sunnahShare'), icon: <Share2 size={15} />, shortcut: shortcutHint('poetry-share'), onClick: () => lineHandlers.share(row) },
-              { id: 'saveNote', label: t('bayanSaveNote'), icon: <NotebookPen size={15} />, shortcut: shortcutHint('poetry-saveNote'), onClick: () => lineHandlers.saveNote(row) },
-              { id: 'srs', label: t('ctxAddSrs'), icon: <Layers size={15} />, onClick: () => addPassageToSrs({ text: poetryCopyText([row], poem), sourceKind: 'poetry', sourceRef: lineTarget, sourceLabel: lineLabel, language: poem.language }) },
-              { ...memoriseItem(row.index), icon: <EyeOff size={15} /> },
-              { id: 'addToAi', label: t('ctxAddToAiConversation'), icon: <Sparkles size={15} />, onClick: () => requestAssistant({ sources: [{ target: lineTarget, label: lineLabel }] }) },
-              { id: 'manuscript', label: t('ctxSendToManuscript'), icon: <FileText size={15} />, onClick: () => requestSendToManuscript(versePayload()) },
+              ...moreItems(selected ? selectedRows : [row]),
             ],
           }, t); }} onContextMenu={event => { pressedAt.current = { x: event.clientX, y: event.clientY }; }} key={row.index} data-poetry-row data-poetry-row-index={row.index} data-poetry-kind={row.kind} data-actions-open={actionsRow === row.index} data-card-kind="poetry" data-card-ref={`poetry:${poem.id}:${row.index}`} data-card-label={[poem.poet_name, poem.title].filter(Boolean).join(' · ')} data-poetry-source-index={row.sourceFrom} data-poetry-mark={rowMark(row)} aria-selected={selected}
             onPointerDown={event => {
@@ -418,19 +407,22 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
                 window.getSelection()?.removeAllRanges();
                 setSelection([Math.min(from, to), Math.max(from, to)]);
               };
+              // Shift and a press reach from the verses that are chosen to this one.
+              if (event.shiftKey && selection) { event.preventDefault(); setSelection([Math.min(selection[0], from), Math.max(selection[1], from)]); return; }
               document.addEventListener('pointermove', move);
               document.addEventListener('pointerup', () => document.removeEventListener('pointermove', move), { once: true });
             }} ref={row.index === targetRow ? targetElement : undefined} tabIndex={row.index === activeRow ? 0 : -1}
             onFocus={() => setActiveRow(row.index)}
             onKeyDown={event => {
               if (event.target !== event.currentTarget) return;
+              if (event.key === 'Escape' && selection) { event.preventDefault(); setSelection(null); return; }
               if (event.key === 'ArrowDown') { event.preventDefault(); moveFocus(row.index + 1); return; }
               if (event.key === 'ArrowUp') { event.preventDefault(); moveFocus(row.index - 1); return; }
               const shortcut = shortcutForEvent(event, 'poetry-line');
               const action = POETRY_LINE_ACTIONS.find(entry => 'poetry-' + entry.id === shortcut?.id);
               if (action) { event.preventDefault(); runPoetryLineAction(action.id, row, lineHandlers); }
             }}
-            className={`group relative rounded-xl px-6 outline-none max-sm:py-3 ${stacked && row.kind === 'hemistichs' ? 'py-3' : 'py-1'} transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-focus sm:px-8 ${selected ? 'bg-primary/10 ring-1 ring-primary/50' : ''}`}>
+            className={`group relative rounded-xl px-6 outline-none max-sm:py-3 ${stacked && row.kind === 'hemistichs' ? 'py-3' : 'py-1'} transition-colors hover:bg-surface focus-visible:bg-surface focus-visible:ring-2 focus-visible:ring-focus sm:px-8 ${selected ? 'bg-primary-text/10 ring-1 ring-primary-text/50' : ''}`}>
             {number && <span aria-hidden="true" data-poetry-line-number className="pointer-events-none absolute start-2 top-1/2 -translate-y-1/2 text-xs leading-none text-muted/70 tabular-nums">{number}</span>}
             {poetryRowCount(noteCounts, poem.id, row.sourceFrom, row.sourceTo) > 0 && <NoteMarker className="absolute start-1 top-0 z-10" count={poetryRowCount(noteCounts, poem.id, row.sourceFrom, row.sourceTo)} t={t} onOpen={() => passageNote('poetry:ashaar:' + poem.id + ':' + row.sourceFrom + ':' + row.sourceTo, [poem.poet_name, poem.title].filter(Boolean).join(' — ') + (number ? ' · ' + number : ''), poetryCopyText([row], poem))} />}
             <div data-poetry-line data-poetry-stacked={row.kind === 'hemistichs' && stacked ? '' : undefined} className={poetryRowLineClass(row.kind, centred, stacked)}>
@@ -494,7 +486,6 @@ export function PoetryReader({ poem, onBack, onPoet, initialVerse, initialTo }: 
       )}
       {copied && !selection && <p role="status" className="mt-3 text-center text-xs text-primary-text">{t('bayanCopied')}</p>}
       {failed && <p role="alert" className="mt-3 text-center text-xs text-danger">{t('bayanUnavailable')}</p>}
-      {saved && !selection && <p role="status" data-poetry-saved className="mt-3 text-center text-xs text-primary-text">{t('bayanSaved')}</p>}
     </div>
     <Modal open={infoOpen} onClose={() => setInfoOpen(false)} size="md" title={t('bayanWhereItComesFrom')}>
       <div className="space-y-3 text-sm" data-poetry-source-modal>

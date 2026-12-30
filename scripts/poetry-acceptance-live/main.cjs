@@ -136,11 +136,10 @@ app.on('browser-window-created', (_, win) => {
       // A note on the second bayt, saved through the selection bar, opens the same verses again.
       await evaluate("document.querySelector('[data-poetry-source-index=\"2\"]').focus()");
       await evaluate(`document.querySelector('[data-poetry-source-index="2"] [data-poetry-line-actions] button[aria-pressed]').click()`);
-      await until("[...document.querySelectorAll('[data-poetry-selection-toolbar] textarea')].length === 1", 'selection bar');
-      await value('[data-poetry-selection-toolbar] textarea', lang === 'ar' ? 'تأمل في هذا البيت' : 'A thought on this verse');
-      await button('[data-poetry-selection-toolbar]', 'bayanSaveNote');
+      await until("!!document.querySelector('[data-poetry-selection-note]')", 'selection bar');
+      // BYN-04: notes are written in the note box; what was saved the old way must open the same verses.
+      await evaluate(`window.electronAPI.poetry.saveKnowledge({poemId:${facts.bayt.id},from:2,to:3,type:'note',note:${JSON.stringify(lang === 'ar' ? 'تأمل في هذا البيت' : 'A thought on this verse')}})`);
       await until("(async () => { const r = await window.electronAPI.poetry.saved(); return r.ok && r.data.items.length > 0; })()");
-      await until("!!document.querySelector('[data-poetry-selection-toolbar] [role=status]')", 'saved message where it was asked for');
       await click('[data-poetry-selection-close]');
       await until("!document.querySelector('[data-poetry-selection-toolbar]')", 'selection closed');
       const saved = (await evaluate('window.electronAPI.poetry.saved()')).data.items[0];

@@ -6,7 +6,7 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 
 - **State:** drawn; suggestions wait · Jira KEY-904
 - **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-29, version 1798511144-ffe1
-- **Pictures:** 171. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 175. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A poetry file of your own, a real microphone and sound file, players from the web, the share window of Windows, dragging a verse into a note, adding a verse to a note, answers of an AI, choosing several verses by dragging, a touch screen, everything with the keyboard alone, the copy buttons.
 
@@ -38,10 +38,10 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-read-
 
 ### BYN-04 · An old bar covers the title
 
-Confusing · Medium work · **Waiting for the user** · `byn-read-04-now` `byn-read-04-better` `ar-byn-read-04-now` `ar-byn-read-04-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-977)** · `byn-read-04-was` `byn-read-04-now` `ar-byn-read-04-was` `ar-byn-read-04-now`
 
-- Now: Four commands that look like plain text, and a field “My personal note” that is not your note box. Note, quote and bookmark are three ways to save the same verse. This goes against your decision for one note box and one menu.
-- Change: A small bar at the bottom with the same words as the menu: note, copy, list, colours. More verses can be added.
+- How it was: Four commands that look like plain text, and a field “My personal note” that is not your note box. Note, quote and bookmark are three ways to save the same verse. This goes against your decision for one note box and one menu.
+- Now: A small bar at the bottom with the same words as the menu: note, copy, list, colours. More verses can be added.
 - Gain: The poem stays in sight, and there is one way to write a note.
 
 ### BYN-05 · Looking for al-Mutanabbi brings poems of others first
@@ -195,9 +195,9 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
   - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: One small line, and the two paging words under it.
 - **In English letters** · `byn-find-04-was` `byn-find-04-now` `ar-byn-find-04-was` `ar-byn-find-04-now` · BYN-11
   - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: “Mutanabbi” finds nothing, and nothing says that Arabic letters are needed.
-- **Opened from a result** · `byn-find-05-now` `ar-byn-find-05-now` · BYN-04
-  - BYN-04 here: The bar over it covers the verses above.
+- **Opened from a result** · `byn-find-05-was` `byn-find-05-now` `ar-byn-find-05-was` `ar-byn-find-05-now` · BYN-04
   - Goes to the verse and marks it.
+  - BYN-04 here: A small bar at the bottom with the same words as the menu: note, copy, list, colours. More verses can be added. Gain: The poem stays in sight, and there is one way to write a note. How it was: The bar over it covers the verses above.
 
 ### Reading a poem
 
@@ -206,7 +206,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 - **Pointing at a verse** · `byn-read-02-was` `byn-read-02-now` `ar-byn-read-02-was` `ar-byn-read-02-now` · BYN-03
 - **The menu of a verse** · `byn-read-03-now` `ar-byn-read-03-now`
   - The one menu you approved.
-- **A chosen verse** · `byn-read-04-now` `byn-read-04-better` `ar-byn-read-04-now` `ar-byn-read-04-better` · BYN-04
+- **A chosen verse** · `byn-read-04-was` `byn-read-04-now` `ar-byn-read-04-was` `ar-byn-read-04-now` · BYN-04
 - **Further down** · `byn-read-05-now` `ar-byn-read-05-now`
   - The name of the poem and the poet now stand in the bar.
 - **The end of a long part** · `byn-read-05b-now` `ar-byn-read-05b-now` · BYN-10
@@ -247,8 +247,8 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 
 ### Your notes and lists
 
-- **More actions** · `byn-own-01-now` `ar-byn-own-01-now` · BYN-04
-  - BYN-04 here: “Take a note”, “Save verse to notes” and “Add to a note…” are three ways that sound alike.
+- **More actions** · `byn-own-01-was` `byn-own-01-now` `ar-byn-own-01-was` `ar-byn-own-01-now` · BYN-04
+  - BYN-04 here: A small bar at the bottom with the same words as the menu: note, copy, list, colours. More verses can be added. Gain: The poem stays in sight, and there is one way to write a note. How it was: “Take a note”, “Save verse to notes” and “Add to a note…” are three ways that sound alike.
 - **Saving to a list** · `byn-own-02-now` `ar-byn-own-02-now`
   - Starred, your lists, or a new one.
 - **A note** · `byn-own-03-now` `ar-byn-own-03-now`
@@ -298,7 +298,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 - **The panel in a smaller window** · `byn-state-05-now` · BYN-16
   - BYN-16 here: Half of the poem is covered.
 - **A chosen verse in a smaller window** · `byn-state-06-now` · BYN-04
-  - BYN-04 here: The bar takes a quarter of the height.
+  - BYN-04 here: A small bar at the bottom with the same words as the menu: note, copy, list, colours. More verses can be added. Gain: The poem stays in sight, and there is one way to write a note. How it was: The bar takes a quarter of the height.
 - **A large screen** · `byn-state-07-now` `ar-byn-state-07-now`
   - The poem stays in the middle.
 - **In the other theme** · `byn-state-07b-now` `ar-byn-state-07b-now`
