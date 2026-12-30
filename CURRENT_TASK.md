@@ -1,3 +1,11 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-985 Tidying up after version 1.0.0
+
+- `docs/plan/Baglib 1.0.0 - release.md`: what the setup holds, how to build it again, what was and was not checked, what is known and what is open before a public release.
+- This log: the entry of KEY-929 to KEY-944 was missing in the working copy (it was always in Git), and the entry "two OCR tasks recorded (2026-12-16)" had never been committed. Both are in now.
+- Deleted: 13 folders of old throwaway runs in `.baglib-data` (`import-quit-*`, `share-live-*`, `key235-export-*`, `srs-acceptance-bench-*`, four empty ones), about 0.85 GB. Not deleted, the user decides: `demo-video`, `cache`, `startup-real`, `key692-backup`, `key692-copy`, `KEY-504-copy`, `bench-fts`, `before`, `look-base`, `pre-tour-backup-2026-12-03`, and the two old worktrees.
+- Jira: KEY-805 to Done (built in a9779d3a with KEY-956, seen live then on a real Arabic scan; its tests pass today); KEY-230 commented with the check of the 1.0.0 setup, stays open.
+
+**Screens:** none (documents, log and old test files only).
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-984 Version 1.0.0: the number, a new setup, and an update from 0.2.0 tested
 
 - The user's decision: version one is 1.0.0 (`package.json`, the lock file, both READMEs).
