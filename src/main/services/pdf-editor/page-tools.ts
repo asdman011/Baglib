@@ -5,6 +5,7 @@ import os from 'node:os';
 import { parseCsv } from '../../../shared/note-import';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { isEmptyZipBytes, isPdfBytes, isZipBytes, stirlingFilename } from '../../../shared/stirling-contract';
+import { proposePdfSaveFilename, sanitizeProposedFilename } from '../../../shared/pdf-filename';
 import type { PdfEngineTools } from './python';
 import { textToHtml, textToMarkdown } from './text-export';
 import { runPdfHelper } from './view-cache-runtime';
@@ -244,10 +245,13 @@ export const readable = (value: string) => {
   return letters > 2 && !/[\ue000-\uf8ff\ufffd]/u.test(value) && letters > value.replace(/\s/gu, '').length / 2 ? value.normalize('NFKC').trim() : '';
 };
 
-/** A name a person recognises: the book, then what was done to it. */
+/** A name a person recognises: the book, then what was done to it (Windows-safe, under 120 chars). */
 export function resultFilename(source: string | undefined, tool: string, format: string, disposition: string | null, renamed?: { title: string }): string {
-  const clean = (value: string) => value.replace(/[\u0000-\u001f\\/:*?"<>|]/gu, ' ').replace(/\s+/gu, ' ').trim().replace(/[. ]+$/u, '');
-  const named = renamed ? clean(renamed.title || readable(path.parse(stirlingFilename(disposition)).name)) : '';
-  const book = clean(source ? path.parse(source).name : '').slice(0, 90).trim();
-  return `${(named.slice(0, 150) || [book, renamed ? '' : clean(tool).slice(0, 60)].filter(Boolean).join(' - ') || 'document')}.${format}`;
+  const named = renamed ? (renamed.title || readable(path.parse(stirlingFilename(disposition)).name)) : '';
+  if (named) return sanitizeProposedFilename(named, format);
+  return proposePdfSaveFilename({
+    sourceFilename: source ? path.parse(source).name : undefined,
+    actionLabel: renamed ? '' : tool,
+    format,
+  });
 }

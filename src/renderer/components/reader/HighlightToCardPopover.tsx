@@ -32,6 +32,65 @@ export interface HighlightToCardTarget {
   page?: number | null;
   chapter?: string | null;
   anchor?: { x: number; y: number } | null;
+  /** RDR-19: bounding box of the visible page sheet so the card window stands beside the page instead of covering the sentence. */
+  pageRect?: { left: number; right: number; top: number; bottom: number } | null;
+}
+
+export interface CardPopoverPlacement {
+  left: number;
+  top: number;
+  width: number;
+  placement: 'beside-end' | 'beside-start' | 'below' | 'above';
+}
+
+/**
+ * RDR-19: places the card window beside the page sheet (end side first, then start side) so the selected sentence
+ * stays readable while writing the question. On narrow windows where neither margin fits, places it below/above
+ * the anchor line rather than covering it.
+ */
+export function computeCardPopoverPosition(input: {
+  anchor: { x: number; y: number };
+  pageRect?: { left: number; right: number; top: number; bottom: number } | null;
+  width?: number;
+  height?: number;
+  viewport: { width: number; height: number };
+  dir: 'rtl' | 'ltr';
+}): CardPopoverPlacement {
+  const margin = 12;
+  const gap = 16;
+  const topMargin = 104;
+  const desiredWidth = input.width ?? 360;
+  const effectiveWidth = Math.min(desiredWidth, Math.max(240, input.viewport.width - margin * 2));
+  const estimatedHeight = Math.min(input.height ?? 380, Math.max(220, input.viewport.height - topMargin - margin));
+  const clampTop = (candidate: number) => Math.max(topMargin, Math.min(candidate, Math.max(topMargin, input.viewport.height - estimatedHeight - margin)));
+
+  const page = input.pageRect;
+  if (page && page.right > page.left) {
+    const endLeft = input.dir === 'rtl' ? page.left - gap - effectiveWidth : page.right + gap;
+    const endFits = input.dir === 'rtl' ? endLeft >= margin : endLeft + effectiveWidth + margin <= input.viewport.width;
+    if (endFits) {
+      return { left: endLeft, top: clampTop(input.anchor.y - 48), width: effectiveWidth, placement: 'beside-end' };
+    }
+    const startLeft = input.dir === 'rtl' ? page.right + gap : page.left - gap - effectiveWidth;
+    const startFits = input.dir === 'rtl' ? startLeft + effectiveWidth + margin <= input.viewport.width : startLeft >= margin;
+    if (startFits) {
+      return { left: startLeft, top: clampTop(input.anchor.y - 48), width: effectiveWidth, placement: 'beside-start' };
+    }
+  }
+
+  // Narrow window fallback: dock toward the end edge and stay clear of the selected line vertically.
+  const dockedLeft = input.dir === 'rtl'
+    ? margin
+    : Math.max(margin, input.viewport.width - effectiveWidth - margin);
+  const belowTop = input.anchor.y + 20;
+  if (belowTop + estimatedHeight + margin <= input.viewport.height) {
+    return { left: dockedLeft, top: Math.max(topMargin, belowTop), width: effectiveWidth, placement: 'below' };
+  }
+  const aboveTop = input.anchor.y - estimatedHeight - 20;
+  if (aboveTop >= topMargin) {
+    return { left: dockedLeft, top: aboveTop, width: effectiveWidth, placement: 'above' };
+  }
+  return { left: dockedLeft, top: clampTop(belowTop), width: effectiveWidth, placement: 'below' };
 }
 
 export interface HighlightToCardPopoverProps {
@@ -278,27 +337,36 @@ export function HighlightToCardPopover({
     [mode, contextCue],
   );
 
-  // Anchor calculation when opened beside a highlight on the page (never moves the page)
-  const width = 400;
+  // RDR-19: stand beside the page sheet whenever there is room, so the selected sentence stays visible while writing.
+  const width = 360;
   const vw = typeof window !== 'undefined' && Number.isFinite(window.innerWidth) ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' && Number.isFinite(window.innerHeight) ? window.innerHeight : 800;
-  const anchoredStyle: React.CSSProperties | undefined = target.anchor
+  const resolvedPageRect = useMemo(() => {
+    if (target.pageRect) return target.pageRect;
+    if (!target.anchor || typeof document === 'undefined') return null;
+    const selector = target.page != null
+      ? `.pdf-page-container[data-page-number="${target.page}"], .epub-stream-page[data-page-number="${target.page}"]`
+      : '.pdf-page-container, .epub-stream-page';
+    const el = document.querySelector<HTMLElement>(selector) ?? document.querySelector<HTMLElement>('.pdf-page-container, .epub-stream-page');
+    const rect = el?.getBoundingClientRect?.();
+    return rect && rect.width > 0 && rect.height > 0
+      ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom }
+      : null;
+  }, [target.pageRect, target.anchor, target.page]);
+  const placement = target.anchor
+    ? computeCardPopoverPosition({
+        anchor: target.anchor,
+        pageRect: resolvedPageRect,
+        width,
+        viewport: { width: vw, height: vh },
+        dir,
+      })
+    : null;
+  const anchoredStyle: React.CSSProperties | undefined = placement
     ? {
-        width: `min(${width}px, calc(100vw - 16px))`,
-        left: Math.max(
-          8,
-          Math.min(
-            dir === 'rtl' ? target.anchor.x - width - 12 : target.anchor.x + 12,
-            vw - width - 8,
-          ),
-        ),
-        top: Math.max(
-          56,
-          Math.min(
-            target.anchor.y + 12,
-            vh - 460,
-          ),
-        ),
+        width: `min(${placement.width}px, calc(100vw - 24px))`,
+        left: placement.left,
+        top: placement.top,
       }
     : undefined;
 
@@ -310,9 +378,10 @@ export function HighlightToCardPopover({
       dir={dir}
       data-highlight-to-card-popover
       data-htc-anchored={target.anchor ? 'true' : 'false'}
+      data-htc-placement={placement?.placement ?? 'centered'}
       onMouseDown={e => e.stopPropagation()}
       onPointerDown={e => e.stopPropagation()}
-      style={anchoredStyle ?? { width: `min(${width}px, calc(100vw - 16px))` }}
+      style={anchoredStyle ?? { width: `min(${width}px, calc(100vw - 24px))` }}
       className={`${
         target.anchor ? 'fixed z-[120]' : 'relative'
       } flex max-h-[82vh] flex-col overflow-hidden rounded-xl border border-subtle bg-surface text-main shadow-2xl`}

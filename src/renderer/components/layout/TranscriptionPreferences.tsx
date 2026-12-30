@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { LECTURE_TRANSCRIBING, whisperSettings, type LectureTranscribing, type WhisperSettings } from '../../../shared/transcription';
+import { LECTURE_TRANSCRIBING, whisperSettings, type LectureTranscribing, type WhisperModelInfo, type WhisperSettings } from '../../../shared/transcription';
 import type { TranslationKey } from '../../translations';
 
 /** KEY-839: the two choices on writing down what is said, each at the end of its line in Settings. */
@@ -41,12 +41,24 @@ const CHOICES: Record<LectureTranscribing, TranslationKey> = { ask: 'transcribeL
 
 export function TranscribeLecturesChoice({ label }: { label: string }) {
   const { t } = useThemeLanguage();
-  const { value: { lectures }, busy, failed, save } = useTranscription();
+  const { value: { lectures, model }, busy, failed, save } = useTranscription();
+  const [models, setModels] = useState<WhisperModelInfo[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.transcription?.status().then(status => { if (alive) setModels(status.models ?? []); }, () => {});
+    return () => { alive = false; };
+  }, []);
   return <div className="flex flex-col items-end gap-1">
     <select aria-label={label} value={lectures} disabled={busy} data-settings-entry="transcribeLectures" onChange={event => void save({ lectures: event.target.value as LectureTranscribing })}
       className="rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-sm text-main disabled:opacity-50">
       {LECTURE_TRANSCRIBING.map(choice => <option key={choice} value={choice}>{t(CHOICES[choice])}</option>)}
     </select>
+    {/* LEC-02: the one choice for experts left the question; it is only a choice when there is more than one. */}
+    {models.length > 1 && <label className="flex items-center gap-2 text-xs text-muted">{t('transcribeModelLabel')}
+      <select value={model} disabled={busy} data-settings-transcribe-model onChange={event => void save({ model: event.target.value })}
+        className="rounded-lg border border-subtle bg-canvas px-2.5 py-1.5 text-sm text-main disabled:opacity-50">
+        {models.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
     {failed && <Failed />}
   </div>;
 }

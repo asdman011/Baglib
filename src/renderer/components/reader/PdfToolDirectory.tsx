@@ -338,15 +338,15 @@ export function PdfToolDirectory({
                   const isAvailable = capability?.available ?? false;
                   const isToolDisabled = disabled || !isAvailable;
 
-                  let disabledReason = disabled ? t('pdfToolsBusy') : '';
-                  if (!isAvailable) {
-                    disabledReason =
-                      capability?.reason === 'engine-missing'
+                  const unavailableReason = !isAvailable
+                    ? (capability?.reason === 'engine-missing'
                         ? t('pdfEngineComponentMissing')
                         : capability?.reason === 'text-only' ? t('pdfToolTextOnly')
                         : capability?.reason === 'credentials-required' ? t('pdfToolCredentials')
-                        : t('pdfToolUnavailable');
-                  }
+                        : t('pdfToolUnavailable'))
+                    : '';
+                  // PDF-18: while a tool runs, the single status line says so; do not repeat "Wait..." in red on every card.
+                  const disabledReason = unavailableReason || (disabled ? t('pdfToolsBusy') : '');
 
                   return (
                     <button
@@ -383,9 +383,9 @@ export function PdfToolDirectory({
                           <p className="text-[11px] text-text-muted mt-1 leading-relaxed line-clamp-2">
                             {t(tool.descriptionKey)}
                           </p>
-                          {isToolDisabled && disabledReason && (
-                            <span className="inline-block mt-1 text-[10px] text-danger font-medium">
-                              {disabledReason}
+                          {unavailableReason && (
+                            <span data-pdf-tool-unavailable className="inline-block mt-1 text-[10px] text-text-muted font-medium">
+                              {unavailableReason}
                             </span>
                           )}
                         </div>

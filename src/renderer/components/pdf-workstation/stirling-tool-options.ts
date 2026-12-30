@@ -92,6 +92,8 @@ const REDACT_PATTERNS: Record<string, string> = {
   date: `(?<!\\p{N})(${DIGIT}{1,2}[/.-]${DIGIT}{1,2}[/.-]${DIGIT}{2,4}|${DIGIT}{4}[/.-]${DIGIT}{1,2}[/.-]${DIGIT}{1,2})(?!\\p{N})`,
 };
 const METADATA_DATE = { pattern: /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/u, message: 'stirlingOptDateInvalid' as TranslationKey };
+/** PDF-18: a public http(s) web address with a host, checked before calling the engine. */
+const WEB_URL = { pattern: /^https?:\/\/[^\s/]+(?:\.[^\s/]+)+(?::\d{1,5})?(?:[/?#][^\s]*)?$/iu, message: 'stirlingOptUrlInvalid' as TranslationKey };
 const OUTPUT_FORMAT = (value: string, choices: ToolOption['choices']) => select('outputFormat', 'stirlingOptOutputFormat', value, choices);
 const CARD_TEXT_STYLE = (size: number, opacity: number, rotation: number): ToolOption[] => [
   number('fontSize', 'stirlingOptFontSize', size, 4, 400),
@@ -173,7 +175,7 @@ export const STIRLING_TOOL_OPTIONS: Record<string, ToolOption[]> = {
     select('colorType', 'stirlingOptColorType', 'color', COLOR_TYPES),
     toggle('autoRotate', 'stirlingOptAutoRotate'),
   ],
-  'url-to-pdf': [{ name: 'urlInput', kind: 'text', label: 'stirlingOptUrl', required: true }],
+  'url-to-pdf': [{ name: 'urlInput', kind: 'text', label: 'stirlingOptUrl', required: true, format: WEB_URL }],
   'pdf-to-word': [OUTPUT_FORMAT('docx', [{ value: 'docx', label: 'stirlingOptFormatDocx' }, { value: 'odt', label: 'stirlingOptFormatOdt' }])],
   'pdf-to-presentation': [OUTPUT_FORMAT('pptx', [{ value: 'pptx', label: 'stirlingOptFormatPptx' }, { value: 'ppt', label: 'stirlingOptFormatPpt' }, { value: 'odp', label: 'stirlingOptFormatOdp' }])],
   'pdf-to-rtf': [OUTPUT_FORMAT('rtf', [{ value: 'rtf', label: 'stirlingOptFormatRtf' }, { value: 'txt', label: 'stirlingOptFormatTxt' }])],
@@ -418,15 +420,22 @@ const hasValue = (value: ToolOptionValue | undefined) => Array.isArray(value) ? 
 /** The first required input still missing, so the form can say so before the engine refuses. */
 export const missingToolOption = (toolId: string, values: ToolOptionValues) => (STIRLING_TOOL_OPTIONS[toolId] ?? []).find(option => option.required && optionVisible(option, values) && !hasValue(values[option.name]));
 
-/** The first filled value the engine would mishandle, so the form can refuse it instead of losing data silently. */
-export function invalidToolOption(toolId: string, values: ToolOptionValues): TranslationKey | undefined {
+/** Map of visible option names whose filled value would be rejected, so each message stands right under its field (PDF-18). */
+export function invalidToolOptions(toolId: string, values: ToolOptionValues): Record<string, TranslationKey> {
+  const errors: Record<string, TranslationKey> = {};
   for (const option of STIRLING_TOOL_OPTIONS[toolId] ?? []) {
     const value = values[option.name];
     if (!optionVisible(option, values) || !hasValue(value)) continue;
-    if (option.format && !option.format.pattern.test(String(value).trim())) return option.format.message;
-    if (option.differsFrom && value === values[option.differsFrom.name]) return option.differsFrom.message;
+    if (option.format && !option.format.pattern.test(String(value).trim())) errors[option.name] = option.format.message;
+    else if (option.differsFrom && value === values[option.differsFrom.name]) errors[option.name] = option.differsFrom.message;
   }
-  return undefined;
+  return errors;
+}
+
+/** The first filled value the engine would mishandle, so the form can refuse it instead of losing data silently. */
+export function invalidToolOption(toolId: string, values: ToolOptionValues): TranslationKey | undefined {
+  const first = Object.values(invalidToolOptions(toolId, values))[0];
+  return first;
 }
 
 export function toolParameters(toolId: string, values: ToolOptionValues): Record<string, unknown> {

@@ -1,8 +1,8 @@
 'use client';
-import React, { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Upload, X } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { AlertCircle, ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Upload, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { STIRLING_TOOL_OPTIONS, applyToolOption, isMoreOption, optionVisible, type ToolOption, type ToolOptionValues } from './stirling-tool-options';
+import { STIRLING_TOOL_OPTIONS, applyToolOption, invalidToolOptions, isMoreOption, optionVisible, type ToolOption, type ToolOptionValues } from './stirling-tool-options';
 
 interface StirlingToolOptionsFormProps {
   toolId: string;
@@ -20,8 +20,10 @@ export function StirlingToolOptionsForm({ toolId, values, onChange }: StirlingTo
   const { t, dir } = useThemeLanguage();
   const [more, setMore] = useState(false);
   const [shown, setShown] = useState<Record<string, boolean>>({});
+  const formId = useId();
   const options = (STIRLING_TOOL_OPTIONS[toolId] ?? []).filter(option => optionVisible(option, values));
   if (!options.length) return <p data-stirling-no-options className={muted}>{t('stirlingOptNoOptions')}</p>;
+  const fieldErrors = invalidToolOptions(toolId, values);
   const main = options.filter(option => !isMoreOption(toolId, option.name)), extra = options.filter(option => isMoreOption(toolId, option.name));
   const set = (name: string, value: ToolOptionValues[string]) => onChange(applyToolOption(toolId, values, name, value));
 
@@ -82,18 +84,23 @@ export function StirlingToolOptionsForm({ toolId, values, onChange }: StirlingTo
       );
     }
     const numeric = option.kind === 'number', secret = option.kind === 'password';
+    const hasError = Boolean(fieldErrors[option.name]);
+    const errorId = hasError ? `${formId}-${option.name}-error` : undefined;
     const input = (
       <input
         aria-label={t(option.label)}
+        aria-invalid={hasError || undefined}
+        aria-describedby={errorId}
+        data-option-input={option.name}
         type={secret && !shown[option.name] ? 'password' : numeric ? 'number' : 'text'}
         autoComplete="off"
-        dir={secret || numeric || option.kind === 'pages' && !/[\u0600-\u06ff]/u.test(String(value)) ? 'ltr' : 'auto'}
+        dir={secret || numeric || option.name === 'urlInput' || option.kind === 'pages' && !/[\u0600-\u06ff]/u.test(String(value)) ? 'ltr' : 'auto'}
         min={option.min}
         max={option.max}
         step={option.step}
         value={String(value ?? '')}
         onChange={event => set(option.name, numeric && event.target.value !== '' ? Number(event.target.value) : event.target.value)}
-        className={`${field} ${numeric ? 'max-w-40' : ''} ${dir === 'rtl' ? 'text-right' : ''}`}
+        className={`${field} ${hasError ? 'border-danger focus:border-danger' : ''} ${numeric ? 'max-w-40' : ''} ${dir === 'rtl' ? 'text-end' : ''}`}
       />
     );
     if (!secret) return input;
@@ -106,24 +113,34 @@ export function StirlingToolOptionsForm({ toolId, values, onChange }: StirlingTo
     );
   };
 
-  const row = (option: ToolOption) => option.kind === 'toggle' ? (
-    <label key={`${option.name}:${option.label}`} className="flex items-start gap-2 cursor-pointer select-none">
-      <input type="checkbox" checked={values[option.name] === true} onChange={event => set(option.name, event.target.checked)} className="mt-0.5 rounded accent-primary cursor-pointer" />
-      <span className="min-w-0">
-        <span className={label}>{t(option.label)}</span>
+  const row = (option: ToolOption) => {
+    const fieldError = fieldErrors[option.name];
+    const errorId = fieldError ? `${formId}-${option.name}-error` : undefined;
+    return option.kind === 'toggle' ? (
+      <label key={`${option.name}:${option.label}`} className="flex items-start gap-2 cursor-pointer select-none">
+        <input type="checkbox" checked={values[option.name] === true} onChange={event => set(option.name, event.target.checked)} className="mt-0.5 rounded accent-primary cursor-pointer" />
+        <span className="min-w-0">
+          <span className={label}>{t(option.label)}</span>
+          {option.hint && <span className={muted}>{t(option.hint)}</span>}
+        </span>
+      </label>
+    ) : (
+      <div key={`${option.name}:${option.label}`} className="space-y-1">
+        <span className={label}>
+          {t(option.label)}
+          {option.required && <span aria-hidden="true" className="text-danger ms-0.5">*</span>}
+        </span>
+        {control(option)}
+        {fieldError && (
+          <p id={errorId} role="alert" data-option-error={option.name} className="flex items-start gap-1.5 text-xs leading-relaxed text-danger">
+            <AlertCircle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{t(fieldError)}</span>
+          </p>
+        )}
         {option.hint && <span className={muted}>{t(option.hint)}</span>}
-      </span>
-    </label>
-  ) : (
-    <div key={`${option.name}:${option.label}`} className="space-y-1">
-      <span className={label}>
-        {t(option.label)}
-        {option.required && <span aria-hidden="true" className="text-danger ms-0.5">*</span>}
-      </span>
-      {control(option)}
-      {option.hint && <span className={muted}>{t(option.hint)}</span>}
-    </div>
-  );
+      </div>
+    );
+  };
 
   return (
     <div data-stirling-tool-options className="space-y-3.5">

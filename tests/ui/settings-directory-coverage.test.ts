@@ -87,6 +87,7 @@ const operational = new Set(['baglib.layout.fullScreenHint.v1', 'baglib.statisti
   'bookScanner.choices', // The choices on the first screen of Physical books, made there and kept for next time (KEY-854).
   'bookScanner.photoSearchKey', // The encrypted key for looking up a cover by its photo, kept in the metadata sources window (KEY-854).
   'baglib.feed.subjectFilter.v1', // Last selected Feed subject chip, remembered on the Feed screen itself (KEY-662).
+  'baglib.transcribe-speed.v1', // How fast this computer wrote down the last lecture, only for the time told in the question (LEC-02).
   'baglib.lectures.folded.v1', // Series folded under their title, folded and opened on the lectures page itself (KEY-831).
   'baglib.reader.marker.v1', // The highlighter's opacity, thickness and fitting, changed with the colour button of the dock (KEY-822, KEY-830).
   'baglib.reader.toolDock.v1', // The reader's floating tool dock: its tools, place, fading and hiding, changed on the dock itself (KEY-749).

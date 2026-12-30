@@ -537,6 +537,8 @@ const SourceBookReader: React.FC = () => {
   const [compareOpen, setCompareOpen] = useState(false);
   const [openMark, setOpenMark] = useState<{ item: KnowledgeItemDTO; at: { x: number; y: number }; context?: boolean; request?: number } | null>(null);
   const [cardPopoverTarget, setCardPopoverTarget] = useState<HighlightToCardTarget | null>(null);
+  // RDR-19: hides the floating selection bar once a card/knowledge window opens while keeping the selection source intact.
+  const [selectionBarHidden, setSelectionBarHidden] = useState(false);
   const [bookCards, setBookCards] = useState<KnowledgeCard[]>([]);
   const [extraCardMarkIds, setExtraCardMarkIds] = useState<ReadonlySet<string>>(() => new Set());
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
@@ -2818,14 +2820,33 @@ const SourceBookReader: React.FC = () => {
   const highlightSelection = async (color: string, style?: 'underline' | 'strike') => {
     await handleSaveKnowledge('highlight', color, undefined, undefined, undefined, undefined, style);
   };
-  /** KEY-651: a card from selected words that were not highlighted. */
+  useEffect(() => {
+    setSelectionBarHidden(false);
+  }, [selectedText, pdfSelectionInfo, activeRange]);
+
+  const measureVisiblePageRect = (pageNum?: number | null) => {
+    const pageToFind = pageNum && pageNum > 0 ? pageNum : Math.max(1, readingPage);
+    const el =
+      document.querySelector<HTMLElement>(`.pdf-page-container[data-page-number="${pageToFind}"]`)
+      ?? document.querySelector<HTMLElement>(`.epub-stream-page[data-page-number="${pageToFind}"]`)
+      ?? document.querySelector<HTMLElement>('.pdf-page-container, .epub-stream-page');
+    const r = el?.getBoundingClientRect?.();
+    return r && r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null;
+  };
+
+  /** KEY-651, RDR-19: a card from selected words that were not highlighted; hides the selection bar while preserving the selected source. */
   const makeCardFromSelection = () => {
     if (!activeBook || !selectedText.trim()) return;
     try {
       const input = selectionCard();
+      const targetPage = isReflowable ? null : Math.max(1, pendingSelection?.pageNumber ?? pdfSelectionInfo?.pageNumber ?? readingPage);
+      const selection = window.getSelection();
+      const rangeRect = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+      const anchor = releaseAnchor ?? (rangeRect && rangeRect.width > 0 ? { x: rangeRect.left + rangeRect.width / 2, y: rangeRect.top } : { x: window.innerWidth / 2, y: window.innerHeight / 3 });
+      setSelectionBarHidden(true);
       setCardPopoverTarget({
         highlightId: '', text: selectedText.trim(), bookId: activeBook.id, bookTitle: activeBook.title, sourceRef: input.sourceRef!,
-        page: isReflowable ? null : Math.max(1, pendingSelection?.pageNumber ?? pdfSelectionInfo?.pageNumber ?? readingPage), chapter: null, anchor: releaseAnchor,
+        page: targetPage, chapter: null, anchor, pageRect: measureVisiblePageRect(targetPage),
       });
     } catch {
       setShowToast(t('feedbackActionFailed'));
@@ -3018,15 +3039,18 @@ const SourceBookReader: React.FC = () => {
     const page = epubLoc?.page ?? markPage(item.location) ?? readingPage;
     const sourceRef = epubLoc?.cfi ? bookCfiTarget(activeBook, epubLoc.cfi) : bookStudyTarget(activeBook, Math.max(1, page));
     setOpenMark(null);
+    setSelectionBarHidden(true);
+    const pageNum = epubLoc?.cfi && !epubLoc.page ? null : Math.max(1, page);
     setCardPopoverTarget({
       highlightId: item.id,
       text,
       bookId: activeBook.id,
       bookTitle: activeBook.title,
       sourceRef,
-      page: epubLoc?.cfi && !epubLoc.page ? null : Math.max(1, page),
+      page: pageNum,
       chapter: epubLoc?.chapter ?? null,
       anchor: anchor ?? null,
+      pageRect: anchor ? measureVisiblePageRect(pageNum) : null,
     });
   }, [activeBook, readingPage]);
 
@@ -3839,9 +3863,9 @@ const SourceBookReader: React.FC = () => {
     }, t);
   };
   const renderSelectionPopover = () => {
-    if (!activeBook || !selectedText || isInstantHighlightMode) return null;
+    if (!activeBook || !selectedText || isInstantHighlightMode || cardPopoverTarget || selectionBarHidden) return null;
     return (
-      <><Menu portal items={selectionItems()} anchor={selectionAt} onClose={() => setSelectionAt(null)} />{/* KEY-308: one selection surface at a time; the floating toolbar steps aside while the right-click menu is open. */}{!selectionAt && <ZenSelectionMenu anchor={releaseAnchor}
+      <><Menu portal items={selectionItems()} anchor={selectionAt} onClose={() => setSelectionAt(null)} />{/* KEY-308, RDR-19: one selection surface at a time; the floating toolbar steps aside while the right-click menu or any card window is open. */}{!selectionAt && <ZenSelectionMenu anchor={releaseAnchor}
         selectedText={selectedText}
         readingPage={readingPage}
         bookTitle={activeBook.title}
@@ -3851,7 +3875,7 @@ const SourceBookReader: React.FC = () => {
         onApplyUnderline={() => highlightSelection(activeHighlightColor, 'underline')}
         onApplyStrike={() => highlightSelection(activeHighlightColor, 'strike')}
         onMakeCard={makeCardFromSelection}
-        onComment={commentSelection}
+        onComment={(at) => { setSelectionBarHidden(true); commentSelection(at); }}
         onSaveQuote={(contextNote) =>
           handleSaveKnowledge('quote', undefined, undefined, contextNote)
         }
@@ -3861,6 +3885,7 @@ const SourceBookReader: React.FC = () => {
         onOpenKnowledgeCard={() => {
           const selection = window.getSelection();
           const bounds = selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
+          setSelectionBarHidden(true);
           openKnowledgeCard({
             text: selectedText,
             context: { kind: 'book', ref: activeBook ? bookStudyTarget(activeBook, Math.max(1, readingPage)) : undefined, label: activeBook?.title, workId: activeBook?.id },

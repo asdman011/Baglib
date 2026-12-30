@@ -52,6 +52,7 @@ export interface PdfToolProps {
   onPage: (value: number) => void;
   onSource: (value: PdfSession) => void;
   mode?: StirlingWorkstationMode;
+  initialEditSubtool?: 'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms';
   onAppendPages?: (pages: Omit<PagePlanItem, 'id'>[]) => void;
   /** Words of the page that were clicked. */
   picked?: { text: string } | null;
@@ -79,6 +80,7 @@ export function PdfWorkstationTools({
   onPage,
   onSource,
   mode,
+  initialEditSubtool,
   onAppendPages,
   getOrganizerPages,
   picked,
@@ -134,7 +136,7 @@ export function PdfWorkstationTools({
   const [pageNumberStyle, setPageNumberStyle] = useState('PAGE_NUMBER_ONLY');
   const [pageNumberPosition, setPageNumberPosition] = useState('BOTTOM_CENTER');
   const [pageNumberStart, setPageNumberStart] = useState(1);
-  const [activeEditSubtool, setActiveEditSubtool] = useState<'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms'>(tool === 'add-image' ? 'image' : tool === 'unlock-forms' ? 'forms' : tool === 'page-numbers' ? 'numbers' : tool === 'create' ? 'text' : 'find-replace');
+  const [activeEditSubtool, setActiveEditSubtool] = useState<'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms'>(initialEditSubtool ?? (tool === 'add-image' ? 'image' : tool === 'unlock-forms' ? 'forms' : tool === 'page-numbers' ? 'numbers' : tool === 'create' ? 'text' : 'find-replace'));
   const [activeSecuritySubtool, setActiveSecuritySubtool] = useState<'redact' | 'sanitize' | 'watermark' | 'encrypt' | 'sign' | 'validate'>(tool === 'sanitize' || tool === 'watermark' || tool === 'encrypt' || tool === 'sign' ? tool : tool === 'verify-signatures' ? 'sign' : tool === 'validate' ? 'validate' : 'redact');
   const [confirmed, setConfirmed] = useState(false);
   const [redactMode, setRedactMode] = useState<'manual' | 'auto'>('manual');

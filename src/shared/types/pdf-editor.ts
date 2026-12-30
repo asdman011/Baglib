@@ -133,7 +133,7 @@ export interface PdfEngineResult {
 /** `name` is the name to show and save under; `sourceBytes` and `unchanged` are given when one PDF became one PDF. */
 export interface PdfToolResult { outputPath: string; format: string; bytes: number; sha256: string; name: string; sourceBytes?: number; unchanged?: boolean; notice?: PdfNotice; noticePages?: number[] }
 export interface PdfAsset { id: string; filename: string; kind: 'image' | 'certificate' | 'trust-root' }
-export interface PdfSaveRequest { jobId: string; outputIndex?: number; mode: 'copy' | 'overwrite' | 'edition' | 'new-work'; title?: string } 
+export interface PdfSaveRequest { jobId: string; outputIndex?: number; mode: 'copy' | 'overwrite' | 'edition' | 'new-work'; title?: string; suggestedName?: string } 
 export interface PdfVersionItem {
   restorePoint?: boolean; filename: string; timestamp: number; dateStr: string; size: number; operation?: string }
 export interface PdfViewPreview { image: string; width: number; height: number; pages: number }

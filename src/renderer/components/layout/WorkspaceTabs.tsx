@@ -11,7 +11,7 @@
  */
 import { Layer } from '../ui/Layer';
 import React from 'react';
-import { AppWindow, FolderPlus, Columns2, Copy, ListPlus, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
+import { AppWindow, ArrowRightToLine, Columns2, Copy, FolderMinus, FolderPlus, Layers, Link2, ListPlus, Minus, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { requestAssistant } from '../context/AssistantContext';
 import { TabScope, useTabs, useTabView, useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
 import { formatTabsLinksWithAnnotations } from '../../utils/share-with-annotations';
@@ -271,19 +271,26 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
     if (group) dispatchTabs({ type: 'updateGroup', groupId, patch: { collapsed: !group.collapsed } });
   }, [state.groups, dispatchTabs]);
 
-  // KEY-428 (WS-10): full tab right-click menu (plan 7.4; window items arrive in WS-12).
+  // KEY-428 (WS-10), TOP-07: full tab right-click menu in three aligned groups: this tab, keep it, close.
   const getTabMenuItems = React.useCallback((pointerId: string): MenuItemProps[] => {
     const targets = menuTargets(state, selection, pointerId);
     if (targets.length === 0) return [];
     const items: MenuItemProps[] = [];
     if (targets.length > 1) {
-      items.push({ id: 'selection-count', label: t('workspaceTabSelectionCount', { count: targets.length }), disabled: true });
+      items.push({
+        id: 'selection-count',
+        label: t('workspaceTabSelectionCount', { count: targets.length }),
+        icon: <Layers className="h-3.5 w-3.5" aria-hidden="true" />,
+        disabled: true,
+      });
     }
     const lastTarget = targets[targets.length - 1];
+    // Group 1: this tab
     items.push({
       id: 'new-after',
       label: t('workspaceTabNewAfter'),
       icon: <Plus className="h-3.5 w-3.5" aria-hidden="true" />,
+      separator: targets.length > 1,
       onClick: () => open(homeLocation(), { afterId: lastTarget }),
     });
     const canDup = targets.some(id => {
@@ -293,35 +300,10 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
     items.push({
       id: 'duplicate',
       label: t('workspaceTabDuplicate'),
+      icon: <Copy className="h-3.5 w-3.5" aria-hidden="true" />,
       disabled: !canDup,
       onClick: () => { targets.forEach(id => duplicate(id)); },
     });
-    const groupChildren: MenuItemProps[] = [
-      {
-        id: 'new-group',
-        label: t('workspaceTabNewGroup'),
-        onClick: () => { setGroupName(''); setGroupColor('blue'); setGroupDialog({ mode: 'create', ids: targets }); },
-      },
-      ...(state.groups ?? []).map(group => ({
-        id: `add-to-group-${group.id}`,
-        label: group.name || t('workspaceGroupUntitled'),
-        icon: <span className={`inline-block h-2.5 w-2.5 rounded-full ${GROUP_COLOR_STYLES[group.color].swatch}`} aria-hidden="true" />,
-        onClick: () => dispatchTabs({ type: 'addToGroup', ids: targets, groupId: group.id }),
-      })),
-    ];
-    items.push({
-      id: 'add-to-group',
-      label: t('workspaceTabAddToGroup'),
-      icon: <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />,
-      children: groupChildren,
-    });
-    if (targets.some(id => !!state.tabs.find(tab => tab.id === id)?.groupId)) {
-      items.push({
-        id: 'remove-from-group',
-        label: t('workspaceTabRemoveFromGroup'),
-        onClick: () => dispatchTabs({ type: 'removeFromGroup', ids: targets }),
-      });
-    }
     if (canOpenSideBySide(targets)) {
       items.push({
         id: 'open-side-by-side',
@@ -350,6 +332,56 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
         },
       });
     }
+
+    // Group 2: keep it (group, list, AI conversation, copy link)
+    const keepItems: MenuItemProps[] = [];
+    const groupChildren: MenuItemProps[] = [
+      {
+        id: 'new-group',
+        label: t('workspaceTabNewGroup'),
+        onClick: () => { setGroupName(''); setGroupColor('blue'); setGroupDialog({ mode: 'create', ids: targets }); },
+      },
+      ...(state.groups ?? []).map(group => ({
+        id: `add-to-group-${group.id}`,
+        label: group.name || t('workspaceGroupUntitled'),
+        icon: <span className={`inline-block h-2.5 w-2.5 rounded-full ${GROUP_COLOR_STYLES[group.color].swatch}`} aria-hidden="true" />,
+        onClick: () => dispatchTabs({ type: 'addToGroup', ids: targets, groupId: group.id }),
+      })),
+    ];
+    keepItems.push({
+      id: 'add-to-group',
+      label: t('workspaceTabAddToGroup'),
+      icon: <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />,
+      children: groupChildren,
+    });
+    if (targets.some(id => !!state.tabs.find(tab => tab.id === id)?.groupId)) {
+      keepItems.push({
+        id: 'remove-from-group',
+        label: t('workspaceTabRemoveFromGroup'),
+        icon: <FolderMinus className="h-3.5 w-3.5" aria-hidden="true" />,
+        onClick: () => dispatchTabs({ type: 'removeFromGroup', ids: targets }),
+      });
+    }
+    if (window.electronAPI?.personalLists) {
+      const listChildren: MenuItemProps[] = [
+        ...lists.map(list => ({
+          id: `add-to-list-${list.id}`,
+          label: list.name,
+          onClick: () => addTabsToList(list.id, targets),
+        })),
+        {
+          id: 'add-to-new-list',
+          label: t('workspaceTabNewList'),
+          onClick: () => { setNewListTargets(targets); setNewListName(''); },
+        },
+      ];
+      keepItems.push({
+        id: 'add-to-list',
+        label: t('workspaceTabAddToList'),
+        icon: <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />,
+        children: listChildren,
+      });
+    }
     const aiSources = targets
       .map(id => state.tabs.find(tab => tab.id === id))
       .filter((tab): tab is WorkspaceTab => Boolean(tab))
@@ -357,7 +389,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
       .filter((item): item is NonNullable<ReturnType<typeof tabTargetToListItem>> => Boolean(item))
       .map(item => ({ target: item.itemRef, label: item.label }));
     if (aiSources.length > 0) {
-      items.push({
+      keepItems.push({
         id: 'add-to-ai',
         label: t('ctxAddToAiConversation'),
         icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
@@ -365,10 +397,10 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
       });
     }
     const shareSourceOnly = prefs?.shareSourceOnly ?? false;
-    items.push({
+    keepItems.push({
       id: 'copy-links',
       label: t('workspaceTabCopyLinks'),
-      icon: <Copy className="h-3.5 w-3.5" aria-hidden="true" />,
+      icon: <Link2 className="h-3.5 w-3.5" aria-hidden="true" />,
       onClick: () => {
         void formatTabsLinksWithAnnotations(state, targets, tab => tabLabel(tab, t, bookTitle), lang, t, shareSourceOnly)
           .then(text => navigator.clipboard?.writeText(text))
@@ -398,31 +430,18 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
         },
       ],
     });
-    if (window.electronAPI?.personalLists) {
-      const listChildren: MenuItemProps[] = [
-        ...lists.map(list => ({
-          id: `add-to-list-${list.id}`,
-          label: list.name,
-          onClick: () => addTabsToList(list.id, targets),
-        })),
-        {
-          id: 'add-to-new-list',
-          label: t('workspaceTabNewList'),
-          onClick: () => { setNewListTargets(targets); setNewListName(''); },
-        },
-      ];
-      items.push({
-        id: 'add-to-list',
-        label: t('workspaceTabAddToList'),
-        icon: <ListPlus className="h-3.5 w-3.5" aria-hidden="true" />,
-        children: listChildren,
-      });
+    if (keepItems.length > 0) {
+      keepItems[0] = { ...keepItems[0], separator: true };
+      items.push(...keepItems);
     }
+
+    // Group 3: close
     items.push({
       id: 'close',
       label: targets.length > 1 ? t('workspaceTabCloseMany', { count: targets.length }) : t('workspaceTabCloseOne'),
       icon: <X className="h-3.5 w-3.5" aria-hidden="true" />,
       shortcut: targets.length === 1 ? 'Ctrl+W' : undefined,
+      separator: true,
       onClick: () => closeMany(targets),
     });
     const others = otherTabIds(state, targets);
@@ -430,6 +449,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
       items.push({
         id: 'close-others',
         label: t('workspaceTabCloseOthers'),
+        icon: <Minus className="h-3.5 w-3.5" aria-hidden="true" />,
         onClick: () => closeMany(others),
       });
     }
@@ -438,6 +458,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
       items.push({
         id: 'close-after',
         label: t('workspaceTabCloseAfter'),
+        icon: <ArrowRightToLine className="h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />,
         onClick: () => closeMany(after),
       });
     }
@@ -450,7 +471,7 @@ export const WorkspaceTabRow: React.FC = React.memo(() => {
       onClick: () => reopenClosed(),
     });
     return items;
-  }, [state, selection, t, open, duplicate, activate, dispatchTabs, openBeside, toast, lists, addTabsToList, closeMany, moveOut, closedTabs.length, reopenClosed, bookTitle]);
+  }, [state, selection, t, open, duplicate, activate, dispatchTabs, openBeside, toast, lists, addTabsToList, closeMany, moveOut, closedTabs.length, reopenClosed, bookTitle, lang, prefs?.shareSourceOnly]);
 
   return (
     <div className="relative z-[61] flex h-10 shrink-0 items-center gap-1 border-b border-subtle bg-surface/80 px-2 sm:px-3" data-workspace-tab-row>

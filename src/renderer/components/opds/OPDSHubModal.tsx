@@ -1,7 +1,7 @@
 import { Layer } from '../ui/Layer';
 import { errorMessage } from '../../../shared/errors';
 import { opdsErrorKey, type OpdsAction } from '../../../shared/opds-errors';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Globe,
   Radio,
@@ -13,12 +13,10 @@ import {
   Check,
   RefreshCw,
   FolderOpen,
-  Lock,
-  ExternalLink,
   BookOpen,
   X,
   Wifi,
-  Sliders,
+  WifiOff,
 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { OPDSCatalog, OPDSEntry, OPDSFeed, OPDSServerStatus } from '../../../shared/types/opds';
@@ -50,7 +48,12 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
   const [feedHistory, setFeedHistory] = useState<string[]>([]);
   const [isLoadingFeed, setIsLoadingFeed] = useState<boolean>(false);
   const [downloadingEntryId, setDownloadingEntryId] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string; retry?: () => void } | null>(null);
+  const [catalogError, setCatalogError] = useState<{ key: ReturnType<typeof opdsErrorKey>; retry: () => void } | null>(null);
+  const feedRequestId = useRef(0);
+  const catalogSelectRef = useRef<HTMLSelectElement>(null);
+  const selectedCatalogRef = useRef(selectedCatalogUrl);
+  selectedCatalogRef.current = selectedCatalogUrl;
 
   // Server State
   const [serverStatus, setServerStatus] = useState<OPDSServerStatus | null>(null);
@@ -61,23 +64,60 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
   const [isStartingServer, setIsStartingServer] = useState<boolean>(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  /** The window says what happened in its own words; the technical reason goes to the log. */
+  const showError = useCallback((error: unknown, action: OpdsAction, retry?: () => void) => {
+    const reason = errorMessage(error);
+    console.warn(`OPDS ${action}:`, reason);
+    const key = opdsErrorKey(reason, action);
+    if (action === 'catalogue' && retry) {
+      setCatalogError({ key, retry });
+      setStatusMessage(null);
+      return;
+    }
+    setStatusMessage({ type: 'error', text: t(key), retry });
+  }, [t]);
 
-    // Load presets
-    window.electronAPI?.opds?.getPresets().then((list: OPDSCatalog[]) => {
-      setPresets(list || []);
-      if (list && list.length > 0 && !selectedCatalogUrl) {
-        setSelectedCatalogUrl(list[0].url);
-        loadFeed(list[0].url);
+  const loadFeed = useCallback(async (url: string, pushHistory = true) => {
+    const targetUrl = url.trim();
+    if (!targetUrl) return;
+    const reqId = ++feedRequestId.current;
+    setIsLoadingFeed(true);
+    setCatalogError(null);
+    setStatusMessage(null);
+    try {
+      const feed = await window.electronAPI?.opds?.browseCatalog(targetUrl, {
+        username: catalogUsername || undefined,
+        password: catalogPassword || undefined,
+      });
+      if (reqId !== feedRequestId.current) return;
+      setActiveFeed(feed);
+      if (pushHistory) {
+        setFeedHistory((prev) => [...prev, targetUrl]);
       }
-    });
+    } catch (err: unknown) {
+      if (reqId !== feedRequestId.current) return;
+      showError(err, 'catalogue', () => { void loadFeed(targetUrl, pushHistory); });
+    } finally {
+      if (reqId === feedRequestId.current) {
+        setIsLoadingFeed(false);
+      }
+    }
+  }, [catalogUsername, catalogPassword, showError]);
 
-    // Load server status
-    loadServerStatus();
-  }, [isOpen]);
+  const loadPresets = useCallback(async () => {
+    try {
+      const list: OPDSCatalog[] = (await window.electronAPI?.opds?.getPresets()) || [];
+      setPresets(list);
+      if (list.length > 0 && !selectedCatalogRef.current) {
+        setSelectedCatalogUrl(list[0].url);
+        void loadFeed(list[0].url);
+      }
+    } catch (err: unknown) {
+      showError(err, 'catalogue', () => { void loadPresets(); });
+    }
+  }, [loadFeed, showError]);
 
-  async function loadServerStatus() {
+  const loadServerStatus = useCallback(async () => {
     try {
       const status = await window.electronAPI?.opds?.getServerStatus();
       if (status) {
@@ -88,55 +128,46 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
     } catch (err) {
       console.warn('Failed to get OPDS server status', err);
     }
-  }
+  }, []);
 
-  /** The window says what happened in its own words; the technical reason goes to the log. */
-  function showError(error: unknown, action: OpdsAction) {
-    const reason = errorMessage(error);
-    console.warn(`OPDS ${action}:`, reason);
-    setStatusMessage({ type: 'error', text: t(opdsErrorKey(reason, action)) });
-  }
+  const latestLoaders = useRef({ loadPresets, loadServerStatus });
+  latestLoaders.current = { loadPresets, loadServerStatus };
 
-  async function loadFeed(url: string, pushHistory = true) {
-    setIsLoadingFeed(true);
-    setStatusMessage(null);
-    try {
-      const feed = await window.electronAPI?.opds?.browseCatalog(url, {
-        username: catalogUsername || undefined,
-        password: catalogPassword || undefined,
-      });
-      setActiveFeed(feed);
-      if (pushHistory) {
-        setFeedHistory((prev) => [...prev, url]);
-      }
-    } catch (err: unknown) {
-      showError(err, 'catalogue');
-    } finally {
-      setIsLoadingFeed(false);
-    }
-  }
+  useEffect(() => {
+    if (!isOpen) return;
+    void latestLoaders.current.loadPresets();
+    void latestLoaders.current.loadServerStatus();
+  }, [isOpen]);
 
   const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!searchQuery.trim() || !activeFeed?.searchLink) return;
+    const searchHref = activeFeed.searchLink.href;
+    const term = searchQuery.trim();
+    const reqId = ++feedRequestId.current;
 
     setIsLoadingFeed(true);
+    setCatalogError(null);
     setStatusMessage(null);
     try {
       const feed = await window.electronAPI?.opds?.searchCatalog(
-        activeFeed.searchLink.href,
-        searchQuery.trim(),
+        searchHref,
+        term,
         {
           username: catalogUsername || undefined,
           password: catalogPassword || undefined,
         }
       );
+      if (reqId !== feedRequestId.current) return;
       setActiveFeed(feed);
-      setFeedHistory((prev) => [...prev, activeFeed.searchLink!.href]);
+      setFeedHistory((prev) => [...prev, searchHref]);
     } catch (err: unknown) {
-      showError(err, 'catalogue');
+      if (reqId !== feedRequestId.current) return;
+      showError(err, 'catalogue', () => { void handleSearch(); });
     } finally {
-      setIsLoadingFeed(false);
+      if (reqId === feedRequestId.current) {
+        setIsLoadingFeed(false);
+      }
     }
   };
 
@@ -172,10 +203,10 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
         });
         onBookImported?.();
       } else {
-        showError(result?.error, 'download');
+        showError(result?.error, 'download', () => { void handleDownloadBook(entry); });
       }
     } catch (err: unknown) {
-      showError(err, 'download');
+      showError(err, 'download', () => { void handleDownloadBook(entry); });
     } finally {
       setDownloadingEntryId(null);
     }
@@ -198,7 +229,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
         setServerStatus(res);
       }
     } catch (err: unknown) {
-      showError(err, 'server');
+      showError(err, 'server', () => { void handleToggleServer(); });
     } finally {
       setIsStartingServer(false);
     }
@@ -209,6 +240,16 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
     setCopiedUrl(url);
     setTimeout(() => setCopiedUrl(null), 2500);
   };
+
+  const selectedPreset = presets.find((cat) => cat.url === selectedCatalogUrl);
+  const catalogErrorTitle = catalogError
+    ? catalogError.key === 'opdsErrorUnreachable'
+      ? (selectedPreset?.title ? t('opdsErrorDidNotAnswer', { name: selectedPreset.title }) : t('opdsErrorNoAnswerGeneric'))
+      : catalogError.key === 'opdsErrorSignIn'
+        ? t('opdsErrorSignInTitle')
+        : t('opdsErrorCatalogueTitle')
+    : '';
+  const showFullCatalogError = activeTab === 'catalogs' && Boolean(catalogError) && !isLoadingFeed && (!activeFeed || activeFeed.entries.length === 0);
 
   if (!isOpen) return null;
 
@@ -262,7 +303,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
             <Wifi className="w-4 h-4" />
             {t('tabOpdsServer')}
             {serverStatus?.running && (
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-success animate-pulse" />
             )}
           </button>
         </div>
@@ -272,23 +313,56 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
           {/* Status Message */}
           {statusMessage && (
             <div
-              className={`p-4 rounded-xl flex items-center gap-3 border ${
+              role={statusMessage.type === 'error' ? 'alert' : 'status'}
+              className={`p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 border ${
                 statusMessage.type === 'success'
                   ? 'bg-success/10 border-success/30 text-success'
                   : 'bg-danger/10 border-danger/30 text-danger'
               }`}
             >
-              {statusMessage.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
-              ) : (
-                <AlertCircle className="w-5 h-5 flex-shrink-0" />
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                {statusMessage.type === 'success' ? (
+                  <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+                ) : (
+                  <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                )}
+                <span className="text-sm font-medium">{statusMessage.text}</span>
+              </div>
+              {statusMessage.retry && (
+                <button
+                  type="button"
+                  data-opds-status-retry
+                  onClick={statusMessage.retry}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-xs font-semibold text-text hover:bg-canvas cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t('opdsTryAgain')}</span>
+                </button>
               )}
-              <span className="text-sm font-medium">{statusMessage.text}</span>
             </div>
           )}
 
           {activeTab === 'catalogs' && (
             <div className="space-y-6">
+              {/* Inline catalogue error when entries are already on screen */}
+              {catalogError && !showFullCatalogError && !isLoadingFeed && (
+                <div role="alert" data-opds-inline-error className="p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 border bg-danger/10 border-danger/30 text-danger">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+                    <span className="text-sm font-medium">{t(catalogError.key)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    data-opds-retry
+                    onClick={catalogError.retry}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-contrast hover:opacity-95 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{t('opdsTryAgain')}</span>
+                  </button>
+                </div>
+              )}
+
               {/* Catalog Selection & Search Bar */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-1 space-y-2">
@@ -296,11 +370,16 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                     {t('opdsCatalogUrl')}
                   </label>
                   <select
+                    ref={catalogSelectRef}
+                    data-opds-catalog-select
                     value={selectedCatalogUrl}
                     onChange={(e) => {
-                      setSelectedCatalogUrl(e.target.value);
-                      if (e.target.value !== 'custom') {
-                        loadFeed(e.target.value);
+                      const next = e.target.value;
+                      setSelectedCatalogUrl(next);
+                      setActiveFeed(null);
+                      setCatalogError(null);
+                      if (next !== 'custom') {
+                        void loadFeed(next);
                       }
                     }}
                     className="w-full bg-surface-raised border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
@@ -328,8 +407,9 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                         className="flex-1 bg-surface-raised border border-border rounded-xl px-3 py-2 text-sm text-text focus:outline-none focus:border-primary"
                       />
                       <button
-                        onClick={() => loadFeed(customCatalogUrl)}
-                        className="px-4 py-2 bg-primary hover:bg-primary/90 text-white rounded-xl text-sm font-semibold transition-colors"
+                        type="button"
+                        onClick={() => void loadFeed(customCatalogUrl)}
+                        className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-contrast rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                       >
                         {t('readBook')}
                       </button>
@@ -388,7 +468,43 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
               </div>
 
               {/* Entries Grid / List */}
-              {activeFeed && activeFeed.entries.length > 0 ? (
+              {showFullCatalogError && catalogError ? (
+                <div role="alert" data-opds-error-state className="flex flex-col items-center justify-center text-center py-14 px-4 space-y-4">
+                  <div className="grid size-12 place-items-center rounded-xl border border-border bg-surface-raised text-text-muted">
+                    {catalogError.key === 'opdsErrorUnreachable' ? (
+                      <WifiOff className="w-5 h-5" aria-hidden="true" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="space-y-1.5 max-w-md">
+                    <h4 className="font-display text-lg font-bold text-text leading-snug">{catalogErrorTitle}</h4>
+                    <p className="text-sm text-text-muted leading-relaxed">{t(catalogError.key)}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      data-opds-retry
+                      onClick={catalogError.retry}
+                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-contrast hover:opacity-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    >
+                      <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                      <span>{t('opdsTryAgain')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-opds-choose-another
+                      onClick={() => {
+                        catalogSelectRef.current?.scrollIntoView?.({ block: 'nearest' });
+                        catalogSelectRef.current?.focus();
+                      }}
+                      className="inline-flex items-center rounded-xl border border-border bg-surface-raised px-4 py-2 text-sm font-medium text-text hover:bg-canvas cursor-pointer focus-visible:outline-2 focus-visible:outline-focus"
+                    >
+                      {t('opdsChooseAnotherLibrary')}
+                    </button>
+                  </div>
+                </div>
+              ) : activeFeed && activeFeed.entries.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {activeFeed.entries.map((entry) => {
                     const isDownloading = downloadingEntryId === entry.id;
@@ -436,7 +552,7 @@ export const OPDSHubModal: React.FC<OPDSHubModalProps> = ({
                               <button
                                 onClick={() => handleDownloadBook(entry)}
                                 disabled={isDownloading}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-50 text-white text-xs font-medium transition-colors"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-contrast text-xs font-medium transition-colors"
                               >
                                 {isDownloading ? (
                                   <>

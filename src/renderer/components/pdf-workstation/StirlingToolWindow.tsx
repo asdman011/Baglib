@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, BookOpen, BookPlus, CheckCircle2, ExternalLink, FileText, FolderOpen, RotateCcw, Save, Search, Upload, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, BookPlus, CheckCircle2, ExternalLink, FileText, FolderOpen, LayoutGrid, RotateCcw, Save, Search, Upload, X } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Layer } from '../ui/Layer';
 import { Modal } from '../ui/Modal';
@@ -10,7 +10,7 @@ import { STIRLING_INTERACTIVE_ENDPOINTS } from '../../../shared/stirling-contrac
 import { resolveDroppedFilePath } from '../../utils/file-path-helper';
 import { StirlingToolOptionsForm } from './StirlingToolOptionsForm';
 import { ToolReport, isToolReport } from './StirlingToolReport';
-import { PDF_REASONS, pdfNotice } from './pdf-reasons';
+import { pdfNotice, pdfToolErrorKey } from './pdf-reasons';
 import { ADDITIONAL_FILES, TOOLS_WITHOUT_INPUT_FILE, TOOL_INPUT_TYPES, buildHubPipelineConfig, defaultToolValues, invalidToolOption, missingToolOption, type ToolOptionValues } from './stirling-tool-options';
 
 export interface ToolWindowTool {
@@ -31,10 +31,9 @@ interface Props {
   onFinished?: () => void;
   /** Opens a library file in the reader. Missing where the window already belongs to the reader. */
   onOpenInReader?: (filePath: string) => void;
+  /** PDF-12: opens an interactive tool directly in the open reader beside the book. */
+  onOpenInThisReader?: (toolId: string, filePath?: string) => void;
 }
-
-/** Tools that ask for a password themselves: "locked" then means that the password typed was wrong. */
-const ASKS_PASSWORD = new Set(['remove-password', 'change-permissions', 'add-password']);
 
 const PDF_ONLY = ['pdf'];
 const fileName = (file: string) => file.split(/[/\\]/u).pop() ?? file;
@@ -45,7 +44,7 @@ export function formatBytes(bytes: number, lang: 'ar' | 'en'): string {
   return new Intl.NumberFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en', { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: value < 10 && unit !== 'byte' ? 1 : 0 }).format(value);
 }
 
-export function StirlingToolWindow({ tool, name, englishName, description, initialBookId, onClose, onFinished, onOpenInReader }: Props) {
+export function StirlingToolWindow({ tool, name, englishName, description, initialBookId, onClose, onFinished, onOpenInReader, onOpenInThisReader }: Props) {
   const { t, lang, dir, books, theme } = useWorkspace();
   const isDark = theme === 'dark';
   const needsFile = !TOOLS_WITHOUT_INPUT_FILE.has(tool.id);
@@ -133,8 +132,8 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
         const read = report?.ok === true && report.data.text !== undefined ? JSON.parse(report.data.text) as unknown : undefined;
         setResult({ ...answer.data, ...(isToolReport(read) ? { report: read } : {}) });
         onFinished?.();
-      } else setError(t(answer.error === 'encrypted' && ASKS_PASSWORD.has(tool.id) ? 'pdfWrongPassword' : PDF_REASONS[answer.error] ?? 'pdfSuiteOperationFailed'));
-    } catch { setError(t('pdfSuiteOperationFailed')); } finally { setRunning(false); }
+      } else setError(t(pdfToolErrorKey(answer.error, tool.id)));
+    } catch { setError(t(pdfToolErrorKey(undefined, tool.id))); } finally { setRunning(false); }
   };
 
   const act = async (action: 'save' | 'open' | 'reveal' | 'add') => {
@@ -148,7 +147,8 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
 
   const surface = isDark ? 'bg-canvas border-border text-white' : 'bg-white border-border text-text';
   const blocked = running || needsFile && !chosen || !interactive && (Boolean(missing) || Boolean(invalid));
-  const why = needsFile && !chosen ? t('pdfToolChooseFirst') : interactive ? '' : missing ? t('stirlingOptRequired', { name: t(missing.label) }) : invalid ? t(invalid) : '';
+  // PDF-18: format validation messages stand right under their field, so only missing-file/required hints sit in the footer.
+  const why = needsFile && !chosen ? t('pdfToolChooseFirst') : interactive ? '' : missing ? t('stirlingOptRequired', { name: t(missing.label) }) : '';
   const shrunk = result?.sourceBytes && tool.id === 'compress-pdf' ? Math.round((1 - result.bytes / result.sourceBytes) * 100) : 0;
   const unsure = result?.notice === 'words-unsure' || result?.notice === 'words-left';
 
@@ -213,7 +213,7 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
           )}
 
           {interactive
-            ? <p className="text-xs leading-relaxed rounded-xl bg-primary/10 p-3">{t(onOpenInReader ? 'pdfToolWorksInReader' : 'pdfToolWorksInThisReader')}</p>
+            ? <p className="text-xs leading-relaxed text-text-muted">{t(onOpenInThisReader ? 'pdfToolWorksInThisReader' : 'pdfToolWorksInReader')}</p>
             : <StirlingToolOptionsForm toolId={tool.id} values={values} onChange={next => { setValues(next); setError(''); }} />}
 
           <div ref={outcome} aria-live="polite">
@@ -261,7 +261,9 @@ export function StirlingToolWindow({ tool, name, englishName, description, initi
           {why && !running && <span role="status" className="me-auto text-[11px] text-text-muted">{why}</span>}
           <Button variant="secondary" size="sm" disabled={running} onClick={onClose}>{t(result ? 'close' : 'cancel')}</Button>
           {interactive
-            ? onOpenInReader && <Button size="sm" data-tool-run disabled={!chosen} icon={<BookOpen size={14} />} onClick={() => chosen && onOpenInReader(chosen.path)}>{t('pdfToolOpenReader')}</Button>
+            ? onOpenInThisReader
+              ? <Button size="sm" data-tool-run data-tool-open-beside disabled={needsFile && !chosen} icon={<LayoutGrid size={14} />} onClick={() => onOpenInThisReader(tool.id, chosen?.path)}>{t('pdfToolOpenBesideBook')}</Button>
+              : onOpenInReader && <Button size="sm" data-tool-run disabled={!chosen} icon={<BookOpen size={14} />} onClick={() => chosen && onOpenInReader(chosen.path)}>{t('pdfToolOpenReader')}</Button>
             : <Button size="sm" data-tool-run loading={running} disabled={blocked} variant={result ? 'secondary' : 'primary'} icon={result ? <RotateCcw size={14} /> : undefined} onClick={() => void run()}>{result ? t('pdfToolRunAgain') : name}</Button>}
         </div>
       </div></Modal>

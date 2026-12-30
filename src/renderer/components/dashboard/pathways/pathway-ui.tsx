@@ -217,9 +217,9 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, source, op
 }
 
 /** Adds a step to a stage, or to a new stage when one is typed. */
-export function AddStep({ pathwayId, section, sections, actions, label, onAdded }: { pathwayId: string; section: string; sections?: string[]; actions: PathwayActions; label?: string; /** Then what the step reads or hears is chosen. */ onAdded?: (step: PathwayItem) => void }) {
+export function AddStep({ pathwayId, section, sections, actions, label, onAdded, initialOpen = false, onCancel }: { pathwayId: string; section: string; sections?: string[]; actions: PathwayActions; label?: string; /** Then what the step reads or hears is chosen. */ onAdded?: (step: PathwayItem) => void; initialOpen?: boolean; onCancel?: () => void }) {
   const { t } = useThemeLanguage();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [title, setTitle] = useState('');
   const [stage, setStage] = useState(section);
   const add = () => {
@@ -235,7 +235,7 @@ export function AddStep({ pathwayId, section, sections, actions, label, onAdded 
       <datalist id={`pathway-stages-${pathwayId}`}>{sections.filter(Boolean).map(name => <option key={name} value={name} />)}</datalist>
     </>}
     <input autoFocus className={`${field} flex-1 basis-60`} data-pathway-step-input value={title} onChange={event => setTitle(event.target.value)} maxLength={300} placeholder={t('pathwayStepTitle')} aria-label={t('pathwayStepTitle')} dir="auto" />
-    <Button type="submit" size="sm" variant="secondary" disabled={!title.trim()} icon={<Check className="size-4" />}>{t('pathwayAddStep')}</Button>
-    <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>{t('cancel')}</Button>
+    <Button type="submit" size="sm" variant="primary" disabled={!title.trim()} icon={<Check className="size-4" />}>{t('pathwayAddStep')}</Button>
+    <Button type="button" size="sm" variant="ghost" onClick={() => { if (onCancel) onCancel(); else setOpen(false); }}>{t('cancel')}</Button>
   </form>;
 }

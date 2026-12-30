@@ -751,6 +751,7 @@ const AVAILABLE_PIPELINE_STEPS: {
 export function StirlingToolsHub({
   onClose,
   onOpenInWorkstation,
+  onOpenInteractiveTool,
   initialView = 'columns',
   actionsPanel,
   initialToolId,
@@ -758,6 +759,8 @@ export function StirlingToolsHub({
 }: {
   onClose: () => void;
   onOpenInWorkstation?: (fileUrlOrWorkId: string) => void;
+  /** PDF-12: opens an interactive tool directly in the open reader beside the book. */
+  onOpenInteractiveTool?: (toolId: string, filePath?: string) => void;
   initialView?: 'columns' | 'pipelines';
   actionsPanel?: React.ReactNode;
   initialToolId?: string;
@@ -1759,6 +1762,7 @@ export function StirlingToolsHub({
           onClose={() => setSelectedTool(null)}
           onFinished={() => void refreshData()}
           onOpenInReader={onOpenInWorkstation && ((filePath: string) => { setSelectedTool(null); onOpenInWorkstation(filePath); })}
+          onOpenInThisReader={onOpenInteractiveTool && ((toolId: string, filePath?: string) => { setSelectedTool(null); onOpenInteractiveTool(toolId, filePath); })}
         />
       )}
 

@@ -1,5 +1,6 @@
 'use client';
-import { PDF_REASONS, pdfNotice } from '../pdf-workstation/pdf-reasons';
+import { PDF_REASONS, pdfNotice, resolveInteractiveHubTool } from '../pdf-workstation/pdf-reasons';
+import { proposePdfSaveFilename } from '../../../shared/pdf-filename';
 import { Layer } from '../ui/Layer';
 import type { ReaderHeaderProps } from './ReaderHeader';
 import { clampZoom } from '../../libs/reader/pdf-zoom';
@@ -166,6 +167,26 @@ const MODE_TABS: { id: StirlingWorkstationMode; labelKey: TranslationKey; defaul
 ];
 
 const HUB_WINDOWS: Partial<Record<PdfFeature, string>> = { 'convert-file-pdf': 'convert-file-to-pdf', crop: 'crop', inspect: 'doc-properties', 'repair-metadata': 'repair-pdf' };
+
+const OPERATION_FILENAME_LABELS: Partial<Record<PdfOperation, TranslationKey>> = {
+  'edit-content': 'pdfFilenameEdited',
+  'page-numbers': 'pdfFilenameNumbered',
+  compress: 'pdfFilenameCompressed',
+  organize: 'pdfFilenameOrganized',
+  watermark: 'pdfFilenameWatermarked',
+  redact: 'pdfFilenameRedacted',
+  encrypt: 'pdfFilenameProtected',
+  sanitize: 'pdfFilenameCleaned',
+  sign: 'pdfFilenameSigned',
+  ocr: 'pdfFilenameOcr',
+  'scale-pages': 'pdfFilenameScaled',
+  'multi-page-layout': 'pdfFilenameLayout',
+  'pdf-to-single-page': 'pdfFilenameSinglePage',
+  'add-image': 'pdfFilenameEdited',
+  'unlock-forms': 'pdfFilenameUnlocked',
+  'edit-toc': 'pdfFilenameToc',
+  crop: 'pdfFilenameCropped',
+};
 
 export function PdfWorkstationPanel({
   workId,
@@ -342,6 +363,7 @@ export function PdfWorkstationPanel({
   const [saved, setSaved] = useState(false);
   const [starting, setStarting] = useState(false);
   const [tool, setTool] = useState<PdfFeature>(workId ? 'inspect' : 'create');
+  const [requestedEditSubtool, setRequestedEditSubtool] = useState<'find-replace' | 'text' | 'ink' | 'image' | 'numbers' | 'forms' | undefined>(undefined);
   const [inspection, setInspection] = useState<PdfInspection | null>(null);
   const [preview, setPreview] = useState<{ page: number; image: string; width: number; height: number } | null>(null);
   const [output, setOutput] = useState<PdfJob | null>(null);
@@ -1028,6 +1050,56 @@ export function PdfWorkstationPanel({
     }
   };
 
+  const proposedOutputName = (targetOutput: PdfJob, outputIndex: number): string => {
+    const item = targetOutput.outputs?.[outputIndex];
+    const format = item?.format ?? 'pdf';
+    const currentBookTitle = readerIntegration?.bookTitle || books.find(book => book.id === workId)?.title || '';
+    let actionLabel = '';
+    if (targetOutput.operation === 'split') {
+      actionLabel = t('pdfFilenamePart', { number: (outputIndex + 1).toLocaleString(lang) });
+    } else if (targetOutput.operation === 'edit-content' && outcome?.replaced !== undefined) {
+      actionLabel = t('pdfFilenameWordsReplaced');
+    } else if (format === 'pdf') {
+      const key = OPERATION_FILENAME_LABELS[targetOutput.operation];
+      if (key) actionLabel = t(key);
+    } else if ((targetOutput.outputs?.length ?? 0) > 1) {
+      actionLabel = t('pdfFilenamePart', { number: (outputIndex + 1).toLocaleString(lang) });
+    }
+    return proposePdfSaveFilename({
+      bookTitle: currentBookTitle,
+      sourceFilename: session?.filename,
+      actionLabel,
+      format,
+      fallbackStem: item?.filename,
+    });
+  };
+
+  const openInteractiveHubTool = (toolId: string, pickedPath?: string) => {
+    setHubView('columns');
+    setHubInitialTool(undefined);
+    setIsToolsHubOpen(false);
+    if (pickedPath && filePath && pickedPath !== filePath) {
+      const other = books.find(book => book.filePath === pickedPath);
+      if (other) {
+        openBookForReading(other);
+        return;
+      }
+    }
+    const target = resolveInteractiveHubTool(toolId);
+    if (!target) return;
+    if (target.kind === 'compare') {
+      readingActions?.onCompare?.();
+      return;
+    }
+    setReaderToolsVisible(true);
+    setCollapsedChrome(previous => previous.filter(zone => zone !== 'tools'));
+    setBarSection(undefined);
+    setRequestedEditSubtool(target.editSubtool);
+    setTool(target.tool);
+    setMode(target.mode);
+    setToolDirectoryOpen(false);
+  };
+
   const saveStagedOutput = async (
     targetOutput: PdfJob,
     outputIndex: number,
@@ -1041,11 +1113,13 @@ export function PdfWorkstationPanel({
       setPdfPassword(fileUrl, lockInfo.userPassword, activePasswordHolder);
     }
     try {
+      const suggestedName = mode === 'copy' ? proposedOutputName(targetOutput, outputIndex) : undefined;
       const res = await api().save({
         jobId: targetOutput.id,
         outputIndex,
         mode,
         ...(saveTitle !== undefined ? { title: saveTitle } : {}),
+        ...(suggestedName ? { suggestedName } : {}),
       });
       if (res.ok) {
         if (mode === 'overwrite') {
@@ -2365,6 +2439,7 @@ export function PdfWorkstationPanel({
                 onProtect={() => { setHubInitialTool('add-password'); setIsToolsHubOpen(true); }} /></React.Suspense> : undefined}
               onSelect={(selected, selectedMode) => {
                 if (openInHub(selected)) return;
+                setRequestedEditSubtool(undefined);
                 setTool(selected);
                 setMode(selectedMode);
                 setToolDirectoryOpen(false);
@@ -2392,9 +2467,10 @@ export function PdfWorkstationPanel({
                 if (pageEditorRef.current?.sessionId !== session.id) throw new Error('Organizer unavailable');
                 pageEditorRef.current.appendPages(pages);
               } : undefined}
-              key={`${session.id}:${tool}`}
+              key={`${session.id}:${tool}:${requestedEditSubtool ?? ''}`}
               tool={tool}
               mode={mode}
+              initialEditSubtool={requestedEditSubtool}
               session={session}
               page={page}
               rect={rect}
@@ -2446,12 +2522,17 @@ export function PdfWorkstationPanel({
           )}
 
           {job?.state === 'running' && (
-            <div role="status" className="p-3 rounded-xl border border-border/30 bg-primary/10 space-y-2">
+            <div role="status" data-pdf-running-status className="p-3 rounded-xl border border-border/30 bg-primary/10 flex items-center justify-between gap-2">
               <p className="text-xs text-primary-text dark:text-primary-text">
-                {job.operation === 'saved-action' ? t('pdfActionStep', { step: job.actionStep ?? 1, total: job.actionSteps ?? 1 }) : t('pdfSuiteProgress', { current: job.current, total: job.total })}
+                {job.operation === 'saved-action'
+                  ? t('pdfActionStep', { step: (job.actionStep ?? 1).toLocaleString(lang), total: (job.actionSteps ?? 1).toLocaleString(lang) })
+                  : job.total > 0 && job.current > 0
+                    ? t('pdfSuiteProgress', { current: job.current.toLocaleString(lang), total: job.total.toLocaleString(lang) })
+                    : t('pdfToolWorking')}
               </p>
               <button
                 type="button"
+                data-pdf-running-stop
                 onClick={() => {
                   void window.electronAPI.pdfEditor
                     .cancel(job.id)
@@ -2461,7 +2542,7 @@ export function PdfWorkstationPanel({
                     })
                     .catch(() => setError('storage'));
                 }}
-                className="text-xs underline text-primary-text dark:text-primary-text"
+                className="shrink-0 text-xs font-semibold underline text-primary-text dark:text-primary-text cursor-pointer"
               >
                 {t('pdfSuiteCancel')}
               </button>
@@ -2496,6 +2577,7 @@ export function PdfWorkstationPanel({
                 {session?.sha256 && <Button data-pdf-save-here className="w-full gap-2" disabled={stagedBusy} onClick={() => void saveStaged(0, 'overwrite')}><Save className="size-4" aria-hidden="true" />{t('pdfSaveHere')}</Button>}
                 <Button data-pdf-save-copy variant={session?.sha256 ? 'secondary' : undefined} className="w-full" disabled={stagedBusy} onClick={() => void saveStaged(0, 'copy')}>{t('pdfSaveNewFile')}</Button>
                 <Button data-pdf-undo-change variant="ghost" size="sm" className="w-full gap-2" disabled={stagedBusy} onClick={() => void undoChange()}><RotateCcw className="size-4 rtl:-scale-x-100" aria-hidden="true" />{t('pdfUndoChange')}</Button>
+                <p data-pdf-new-file-hint className="text-xs leading-relaxed text-text-muted">{t('pdfNewFileNamed', { name: proposedOutputName(output, 0) })}</p>
                 {session?.sha256 && <p className="text-xs leading-relaxed text-text-muted">{t('pdfOldKept')}</p>}
                 <details className="text-xs">
                   <summary className="cursor-pointer text-text-muted hover:text-text">{t('pdfSaveOtherWays')}</summary>
@@ -2513,7 +2595,7 @@ export function PdfWorkstationPanel({
                   </div>
                 </details>
               </> : <div className="max-h-48 space-y-2 overflow-y-auto">{output.outputs.map((item, index) => (
-                <Button key={item.filename} variant="secondary" className="w-full break-all" disabled={stagedBusy} onClick={() => void saveStaged(index, 'copy')}>{t('pdfSaveOutput', { name: item.filename })}</Button>
+                <Button key={`${item.filename}:${index}`} data-pdf-save-output variant="secondary" className="w-full break-all" disabled={stagedBusy} onClick={() => void saveStaged(index, 'copy')}>{t('pdfSaveOutput', { name: proposedOutputName(output, index) })}</Button>
               ))}</div>}
             </section>
           )}
@@ -2528,6 +2610,7 @@ export function PdfWorkstationPanel({
             initialView={hubView}
             initialToolId={hubInitialTool}
             initialBookId={workId}
+            onOpenInteractiveTool={openInteractiveHubTool}
             actionsPanel={<PdfSavedActions disabled={!session || starting || job?.state === 'running'} available={capabilities.filter(item => item.available).map(item => item.feature)} labels={featureKeys} onRun={action => { setIsToolsHubOpen(false); void start('saved-action', { action }); }} />}
             onClose={() => { setHubView('columns'); setHubInitialTool(undefined); setIsToolsHubOpen(false); }}
           />

@@ -3,7 +3,7 @@
 // the plan is made, and whether there is an exam or a deadline. Only what the chosen answer needs is shown under it.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Library, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Library, Plus, Sparkles, X } from 'lucide-react';
 import { useThemeLanguage, useWorkspace } from '../../context/WorkspaceContext';
 import { AddButton, AddIconButton, Hint, Segments } from '../../add-material/add-ui';
 import { openAddMaterial } from '../../add-material/open';
@@ -14,80 +14,23 @@ import { LibraryPicker, type Picked } from './LibraryPicker';
 import { SourceCover } from './SourceCover';
 import { sourceViews } from './pathway-sources';
 import { Button, Modal } from '../../ui';
-import { ContextMenu } from '../../ui/ContextMenu';
 import { useRemoteConsent } from '../../ai/useRemoteConsent';
 import { useLearningMode } from '../../ai/useLearningMode';
-import { BUILT_IN_TEMPLATES } from '../PathwayTemplateGallery';
 import { summarizeOutline } from '../../../../shared/pathway-model';
-import { formatCountText } from '../../../../shared/count-format';
 import { parseOutline, type Pathway, type PathwayKind, type PathwayTemplate } from '../../../../shared/pathways';
 import { DeadlineFields, emptyDeadline, saveDeadline, type DeadlineValue } from './DeadlineFields';
 import { field } from './pathway-ui';
-import type { TranslationKey } from '../../../translations';
-
-function formatPlanSummary(
-  stages: number,
-  steps: number,
-  lang: 'ar' | 'en',
-  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
-): string {
-  const stepText = formatCountText(
-    steps,
-    lang,
-    {
-      ar: {
-        zero: t('pwStepCount_zero'),
-        one: t('pwStepCount_one'),
-        two: t('pwStepCount_two'),
-        few: t('pwStepCount_few'),
-        many: t('pwStepCount_many'),
-        other: t('pwStepCount_other'),
-      },
-      en: {
-        zero: t('pwStepCount_zero'),
-        one: t('pwStepCount_one'),
-        other: t('pwStepCount_other'),
-      },
-    },
-    { localizeDigits: true },
-  );
-  if (stages <= 0) return stepText;
-  const stageText = formatCountText(
-    stages,
-    lang,
-    {
-      ar: {
-        zero: t('pwStageCount_zero'),
-        one: t('pwStageCount_one'),
-        two: t('pwStageCount_two'),
-        few: t('pwStageCount_few'),
-        many: t('pwStageCount_many'),
-        other: t('pwStageCount_other'),
-      },
-      en: {
-        zero: t('pwStageCount_zero'),
-        one: t('pwStageCount_one'),
-        other: t('pwStageCount_other'),
-      },
-    },
-    { localizeDigits: true },
-  );
-  return t('pwPlanSummaryJoin', { first: stageText, last: stepText });
-}
+import { buildTemplateChoices, formatPlanSummary, OutlinePlanInput, StagesInOrderToggle, TemplateChoiceList, type PlanChoice } from './PathwayPlanPicker';
 
 /** 'none': only a name and the material; steps come later. */
 type Mode = 'none' | 'template' | 'outline' | 'ai';
-type Choice = { id: string; name: string; kind: PathwayKind; outline: string; builtIn: boolean; aiGenerated?: boolean };
 
 export function NewPathwayDialog({ open, templates, also, onClose, onCreated, onTemplateRemoved }: {
   open: boolean; templates: PathwayTemplate[]; /** What the pathway is made for (KEY-862); whoever asks puts it in. */ also?: { reference: string; title: string }; onClose: () => void;
   onCreated: (pathway: Pathway, message: string) => void | Promise<void>; onTemplateRemoved: (id: string) => void;
 }) {
   const { t, dir, lang } = useThemeLanguage();
-  const choices: Choice[] = useMemo(() => [
-    ...BUILT_IN_TEMPLATES.map(row => ({ id: row.id, name: t(row.name), kind: row.kind, outline: t(row.outline), builtIn: true })),
-    ...templates.map(row => ({ id: row.id, name: row.name, kind: row.kind, outline: row.outline, builtIn: false, aiGenerated: row.aiGenerated })),
-  ], [t, templates]);
+  const choices: PlanChoice[] = useMemo(() => buildTemplateChoices(templates, t), [t, templates]);
   const { books } = useWorkspace();
   const { series } = useLibrarySeries(books);
   const [mode, setMode] = useState<Mode>('none');
@@ -197,23 +140,7 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
               { id: 'ai', label: t('pwModeAi'), disabled: aiOff, title: aiOff ? t('aiLearningModeOffNotice') : undefined }]} />
             {mode === 'none' && <Hint>{t('pwModeNoneHint')}</Hint>}
 
-          {mode === 'template' && <ul role="radiogroup" aria-label={t('pwModeTemplate')} className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-2xl border border-border">
-              {choices.map(row => {
-                const meta = summarizeOutline(row.outline), on = row.id === chosen;
-                const line = <button type="button" role="radio" aria-checked={on} data-template-use={row.id} onClick={() => setChosen(row.id)}
-                  className={`flex w-full cursor-pointer items-start gap-3.5 px-4 py-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${on ? 'bg-primary-subtle' : 'bg-surface-raised hover:bg-text/4'}`}>
-                  <span aria-hidden="true" className={`mt-1 grid size-5 shrink-0 place-items-center rounded-full border-2 ${on ? 'border-primary-text' : 'border-border-hover'}`}>{on && <span className="size-2.5 rounded-full bg-primary-text" />}</span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-baseline justify-between gap-x-4"><b dir="auto" className="text-base leading-snug">{row.name}</b><span className="text-[13px] text-text-muted">{[t(row.kind === 'research' ? 'pathwayKindResearch' : 'pathwayKindCurriculum')].filter(kind => kind !== row.name).map(kind => `${kind} · `)}{t('pwTemplateMeta', { stages: meta.sections.length, steps: meta.steps })}</span></span>
-                    {on && <span dir="auto" className="text-sm leading-normal text-text-muted" data-template-stages>{meta.sections.join(lang === 'ar' ? ' ← ' : ' → ')}</span>}
-                    {row.aiGenerated && <span className="text-[13px] text-text-muted">{t('aiGeneratedMarker')}</span>}
-                  </span>
-                </button>;
-                return row.builtIn
-                  ? <li key={row.id} data-template-card={row.id}>{line}</li>
-                  : <ContextMenu key={row.id} as="li" data-template-card={row.id} items={[{ id: 'remove', label: t('pathwayRemoveTemplate'), icon: <Trash2 className="size-4" />, danger: true, onClick: () => removeTemplate(row.id) }]}>{line}</ContextMenu>;
-              })}
-            </ul>}
+          {mode === 'template' && <TemplateChoiceList choices={choices} chosen={chosen} onSelect={setChosen} onRemove={removeTemplate} />}
 
           {mode === 'ai' && <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
@@ -228,15 +155,11 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
             {drafted && <p className="text-xs leading-relaxed text-text-muted">{t('pathwayAiNotice')}</p>}
           </div>}
 
-          {(mode === 'outline' || (mode === 'ai' && drafted)) && <label className="flex flex-col gap-1.5 text-sm">{t('pathwayOutline')}
-            <textarea className="min-h-40 w-full rounded-xl border border-border bg-surface-raised p-3 text-sm leading-loose" rows={8} value={outline} onChange={event => setOutline(event.target.value)} maxLength={20000} placeholder={t('pathwayOutlineHint')} dir="auto" data-pathway-outline />
-          </label>}
+          {(mode === 'outline' || (mode === 'ai' && drafted)) && <OutlinePlanInput value={outline} onChange={setOutline} />}
 
             {(mode === 'outline' || mode === 'ai' && drafted) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><span id="pw-kind" className="text-[15px]">{t('pathwayKind')}</span>
               <Segments<PathwayKind> labelledBy="pw-kind" mark="pathway-kind" value={kind} onChange={setKind} options={[{ id: 'curriculum', label: t('pathwayKindCurriculum') }, { id: 'research', label: t('pathwayKindResearch') }]} /></div>}
-            {pathKind === 'curriculum' && stageCount >= 2 && <label className="flex cursor-pointer items-center gap-2.5 text-[15px]">
-              <input type="checkbox" checked={inOrder} onChange={event => setInOrder(event.target.checked)} className="size-5 accent-[var(--color-primary)]" data-pathway-in-order />{t('pwStagesInOrder')}
-            </label>}
+            {pathKind === 'curriculum' && stageCount >= 2 && <StagesInOrderToggle checked={inOrder} onChange={setInOrder} />}
           </section>
           <DeadlineFields kind={pathKind} value={deadline} onChange={setDeadline} outline={steps} stageCount={stageCount} />
           {failed && <p role="alert" className="text-sm">{t('pathwayError')}</p>}

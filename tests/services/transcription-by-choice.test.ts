@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_WHISPER_MODEL, encodePcm16Wav, whisperSettings, type WhisperSettings } from '../../src/shared/transcription';
 import { TranscriptionService } from '../../src/main/services/transcription/transcription.service';
-import { answerTranscription, dismissTranscribing, LECTURE_TRANSCRIBED_EVENT, lectureTranscribing, offerTranscription, stopTranscribing } from '../../src/renderer/libs/lecture-transcribing';
+import { answerTranscription, askTranscription, transcribingTime, dismissTranscribing, LECTURE_TRANSCRIBED_EVENT, lectureTranscribing, offerTranscription, stopTranscribing } from '../../src/renderer/libs/lecture-transcribing';
 
 // KEY-839: nothing is written down unless the reader asks for it.
 
@@ -61,7 +61,7 @@ test('lectures that were added are asked about, and "no" leaves them as they are
   assert.deepEqual(lectureTranscribing.state().asked.map(item => item.id), ['a', 'e'], 'one that brings its text, one from YouTube and one that is gone are not asked about');
   assert.deepEqual(lectureTranscribing.state().queue, [], 'nothing starts before the answer');
   answerTranscription([], 'auto', false);
-  assert.deepEqual(lectureTranscribing.state(), { asked: [], queue: [] });
+  assert.deepEqual(lectureTranscribing.state(), { asked: [], wanted: false, queue: [] });
   assert.equal(settings.lectures, 'ask', 'the next ones are asked about again');
 });
 
@@ -80,7 +80,7 @@ test('the answer can hold from now on, in both directions', async () => {
   await offerTranscription([lecture('a')] as never); answerTranscription([], 'auto', true);
   assert.equal(settings.lectures, 'never');
   await offerTranscription([lecture('b')] as never);
-  assert.deepEqual(lectureTranscribing.state(), { asked: [], queue: [] }, 'not asked any more');
+  assert.deepEqual(lectureTranscribing.state(), { asked: [], wanted: false, queue: [] }, 'not asked any more');
   settings = whisperSettings({ lectures: 'ask' });
   await offerTranscription([lecture('c')] as never); answerTranscription(['c'], 'en', true);
   assert.equal(settings.lectures, 'always');
@@ -94,4 +94,24 @@ test('nothing is asked when transcription is not installed', async () => {
   available = false;
   await offerTranscription([lecture('a')] as never);
   assert.deepEqual(lectureTranscribing.state().asked, []);
+});
+
+test('LEC-02: one lecture is asked about from its own page, also when it has a text already', async () => {
+  settings = whisperSettings({ lectures: 'never' }); texts.add('a');
+  askTranscription(lecture('a', { duration: 600 }) as never);
+  assert.equal(lectureTranscribing.state().wanted, true);
+  assert.deepEqual(lectureTranscribing.state().asked.map(item => [item.id, item.again]), [['a', true]]);
+  answerTranscription(['a'], 'ar', false);
+  assert.equal(lectureTranscribing.state().wanted, false);
+  await ended();
+  assert.equal(lectureTranscribing.state().queue[0].state, 'failed', 'it was really written again: there is no sound to read in a test');
+  assert.equal(settings.lectures, 'never', 'what holds for new lectures stays as it was');
+});
+
+test('LEC-02: the time is only told once this computer has done one', () => {
+  assert.equal(transcribingTime(600), null);
+  const kept = new Map([['baglib.transcribe-speed.v1', '4']]);
+  Object.assign((globalThis as { window?: object }).window!, { localStorage: { getItem: (key: string) => kept.get(key) ?? null } });
+  assert.equal(transcribingTime(600), 150);
+  assert.equal(transcribingTime(undefined), null);
 });

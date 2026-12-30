@@ -5,7 +5,7 @@
 // the earlier stages fold away so the learner tests themself on the last one (testing and spacing research, see the plan).
 
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Lock, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, LayoutGrid, List, Lock, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useThemeLanguage } from '../../context/WorkspaceContext';
 import { ContextMenu } from '../../ui/ContextMenu';
 import { Button, Menu } from '../../ui';
@@ -25,6 +25,9 @@ import { usePartWords } from './part-words';
 import { AddStep, dotsButton, field, KindTag, RenamePathwayForm, StepRow, useDates, useDeadlineText, useRemoved, type PathwayActions } from './pathway-ui';
 import { PathwayPageTop, topButton } from './PathwayPageTop';
 import { DeadlineDialog } from './DeadlineFields';
+import { applyOutlineToExistingPathway, buildTemplateChoices, formatPlanSummary, OutlinePlanInput, StagesInOrderToggle, TemplateChoiceList } from './PathwayPlanPicker';
+import { summarizeOutline } from '../../../../shared/pathway-model';
+import { parseOutline } from '../../../../shared/pathways';
 
 const PAST_PROGRESS_KEY: Record<PluralCategory, TranslationKey> = {
   zero: 'pwPastProgress_zero',
@@ -54,10 +57,153 @@ function Question({ pathway, question, actions }: { pathway: PathwayDetail; ques
   </blockquote>;
 }
 
-export function PathwayPage({ pathway, entry, config, prereqs, actions, sources, onBack, onRemoved, onTemplateSaved }: {
+/** PTH-10: three ways to begin on an empty pathway page, keeping name, sources and exam date intact. */
+function EmptyPathwayStarter({
+  pathway,
+  templates,
+  actions,
+  onStepAdded,
+  onTemplateRemoved,
+}: {
+  pathway: PathwayDetail;
+  templates: readonly PathwayTemplate[];
+  actions: PathwayActions;
+  onStepAdded?: (step: PathwayItem) => void;
+  onTemplateRemoved?: (id: string) => void;
+}) {
+  const { t, lang } = useThemeLanguage();
+  const { showToast } = useToast();
+  const [choice, setChoice] = useState<'none' | 'step' | 'template' | 'outline'>('none');
+  const [chosenTemplate, setChosenTemplate] = useState('staged');
+  const [outline, setOutline] = useState('');
+  const [inOrder, setInOrder] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const planChoices = useMemo(() => buildTemplateChoices(templates, t), [templates, t]);
+  const selectedTemplate = planChoices.find(row => row.id === chosenTemplate) ?? planChoices[0] ?? null;
+  const activeOutline = choice === 'template' ? (selectedTemplate?.outline ?? '') : choice === 'outline' ? outline : '';
+  const parsedSteps = useMemo(() => parseOutline(activeOutline), [activeOutline]);
+  const summary = useMemo(() => summarizeOutline(activeOutline), [activeOutline]);
+  const stageCount = summary.sections.length;
+  const planSummary = summary.steps > 0 ? formatPlanSummary(stageCount, summary.steps, lang === 'ar' ? 'ar' : 'en', t) : '';
+
+  const removeTemplate = (id: string) => {
+    void window.electronAPI.pathways.removeTemplate(id).then(() => {
+      onTemplateRemoved?.(id);
+      if (chosenTemplate === id) setChosenTemplate('staged');
+    }).catch(() => setFailed(true));
+  };
+
+  const applyPlan = async () => {
+    if (!parsedSteps.length || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await applyOutlineToExistingPathway({
+        pathwayId: pathway.id,
+        kind: pathway.kind,
+        outline: activeOutline,
+        inOrder,
+      });
+      actions.refresh();
+      showToast({
+        message: choice === 'template' && selectedTemplate
+          ? t('pwPlanAppliedFromTemplate', { name: selectedTemplate.name })
+          : t('pwPlanApplied'),
+      });
+    } catch {
+      // What was added before the failure is shown, so that a second try does not add it twice.
+      actions.refresh();
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cards = [
+    { id: 'step' as const, icon: Plus, title: t('pwBeginStepTitle'), desc: t('pwBeginStepDesc') },
+    { id: 'template' as const, icon: LayoutGrid, title: t('pwBeginTemplateTitle'), desc: t('pwBeginTemplateDesc') },
+    { id: 'outline' as const, icon: List, title: t('pwBeginOutlineTitle'), desc: t('pwBeginOutlineDesc') },
+  ];
+
+  return (
+    <section aria-labelledby="pw-begin-heading" data-pathway-empty-starter className="flex flex-col gap-4">
+      <h2 id="pw-begin-heading" className="text-base font-bold text-text">{t('pwBeginHeading')}</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {cards.map(card => {
+          const Icon = card.icon;
+          const active = choice === card.id;
+          return (
+            <button
+              key={card.id}
+              type="button"
+              data-pathway-begin={card.id}
+              aria-pressed={active}
+              onClick={() => { setFailed(false); setChoice(current => (current === card.id ? 'none' : card.id)); }}
+              className={`flex cursor-pointer flex-col items-start gap-2 rounded-2xl border p-4 text-start transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+                active
+                  ? 'border-primary bg-primary-subtle'
+                  : 'border-border bg-surface-raised hover:border-border-hover hover:bg-surface-hover'
+              }`}
+            >
+              <Icon className={`size-5 ${active ? 'text-primary-text' : 'text-text'}`} aria-hidden="true" />
+              <span className="text-sm font-bold leading-snug text-text">{card.title}</span>
+              <span className="text-xs leading-relaxed text-text-muted">{card.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {choice === 'step' && (
+        <div data-pathway-begin-panel="step" className="rounded-2xl border border-border bg-surface-raised p-4">
+          <AddStep pathwayId={pathway.id} section="" sections={[]} actions={actions} initialOpen onCancel={() => setChoice('none')} onAdded={onStepAdded} />
+        </div>
+      )}
+
+      {choice === 'template' && (
+        <div data-pathway-begin-panel="template" className="flex flex-col gap-4 rounded-2xl border border-border bg-surface-raised p-5">
+          <TemplateChoiceList
+            choices={planChoices}
+            chosen={chosenTemplate}
+            onSelect={setChosenTemplate}
+            onRemove={onTemplateRemoved ? removeTemplate : undefined}
+          />
+          {pathway.kind === 'curriculum' && stageCount >= 2 && <StagesInOrderToggle checked={inOrder} onChange={setInOrder} />}
+          {failed && <p role="alert" className="text-sm text-danger">{t('pathwayError')}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <span className="text-xs text-text-muted" data-pathway-begin-summary>{planSummary}</span>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setChoice('none')}>{t('cancel')}</Button>
+              <Button type="button" size="sm" variant="primary" disabled={busy || !parsedSteps.length} data-pathway-begin-apply onClick={() => void applyPlan()}>{t('pwBeginApply')}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {choice === 'outline' && (
+        <div data-pathway-begin-panel="outline" className="flex flex-col gap-4 rounded-2xl border border-border bg-surface-raised p-5">
+          <OutlinePlanInput value={outline} onChange={setOutline} autoFocus />
+          {pathway.kind === 'curriculum' && stageCount >= 2 && <StagesInOrderToggle checked={inOrder} onChange={setInOrder} />}
+          {failed && <p role="alert" className="text-sm text-danger">{t('pathwayError')}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <span className="text-xs text-text-muted" data-pathway-begin-summary>{parsedSteps.length ? planSummary : t('pwOutlineNeeded')}</span>
+            <div className="flex items-center gap-2">
+              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setChoice('none')}>{t('cancel')}</Button>
+              <Button type="button" size="sm" variant="primary" disabled={busy || !parsedSteps.length} data-pathway-begin-apply onClick={() => void applyPlan()}>{t('pwBeginApply')}</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function PathwayPage({ pathway, entry, config, prereqs, actions, sources, templates = [], onBack, onRemoved, onTemplateSaved, onTemplateRemoved }: {
   /** The sources beside the plan: what they are, how wide the margin is, and the ways to add one. */ sources: { model: PathwaySourcesModel; margin: number; open: OpenSource; choices: Choice[]; setStep: (step: PathwayItem) => void };
   pathway: PathwayDetail; entry: PathwayFocusEntry; config: CurriculumExamConfig | null; prereqs: PrerequisitesMap;
-  actions: PathwayActions; onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void;
+  templates?: readonly PathwayTemplate[];
+  actions: PathwayActions; onBack: () => void; onRemoved: () => void; onTemplateSaved: (template: PathwayTemplate) => void; onTemplateRemoved?: (id: string) => void;
 }) {
   const { t, lang } = useThemeLanguage();
   const { showToast } = useToast();
@@ -238,11 +384,22 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
     </div>}
 
     <div className="flex flex-col gap-4" data-pathway-steps>
-      {entry.stages.length === 0 && <p className="rounded-2xl border border-dashed border-border-hover p-6 text-sm text-text-muted">{t('pathwayStepsEmptyDesc')}</p>}
-      {entry.stages.map(stage => (review && stage.index < entry.stages.length - 1 ? null
-        : <StageCard key={stage.name} sources={sources} stage={stage} current={entry.stage?.name === stage.name} pathway={pathway} sections={sections} prereqs={prereqs}
-            ordered={ordered} nextId={entry.next?.id ?? null} actions={{ ...actions, move, moveStage }} />))}
-      <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} onAdded={sources.setStep} />
+      {entry.stages.length === 0 ? (
+        <EmptyPathwayStarter
+          pathway={pathway}
+          templates={templates}
+          actions={actions}
+          onStepAdded={sources.setStep}
+          onTemplateRemoved={onTemplateRemoved}
+        />
+      ) : (
+        <>
+          {entry.stages.map(stage => (review && stage.index < entry.stages.length - 1 ? null
+            : <StageCard key={stage.name} sources={sources} stage={stage} current={entry.stage?.name === stage.name} pathway={pathway} sections={sections} prereqs={prereqs}
+                ordered={ordered} nextId={entry.next?.id ?? null} actions={{ ...actions, move, moveStage }} />))}
+          <AddStep pathwayId={pathway.id} section="" sections={sections} actions={actions} onAdded={sources.setStep} />
+        </>
+      )}
     </div>
 
     <DeadlineDialog open={deadlineOpen} onClose={() => setDeadlineOpen(false)} kind={kind} pathwayId={pathway.id} name={pathway.name} config={config} outline={outline} stageCount={entry.stages.length} onSaved={actions.refresh} />

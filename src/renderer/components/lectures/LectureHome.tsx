@@ -21,7 +21,7 @@ import { playlistAddress, type OnlineAdded } from '../../../shared/online-lectur
 import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
 import { firstRows, lectureGroups, LECTURES_FOLDED_KEY, readFolded, lectureLength, lectureToGoOn, nextInSeries, type LectureGroup, type LectureOrder, type LectureShown } from './lecture-list';
 import { matches, notesOfLecture } from './lecture-notes';
-import { AutoTranscribeDialog } from './AutoTranscribeDialog';
+import { askTranscription } from '../../libs/lecture-transcribing';
 import { LectureConfirmModal } from './LectureDialogs';
 import { OnlineLecturesDialog } from './OnlineLecturesDialog';
 
@@ -103,7 +103,6 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
   }, []);
   const [naming, setNaming] = useState<LectureSeries | 'new' | null>(null);
   const [renamingLecture, setRenamingLecture] = useState<Lecture | null>(null);
-  const [transcribing, setTranscribing] = useState<Lecture | null>(null);
   /** From YouTube: something new, or the playlist of a series looked at again. */
   const [fromYouTube, setFromYouTube] = useState<LectureSeries | 'new' | null>(null);
   const [deletingSeries, setDeletingSeries] = useState<LectureSeries | null>(null);
@@ -243,7 +242,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
     return [
       { id: 'rename-lecture', label: t('lectureRename'), icon: <Pencil className="size-4" />, marks: { 'data-lecture-rename': true }, onClick: () => setRenamingLecture(lecture) },
       ...(!lecture.online && !lecture.missing ? [
-        { id: 'transcribe-lecture', label: t('lectureWriteDown'), icon: <Captions className="size-4" />, marks: { 'data-lecture-card-transcribe': true }, onClick: () => setTranscribing(lecture) },
+        { id: 'transcribe-lecture', label: t('lectureWriteDown'), icon: <Captions className="size-4" />, marks: { 'data-lecture-card-transcribe': true }, onClick: () => askTranscription(lecture) },
       ] : []),
       ...(canMove ? [
         {
@@ -386,8 +385,6 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
       onSubmit={name => { void apply(naming === 'new' ? api.series.create(name) : api.series.update(naming.id, { name })); setNaming(null); }} />}
     {renamingLecture && <NameDialog kind="lecture" title={t('lectureRename')} initial={renamingLecture.title} label={t('lectureNameLabel')} maxLength={300} submit={t('save')} onClose={() => setRenamingLecture(null)}
       onSubmit={name => { const target = renamingLecture; setRenamingLecture(null); void renameLecture(target, name); }} />}
-    {transcribing && <AutoTranscribeDialog lectureId={transcribing.id} title={transcribing.title} filePath={transcribing.path} onClose={() => setTranscribing(null)}
-      onCompleted={() => {}} onOpenTranscript={() => { const id = transcribing.id; setTranscribing(null); onOpen(id); }} />}
     {fromYouTube && <OnlineLecturesDialog series={fromYouTube === 'new' ? undefined : fromYouTube} onAdded={onOnline} onClose={() => setFromYouTube(null)} />}
     <LectureConfirmModal
       open={Boolean(deletingSeries)}

@@ -185,8 +185,8 @@ export function PathwaysView() {
       {!data || !focus
         ? (failed ? null : <FeedbackSkeleton />)
         : open && entry
-          ? <><PathwayPage key={open.id} sources={{ model: sources, margin: layout.margin, open: openSource, choices: adding.choices, setStep: setSetting }} pathway={open} entry={entry} config={data.configs[open.id] ?? null} prereqs={data.prereqs[open.id] ?? {}} actions={actions}
-                onBack={() => setOpenId(null)} onRemoved={() => { setOpenId(null); void load(); }} onTemplateSaved={saved => setTemplates(current => [...current, saved])} />
+          ? <><PathwayPage key={open.id} sources={{ model: sources, margin: layout.margin, open: openSource, choices: adding.choices, setStep: setSetting }} pathway={open} entry={entry} config={data.configs[open.id] ?? null} prereqs={data.prereqs[open.id] ?? {}} templates={templates} actions={actions}
+                onBack={() => setOpenId(null)} onRemoved={() => { setOpenId(null); void load(); }} onTemplateSaved={saved => setTemplates(current => [...current, saved])} onTemplateRemoved={id => setTemplates(current => current.filter(row => row.id !== id))} />
               {layout.place === 'column' && <div className="!col-start-3 row-start-1 ms-[52px]"><div className="sticky top-8"><SourcesColumn model={sources} reading={reading} choices={adding.choices} actions={actions} open={openSource} onFold={() => setFolded(true)} /></div></div>}</>
           : <PathwaysHome data={data} focus={focus} actions={actions} onOpen={id => setOpenId(id)} onCreate={() => setCreating(true)} />}
     </div>

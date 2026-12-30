@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import { BookA, BookOpen, Pin, Search } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
-import { NAV_GROUPS, NAV_ITEMS, NAV_SECTIONS, navItemAvailable } from './nav-model';
+import { NAV_ITEMS, navItemAvailable } from './nav-model';
+import type { TranslationKey } from '../../translations';
 import { NewObjectMenu } from './NewObjectMenu';
 import { NotificationBadge, NotificationBell, useUnreadNotificationCount } from './NotificationCenter';
 import { useAddons } from '../features/useAddons';
@@ -23,9 +24,14 @@ const COLORS: Record<string, string> = {
   pathways: 'bg-orange-700',
   settings: 'bg-zinc-600', support: 'bg-zinc-600',
 };
-/** The groups of the navigation model; the Islamic one also holds its own page and the dictionary. */
-const groupItems = (id: string, items: string[]) => (id === 'islamic' ? ['islamic', ...items, 'dictionary'] : items);
-const GROUPS = NAV_SECTIONS.flatMap(section => section.groupIds).map(id => NAV_GROUPS.find(group => group.id === id)!).map(group => ({ ...group, itemIds: groupItems(group.id, group.itemIds) }));
+/** TOP-06: four places per row, one row per group, with group names distinct from place names. */
+export const LAUNCHER_GROUPS: readonly { id: string; labelKey: TranslationKey; itemIds: readonly string[] }[] = [
+  { id: 'home', labelKey: 'navHomeGroup', itemIds: ['dashboard', 'planner', 'pathways', 'statistics'] },
+  { id: 'library', labelKey: 'navLibraryGroup', itemIds: ['library', 'lectures', 'feed', 'categories'] },
+  { id: 'islamic', labelKey: 'navIslamicGroup', itemIds: ['quran', 'sunnah', 'bayan', 'dictionary'] },
+  { id: 'notes', labelKey: 'navNotesGroup', itemIds: ['notes', 'notes-boards', 'notes-cards', 'islamic'] },
+];
+const GROUPS = LAUNCHER_GROUPS;
 export const OPEN_APP_LAUNCHER_EVENT = 'baglib:open-app-launcher';
 const OPEN_DELAY = 120, CLOSE_DELAY = 280;
 const never = () => () => {};
@@ -153,7 +159,7 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
     );
   };
 
-  const grid = 'grid grid-cols-2 gap-1 sm:grid-cols-3';
+  const grid = 'grid grid-cols-2 gap-1 sm:grid-cols-4';
   const unread = useUnreadNotificationCount();
   const hint = `${t('appLauncher')} (${shortcutHint('navigation')})`;
   return (
@@ -174,7 +180,7 @@ export function AppLauncher({ onSearchQuran, onSearchSunnah }: { onSearchQuran?:
       {inPage && createPortal(
         <div ref={panel} id="app-launcher-panel" dir={dir} data-app-launcher-panel={open ? 'open' : 'closed'} role="dialog" aria-label={t('appLauncher')} hidden={!open}
           onPointerEnter={event => { if (event.pointerType !== 'touch') clearTimeout(timer.current); }} onPointerLeave={leave} onKeyDown={arrows}
-          className="app-launcher-panel fixed start-2 top-[3.25rem] z-[8900] max-h-[calc(100dvh-4rem)] w-[37rem] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface-raised p-3 font-sans text-main shadow-2xl select-none">
+          className="app-launcher-panel fixed start-2 top-[3.25rem] z-[8900] max-h-[calc(100dvh-4rem)] w-[44rem] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-subtle bg-surface-raised p-3 font-sans text-main shadow-2xl select-none">
           <div className="mb-2 flex items-center justify-between gap-3">
             <button type="button" data-app-home onClick={() => openItem('dashboard')} title={t('navDashboard')} aria-label={t('navDashboard')} className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg p-1 text-start hover:bg-canvas focus-visible:outline-2 focus-visible:outline-focus">
               <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-primary-text/30 bg-primary/10 text-primary-text"><BookOpen className="size-4" aria-hidden="true" /></span>

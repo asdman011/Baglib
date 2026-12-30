@@ -12,6 +12,7 @@ import { runPdfWorker } from '../services/pdf-editor/process';
 import { publishPdfOutput } from '../services/pdf-editor/publication';
 
 import { pdfCapabilities, type PdfError, type PdfResult } from '../../shared/types/pdf-editor';
+import { proposePdfSaveFilename, sanitizeProposedFilename } from '../../shared/pdf-filename';
 import { registerPdfCloudIpc } from './pdf-cloud';
 import { registerPdfCollaborationIpc } from './pdf-collaboration';
 import { pdfEngineTools } from '../services/pdf-editor/tools';
@@ -235,9 +236,17 @@ export function registerPdfEditorIpc(options: { viewCacheDirectory?: string } = 
       return { saved: true, session };
     }
     const window = BrowserWindow.fromWebContents(event.sender);
-    // The working copy has a plain name; the person looks for the book's.
-    const book = source.path ? path.parse(source.path).name : '';
-    const options = { defaultPath: book ? `${book} (2).${output.format}` : path.basename(output.filename), filters: [{ name: output.format.toUpperCase(), extensions: [output.format] }] };
+    // PDF-16: propose a recognizable, Windows-safe filename under 120 chars; the system dialog asks before overwriting.
+    const workRow = source.workId ? getDatabase().prepare('SELECT title FROM work WHERE id=?').get(source.workId) as { title?: string } | undefined : undefined;
+    const defaultName = typeof input.suggestedName === 'string' && input.suggestedName.trim()
+      ? sanitizeProposedFilename(input.suggestedName, output.format)
+      : proposePdfSaveFilename({
+          bookTitle: workRow?.title,
+          sourceFilename: source.path ? path.basename(source.path) : undefined,
+          fallbackStem: path.basename(output.filename),
+          format: output.format,
+        });
+    const options = { defaultPath: defaultName, filters: [{ name: output.format.toUpperCase(), extensions: [output.format] }] };
     const selection = window ? await dialog.showSaveDialog(window, options) : await dialog.showSaveDialog(options);
     if (selection.canceled || !selection.filePath) return { saved: false };
     if (path.extname(selection.filePath).toLowerCase() !== `.${output.format}`) throw new Error('invalid-request');
