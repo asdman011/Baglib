@@ -55,6 +55,6 @@ if (command === 'list') {
     for (const f of fs.readdirSync(to).filter(f => /^\.send-\d+\.json$/.test(f))) fs.rmSync(path.join(to, f));
     // publish_files takes 256 files at a time
     const parts = Math.ceil(send.length / 250); for (let i = 0; i < parts; i++) fs.writeFileSync(path.join(to, `.send-${i + 1}.json`), JSON.stringify(send.slice(i * 250, i * 250 + 250).map(f => ({ as: 'project/' + f, path: path.join(to, f).replaceAll('\\', '/') }))));
-    console.log(`${d.key}: ${Object.keys(now).length} files, ${send.length} to send in ${parts} lists (${to.replaceAll('\\', '/')}/.send-N.json)`, gone.length ? 'remove ' + JSON.stringify(gone.map(f => 'project/' + f)) : '');
+    console.log(`${d.key}: ${Object.keys(now).length} files, ${send.length} to send in ${parts} lists (${to.replaceAll('\\', '/')}/.send-N.json)`, gone.length ? 'remove ' + JSON.stringify(gone.map(f => 'project/' + f)) : '', fs.existsSync(sentFile) ? '' : 'No note of an earlier upload (.baglib-data/o was cleaned): send every list, then remove whatever list_files shows under project/ that is not in .now.json.');
   }
 } else if (command === 'sent') { known(key); fs.copyFileSync(path.join(out, key, '.now.json'), path.join(out, key, '.sent.json')); console.log('noted', key); } else console.log('list | add <key> <slug> <url> | make <key|all> | sent <key>');

@@ -1,3 +1,8 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-868: the upload tool says when it must send a design whole
+
+**Screens:** none (a tool for the designs).
+
+- The user's own set: its upload notes lived in `.baglib-data/o`, which was cleaned on 30 December. The next upload of a design sends it whole; `own-set.mjs make` says so (KEY-868).
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-868: the designs brought up to date
 
 **Screens:** none in the app. In the designs: every design whose app changed on 29 and 30 December; new page BagLib 11 · Notes › The window about a person (`not-person-01`).
