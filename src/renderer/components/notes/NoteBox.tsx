@@ -67,6 +67,10 @@ export interface NoteBoxProps extends Pick<React.HTMLAttributes<HTMLElement>, 'c
   marks?: Record<`data-${string}`, string | boolean | undefined>;
   /** Where the words are from. */
   cite: string;
+  /** Optional custom heading shown in the top bar (e.g. page-first book heading, RDR-20). */
+  head?: React.ReactNode;
+  /** Full text shown on hover for `head`; defaults to `cite`. */
+  headTitle?: string;
   /** One line that helps with these words: a root, a meaning, a narrator. */
   help?: { text: string; source?: string } | null;
   /** What the box is called to one who cannot see it. */
@@ -99,7 +103,7 @@ export interface NoteBoxProps extends Pick<React.HTMLAttributes<HTMLElement>, 'c
   host?: Element | null;
 }
 
-export function NoteBox({ ref, marks, cite, help, label, place, words, save, onEmptied, onClose, onOpenNotes, tone, onTone, more, badge, card, passage, voiceOwner, onPinned, autoFocus = true, docked, level = 1000, host, children }: NoteBoxProps) {
+export function NoteBox({ ref, marks, cite, head, headTitle, help, label, place, words, save, onEmptied, onClose, onOpenNotes, tone, onTone, more, badge, card, passage, voiceOwner, onPinned, autoFocus = true, docked, level = 1000, host, children }: NoteBoxProps) {
   const { t, dir } = useThemeLanguage();
   const box = useRef<HTMLElement>(null);
   const editor = useRef<StudyNoteEditorHandle>(null);
@@ -227,7 +231,7 @@ export function NoteBox({ ref, marks, cite, help, label, place, words, save, onE
     onMouseUp={event => event.stopPropagation()} onClick={event => event.stopPropagation()}
     className="fixed flex max-h-[calc(100dvh-16px)] w-[min(320px,calc(100vw-16px))] flex-col rounded-xl bg-surface-raised font-sans text-base leading-[1.6] text-text shadow-[0_1px_0_var(--color-border),0_14px_40px_rgb(44_34_26/.2)] outline-none dark:shadow-[0_0_0_1px_var(--color-border),0_14px_40px_rgb(0_0_0/.45)]">
     <header onPointerDown={drag} data-note-drag className="flex shrink-0 cursor-move touch-none items-center gap-0.5 px-1.5 pt-1">
-      <h2 title={cite} className="min-w-0 flex-1 truncate ps-2 font-sans text-[15px] font-normal leading-[1.7] text-citation"><bdi>— {cite}</bdi></h2>
+      <h2 data-note-head title={headTitle ?? cite} className="min-w-0 flex-1 truncate ps-2 font-sans text-[15px] font-normal leading-[1.7] text-citation">{head ?? <bdi>— {cite}</bdi>}</h2>
       {badge}
       {!docked && <button type="button" data-note-side aria-pressed={pinned} aria-label={t('noteBoxSide')} title={t('noteBoxSide')} onClick={pin} className={`${icon} ${pinned ? 'bg-text/7 text-text' : ''}`}><PanelRight className="size-4 rtl:-scale-x-100" aria-hidden="true" /></button>}
       {extra.length > 0 && <button type="button" data-note-more aria-haspopup="menu" aria-expanded={!!menuAt} aria-label={t('commentMore')} title={t('commentMore')} onClick={event => { const area = event.currentTarget.getBoundingClientRect(); setMenuAt({ x: dir === 'rtl' ? area.right : area.left, y: area.bottom + 2 }); }} className={icon}><MoreHorizontal className="size-4" aria-hidden="true" /></button>}

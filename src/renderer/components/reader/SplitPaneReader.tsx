@@ -271,7 +271,7 @@ export const SplitPaneReader: React.FC<SplitPaneReaderProps> = ({
               title={t('splitVertical')}
               className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 orientation === 'vertical'
-                  ? 'bg-pale-sky-500 text-white shadow-sm'
+                  ? 'bg-primary text-primary-contrast shadow-sm'
                   : 'text-muted hover:text-main'
               }`}
              aria-label={t('splitVertical')}>
@@ -282,7 +282,7 @@ export const SplitPaneReader: React.FC<SplitPaneReaderProps> = ({
               title={t('splitHorizontal')}
               className={`p-1.5 rounded-lg transition-all cursor-pointer ${
                 orientation === 'horizontal'
-                  ? 'bg-pale-sky-500 text-white shadow-sm'
+                  ? 'bg-primary text-primary-contrast shadow-sm'
                   : 'text-muted hover:text-main'
               }`}
              aria-label={t('splitHorizontal')}>

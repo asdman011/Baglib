@@ -577,7 +577,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 onClick={() => handleScopeChange('all')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                   scope === 'all'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
               >
@@ -587,7 +587,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 onClick={() => handleScopeChange('local')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                   scope === 'local'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
               >
@@ -597,7 +597,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 onClick={() => handleScopeChange('online')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                   scope === 'online'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
               >
@@ -607,7 +607,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 onClick={() => handleScopeChange('sources')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                   scope === 'sources'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
               >
@@ -617,7 +617,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 data-search-scope="phrase" onClick={() => handleScopeChange('phrase')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
                   scope === 'phrase'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
               >
@@ -627,7 +627,7 @@ export const SearchHubModal: React.FC<{ initialSearch?: { query: string; scope: 
                 data-search-scope="fulltext" onClick={() => handleScopeChange('fulltext')}
                 className={`px-3 py-1.5 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   scope === 'fulltext'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
               >

@@ -1,7 +1,6 @@
 'use client';
-import { AnchoredPopup, Layer } from '../ui/Layer';
-import { matchesShortcut } from '../actions/shortcuts';
-import { READER_SHORTCUT_SCOPES, ShortcutList } from '../actions/ShortcutList';
+import { AnchoredPopup } from '../ui/Layer';
+import { matchesShortcut, shortcutHint } from '../actions/shortcuts';
 import { Modal } from '../ui/Modal';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Stamp, Ruler, ChevronDown, Circle, Palette, Highlighter, Keyboard, Lock, LockOpen, MessageSquarePlus, MousePointer2, MoveUpRight, Square, SquareDashed, Strikethrough, Type, Underline } from 'lucide-react';
@@ -145,12 +144,96 @@ export function ReaderMarkupBar({ color, onColor, locked, onToggleLock, onShowSh
   </div>;
 }
 
+interface ReaderShortcutRow {
+  labelKey: TranslationKey;
+  ids: readonly string[];
+}
+
+interface ReaderShortcutGroup {
+  id: 'marking' | 'reading' | 'file';
+  titleKey: TranslationKey;
+  rows: readonly ReaderShortcutRow[];
+}
+
+const READER_SHORTCUT_GROUPS: readonly ReaderShortcutGroup[] = [
+  {
+    id: 'marking',
+    titleKey: 'readerShortcutsGroupMarking',
+    rows: [
+      { labelKey: 'shortcutHighlighter', ids: ['reader-highlight'] },
+      { labelKey: 'shortcutColors', ids: ['reader-color-1', 'reader-color-2', 'reader-color-3', 'reader-color-4', 'reader-color-5'] },
+      { labelKey: 'shortcutUnderline', ids: ['reader-underline'] },
+      { labelKey: 'shortcutComment', ids: ['reader-comment'] },
+      { labelKey: 'shortcutStop', ids: ['reader-stop'] },
+    ],
+  },
+  {
+    id: 'reading',
+    titleKey: 'readerShortcutsGroupReading',
+    rows: [
+      { labelKey: 'shortcutFind', ids: ['reader-find'] },
+      { labelKey: 'shortcutPageOnly', ids: ['reader-focus'] },
+      { labelKey: 'readerToolbarShow', ids: ['reader-toolbar'] },
+      {
+        labelKey: 'ctxNavigate',
+        ids: [
+          'reader-page-previous',
+          'reader-page-next',
+          'reader-ArrowLeft',
+          'reader-ArrowRight',
+          'reader-ArrowUp',
+          'reader-ArrowDown',
+          'reader-space-next',
+          'reader-Home',
+          'reader-End',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'file',
+    titleKey: 'readerShortcutsGroupFile',
+    rows: [
+      { labelKey: 'shortcutSave', ids: ['reader-save'] },
+      { labelKey: 'undo', ids: ['reader-undo'] },
+      { labelKey: 'pdfPageEditorRedo', ids: ['reader-redo', 'reader-redo-alt'] },
+      { labelKey: 'readerOpenFiles', ids: ['reader-open'] },
+    ],
+  },
+];
+
 export function ReaderShortcutSheet({ onClose, t }: { onClose: () => void; t: (key: TranslationKey) => string }) {
-  return <Layer><div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-    <Modal open={true} onClose={onClose} asChild label={t('readerShortcutsTitle')}><div role="dialog" aria-modal="true" aria-labelledby="reader-shortcuts-title" data-reader-shortcuts className="w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-2xl border border-subtle bg-surface p-4 text-main shadow-2xl" onClick={event => event.stopPropagation()}>
-      <h2 id="reader-shortcuts-title" className="mb-3 text-sm font-bold">{t('readerShortcutsTitle')}</h2>
-      <ShortcutList t={t} scopes={READER_SHORTCUT_SCOPES} />
-      <button type="button" onClick={onClose} className="mt-4 w-full rounded-lg border border-subtle py-1.5 text-xs font-semibold hover:bg-canvas">{t('close')}</button>
-    </div></Modal>
-  </div></Layer>;
+  return (
+    <Modal open={true} onClose={onClose} title={t('readerShortcutsTitle')} size="md">
+      <div data-reader-shortcuts className="space-y-4 text-xs leading-relaxed text-text">
+        {READER_SHORTCUT_GROUPS.map(group => (
+          <section key={group.id} data-shortcut-group={group.id} className="space-y-1">
+            <h3 className="text-[11px] font-semibold text-text-muted">{t(group.titleKey)}</h3>
+            <dl className="divide-y divide-border/50">
+              {group.rows.map(row => (
+                <div key={row.labelKey} className="flex items-center justify-between gap-3 py-1.5">
+                  <dt className="min-w-0 text-text">{t(row.labelKey)}</dt>
+                  <dd dir="ltr" className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                    {row.ids.map(id => {
+                      const hint = shortcutHint(id);
+                      if (!hint) return null;
+                      return (
+                        <kbd
+                          key={id}
+                          data-shortcut-id={id}
+                          className="inline-flex min-w-5 items-center justify-center rounded-md border border-border bg-canvas px-1.5 py-0.5 font-mono text-[11px] leading-none text-text"
+                        >
+                          {hint}
+                        </kbd>
+                      );
+                    })}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+      </div>
+    </Modal>
+  );
 }

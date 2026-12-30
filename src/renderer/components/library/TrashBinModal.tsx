@@ -263,7 +263,7 @@ export const TrashBinModal: React.FC<TrashBinModalProps> = ({
                   type="button"
                   onClick={handleRestoreSelected}
                   disabled={actionLoading}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-pale-sky-500 text-white hover:bg-pale-sky-600 font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-primary text-primary-contrast hover:opacity-95 font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>{t('restoreSelected')}</span>

@@ -423,7 +423,7 @@ export const MetadataDiffModal: React.FC<MetadataDiffModalProps> = ({
               disabled={selectedCount === 0}
               className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${
                 selectedCount > 0
-                  ? 'bg-pale-sky-500 text-white hover:bg-pale-sky-600 shadow-pale-sky-500/20'
+                  ? 'bg-primary text-primary-contrast hover:opacity-95'
                   : 'bg-canvas text-muted border border-subtle opacity-50 cursor-not-allowed'
               }`}
             >

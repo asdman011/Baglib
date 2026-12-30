@@ -194,7 +194,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
           onClick={onToggleToc}
           className={`p-1.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1 text-xs font-bold shrink-0 ${
             isTocOpen
-              ? 'bg-pale-sky-500 text-white border-pale-sky-500 shadow-sm'
+              ? 'bg-primary text-primary-contrast border-primary shadow-sm'
               : 'bg-canvas/80 border-subtle text-muted hover:text-main'
           }`}
           title={t('tableOfContents')}
@@ -210,7 +210,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
             onClick={onToggleKnowledge}
             className={`p-1.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1 text-xs font-bold shrink-0 ${
               isKnowledgeOpen
-                ? 'bg-pale-sky-500 text-white border-pale-sky-500 shadow-sm'
+                ? 'bg-primary text-primary-contrast border-primary shadow-sm'
                 : 'bg-canvas/80 border-subtle text-muted hover:text-main'
             }`}
             title={t('tabHighlights')}
@@ -260,7 +260,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
             title={t('viewModeSingle')}
             className={`p-1.5 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer ${
               viewMode === 'single'
-                ? 'bg-pale-sky-500 text-white shadow-xs'
+                ? 'bg-primary text-primary-contrast shadow-xs'
                 : 'text-muted hover:text-main'
             }`}
            aria-label={t('viewModeSingle')}>
@@ -272,7 +272,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
             title={t('viewModeTwoColumn')}
             className={`p-1.5 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer ${
               viewMode === 'two-column'
-                ? 'bg-pale-sky-500 text-white shadow-xs'
+                ? 'bg-primary text-primary-contrast shadow-xs'
                 : 'text-muted hover:text-main'
             }`}
            aria-label={t('viewModeTwoColumn')}>
@@ -284,7 +284,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
             title={t('viewModeScrolled')}
             className={`p-1.5 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer ${
               viewMode === 'scrolled'
-                ? 'bg-pale-sky-500 text-white shadow-xs'
+                ? 'bg-primary text-primary-contrast shadow-xs'
                 : 'text-muted hover:text-main'
             }`}
            aria-label={t('viewModeScrolled')}>
@@ -414,7 +414,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
             title={`${t('ocrOpenInspector')} — ${t('ocrEngineBadge')}`}
             className={`p-1.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1 ${
               isOcrInspectorOpen
-                ? 'bg-pale-sky-500 text-white border-pale-sky-500 shadow-sm'
+                ? 'bg-primary text-primary-contrast border-primary shadow-sm'
                 : 'bg-canvas/80 border-subtle text-muted hover:text-main'
             }`}
           >
@@ -493,7 +493,7 @@ export const ZenTopBar: React.FC<ZenTopBarProps> = ({
           title={t('typographySettings')}
           className={`p-1.5 rounded-xl border transition-all cursor-pointer ${
             isSettingsOpen
-              ? 'bg-pale-sky-500 text-white border-pale-sky-500 shadow-sm'
+              ? 'bg-primary text-primary-contrast border-primary shadow-sm'
               : 'bg-canvas/80 border-subtle text-muted hover:text-main'
           }`}
          aria-label={t('typographySettings')}>

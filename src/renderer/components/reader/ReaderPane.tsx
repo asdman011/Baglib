@@ -644,7 +644,7 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
               onClick={() => setIsTocOpen(!isTocOpen)}
               className={`p-1 rounded-lg border transition-all cursor-pointer ${
                 isTocOpen
-                  ? 'bg-pale-sky-500 text-white border-pale-sky-500'
+                  ? 'bg-primary text-primary-contrast border-primary'
                   : 'bg-canvas border-subtle text-muted hover:text-main'
               }`}
               title={t('tableOfContents')}
@@ -661,7 +661,7 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
                 title={t('readerViewPdf')}
                 className={`p-1 rounded text-[10px] font-bold cursor-pointer transition-all ${
                   viewType === 'native_pdf'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
                aria-label={t('readerViewPdf')}>
@@ -672,7 +672,7 @@ export const ReaderPane: React.FC<ReaderPaneProps> = ({
                 title={t('readerViewText')}
                 className={`p-1 rounded text-[10px] font-bold cursor-pointer transition-all ${
                   viewType === 'text_manuscript'
-                    ? 'bg-pale-sky-500 text-white shadow-xs'
+                    ? 'bg-primary text-primary-contrast shadow-xs'
                     : 'text-muted hover:text-main'
                 }`}
                aria-label={t('readerViewText')}>

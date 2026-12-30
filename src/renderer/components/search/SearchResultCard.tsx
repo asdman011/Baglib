@@ -266,7 +266,7 @@ export const SearchResultCard: React.FC<SearchResultCardProps> = ({
                 <button
                   disabled={isImporting}
                   onClick={() => handleImportClick(true)}
-                  className="px-3 py-1.5 rounded-xl bg-pale-sky-500 hover:bg-pale-sky-600 text-white font-bold transition-all shadow-sm shadow-pale-sky-500/20 flex items-center gap-1.5 cursor-pointer text-xs disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-xl bg-primary hover:opacity-95 text-primary-contrast font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer text-xs disabled:opacity-50"
                 >
                   {isImporting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

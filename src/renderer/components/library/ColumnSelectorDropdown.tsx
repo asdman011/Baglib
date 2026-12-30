@@ -133,7 +133,7 @@ export const ColumnSelectorDropdown: React.FC<ColumnSelectorDropdownProps> = ({
                   <div
                     className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
                       isVisible
-                        ? 'bg-pale-sky-500 border-pale-sky-500 text-white'
+                        ? 'bg-primary border-primary text-primary-contrast'
                         : 'border-border/60 bg-surface/50'
                     }`}
                   >

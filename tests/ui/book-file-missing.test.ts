@@ -130,7 +130,7 @@ describe('Reader missing-file screen & error classification (KEY-687)', () => {
     }
     assert.equal(
       translations.en.readerMissingFileMessage,
-      "We can't find this book's file. It may have been moved or renamed.",
+      'The file is no longer where it was. It may have been moved or renamed. Your marks and notes are safe.',
     );
   });
 

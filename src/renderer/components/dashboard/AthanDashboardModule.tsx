@@ -607,7 +607,7 @@ export const AthanDashboardModule: React.FC<AthanDashboardModuleProps> = ({
                 type="button"
                 disabled={syncing}
                 onClick={() => void onDetectLocation()}
-                className="px-3 py-1.5 rounded-xl bg-pale-sky-600 text-white font-bold cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-xl bg-primary text-primary-contrast font-bold cursor-pointer disabled:opacity-50"
               >
                 {tr.athanDetectAutoLocationBtn}
               </button>

@@ -173,7 +173,7 @@ export const BookFileMissingScreen: React.FC<BookFileMissingScreenProps> = ({
                 data-missing-file-locate
                 disabled={locating}
                 onClick={() => void handleLocate()}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-white hover:opacity-95 px-4 py-2.5 text-sm font-semibold transition-opacity cursor-pointer disabled:opacity-60"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-contrast hover:opacity-95 px-4 py-2.5 text-sm font-semibold transition-opacity cursor-pointer disabled:opacity-60"
               >
                 {locating ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />

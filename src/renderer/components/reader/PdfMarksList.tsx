@@ -15,7 +15,7 @@ import { HIGHLIGHT_COLOR_HEX } from './PdfNativeViewer';
 
 export const markKindKeys: Record<MarkKind, TranslationKey> = {
   highlight: 'markupToolHighlight', underline: 'markupToolUnderline', strike: 'markupToolStrike', rect: 'markupToolRect', oval: 'markupToolOval',
-  arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markupToolComment', note: 'markKindNote', question: 'markKindQuestion',
+  arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markKindNote', note: 'markKindNote', question: 'markKindQuestion',
   marker: 'markKindMarker', stamp: 'markupToolStamp', measure: 'markupToolMeasure', quote: 'markKindQuote', bookmark: 'markKindBookmark', review: 'markKindReview',
 };
 const normalize = (text: string) => normalizeArabicText(text, { normalizeTaaMarbuta: false }).toLowerCase();

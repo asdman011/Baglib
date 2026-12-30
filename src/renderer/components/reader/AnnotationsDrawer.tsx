@@ -26,6 +26,7 @@ import { HIGHLIGHT_COLORS } from '../../libs/reader/highlight-manager';
 import type { TranslationKey } from '../../translations';
 import { ExportModal } from './ExportModal';
 import { annotationPage } from '../../../shared/annotation-location';
+import { textStyleOf } from '../../../shared/pdf-markup';
 import { normalizeArabicText } from '../../../shared/utils/text-normalizer';
 import { annotationsToNote } from '../../../shared/annotation-note';
 import { openStudyNote } from '../../utils/study-navigation';
@@ -141,18 +142,9 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
         dir={direction}
         className={embedded ? 'flex min-h-0 h-full w-full flex-col overflow-hidden rounded-xl bg-surface font-sans' : 'absolute top-0 bottom-0 end-0 w-80 sm:w-96 bg-surface/95 backdrop-blur-md border-s border-subtle z-30 shadow-2xl flex flex-col font-sans animate-in duration-200'}
       >
-        {/* Header */}
-        <div className="p-3.5 border-b border-subtle flex items-center justify-between bg-canvas/30 shrink-0">
-          <div className="flex items-center gap-2">
-            <BookMarked className="w-4 h-4 text-pale-sky-500" />
-            <h3 className="font-bold text-main text-xs sm:text-sm">
-              {t('annotationsDrawerTitle')}
-            </h3>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-pale-sky-500/10 text-pale-sky-600 dark:text-pale-sky-400 font-bold">
-              {annotations.length}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
+        {/* Header: full header when standalone; compact actions bar (no duplicate title or close) when embedded (RDR-15) */}
+        {embedded ? (
+          <div className="px-3 py-1.5 border-b border-subtle flex items-center justify-end gap-1 bg-canvas/20 shrink-0">
             <button
               type="button"
               data-annotations-to-note
@@ -162,24 +154,60 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
               aria-label={t('annotationsToNote')}
               className="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer disabled:opacity-40"
             >
-              <NotebookPen className="w-4 h-4" />
+              <NotebookPen className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={handleOpenExport}
               title={t('exportAnnotationsTitle')}
-              className="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-             aria-label={t('exportAnnotationsTitle')}>
-              <Download className="w-4 h-4" />
-            </button>
-            <button
-              onClick={onClose}
-              aria-label={t('close')}
+              aria-label={t('exportAnnotationsTitle')}
               className="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <Download className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        </div>
+        ) : (
+          <div className="p-3.5 border-b border-subtle flex items-center justify-between bg-canvas/30 shrink-0">
+            <div className="flex items-center gap-2">
+              <BookMarked className="w-4 h-4 text-primary-text" aria-hidden="true" />
+              <h3 className="font-bold text-main text-xs sm:text-sm">
+                {t('annotationsDrawerTitle')}
+              </h3>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-text font-bold">
+                {annotations.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                data-annotations-to-note
+                disabled={filteredAnnotations.length === 0}
+                onClick={() => openStudyNote({ content: annotationsToNote(filteredAnnotations, { id: filteredAnnotations[0].bookId, title: bookTitle, sourceId }) })}
+                title={t('annotationsToNote')}
+                aria-label={t('annotationsToNote')}
+                className="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer disabled:opacity-40"
+              >
+                <NotebookPen className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleOpenExport}
+                title={t('exportAnnotationsTitle')}
+                className="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
+                aria-label={t('exportAnnotationsTitle')}>
+                <Download className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t('close')}
+                className="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
 
       {/* Tabs */}
       <div data-annotation-tabs className={`${embedded ? 'grid grid-cols-5' : 'flex items-center overflow-x-auto'} border-b border-subtle bg-canvas/40 p-1 gap-1 text-[11px] shrink-0`}>
@@ -187,7 +215,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
           onClick={() => setActiveTab('all')}
           className={`flex-1 min-w-0 py-1.5 ${embedded ? 'px-1' : 'px-2'} rounded-lg font-bold transition-all text-center whitespace-nowrap cursor-pointer ${
             activeTab === 'all'
-              ? 'bg-pale-sky-500 text-white shadow-sm'
+              ? 'bg-primary text-primary-contrast shadow-sm'
               : 'text-muted hover:text-main'
           }`}
         >
@@ -198,7 +226,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
           title={t('tabHighlights')}
           className={`flex-1 min-w-0 py-1.5 ${embedded ? 'px-1' : 'px-2'} rounded-lg font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
             activeTab === 'highlight'
-              ? 'bg-pale-sky-500 text-white shadow-sm'
+              ? 'bg-primary text-primary-contrast shadow-sm'
               : 'text-muted hover:text-main'
           }`}
          aria-label={t('tabHighlights')}>
@@ -211,7 +239,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
           title={t('tabNotes')}
           className={`flex-1 min-w-0 py-1.5 ${embedded ? 'px-1' : 'px-2'} rounded-lg font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
             activeTab === 'note'
-              ? 'bg-pale-sky-500 text-white shadow-sm'
+              ? 'bg-primary text-primary-contrast shadow-sm'
               : 'text-muted hover:text-main'
           }`}
          aria-label={t('tabNotes')}>
@@ -224,7 +252,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
           title={t('tabBookmarks')}
           className={`flex-1 min-w-0 py-1.5 ${embedded ? 'px-1' : 'px-2'} rounded-lg font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
             activeTab === 'bookmark'
-              ? 'bg-pale-sky-500 text-white shadow-sm'
+              ? 'bg-primary text-primary-contrast shadow-sm'
               : 'text-muted hover:text-main'
           }`}
          aria-label={t('tabBookmarks')}>
@@ -237,7 +265,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
           title={t('tabInk')}
           className={`flex-1 min-w-0 py-1.5 ${embedded ? 'px-1' : 'px-2'} rounded-lg font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer ${
             activeTab === 'ink'
-              ? 'bg-pale-sky-500 text-white shadow-sm'
+              ? 'bg-primary text-primary-contrast shadow-sm'
               : 'text-muted hover:text-main'
           }`}
          aria-label={t('tabInk')}>
@@ -277,7 +305,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
               onClick={() => setScopeFilter('all')}
               className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
                 scopeFilter === 'all'
-                  ? 'bg-pale-sky-500 text-white'
+                  ? 'bg-primary text-primary-contrast'
                   : 'text-muted hover:text-main'
               }`}
             >
@@ -287,7 +315,7 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
               onClick={() => setScopeFilter('current')}
               className={`px-2 py-0.5 rounded-md font-bold transition-all cursor-pointer ${
                 scopeFilter === 'current'
-                  ? 'bg-pale-sky-500 text-white'
+                  ? 'bg-primary text-primary-contrast'
                   : 'text-muted hover:text-main'
               }`}
             >
@@ -366,9 +394,17 @@ export const AnnotationsDrawer: React.FC<AnnotationsDrawerProps> = ({
                       />
                     )}
 
-                    {/* Type indicator */}
-                    <span className="text-[10px] text-muted uppercase font-mono">
-                      {t(item.type === 'highlight' || item.type === 'underline' ? 'tabHighlights' : item.type === 'note' ? 'tabNotes' : item.type === 'bookmark' ? 'tabBookmarks' : 'tabInk')}
+                    {/* Type indicator (RDR-16: unified plain names for highlight, underline, note, bookmark) */}
+                    <span className="text-[11px] font-semibold text-main">
+                      {(() => {
+                        const style = item.type === 'highlight' && item.locationCfiOrPage ? textStyleOf(item.locationCfiOrPage) : null;
+                        if (item.type === 'underline' || style === 'underline') return t('markupToolUnderline');
+                        if (style === 'strike') return t('markupToolStrike');
+                        if (item.type === 'highlight') return t('markupToolHighlight');
+                        if (item.type === 'note') return t('markKindNote');
+                        if (item.type === 'bookmark') return t('markKindBookmark');
+                        return t('tabInk');
+                      })()}
                     </span>
                   </div>
 

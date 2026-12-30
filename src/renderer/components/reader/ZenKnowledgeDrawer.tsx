@@ -109,7 +109,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
             onClick={() => setActiveTab('knowledge')}
             className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'knowledge'
-                ? 'bg-pale-sky-500 text-white shadow-xs'
+                ? 'bg-primary text-primary-contrast shadow-xs'
                 : 'text-muted hover:text-main'
             }`}
           >
@@ -125,7 +125,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
             onClick={() => setActiveTab('typography')}
             className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'typography'
-                ? 'bg-pale-sky-500 text-white shadow-xs'
+                ? 'bg-primary text-primary-contrast shadow-xs'
                 : 'text-muted hover:text-main'
             }`}
           >
@@ -253,7 +253,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                     onClick={() => setFontFamily(f.id)}
                     className={`p-2 rounded-xl border text-start text-xs font-bold transition-all cursor-pointer ${
                       fontFamily === f.id
-                        ? 'bg-pale-sky-500 text-white border-pale-sky-500 shadow-xs'
+                        ? 'bg-primary text-primary-contrast border-primary shadow-xs'
                         : 'bg-canvas border-subtle hover:bg-surface text-muted hover:text-main'
                     }`}
                   >
@@ -275,7 +275,7 @@ export const ZenKnowledgeDrawer: React.FC<ZenKnowledgeDrawerProps> = ({
                     onClick={() => setFontFamily(f.id)}
                     className={`p-2 rounded-xl border text-start text-xs font-bold transition-all cursor-pointer ${
                       fontFamily === f.id
-                        ? 'bg-pale-sky-500 text-white border-pale-sky-500 shadow-xs'
+                        ? 'bg-primary text-primary-contrast border-primary shadow-xs'
                         : 'bg-canvas border-subtle hover:bg-surface text-muted hover:text-main'
                     }`}
                   >

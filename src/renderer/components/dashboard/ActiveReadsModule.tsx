@@ -170,7 +170,7 @@ export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('library')}
-              className="px-4 py-2 rounded-xl bg-pale-sky-600 hover:bg-pale-sky-700 text-white text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-contrast text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               {t('dashOpenLibraryAction')}
@@ -289,7 +289,7 @@ export const ActiveReadsModule: React.FC<ActiveReadsModuleProps> = ({
                       type="button"
                       data-resume-reading={book.id}
                       onClick={() => handleResumeBook(book, currentPage)}
-                      className="w-full py-1.5 px-3 rounded-xl bg-pale-sky-600 hover:bg-pale-sky-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                      className="w-full py-1.5 px-3 rounded-xl bg-primary hover:opacity-95 text-primary-contrast text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5 fill-current rtl:rotate-180" />
                       {t('dashResumeReading')}

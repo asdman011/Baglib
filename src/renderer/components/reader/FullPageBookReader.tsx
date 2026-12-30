@@ -15,6 +15,7 @@ import { openUrlInFeedBrowser } from '../../utils/feed-navigation';
 
 import React, { useState, useLayoutEffect, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   EyeOff,
   BookOpen,
@@ -104,6 +105,7 @@ import { useReaderChrome } from './useReaderChrome';
 import type { PdfReview } from '../../../shared/types/pdf-collaboration';
 import chromeStyles from './reader-chrome.module.css';
 import { Chip } from '../ui/Chip';
+import { IconButton } from '../ui/Button';
 import { getOcrStatusChipInfo, type OcrStatusState } from './pdf-tool-catalogue';
 import { ZenCornerHotspots } from './ZenCornerHotspots';
 import { StepCircle } from '../steps/StepCircle';
@@ -137,7 +139,7 @@ const PdfWorkstationPanel = React.lazy(() => import('./PdfWorkstationPanel').the
 const OcrInspectorDrawer = React.lazy(() => import('./OcrInspectorDrawer').then(m => ({ default: m.OcrInspectorDrawer })));
 const PdfAccessibilityDrawer = React.lazy(() => import('./PdfAccessibilityDrawer').then(m => ({ default: m.PdfAccessibilityDrawer })));
 const PdfReflowModal = React.lazy(() => import('./PdfReflowModal').then(m => ({ default: m.PdfReflowModal })));
-import { isTextTool, markKind, markPage, shapeLocation, textStyleOf, type MarkupTool, type ShapeMark, type TextStyle } from '../../../shared/pdf-markup';
+import { isTextTool, markKind, markPage, shapeLocation, textStyleOf, type MarkKind, type MarkupTool, type ShapeMark, type TextStyle } from '../../../shared/pdf-markup';
 import {
   buildEpubCfi,
   serializeEpubLocation,
@@ -561,7 +563,19 @@ const SourceBookReader: React.FC = () => {
   useEffect(() => { const timer = setTimeout(refreshMarkCounts, 0); return () => clearTimeout(timer); }, [activeBook?.id, refreshMarkCounts]);
   const [activeHighlightColor, setActiveHighlightColor] = useState<string>('amber');
   const [showReaderShortcuts, setShowReaderShortcuts] = useState(false);
-  const { showToast: notify } = useToast();
+  const { showToast: notify, dismissToast } = useToast();
+  const deleteToastIdRef = useRef<string | null>(null);
+  const historyToastIdRef = useRef<string | null>(null);
+  const lastDeletedKindRef = useRef<MarkKind | null>(null);
+  const markBackKey = (kind?: string | null): TranslationKey => {
+    if (kind === 'highlight' || kind === 'marker') return 'markBackHighlight';
+    if (kind === 'underline') return 'markBackUnderline';
+    if (kind === 'note' || kind === 'pin' || kind === 'study_note') return 'markBackNote';
+    if (kind === 'bookmark') return 'markBackBookmark';
+    if (kind === 'question') return 'markBackQuestion';
+    if (kind === 'quote') return 'markBackQuote';
+    return 'markBackOther';
+  };
   const pathwayItem = useAddToPathway(activeBook?.id ? { reference: `book:${activeBook.id}`, title: activeBook.title, by: 'pages' } : null);
   const setShowToast = useCallback((message: string | null) => { if (message) notify({ message }); }, [notify]);
   const [isSavingPdf, setIsSavingPdf] = useState(false);
@@ -2680,14 +2694,29 @@ const SourceBookReader: React.FC = () => {
         fileSaveChanged();
         window.dispatchEvent(new Event('baglib:notes-changed'));
         window.dispatchEvent(new Event('baglib:mark-history-changed'));
-        const [kind, operation, origin] = result.data.action.split('|');
+        const [kind, operation] = result.data.action.split('|');
         const kindKey = { highlight: 'historyKindHighlight', note: 'historyKindNote', question: 'historyKindQuestion', bookmark: 'historyKindBookmark', quote: 'historyKindQuote' } as const;
-        const actionKey = { save: 'historyActionSave', trash: 'historyActionTrash', restore: 'historyActionRestore' } as const;
-        setShowToast(t(redo ? 'historyRedoneDetail' : 'historyUndoneDetail', {
-          kind: t(kindKey[kind as keyof typeof kindKey] || 'historyKindNote'),
-          action: t(operation?.startsWith('comment') ? 'historyActionComment' : actionKey[operation as keyof typeof actionKey] || 'historyActionOther'),
-          origin: t(origin === 'reader' ? 'historyOriginReader' : 'historyOriginNotes'),
-        }));
+        // RDR-16: one plain message after undo, never a second stacked toast beside "Mark deleted. Undo".
+        if (deleteToastIdRef.current) {
+          dismissToast(deleteToastIdRef.current);
+          deleteToastIdRef.current = null;
+        }
+        if (historyToastIdRef.current) {
+          dismissToast(historyToastIdRef.current);
+          historyToastIdRef.current = null;
+        }
+        if (!redo && operation === 'trash') {
+          const resolvedKind = kind === 'highlight' && lastDeletedKindRef.current === 'underline' ? 'underline' : kind;
+          lastDeletedKindRef.current = null;
+          historyToastIdRef.current = notify({ message: t(markBackKey(resolvedKind)), type: 'success' });
+        } else {
+          lastDeletedKindRef.current = null;
+          historyToastIdRef.current = notify({
+            message: t(redo ? 'historyRedoneDetail' : 'historyUndoneDetail', {
+              kind: t(kindKey[kind as keyof typeof kindKey] || 'historyKindNote'),
+            }),
+          });
+        }
         return true;
       }
       if (!options?.silentEmpty || (result.error !== 'nothing-to-undo' && result.error !== 'nothing-to-redo')) {
@@ -2852,13 +2881,20 @@ const SourceBookReader: React.FC = () => {
     removeTempSelectionOverlay();
     setActiveRange(null);
     setSelectedText('');
-    setShowToast(t(type === 'highlight' ? 'highlightSavedToast' : type === 'bookmark' ? 'bookmarkAdded' : 'knowledgeSavedToast', { page: safePage }));
+    setShowToast(t(
+      type === 'highlight'
+        ? (effectiveStyle === 'underline' ? 'underlineSavedToast' : effectiveStyle === 'strike' ? 'strikeSavedToast' : 'highlightSavedToast')
+        : type === 'bookmark' ? 'bookmarkAdded' : 'knowledgeSavedToast',
+      { page: safePage },
+    ));
     return true;
   };
 
   const handleDeleteKnowledgeItem = async (id: string, message = t('feedbackMarkDeleted')) => {
     try {
       const api = window.electronAPI;
+      const deletedItem = knowledgeItems.find(item => item.id === id);
+      const deletedKind = deletedItem ? markKind(deletedItem) : null;
       const previous = await api.knowledgeHistory.versions(id);
       await api.knowledge.delete(id, 'reader');
       setKnowledgeItems(items => items.filter(item => item.id !== id));
@@ -2867,15 +2903,27 @@ const SourceBookReader: React.FC = () => {
       const deleted = await api.knowledgeHistory.versions(id);
       const revision = previous[0]?.revision;
       const expected = deleted[0]?.revision;
-      notify({ message, duration: 8000,
+      lastDeletedKindRef.current = deletedKind;
+      if (deleteToastIdRef.current) {
+        dismissToast(deleteToastIdRef.current);
+        deleteToastIdRef.current = null;
+      }
+      const toastId = notify({ message, duration: 8000,
         ...(revision && expected ? { action: { label: t('undo'), onClick: async () => {
           try {
+            deleteToastIdRef.current = null;
+            lastDeletedKindRef.current = null;
             await api.knowledgeHistory.restore(id, revision, expected, true);
             await reloadMarks();
-            notify({ message: t('feedbackRestored'), type: 'success' });
+            if (historyToastIdRef.current) {
+              dismissToast(historyToastIdRef.current);
+              historyToastIdRef.current = null;
+            }
+            historyToastIdRef.current = notify({ message: t(markBackKey(deletedKind)), type: 'success' });
           } catch { notify({ message: t('feedbackUndoFailed'), type: 'danger' }); }
         } } } : {}),
       });
+      deleteToastIdRef.current = toastId;
       return true;
     } catch { notify({ message: t('feedbackActionFailed'), type: 'danger' }); return false; }
   };
@@ -4026,7 +4074,7 @@ const SourceBookReader: React.FC = () => {
         <button
           disabled={!newNoteText.trim()}
           onClick={handleAddManualNote}
-          className="w-full py-2 rounded-xl bg-pale-sky-500 text-white font-bold text-xs hover:bg-pale-sky-600 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+          className="w-full py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:opacity-95 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>{t('saveNoteBtn')}</span>
@@ -4062,7 +4110,7 @@ const SourceBookReader: React.FC = () => {
         </div>
         <button
           onClick={closeReaderToLibrary}
-          className="px-4 py-2 rounded-xl bg-pale-sky-500 text-white font-bold text-xs hover:bg-pale-sky-600 shadow-md transition-all cursor-pointer"
+          className="px-4 py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:opacity-95 shadow-md transition-all cursor-pointer"
         >
           {t('backToLibrary')}
         </button>
@@ -4257,21 +4305,29 @@ const SourceBookReader: React.FC = () => {
         <style id="baglib-reader-plugins-styles">{pluginStyles}</style>
       )}
 
-      {/* Floating Zen Top Bar */}
-      {isDocumentPanelOpen && effectiveFormat === 'PDF' && legacyPdfWork === activeBook.id && (
+      {/* Floating Zen Top Bar (RDR-18: only a minimal back bar when the file is missing, no marking dock or side panel) */}
+      {isDocumentPanelOpen && effectiveFormat === 'PDF' && legacyPdfWork === activeBook.id && !fileMissing && activeBook?.filePath && (
         <React.Suspense fallback={null}>
           <PdfWorkstationPanel key={activeBook.id} workId={activeBook.id} sourceId={currentSourceId ?? undefined} onClose={() => setIsDocumentPanelOpen(false)} />
         </React.Suspense>
       )}
-      {!isPdfLikeReader && renderChrome()}
-      {!focusMode && !readingMode && activeBook?.filePath && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
+      {fileMissing || !activeBook?.filePath ? (
+        <header data-reader-missing-header dir={workspaceDir} className="relative z-40 flex h-11 min-h-11 w-full shrink-0 items-center border-b border-border bg-surface/95 px-3 text-text">
+          <IconButton size="sm" label={t('backToLibrary')} onClick={closeReaderToLibrary} className="shrink-0">
+            <ArrowLeft className="size-4 rtl:rotate-180" />
+          </IconButton>
+        </header>
+      ) : (
+        !isPdfLikeReader && renderChrome()
+      )}
+      {!focusMode && !readingMode && !fileMissing && activeBook?.filePath && <ReaderToolDock prefs={dockPrefs} onPrefs={setDockPrefs} tool={markupTool} onTool={chooseMarkupTool}
         color={activeHighlightColor} onColor={setActiveHighlightColor} locked={markupLocked} onToggleLock={toggleMarkupLock}
         allowedTools={isReflowable || isDocx ? ['select', 'highlight', 'underline', 'strike', 'comment'] : undefined}
         ink={!isReflowable && !['underline', 'strike'].includes(markupTool) ? { drawn: wordlessPages.has(readingPage) && !isDocx, prefs: markerPrefs, onPrefs: saveMarkerPrefs } : null}
         onShowShortcuts={() => setShowReaderShortcuts(true)} dir={workspaceDir} t={t} />}
 
       {/* Zen Corner Hotspots */}
-      {!isPdfLikeReader && !focusMode && (
+      {!isPdfLikeReader && !focusMode && !fileMissing && activeBook?.filePath && (
       <ZenCornerHotspots
         isCurrentPageBookmarked={isCurrentPageBookmarked}
         onToggleBookmark={handleToggleBookmark}
@@ -4284,7 +4340,7 @@ const SourceBookReader: React.FC = () => {
       />
       )}
 
-      <ReaderSidePanel open={chrome.open && !focusMode} tab={chrome.tab} onTab={chrome.select}
+      <ReaderSidePanel open={chrome.open && !focusMode && !fileMissing && Boolean(activeBook?.filePath)} tab={chrome.tab} onTab={chrome.select}
         onClose={closeChromePanel} width={chrome.width} onResize={chrome.resize} dir={workspaceDir} t={t}>
         {chrome.tab === 'toc' && (<ZenTocDrawer
           embedded
@@ -5089,7 +5145,7 @@ const SourceBookReader: React.FC = () => {
                       <button
                         disabled={isOcrRunning}
                         onClick={() => handleRunOcrPage(readingPage)}
-                        className="px-4 py-2 rounded-xl bg-pale-sky-500 text-white font-bold text-xs hover:bg-pale-sky-600 shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:opacity-95 shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                       >
                         {isOcrRunning ? (
                           <Loader2 className="w-4 h-4 animate-spin" />

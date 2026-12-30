@@ -536,7 +536,7 @@ export const CategoriesOverviewView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openCreateChildModal()}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-pale-sky-600 text-white hover:bg-pale-sky-700 shadow-sm font-semibold text-xs transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary text-primary-contrast hover:opacity-95 shadow-sm font-semibold text-xs transition-all active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{t('addCategory')}</span>
@@ -579,7 +579,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openCreateChildModal()}
-                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pale-sky-600 text-white font-medium text-xs hover:bg-pale-sky-700 transition-colors"
+                  className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-contrast font-medium text-xs hover:opacity-95 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{t('addCategory')}</span>
@@ -914,7 +914,7 @@ export const CategoriesOverviewView: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-pale-sky-600 text-white hover:bg-pale-sky-700 shadow-sm"
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-primary text-primary-contrast hover:opacity-95 shadow-sm"
                 >
                   {t('renameTag')}
                 </button>

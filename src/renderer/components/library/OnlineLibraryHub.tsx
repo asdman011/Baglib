@@ -521,7 +521,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
               }}
               className={`px-3 py-2 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
                 activeSource === src.id
-                  ? 'bg-pale-sky-500 text-white shadow-sm'
+                  ? 'bg-primary text-primary-contrast shadow-sm'
                   : 'bg-surface border border-subtle text-muted hover:text-main hover:bg-canvas'
               }`}
             >
@@ -576,7 +576,7 @@ export const OnlineLibraryHub: React.FC<OnlineLibraryHubProps> = ({
                       (activeSource === 'LibGen' ? isSearchingLibgen : isSearchingAnnas) ||
                       !searchQuery.trim()
                         ? 'bg-muted/30 text-muted cursor-not-allowed'
-                        : 'bg-pale-sky-500 text-white hover:bg-pale-sky-600'
+                        : 'bg-primary text-primary-contrast hover:opacity-95'
                     }`}
                   >
                     {(activeSource === 'LibGen' ? isSearchingLibgen : isSearchingAnnas) ? (

@@ -2630,7 +2630,7 @@ export function PdfWorkstationPanel({
                     const newestActiveBatch = markHistory.find(item => item.status === 'active')?.batch ?? null;
                     const kindKey = { highlight: 'historyKindHighlight', note: 'historyKindNote', question: 'historyKindQuestion', bookmark: 'historyKindBookmark', quote: 'historyKindQuote' } as const;
                     const shapeKey = {
-                      text: 'markupToolText', pin: 'markupToolComment', highlight: 'historyKindHighlight',
+                      text: 'markupToolText', pin: 'markKindNote', highlight: 'historyKindHighlight',
                       underline: 'markupToolUnderline', strike: 'markupToolStrike', rect: 'markupToolRect',
                       oval: 'markupToolOval', arrow: 'markupToolArrow', area: 'markupToolArea',
                       stamp: 'markupToolStamp', measure: 'markupToolMeasure', marker: 'markKindMarker',

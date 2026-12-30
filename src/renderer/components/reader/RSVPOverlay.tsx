@@ -243,7 +243,7 @@ export const RSVPOverlay: React.FC<RSVPOverlayProps> = ({
           {/* Main Play / Pause Button */}
           <button
             onClick={() => controller?.togglePlay()}
-            className="px-6 py-2.5 rounded-2xl bg-pale-sky-500 hover:bg-pale-sky-600 text-white font-bold text-xs flex items-center gap-2 shadow-lg hover:shadow-pale-sky-500/25 transition-all cursor-pointer"
+            className="px-6 py-2.5 rounded-2xl bg-primary hover:opacity-95 text-primary-contrast font-bold text-xs flex items-center gap-2 shadow-lg transition-all cursor-pointer"
           >
             {state.isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             <span>{state.isPlaying ? t('uiRsvpPause') : t('uiRsvpStart')}</span>

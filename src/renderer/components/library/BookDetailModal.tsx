@@ -1178,7 +1178,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                 onClick={() => handleWorkTypeChange(key)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                   isSelected
-                    ? 'bg-pale-sky-500 text-white shadow-sm ring-1 ring-pale-sky-400'
+                    ? 'bg-primary text-primary-contrast shadow-sm ring-1 ring-primary'
                     : 'bg-surface hover:bg-canvas text-muted hover:text-main border border-subtle'
                 }`}
               >
@@ -2193,7 +2193,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
                   <button
                     type="button"
                     onClick={handleAddContributor}
-                    className="px-4 py-2.5 rounded-xl bg-pale-sky-500 text-white font-bold hover:bg-pale-sky-600 transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                    className="px-4 py-2.5 rounded-xl bg-primary text-primary-contrast font-bold hover:opacity-95 transition-all flex items-center justify-center gap-1 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{t('libraryAdd')}</span>
@@ -2605,7 +2605,7 @@ export const BookDetailModal: React.FC<BookDetailModalProps> = ({
               }}
               className={`px-5 py-2 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer ${
                 validation.isValid
-                  ? 'bg-pale-sky-500 text-white hover:bg-pale-sky-600'
+                  ? 'bg-primary text-primary-contrast hover:opacity-95'
                   : 'bg-muted/40 text-muted cursor-not-allowed'
               }`}
             >

@@ -12,6 +12,7 @@ import { StudyNoteContent } from '../notes/StudyNoteContent';
 import { openStudyNote } from '../../utils/study-navigation';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import { cite } from '../../libs/source-facts';
+import { formatReaderNumber } from './reader-chrome-state';
 import { around, type Area } from '../../../shared/beside';
 import { markPage, parseShapeMark } from '../../../shared/pdf-markup';
 import { colorKeys } from './ReaderMarkupBar';
@@ -323,9 +324,20 @@ function CommentWindow({ item, place, save, onClose, onPinned, onWritten, onKept
   const page = markPage(item.location);
   const target = `book:${item.workId}${page ? `#p=${page}` : ''}`;
   const passage = own?.text || item.quotedText || '';
+  const book = books.find(entry => entry.id === item.workId);
+  const bookTitle = book?.title?.trim() ?? '';
+  const pagePrefix = page ? (lang === 'ar' ? `ص ${formatReaderNumber(page, 'ar')}` : `p. ${page}`) : '';
+  const headText = [pagePrefix, bookTitle].filter(Boolean).join(' · ');
+  const headNode = pagePrefix && bookTitle
+    ? <>{pagePrefix}{' · '}<bdi>{bookTitle}</bdi></>
+    : pagePrefix
+      ? pagePrefix
+      : bookTitle
+        ? <bdi>{bookTitle}</bdi>
+        : undefined;
   if (own?.noteId && loading && !note) return null;
 
-  return <NoteBox label={t('commentOne')} cite={cite(target, t('commentOne'), { lang, t, books })} place={find}
+  return <NoteBox label={t('commentOne')} cite={cite(target, t('commentOne'), { lang, t, books })} head={headNode} headTitle={headText || undefined} place={find}
     marks={{ 'data-comment-window': item.id }}
     words={note?.content ?? item.noteContent ?? ''} save={keep} onEmptied={line ? () => void save(current.current, { text: '' }) : onDelete} onClose={onClose} onPinned={onPinned}
     onOpenNotes={words => openStudyNote(current.current.id === COMMENT_DRAFT ? { content: [studyLinkText(target, passage.slice(0, 80) || t('commentOne')), words].filter(Boolean).join('\n\n') } : { id: noteRef.current?.id ?? current.current.id })}

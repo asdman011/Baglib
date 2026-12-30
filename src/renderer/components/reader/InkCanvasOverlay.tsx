@@ -258,7 +258,7 @@ export const InkCanvasOverlay: React.FC<InkCanvasOverlayProps> = ({
               title={t('inkPen')}
               className={`p-1.5 rounded-lg font-bold transition-all ${
                 currentTool === 'pen'
-                  ? 'bg-pale-sky-500 text-white shadow-xs'
+                  ? 'bg-primary text-primary-contrast shadow-xs'
                   : 'text-muted hover:text-main'
               }`}
              aria-label={t('inkPen')}>
@@ -269,7 +269,7 @@ export const InkCanvasOverlay: React.FC<InkCanvasOverlayProps> = ({
               title={t('inkHighlighter')}
               className={`p-1.5 rounded-lg font-bold transition-all ${
                 currentTool === 'highlighter'
-                  ? 'bg-pale-sky-500 text-white shadow-xs'
+                  ? 'bg-primary text-primary-contrast shadow-xs'
                   : 'text-muted hover:text-main'
               }`}
              aria-label={t('inkHighlighter')}>
@@ -280,7 +280,7 @@ export const InkCanvasOverlay: React.FC<InkCanvasOverlayProps> = ({
               title={t('inkEraser')}
               className={`p-1.5 rounded-lg font-bold transition-all ${
                 currentTool === 'eraser'
-                  ? 'bg-pale-sky-500 text-white shadow-xs'
+                  ? 'bg-primary text-primary-contrast shadow-xs'
                   : 'text-muted hover:text-main'
               }`}
              aria-label={t('inkEraser')}>

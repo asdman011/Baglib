@@ -488,7 +488,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
             <span
               className={`flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
                 step === 'select'
-                  ? 'bg-pale-sky-500 text-white shadow-md'
+                  ? 'bg-primary text-primary-contrast shadow-md'
                   : 'bg-pale-sky-500/20 text-pale-sky-500'
               }`}
             >
@@ -505,7 +505,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
             <span
               className={`flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
                 step === 'duplicates'
-                  ? 'bg-pale-sky-500 text-white shadow-md'
+                  ? 'bg-primary text-primary-contrast shadow-md'
                   : step === 'importing' || step === 'summary'
                   ? 'bg-emerald-500/20 text-emerald-500'
                   : 'bg-canvas text-muted border border-subtle'
@@ -524,7 +524,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
             <span
               className={`flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
                 step === 'importing' || step === 'summary'
-                  ? 'bg-pale-sky-500 text-white shadow-md'
+                  ? 'bg-primary text-primary-contrast shadow-md'
                   : 'bg-canvas text-muted border border-subtle'
               }`}
             >
@@ -585,7 +585,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
                       e.stopPropagation();
                       handleBrowseFiles();
                     }}
-                    className="px-5 py-2.5 rounded-2xl bg-pale-sky-500 text-white text-xs font-bold hover:bg-pale-sky-600 shadow-md shadow-pale-sky-500/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-2xl bg-primary text-primary-contrast text-xs font-bold hover:opacity-95 shadow-md transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     <FileText className="w-4 h-4" />
                     <span>{t('browseFilesBtn')}</span>
@@ -1176,7 +1176,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
                 type="button"
                 disabled={stagedFiles.length === 0 || discovering}
                 onClick={handleScanDuplicates}
-                className="px-5 py-2.5 rounded-2xl bg-pale-sky-500 text-white text-xs font-bold hover:bg-pale-sky-600 disabled:opacity-40 disabled:cursor-not-allowed shadow-md shadow-pale-sky-500/20 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-2xl bg-primary text-primary-contrast text-xs font-bold hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-md transition-all flex items-center gap-2 cursor-pointer"
               >
                 <span>{t('scanDuplicatesBtn')}</span>
                 <ForwardArrow className="w-4 h-4" />
@@ -1220,7 +1220,7 @@ export const ImportWizardModal: React.FC<ImportWizardModalProps> = ({
               <button
                 type="button"
                 onClick={() => { setViewMode('library'); handleModalClose(); }}
-                className="px-6 py-2.5 rounded-2xl bg-pale-sky-500 text-white text-xs font-bold hover:bg-pale-sky-600 shadow-md shadow-pale-sky-500/20 transition-all cursor-pointer"
+                className="px-6 py-2.5 rounded-2xl bg-primary text-primary-contrast text-xs font-bold hover:opacity-95 shadow-md transition-all cursor-pointer"
               >
                 {t('finishAndExploreBtn')}
               </button>

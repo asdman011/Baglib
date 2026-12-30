@@ -465,7 +465,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               type="button"
               onClick={handleDownload}
               disabled={isSavingPdf}
-              className="px-4 py-2 rounded-xl bg-pale-sky-500 hover:bg-pale-sky-600 text-white font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer text-xs disabled:opacity-50 disabled:cursor-wait"
+              className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-contrast font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer text-xs disabled:opacity-50 disabled:cursor-wait"
             >
               <Download className="w-4 h-4" />
               <span>{isSavingPdf ? t('readerSavePdfBusy') : t('downloadExportBtn')}</span>

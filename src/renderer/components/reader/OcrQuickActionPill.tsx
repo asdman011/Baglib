@@ -211,10 +211,10 @@ export const OcrQuickActionPill: React.FC<OcrQuickActionPillProps> = ({
               aria-label={runLabel}
               className={`inline-flex items-center gap-1.5 ${level >= 1 ? 'px-2' : 'px-3'} py-1 rounded-full text-xs font-bold transition-all cursor-pointer disabled:opacity-50 shrink-0 ${
                 isOcrRunning
-                  ? 'bg-pale-sky-500 text-white cursor-wait'
+                  ? 'bg-primary text-primary-contrast cursor-wait'
                   : isRecognized
                   ? 'bg-surface border border-subtle hover:bg-canvas text-main shadow-xs'
-                  : 'bg-pale-sky-500 hover:bg-pale-sky-600 text-white shadow-md active:scale-95'
+                  : 'bg-primary hover:opacity-95 text-primary-contrast shadow-md active:scale-95'
               }`}
             >
               {isOcrRunning ? (

@@ -748,7 +748,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     disabled={stats.needsAttention === 0 || isEnrichingAll || isRescanning}
                     onClick={() => handleStartReviewOneByOne(0)}
                     title={t('reviewOneByOneDesc')}
-                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-pale-sky-600 text-white font-bold text-xs hover:bg-pale-sky-700 disabled:opacity-50 shadow-md shadow-pale-sky-500/20 transition-all cursor-pointer"
+                    className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-primary-contrast font-bold text-xs hover:opacity-95 disabled:opacity-50 shadow-md transition-all cursor-pointer"
                    aria-label={t('reviewOneByOneDesc')}>
                     <ListOrdered className="w-3.5 h-3.5" />
                     <span>{t('reviewOneByOne')}</span>
@@ -765,7 +765,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                     onClick={() => setActiveTabFilter('all')}
                     className={`px-2.5 py-1 rounded-xl text-xs font-semibold transition-all shrink-0 cursor-pointer ${
                       activeTabFilter === 'all'
-                        ? 'bg-pale-sky-600 text-white shadow-sm'
+                        ? 'bg-primary text-primary-contrast shadow-sm'
                         : 'bg-canvas border border-subtle text-muted hover:text-main'
                     }`}
                   >
@@ -1233,7 +1233,7 @@ export const MetadataAuditModal: React.FC<MetadataAuditModalProps> = ({
                             <div
                               className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all ${
                                 isSelected
-                                  ? 'bg-pale-sky-600 border-pale-sky-500 text-white'
+                                  ? 'bg-primary border-primary text-primary-contrast'
                                   : 'border-subtle'
                               }`}
                             >

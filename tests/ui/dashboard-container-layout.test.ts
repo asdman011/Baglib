@@ -33,7 +33,10 @@ test('light-theme accents meet text contrast', () => {
   const narrator = css.match(/html:not\(\.dark\) \.sunnah-narrator \{ color: (#[0-9a-f]{6}); \}/i);
   assert.ok(narrator, 'light-theme narrator colour missing');
   assert.ok(ratio(narrator[1], '#f8f6f0') >= 4.5, 'narrator contrast on the light page');
-  // White on pale-sky-600 (#387494) for the active page button.
-  assert.ok(ratio('#ffffff', '#387494') >= 4.5);
-  assert.match(fs.readFileSync(path.resolve('src/renderer/components/library/PaginationBar.tsx'), 'utf8'), /bg-pale-sky-600 text-white/);
+  // The active page button and every main button are evergreen (FND-04), in both themes.
+  for (const evergreen of ['#1e3e2b', '#2d5a3f']) assert.ok(ratio('#ffffff', evergreen) >= 4.5);
+  assert.match(fs.readFileSync(path.resolve('src/renderer/components/library/PaginationBar.tsx'), 'utf8'), /bg-primary text-primary-contrast/);
+  const blue = (fs.readdirSync('src/renderer', { recursive: true }) as string[]).filter(file => file.endsWith('.tsx')
+    && /(["'`])(?:(?!\1)[^\n])*?(?<![:\w-])bg-pale-sky-(?:500|600)(?![\w/-])(?:(?!\1)[^\n])*?text-white/.test(fs.readFileSync(path.join('src/renderer', file), 'utf8')));
+  assert.deepEqual(blue, []);
 });

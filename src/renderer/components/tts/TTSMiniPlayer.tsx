@@ -215,7 +215,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
                       }}
                       className={`px-3 py-1 text-xs rounded-xl font-mono text-start transition-all cursor-pointer ${
                         rate === s
-                          ? 'bg-pale-sky-500 text-white font-bold'
+                          ? 'bg-primary text-primary-contrast font-bold'
                           : 'hover:bg-canvas text-muted hover:text-main'
                       }`}
                      aria-label={t('playbackRateLabel', { rate: s })}>
@@ -318,7 +318,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
                       <button
                         type="submit"
                         disabled={!isCustomDurationValid}
-                        className="rounded-lg bg-pale-sky-500 px-3 py-1.5 text-xs leading-relaxed text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="rounded-lg bg-primary px-3 py-1.5 text-xs leading-relaxed text-primary-contrast cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {t('ttsTimerSet')}
                       </button>
@@ -334,7 +334,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
               title={t('ttsKaraokeLyrics')}
               className={`p-2 rounded-xl transition-all cursor-pointer ${
                 isLyricsOpen
-                  ? 'bg-pale-sky-500 text-white shadow-xs'
+                  ? 'bg-primary text-primary-contrast shadow-xs'
                   : 'hover:bg-canvas text-muted hover:text-main'
               }`}
              aria-label={t('ttsKaraokeLyrics')}>
@@ -407,7 +407,7 @@ export const TTSMiniPlayer: React.FC<TTSMiniPlayerProps> = ({
               title={t('ttsVoiceSettings')}
               className={`p-2 rounded-xl transition-all cursor-pointer ${
                 isSettingsOpen
-                  ? 'bg-pale-sky-500 text-white'
+                  ? 'bg-primary text-primary-contrast'
                   : 'hover:bg-canvas text-muted hover:text-main'
               }`}
              aria-label={t('ttsVoiceSettings')}>

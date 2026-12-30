@@ -294,8 +294,37 @@ export function ReaderHeader({ title, author, format, dir, page, total, onPage, 
         <IconButton size="sm" label={t('searchInBook')} data-reader-search onClick={onSearch} className="shrink-0"><Search className="size-4" /></IconButton>
         {onTools && <IconButton size="sm" label={t(format === 'PDF' ? 'pdfCompactToolsBtn' : 'typographySettings')} data-reader-tools onClick={onTools} className="shrink-0">{format === 'PDF' ? <Wrench className="size-4" /> : <ALargeSmall className="size-4" />}</IconButton>}
         <span data-reader-ocr-status-slot className="inline-flex shrink-0 empty:hidden">{ocrChip}</span>
-        <span data-pdf-save-state={saveState} role="status" title={saveLabel ?? t('readerMarksRecorded')} className={saveState === 'saving' || saveState === 'staged' || saveState === 'incident' ? 'inline-flex shrink-0 items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-medium text-warning' : 'sr-only'}><Check className="size-3" />{saveLabel ?? t('readerMarksRecorded')}</span>
-        {onSave && <IconButton size="sm" label={t('pdfSaveDocument')} data-reader-save disabled={saveDisabled} onClick={onSave} className="shrink-0"><Save className="size-4" /></IconButton>}
+        {/* RDR-17: keep save status in the live region only; show a steady tick on the Save button so the bar never shifts. */}
+        <span data-pdf-save-state={saveState} role="status" className="sr-only">{saveLabel ?? t('readerMarksRecorded')}</span>
+        {onSave && (
+          <IconButton
+            size="sm"
+            label={t('pdfSaveDocument')}
+            title={saveLabel ? `${t('pdfSaveDocument')} — ${saveLabel}` : t('pdfSaveDocument')}
+            data-reader-save
+            disabled={saveDisabled}
+            onClick={onSave}
+            className="relative shrink-0"
+          >
+            <Save className={`size-4 ${saveState === 'saving' ? 'animate-pulse' : ''}`} />
+            {saveState === 'saved' && (
+              <span
+                data-reader-save-tick
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0.5 end-0.5 flex size-3 items-center justify-center rounded-full bg-primary text-primary-contrast ring-1 ring-surface"
+              >
+                <Check className="size-2 stroke-[3]" />
+              </span>
+            )}
+            {(saveState === 'staged' || saveState === 'incident') && (
+              <span
+                data-reader-save-dot={saveState}
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0.5 end-0.5 size-2 rounded-full bg-warning ring-1 ring-surface"
+              />
+            )}
+          </IconButton>
+        )}
         {onToggleDock && !focusMode && <IconButton size="sm" label={t(dockShown ? 'readerDockHide' : 'readerDockShow')} aria-pressed={!!dockShown} data-reader-dock-toggle onClick={event => { event.currentTarget.blur(); onToggleDock(); }}
           className={`shrink-0 ${dockShown ? 'bg-primary/15 text-primary-text' : ''}`}><PencilRuler className="size-4" /></IconButton>}
         {onReadingMode && !focusMode && <IconButton size="sm" label={t('readerReadingMode')} data-reader-reading-mode onClick={event => { event.currentTarget.blur(); onReadingMode(); }} className="shrink-0"><BookOpenText className="size-4" /></IconButton>}

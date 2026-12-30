@@ -417,7 +417,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-mono ${
                     isActive
-                      ? 'bg-pale-sky-500 text-white font-bold'
+                      ? 'bg-primary text-primary-contrast font-bold'
                       : 'bg-subtle/50 text-muted'
                   }`}
                 >
@@ -483,7 +483,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
               <div className="flex items-center gap-3 pt-2">
                 <button
                   onClick={() => setStep('select')}
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-pale-sky-500 hover:bg-pale-sky-600 text-white font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-primary hover:opacity-95 text-primary-contrast font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm"
                 >
                   <Link2 className="w-4 h-4" />
                   <span>{t('audiobookRePairBtn')}</span>
@@ -574,7 +574,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                 <button
                   onClick={handleSearchAbs}
                   disabled={isSearchingAbs}
-                  className="px-4 py-2 rounded-xl bg-pale-sky-500 hover:bg-pale-sky-600 text-white font-bold text-xs transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-contrast font-bold text-xs transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {isSearchingAbs && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{t('search')}</span>
@@ -682,7 +682,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
                           title={isPlayingThis ? t('ttsStopBtn') : t('ttsPreviewAudio')}
                           className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
                             isPlayingThis
-                              ? 'bg-pale-sky-500 text-white border-pale-sky-500'
+                              ? 'bg-primary text-primary-contrast border-primary'
                               : 'hover:bg-canvas text-muted hover:text-main border-subtle'
                           }`}
                          aria-label={isPlayingThis ? t('ttsStopBtn') : t('ttsPreviewAudio')}>
@@ -731,7 +731,7 @@ export const AudiobookPairingDialog: React.FC<AudiobookPairingDialogProps> = ({
               <button
                 onClick={() => setStep('review')}
                 disabled={computedMappings.length === 0}
-                className="px-4 py-2 rounded-xl bg-pale-sky-500 hover:bg-pale-sky-600 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-xl bg-primary hover:opacity-95 disabled:opacity-40 text-primary-contrast text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
               >
                 <span>{t('next')}</span>
                 <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />

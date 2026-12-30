@@ -17,7 +17,7 @@ import { CommentThreads } from '../notes/CommentThreads';
 import { markKindKeys } from './PdfMarksList';
 
 export const shapeKindKeys: Record<ShapeKind, TranslationKey> = {
-  stamp: 'markupToolStamp', measure: 'markupToolMeasure', rect: 'markupToolRect', oval: 'markupToolOval', arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markupToolComment', marker: 'markKindMarker',
+  stamp: 'markupToolStamp', measure: 'markupToolMeasure', rect: 'markupToolRect', oval: 'markupToolOval', arrow: 'markupToolArrow', text: 'markupToolText', area: 'markupToolArea', pin: 'markKindNote', marker: 'markKindMarker',
 };
 
 /**
@@ -160,7 +160,7 @@ export function PdfMarkPopover({ item, at, initialContext, hasCard, onClose, onS
   const titleKey = embeddedFreeText
     ? 'markupToolText'
     : embeddedPin
-      ? 'markupToolComment'
+      ? 'markKindNote'
       : mark
         ? shapeKindKeys[mark.shape]
         : markKindKeys[kind] || 'markKindNote';
