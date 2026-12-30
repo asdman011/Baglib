@@ -39,7 +39,7 @@ export interface MarksPanelProps {
 const under = (event: React.MouseEvent<HTMLElement>, dir: 'rtl' | 'ltr'): Point => { const box = event.currentTarget.getBoundingClientRect(); return { x: dir === 'rtl' ? box.right : box.left, y: box.bottom + 4 }; };
 const small = 'inline-flex cursor-pointer items-center justify-center rounded-md p-1 text-muted hover:bg-surface hover:text-main focus-visible:outline-2 focus-visible:outline-focus';
 
-/** KEY-817: the narrow list beside the bar. It follows the page being read unless the surah or the whole Quran is asked for. */
+/** KEY-817, KEY-970: the small window beside the bar, as high as its list. It follows the page being read unless the surah or the whole Quran is asked for. */
 export function QuranMarksPanel(props: MarksPanelProps) {
   const { tab, onClose, scope, onScope, page, surah, script, places, pagePlaces, notes, highlights, onGo, onAddToList, onOpenNote, onPlaceHere, nameOf, lang, dir, t } = props;
   const [query, setQuery] = useState('');
@@ -67,8 +67,8 @@ export function QuranMarksPanel(props: MarksPanelProps) {
   const any = tab === 'places' ? places.places.length : tab === 'notes' ? notes.length : highlights.length;
   const box = useRef<HTMLElement>(null);
   const title = t(MARKS_TABS.find(([id]) => id === tab)![1]);
-  return <aside ref={box} data-quran-marks-panel={tab} aria-label={title} dir={dir} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } }} className="flex h-full w-full min-w-0 flex-col bg-surface text-main">
-    <header className="flex items-center gap-1 px-3 pt-2"><h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
+  return <aside ref={box} data-quran-marks-panel={tab} aria-label={title} dir={dir} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onClose(); } }} className="flex min-h-0 w-full min-w-0 flex-1 flex-col bg-surface text-main">
+    <header className="flex items-center gap-1 px-3 pt-2.5"><h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
       {tab === 'places' && <button type="button" data-place-here title={t('quranPlaceNewHere')} aria-label={t('quranPlaceNewHere')} onClick={event => onPlaceHere(under(event, dir))} className={small}><BookmarkPlus className="size-4" /></button>}
       {tab === 'lists' && <button type="button" data-new-list title={t('listsNew')} aria-label={t('listsNew')} onClick={() => createListWith(null)} className={small}><Plus className="size-4" /></button>}
       <button type="button" data-quran-marks-close onClick={onClose} title={t('close')} aria-label={t('close')} className={small}><X className="size-4" /></button></header>
@@ -84,8 +84,8 @@ export function QuranMarksPanel(props: MarksPanelProps) {
           return <React.Fragment key={row.key}>
             {scope === 'quran' && (index === 0 || shown[index - 1].surah !== row.surah) && <h3 className="px-1.5 pb-0.5 pt-2.5 text-[11px] font-semibold text-muted"><bdi>{nameOf(row.surah)}</bdi></h3>}
             <div className="group/row relative flex items-center rounded-lg hover:bg-canvas focus-within:bg-canvas">
-              <button type="button" data-quran-mark-row={`${row.surah}:${row.ayah}`} title={row.start} onClick={() => row.onGo ? row.onGo() : onGo({ surah: row.surah, ayah: row.ayah })} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-start leading-6 focus-visible:outline-2 focus-visible:outline-focus">{row.lead}
-                <span className="shrink-0 text-[11px] tabular-nums text-muted">{scope !== 'quran' && <><bdi>{nameOf(row.surah)}</bdi> </>}<bdi>{number(row.ayah)}{row.to > row.ayah && `–${number(row.to)}`}</bdi>{row.word && lines(`${row.surah}:${row.ayah}`) && <> · <bdi dir="rtl" lang="ar" className="font-reading text-[13px] text-main">{lines(`${row.surah}:${row.ayah}`).split(' ')[row.word - 1]}</bdi></>}</span><span dir="auto" className="min-w-0 flex-1 truncate">{row.start}</span></button>
+              <button type="button" data-quran-mark-row={`${row.surah}:${row.ayah}`} title={row.start} onClick={() => row.onGo ? row.onGo() : onGo({ surah: row.surah, ayah: row.ayah })} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-start leading-6 focus-visible:outline-2 focus-visible:outline-focus">{row.lead}<span dir="auto" style={{ textAlign: dir === 'rtl' ? 'right' : 'left' }} className="min-w-0 flex-1 truncate">{row.start}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-muted">{scope !== 'quran' && <><bdi>{nameOf(row.surah)}</bdi> </>}<bdi>{number(row.ayah)}{row.to > row.ayah && `–${number(row.to)}`}</bdi>{row.word && lines(`${row.surah}:${row.ayah}`) && <> · <bdi dir="rtl" lang="ar" className="font-reading text-[13px] text-main">{lines(`${row.surah}:${row.ayah}`).split(' ')[row.word - 1]}</bdi></>}</span></button>
               <span className="absolute inset-y-0 end-0 flex items-center rounded-e-lg bg-canvas ps-1 opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 [@media(hover:none)]:relative [@media(hover:none)]:opacity-100">
                 {note && <button type="button" data-row-open-note onClick={event => onOpenNote(note, under(event, dir))} title={t('quranNoteOpen')} aria-label={t('quranNoteOpen')} className={small}><Pencil className="size-3.5" /></button>}
                 {place && <button type="button" data-row-edit-place aria-expanded={editing === place.id} onClick={() => setEditing(before => before === place.id ? null : place.id)} title={t('quranPlaceEdit')} aria-label={t('quranPlaceEdit')} className={small}><Pencil className="size-3.5" /></button>}

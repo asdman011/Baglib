@@ -119,7 +119,7 @@ export function lineNotes<Note extends { surah: number; from: number; word?: num
 /** What a page has at its top: its width, where the name in the right corner ends, and where the first line begins. */
 export interface PageFrame { width: number; nameRight: number | null; nameTop: number | null; firstTop: number; /** The room over the page up to the edge it hangs from, when that is near. */ head?: number }
 /** The space over the page itself, inside which the ribbons begin. */
-export const PAGE_HEAD = 16;
+export const PAGE_HEAD = 8;
 /**
  * Where the ribbons hang: side by side in the page's right corner, beside the name there. They end before the first line. More
  * than there is room for are gathered in the last one.

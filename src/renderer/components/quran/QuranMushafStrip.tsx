@@ -3,20 +3,21 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TranslationKey } from '../../translations';
+import { PAGE_SPACE } from './quran-page-frame';
 import { useCtrlWheelZoom } from '../../hooks/useCtrlWheelZoom';
 
-/** Height of a Mushaf page for each pixel of its width. */
-const RATIO = 1.47;
 const calm = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The pages side by side on one long strip, from right to left as in the Mushaf: turning a page is moving along it. Without
  * `floating` there is only the page being read, still and flat; the wheel, the keys and the buttons beside it turn it.
  */
-export function QuranMushafStrip({ page, total, zoom, margin, floating, renderPage, onPage, onZoom, t }: {
+export function QuranMushafStrip({ page, total, zoom, margin, ratio, floating, renderPage, onPage, onZoom, t }: {
   page: number; total: number; zoom: number; floating: boolean;
   /** Room to keep free at each side of the page. */
   margin: number;
+  /** Height of a page for each pixel of its width. */
+  ratio: number;
   renderPage: (number: number, width: number, idle: boolean) => React.ReactNode;
   onPage: (number: number) => void; onZoom: (step: 1 | -1) => void;
   t: (key: TranslationKey, params?: Record<string, string | number>) => string;
@@ -35,7 +36,7 @@ export function QuranMushafStrip({ page, total, zoom, margin, floating, renderPa
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const width = Math.max(180, Math.floor(Math.min((size.height - 32) / RATIO * zoom / 100, size.width - margin * 2)));
+  const width = Math.max(180, Math.floor(Math.min((size.height - PAGE_SPACE * 2) / ratio * zoom / 100, size.width - margin * 2)));
   const step = width + margin * 2;
   const pad = Math.max(0, (size.width - step) / 2);
   // Where a page stands on the strip; a page alone is always in the middle.
@@ -125,16 +126,45 @@ export function QuranMushafStrip({ page, total, zoom, margin, floating, renderPa
     <div className="relative h-full" style={{ width: !floating ? '100%' : size.width ? step * total + pad * 2 : '100%' }}>
       {around.map(number => {
         const idle = number !== page;
-        return <div key={number} data-quran-slot={number} className="absolute inset-y-0 snap-center overflow-y-auto overflow-x-clip [overflow-clip-margin:10rem] [scrollbar-width:thin]" style={size.width ? { right: floating ? pad + (number - 1) * step : pad, width: step, paddingInline: margin } : { inset: 0 }}>
+        return <div key={number} data-quran-slot={number} className="absolute inset-y-0 snap-center overflow-y-auto overflow-x-clip [overflow-clip-margin:10rem] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={size.width ? { right: floating ? pad + (number - 1) * step : pad, width: step, paddingInline: margin } : { inset: 0 }}>
           <div inert={idle} className={`flex min-h-full flex-col justify-center ${floating ? 'transition-opacity duration-200' : ''} ${number === centre || !floating ? '' : 'opacity-35'}`}>{renderPage(number, width, idle)}</div>
           {idle && number !== centre && <button type="button" tabIndex={-1} data-quran-turn={number} title={t('quranGoToPage', { page: number })} aria-label={t('quranGoToPage', { page: number })} onClick={() => onPage(number)} className="absolute inset-0 cursor-pointer" />}
         </div>;
       })}
     </div>
   </div>;
-  return <div className="relative h-full">{strip}{!floating && <>
+  return <div className="relative h-full">{strip}<PageScroll strip={box} page={page} size={`${size.width}:${size.height}:${width}`} />{!floating && <>
     {/* A Mushaf's next page is on its left, in both languages. */}
     <button type="button" data-quran-turn-to="next" disabled={page >= total} title={t('quranNextPage')} aria-label={t('quranNextPage')} onClick={event => turned(event, page + 1)} className={`${turnButton} left-2`}><ChevronLeft className="size-5" /></button>
     <button type="button" data-quran-turn-to="previous" disabled={page <= 1} title={t('quranPreviousPage')} aria-label={t('quranPreviousPage')} onClick={event => turned(event, page - 1)} className={`${turnButton} right-2`}><ChevronRight className="size-5" /></button>
   </>}</div>;
+}
+
+/** Where the page is, when it is larger than the window: a thin line at the edge of the screen, not a bar beside each page. It can be dragged. */
+function PageScroll({ strip, page, size }: { strip: React.RefObject<HTMLDivElement | null>; page: number; size: string }) {
+  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
+  const slotOf = useCallback(() => strip.current?.querySelector<HTMLElement>(`[data-quran-slot="${page}"]`) ?? null, [strip, page]);
+  useEffect(() => {
+    const slot = slotOf();
+    if (!slot) return;
+    const measure = () => setBar(slot.scrollHeight > slot.clientHeight + 2 ? { top: slot.scrollTop / slot.scrollHeight * 100, height: slot.clientHeight / slot.scrollHeight * 100 } : null);
+    const timer = setTimeout(measure, 0);
+    slot.addEventListener('scroll', measure, { passive: true });
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    if (slot.firstElementChild) observer?.observe(slot.firstElementChild);
+    return () => { clearTimeout(timer); slot.removeEventListener('scroll', measure); observer?.disconnect(); };
+  }, [slotOf, size]);
+  if (!bar) return null;
+  const drag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const slot = slotOf(), handle = event.currentTarget;
+    if (!slot || event.button !== 0) return;
+    event.preventDefault(); handle.setPointerCapture(event.pointerId);
+    const from = event.clientY, was = slot.scrollTop, scale = slot.scrollHeight / Math.max(1, handle.parentElement!.clientHeight);
+    const move = (next: PointerEvent) => { slot.scrollTop = was + (next.clientY - from) * scale; };
+    const end = () => { handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', end); handle.removeEventListener('pointercancel', end); };
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end);
+  };
+  return <div aria-hidden="true" data-quran-page-scroll className="pointer-events-none absolute inset-y-2 end-0 z-10 w-3">
+    <div onPointerDown={drag} style={{ top: `${bar.top}%`, height: `${bar.height}%` }} className="group/scroll pointer-events-auto absolute inset-x-0 flex cursor-pointer touch-none justify-center"><span className="h-full w-1 rounded-full bg-text/15 transition-[width,background-color] group-hover/scroll:w-1.5 group-hover/scroll:bg-text/35 group-active/scroll:bg-text/45" /></div>
+  </div>;
 }

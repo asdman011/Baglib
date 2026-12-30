@@ -5,6 +5,7 @@ import { compareWords, parseQuranHighlight, wordInRange, type WordRef } from '..
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { QuranAyahTheme, QuranMushafPage } from '../../../shared/types/quran';
 import { QuranNoteMarks, QuranRibbons, QuranThemeTitles } from './QuranPageMarks';
+import { closerPage, PAGE_SPACE } from './quran-page-frame';
 import { pageLines, regionBoxes, regionPath, type Box, type LineBand, type PageFrame, type WordBox } from './quran-regions';
 import { wordNoted, type QuranNoteMark } from './useQuranNotes';
 import type { QuranPlaceMark } from './useQuranPlaces';
@@ -65,7 +66,7 @@ const NO_PLACES: QuranPlaceMark[] = [];
 
 /** Fifteen quiet lines in place of a page that is still on its way; no words that come and go. */
 export function QuranPageSkeleton() {
-  return <div aria-hidden="true" data-quran-page-skeleton className="flex flex-col justify-between py-[8%]" style={{ aspectRatio: '382.68 / 547.09' }}>{Array.from({ length: 15 }, (_, index) => <span key={index} className="block h-[1.6%] rounded-full bg-current opacity-[.07]" />)}</div>;
+  return <div aria-hidden="true" data-quran-page-skeleton className="flex flex-col justify-between py-[8%]" style={{ aspectRatio: '293 / 459' }}>{Array.from({ length: 15 }, (_, index) => <span key={index} className="block h-[1.6%] rounded-full bg-current opacity-[.07]" />)}</div>;
 }
 
 export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSelectAyah, cardSource, activeAudio, onContextAyah, onExploreAyah, highlights, places = NO_PLACES, onOpenPlaces, glow, themes, notes, onOpenNotes, onHoverWord, width, idle = false, preview = false }: QuranMushafViewProps) {
@@ -82,7 +83,7 @@ export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSe
   // The V4 page fonts are colour fonts whose letters are black in their first palette; their second palette is the font's
   // own dark one (light letters, the same tajweed colours), so the dark theme uses it.
   const darkPalette = page.mushafSet === 'v4' ? `@font-palette-values --baglib-quran-dark { font-family: ${fontName}; base-palette: 1; } .dark .mushaf-svg-surface { font-palette: --baglib-quran-dark; }` : '';
-  const markup = useMemo(() => ({ __html: page.svg.replace(/^<\?xml[\s\S]*?\?>/i, '').trim() }), [page.svg]);
+  const markup = useMemo(() => ({ __html: closerPage(page.svg.replace(/^<\?xml[\s\S]*?\?>/i, '').trim(), page.pageNumber) }), [page.svg, page.pageNumber]);
   useEffect(() => {
     if (!page.fontUrl) return;
     let alive = true;
@@ -184,13 +185,14 @@ export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSe
     const measure = () => {
       const origin = root.getBoundingClientRect();
       if (!origin.width) return;
+      const unit = origin.width / (root.querySelector<SVGSVGElement>('svg:not([data-quran-regions])')?.viewBox?.baseVal?.width || 382.68);
       const words: WordBox[] = [];
       for (const group of root.querySelectorAll('[data-surah][data-aya]')) {
         const location = svgWordLocation(group);
         if (!location) continue;
         const word = Number(group.getAttribute('data-word-index-in-ayah') ?? 0), box = group.getBoundingClientRect();
         // The box that takes the pointer is wider and higher than the letters; what is marked follows the letters.
-        const hit = group.querySelector('[data-baglib-hitbox]')?.getBoundingClientRect(), padX = hit ? 3 * origin.width / 382.68 : 0, padY = hit ? 5 * origin.width / 382.68 : 0;
+        const hit = group.querySelector('[data-baglib-hitbox]')?.getBoundingClientRect(), padX = hit ? 3 * unit : 0, padY = hit ? 5 * unit : 0;
         // The drawing says which line a word is on. Its height does not: a pause sign over a word can stand as high as the line above.
         const drawn = /^md-line-(\d+)$/u.exec(group.closest('[id^="md-line-"]')?.id ?? '')?.[1];
         words.push({ surah: location.surah, ayah: location.ayah, word: word || 999, position: spoken.get(`${location.surah}:${location.ayah}:${word}`), line: page.glyphLines ? lineOf.get(`${location.surah}:${location.ayah}:${word}`) : drawn ? Number(drawn) : undefined, left: box.left - origin.left + padX, right: box.right - origin.left - padX, top: box.top - origin.top + padY, bottom: box.bottom - origin.top - padY });
@@ -339,8 +341,8 @@ export function QuranMushafView({ surahs, page, t, lang, dir, selectedAyah, onSe
       @keyframes quran-glow { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
       ${darkPalette}
     `}</style>
-    <div className={preview ? 'bg-white px-3 py-3 dark:bg-zinc-950' : 'relative mx-auto py-4'} style={preview ? undefined : { width: width ? `${width}px` : '100%', maxWidth: '100%' }}>
-      {margins && <div data-quran-page-marks className="pointer-events-none absolute inset-x-0 inset-y-4 z-10 [&_button]:pointer-events-auto">{margins}</div>}
+    <div className={preview ? 'bg-white px-3 py-3 dark:bg-zinc-950' : 'relative mx-auto'} style={preview ? undefined : { paddingBlock: PAGE_SPACE, width: width ? `${width}px` : '100%', maxWidth: '100%' }}>
+      {margins && <div data-quran-page-marks className="pointer-events-none absolute inset-x-0 z-10 [&_button]:pointer-events-auto" style={{ insetBlock: PAGE_SPACE }}>{margins}</div>}
       <div ref={surface} className={`mushaf-svg-surface relative isolate mx-auto text-zinc-900 dark:text-zinc-100 ${still ? 'pointer-events-none select-none' : ''}`} style={{ width: preview ? '360px' : width ? `${width}px` : '100%', maxWidth: '100%', containerType: 'inline-size' }} onClick={still ? undefined : event => {
         const target = targetAt(event);
         if (suppressClick.current) { suppressClick.current = false; return; }

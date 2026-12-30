@@ -1,3 +1,14 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-970: a larger Mushaf page, a compact window for the marks, a quiet scroll bar
+
+**Screens:** BagLib 08 · Quran › the page of the Mushaf (`qrn-read-02`, `qrn-read-09`): larger text, the names and the page number close to it; no scroll bars between the pages when zoomed in; Your bookmarks (`qrn-mark-07`), notes (`qrn-mark-09`), highlights, lists (`qrn-mark-12`): a small window as high as its list. BagLib 01 · Home › the Quran card: the same closer page.
+
+- Asked by the user with a picture of the bookmarks strip.
+- The drawing of the page is shown through a closer frame (`quran-page-frame.ts`): 293 × 459 units of 382.68 × 547.09; the juz and surah names stand 31 units lower, the number 28 higher. The paths of the text are not touched. The frame comes from 48 measured pages (first, last, right, left, pages with a surah heading). At 1440 × 900 the text is about a quarter larger.
+- `quran-regions.ts`: the ribbon keeps 8 px free at the top in place of 16, as the names moved up on the screen.
+- Zoomed in: the slots hide their own scroll bars; one thin line at the edge of the screen shows the place and can be dragged. Wheel and keys as before.
+- The marks open beside the bar at its height, at most 34rem high; the Mushaf stays where it is. In "Verse by verse" on a wide window the text makes room. The narrow drawer is gone: one window for every width.
+- Checked: both type checks 0; 249 Quran tests and 3 new ones pass; the UI set 1,101 pass, 2 fail only from texts of KEY-971 that is being written in this folder at the same time. Live, hidden copies, English/light and Arabic/dark: pages 1, 3, 50, 187, 604, zoomed, dragged, one page at a time, full screen, 1000 × 640, a bookmark, selection, comment, themes, the Tajweed print, Home.
+- Open: the pictures of the Quran design are being retaken.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-868: the upload tool says when it must send a design whole
 
 **Screens:** none (a tool for the designs).

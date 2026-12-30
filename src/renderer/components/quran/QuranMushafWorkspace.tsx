@@ -16,6 +16,7 @@ import type { Metadata, Selection } from './QuranStudyContent';
 import { QuranAyahBar } from './QuranAyahBar';
 import { QuranMushafStrip } from './QuranMushafStrip';
 import { QuranMushafView, QuranPageSkeleton } from './QuranMushafView';
+import { pageRatio } from './quran-page-frame';
 import { NOTE_ROOM, THEME_ROOM } from './QuranPageMarks';
 import { groupThemeLabels } from './quran-theme-labels';
 import type { HoveredWord } from './QuranWordActions';
@@ -81,7 +82,7 @@ export function QuranMushafWorkspace({ pages, failedPages, onRetryPage, onGetMus
   const hoverWord = useCallback((item: { surah: number; ayah: number; word: number; text: string; element: Element } | null) => { if (!item) release(); else if (item.word > 0) show({ pick: pickOf({ surah: item.surah, ayah: item.ayah, word: item.word, wordText: item.text }), element: item.element }); }, [show, release, pickOf]);
 
   return <div className="relative h-full min-h-0" data-quran-workspace data-page-profile={profile}>
-    <QuranMushafStrip page={page} total={total} zoom={view.zoom} floating={view.floating} margin={view.themes ? NOTE_ROOM + THEME_ROOM : NOTE_ROOM + 4} onPage={onPage} onZoom={onZoom} t={t} renderPage={(number, width, idle) => {
+    <QuranMushafStrip page={page} total={total} ratio={pageRatio(current ?? pages.values().next().value)} zoom={view.zoom} floating={view.floating} margin={view.themes ? NOTE_ROOM + THEME_ROOM : NOTE_ROOM + 4} onPage={onPage} onZoom={onZoom} t={t} renderPage={(number, width, idle) => {
       const item = pages.get(number), extra = extras.get(number);
       return item ? <QuranMushafView page={item} width={width} idle={idle} surahs={surahs} t={t} lang={lang} dir={dir} cardSource={selection} highlights={highlights} activeAudio={activeAudio}
         themes={extra?.themes} notes={extra?.notes} onOpenNotes={onOpenNotes} places={extra?.places} onOpenPlaces={onOpenPlaces} glow={idle ? null : glow}
