@@ -16,6 +16,7 @@ import { readSnapshot } from '../../../shared/workspace-tabs';
 import { classifyLectureDrop, droppedFileName } from './lecture-drop';
 import { LectureHome } from './LectureHome';
 import { LecturePage } from './LecturePage';
+import { LectureConfirmModal } from './LectureDialogs';
 import { offerTranscription } from '../../libs/lecture-transcribing';
 
 interface DropNotice {
@@ -34,6 +35,7 @@ export function LecturesView() {
   const [series, setSeries] = useState<LectureSeries[]>([]);
   const [lectures, setLectures] = useState<Lecture[]>([]);
   const [selected, setSelected] = useState<{ id: string; seek: number | null; autoplay?: boolean } | null>(null);
+  const [removingLecture, setRemovingLecture] = useState<Lecture | null>(null);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const api = window.electronAPI.lectures;
@@ -182,7 +184,21 @@ export function LecturesView() {
       dropping.current = false;
     }
   };
-  const remove = (id: string) => { if (window.confirm(t(lectures.find(item => item.id === id)?.online ? 'lectureOnlineRemoveConfirm' : 'lectureRemoveConfirm'))) void api.remove(id).then(() => { setLectures(current => current.filter(item => item.id !== id)); setSelected(null); void refreshSeries(); void refreshBooks(); }).catch(() => setFailed(true)); };
+  const remove = (id: string) => {
+    const target = lectures.find(item => item.id === id);
+    if (target) setRemovingLecture(target);
+  };
+  const confirmRemove = () => {
+    const target = removingLecture;
+    setRemovingLecture(null);
+    if (!target) return;
+    void api.remove(target.id).then(() => {
+      setLectures(current => current.filter(item => item.id !== target.id));
+      setSelected(current => current?.id === target.id ? null : current);
+      void refreshSeries();
+      void refreshBooks();
+    }).catch(() => setFailed(true));
+  };
   const handleLectureUpdated = useCallback((updated: Lecture) => {
     setLectures(current => current.map(item => item.id === updated.id ? { ...item, ...updated } : item));
     void refreshSeries().catch(() => {});
@@ -241,5 +257,15 @@ export function LecturesView() {
         onChanged={handleLectureUpdated} onProgress={refreshSeries} />
       : <LectureHome lectures={lectures} series={series} loaded={loaded} menu={screenMenu} onAdd={add} onOnline={online => acceptAdded(online.lectureIds, !online.seriesId)} onRemove={remove} onChanged={refreshSeries} onUpdated={handleLectureUpdated}
         onOpen={(id, seconds, play) => setSelected({ id, seek: seconds ?? null, autoplay: play })} onLength={(id, duration) => setLectures(current => current.map(item => item.id === id ? { ...item, duration } : item))} />}
+    <LectureConfirmModal
+      open={Boolean(removingLecture)}
+      mark="lecture-remove"
+      title={t('lectureRemove')}
+      subject={removingLecture?.title}
+      message={t(removingLecture?.online ? 'lectureOnlineRemoveConfirm' : 'lectureRemoveConfirm')}
+      confirmLabel={t('lectureRemove')}
+      onCancel={() => setRemovingLecture(null)}
+      onConfirm={confirmRemove}
+    />
   </div>;
 }

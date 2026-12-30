@@ -427,7 +427,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
               <MoreHorizontal aria-hidden="true" className="w-4 h-4" />
             </summary>
             <div
-              className="absolute end-0 z-20 mt-2 w-64 rounded-2xl border border-border bg-surface p-2 shadow-lg flex flex-col gap-1.5 [&>button]:w-full [&>button]:justify-start"
+              className="absolute end-0 z-20 mt-2 w-64 rounded-2xl border border-border bg-surface p-1.5 shadow-lg flex flex-col gap-0.5 [&>button]:w-full [&>button]:justify-start"
               onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}
             >
           {/* Customize Layout Button: it arranges the hidden modules, so it hides with them. */}
@@ -435,9 +435,9 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             type="button"
             data-dashboard-customize-btn
             onClick={() => setIsCustomizeModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-surface hover:bg-surface-raised border border-border text-text transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-2 rounded-xl text-xs font-semibold text-start text-text hover:bg-surface-raised transition-colors flex items-center gap-2 cursor-pointer"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-text-muted" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
             <span>{t('dashCustomizeLayout')}</span>
           </button>}
 
@@ -446,22 +446,25 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             type="button"
             data-dashboard-snooze-btn
             onClick={() => setIsSnoozeModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-surface hover:bg-surface-raised border border-border text-text transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-3 py-2 rounded-xl text-xs font-semibold text-start text-text hover:bg-surface-raised transition-colors flex items-center gap-2 cursor-pointer"
           >
-            <Moon className="w-3.5 h-3.5 text-primary-text" />
+            <Moon className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
             <span>{t('dashPrayerSnoozeBtn')}</span>
           </button>}
 
+          {athanAddonEnabled && <div className="my-1 border-t border-border/70" />}
+
           <button
             type="button"
+            data-dashboard-companion-toggle
             onClick={() => setShowCompanionTile((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-3 py-2 rounded-xl text-xs font-semibold text-start transition-colors flex items-center gap-2 cursor-pointer ${
               showCompanionTile
-                ? 'bg-primary/15 border-primary/40 text-primary-text'
-                : 'bg-surface border-border text-text-muted hover:text-text'
+                ? 'bg-primary/10 text-primary-text'
+                : 'text-text hover:bg-surface-raised'
             }`}
           >
-            <PanelTop className="w-3.5 h-3.5" />
+            <PanelTop className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
             <span>
               {showCompanionTile
                 ? t('dashboardCompanionWidgetActive')
@@ -476,20 +479,20 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             onClick={() => {
               void athanState.toggleMiniWidget();
             }}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-surface hover:bg-surface-raised border border-border text-text-muted hover:text-text transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl text-xs font-semibold text-start text-text hover:bg-surface-raised transition-colors flex items-center gap-2 cursor-pointer"
           >
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
             <span>{t('dashboardPopoutMiniWindow')}</span>
           </button>}
 
-          <div className="my-0.5 border-t border-border" />
+          <div className="my-1 border-t border-border/70" />
           <button
             type="button"
             data-screen-settings-entry="today"
             onClick={() => openSettingsWindow({ section: 'today' })}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-surface hover:bg-surface-raised border border-border text-text transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl text-xs font-semibold text-start text-text hover:bg-surface-raised transition-colors flex items-center gap-2 cursor-pointer"
           >
-            <Settings className="w-3.5 h-3.5 text-text-muted" aria-hidden="true" />
+            <Settings className="w-3.5 h-3.5 text-text-muted shrink-0" aria-hidden="true" />
             <span>{t('settingsForThisScreen')}</span>
           </button>
             </div>
@@ -504,6 +507,7 @@ const DashboardContent: React.FC<{ athanState: AthanState; showSecondarySections
             prayerSnapshot={athanAddonEnabled ? athanState.snapshot : null}
             readingStreakDays={currentStreak}
             onClose={() => setShowCompanionTile(false)}
+            onChooseWird={quranAddonEnabled ? () => setViewMode('quran') : undefined}
             onPopoutDesktop={athanAddonEnabled ? () => {
               void athanState.toggleMiniWidget();
             } : undefined}

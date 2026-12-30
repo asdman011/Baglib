@@ -12,7 +12,7 @@ import { LectureTimeline, type LecturePin, type LectureSpan } from './LectureTim
 const iconButton = 'inline-flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40';
 
 /** The picture of the lecture and, over its foot, everything that moves through it. */
-export function LectureMediaControls({ audio, sections, pins, step, onPin, onSave, subtitleControls, children }: {
+export function LectureMediaControls({ audio, sections, pins, step, onPin, onSave, subtitleControls, centerOverlay, children }: {
   audio: boolean;
   pins: LecturePin[];
   step?: LectureSpan;
@@ -20,6 +20,7 @@ export function LectureMediaControls({ audio, sections, pins, step, onPin, onSav
   sections: LectureSection[];
   onSave: () => void;
   subtitleControls: { available: boolean; enabled: boolean; toggle: () => void };
+  centerOverlay?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useThemeLanguage();
@@ -149,8 +150,8 @@ export function LectureMediaControls({ audio, sections, pins, step, onPin, onSav
     className={'lecture-film relative overflow-hidden bg-[#18262c] text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ' + (showControls ? '' : 'cursor-none')}
     onKeyDown={keyboard} onPointerMove={wake} onFocus={wake} onPointerDown={wake} onClick={event => { if (event.target === media.current) play(); }}>
     {children}
-    {!state.playing && <button data-lecture-center-play type="button" className="absolute inset-0 bottom-16 grid place-items-center focus-visible:outline-2 focus-visible:outline-white" aria-label={t('lecturePlay')} title={t('lecturePlay')} onClick={play}>
-      <span className={'grid place-items-center rounded-full bg-[rgb(12_20_24/.72)] ' + (audio ? 'size-14' : 'size-[72px]')}><Play className="size-7 fill-current" aria-hidden="true" /></span></button>}
+    {!state.playing && (centerOverlay ?? <button data-lecture-center-play type="button" className="absolute inset-0 bottom-16 grid place-items-center focus-visible:outline-2 focus-visible:outline-white" aria-label={t('lecturePlay')} title={t('lecturePlay')} onClick={play}>
+      <span className={'grid place-items-center rounded-full bg-[rgb(12_20_24/.72)] ' + (audio ? 'size-14' : 'size-[72px]')}><Play className="size-7 fill-current" aria-hidden="true" /></span></button>)}
     <div data-lecture-control-bar dir="ltr" className={'absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[rgb(8_14_17/.85)] to-transparent px-[18px] pb-2.5 pt-6 transition-opacity motion-reduce:transition-none ' + (showControls ? 'opacity-100' : 'pointer-events-none opacity-0')} inert={!showControls}>
       <LectureTimeline sections={sections} duration={state.duration} now={state.now} pins={pins} step={step} onSeek={seek} onPin={onPin} />
       <div className="flex h-[34px] items-center gap-3 text-[14.5px]">

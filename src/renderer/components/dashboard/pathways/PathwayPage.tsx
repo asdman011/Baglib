@@ -211,10 +211,10 @@ export function PathwayPage({ pathway, entry, config, prereqs, actions, sources,
 
     {entry.next && !entry.complete && <section aria-labelledby="pw-next" data-pathway-next className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-primary p-6 text-primary-contrast">
       <div className="flex min-w-0 flex-[1_1_18rem] flex-col gap-2">
-        <p id="pw-next" className="text-xs font-bold uppercase tracking-[.08em] text-white/80">{entry.finalReview ? t('pwTodayReview') : `${t('pwNextStep')}${entry.stage?.name ? ` · ${entry.stage.name}` : ''}`}</p>
-        <p dir="auto" className="text-xl font-bold leading-snug">{entry.next.title}</p>
-        {present && <p dir="auto" className="truncate text-[15px] text-white/85">{present.view.title}</p>}
-        {!present && <p className="text-sm text-white/80">{t('pathwayNextNoSource')}</p>}
+        <p id="pw-next" className="text-start text-xs font-bold uppercase tracking-[.08em] text-white/80">{entry.finalReview ? t('pwTodayReview') : `${t('pwNextStep')}${entry.stage?.name ? ` · ${entry.stage.name}` : ''}`}</p>
+        <p className="text-start text-xl font-bold leading-snug"><bdi>{entry.next.title}</bdi></p>
+        {present && <p data-pathway-next-source-title className="truncate text-start text-[15px] text-white/85"><bdi>{present.view.title}</bdi></p>}
+        {!present && <p className="text-start text-sm text-white/80">{t('pathwayNextNoSource')}</p>}
       </div>
       <div className="flex flex-wrap gap-2.5">
         {!present && <button type="button" onClick={() => sources.setStep(entry.next!)} data-pathway-next-source className="h-12 cursor-pointer rounded-xl bg-white px-5 text-base font-bold text-primary hover:opacity-95">{t('pathwayAddSourceForStep')}</button>}

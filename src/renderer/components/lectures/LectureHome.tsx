@@ -9,7 +9,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { FilterMenu, FilterWord } from '../ui/FilterMenu';
 import { Menu, type MenuItemProps } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
-import { CoursePictureButton } from '../courses/CoursePictureButton';
+import { COURSE_PICTURES_KEY, coursePictureId, readCoursePictures, withCoursePicture } from '../../../shared/course-pictures';
 import { requestAssistant } from '../ai/AssistantContext';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -22,6 +22,7 @@ import type { LibraryFtsResult } from '../../../shared/types/full-text-search';
 import { firstRows, lectureGroups, LECTURES_FOLDED_KEY, readFolded, lectureLength, lectureToGoOn, nextInSeries, type LectureGroup, type LectureOrder, type LectureShown } from './lecture-list';
 import { matches, notesOfLecture } from './lecture-notes';
 import { AutoTranscribeDialog } from './AutoTranscribeDialog';
+import { LectureConfirmModal } from './LectureDialogs';
 import { OnlineLecturesDialog } from './OnlineLecturesDialog';
 
 const LECTURE_DRAG_TYPE = 'application/x-baglib-lecture';
@@ -105,10 +106,46 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
   const [transcribing, setTranscribing] = useState<Lecture | null>(null);
   /** From YouTube: something new, or the playlist of a series looked at again. */
   const [fromYouTube, setFromYouTube] = useState<LectureSeries | 'new' | null>(null);
-  const [picturing, setPicturing] = useState<LectureSeries | null>(null);
+  const [deletingSeries, setDeletingSeries] = useState<LectureSeries | null>(null);
+  const [seriesPictures, setSeriesPictures] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
   const [over, setOver] = useState<string | null>(null);
   const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en');
+
+  useEffect(() => {
+    let alive = true;
+    void window.electronAPI?.settings?.get?.(COURSE_PICTURES_KEY, {})
+      .then(value => { if (alive) setSeriesPictures(readCoursePictures(value)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const chooseSeriesPicture = async (group: LectureSeries) => {
+    try {
+      const picked = await window.electronAPI.coursePictures.choose();
+      if (!picked) return;
+      const rowId = coursePictureId('series', group.id);
+      const current = readCoursePictures(await window.electronAPI.settings.get(COURSE_PICTURES_KEY, {}));
+      const updated = withCoursePicture(current, rowId, picked);
+      await window.electronAPI.settings.set(COURSE_PICTURES_KEY, updated);
+      setSeriesPictures(updated);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  };
+  const removeSeriesPicture = async (group: LectureSeries) => {
+    try {
+      const rowId = coursePictureId('series', group.id);
+      const current = readCoursePictures(await window.electronAPI.settings.get(COURSE_PICTURES_KEY, {}));
+      const updated = withCoursePicture(current, rowId, null);
+      await window.electronAPI.settings.set(COURSE_PICTURES_KEY, updated);
+      setSeriesPictures(updated);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  };
 
   useEffect(() => {
     const taken = () => { const wanted = consumeSourceSearch('lectures'); if (wanted) setQuery(wanted); };
@@ -243,16 +280,20 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
       { id: 'remove', label: t('lectureRemove'), icon: <Trash2 className="size-4" />, danger: true, separator: true, marks: { 'data-lecture-remove': true }, onClick: () => onRemove(lecture.id) },
     ];
   };
-  const seriesMenu = (group: LectureSeries): MenuItemProps[] => [
-    { id: 'rename', label: t('lectureSeriesRename'), icon: <Pencil className="size-4" />, marks: { 'data-series-rename': true }, onClick: () => setNaming(group) },
-    { id: 'autoplay', label: t('lectureSeriesAutoplay'), icon: group.autoplayNext ? <Check className="size-4" /> : <SkipForward className="size-4" />, marks: { 'data-series-autoplay': group.autoplayNext ? 'on' : 'off' }, onClick: () => { void apply(api.series.update(group.id, { autoplayNext: !group.autoplayNext })); } },
-    { id: 'picture', label: t('lectureSeriesPicture'), icon: <ImageIcon className="size-4" />, marks: { 'data-series-picture': true }, onClick: () => setPicturing(group) },
-    ...(group.playlist ? [
-      { id: 'refresh', label: t('lectureOnlineRefresh'), icon: <RefreshCw className="size-4" />, separator: true, marks: { 'data-series-refresh': true }, onClick: () => setFromYouTube(group) },
-      { id: 'on-youtube', label: t('lectureOnlinePlaylistOpen'), icon: <ExternalLink className="size-4" />, marks: { 'data-series-on-youtube': true }, onClick: () => { void window.electronAPI.openExternal(playlistAddress(group.playlist!.playlistId)); } },
-    ] : []),
-    { id: 'delete', label: t('lectureSeriesDelete'), icon: <Trash2 className="size-4" />, danger: true, separator: true, marks: { 'data-series-delete': true }, onClick: () => { if (window.confirm(t('lectureSeriesDeleteConfirm'))) void apply(api.series.remove(group.id)); } },
-  ];
+  const seriesMenu = (group: LectureSeries): MenuItemProps[] => {
+    const hasPicture = Boolean(seriesPictures[coursePictureId('series', group.id)]);
+    return [
+      { id: 'rename', label: t('lectureSeriesRename'), icon: <Pencil className="size-4" />, marks: { 'data-series-rename': true }, onClick: () => setNaming(group) },
+      { id: 'autoplay', label: t('lectureSeriesAutoplay'), icon: group.autoplayNext ? <Check className="size-4" /> : <SkipForward className="size-4" />, marks: { 'data-series-autoplay': group.autoplayNext ? 'on' : 'off' }, onClick: () => { void apply(api.series.update(group.id, { autoplayNext: !group.autoplayNext })); } },
+      { id: 'picture', label: t(hasPicture ? 'coursePictureChange' : 'lectureSeriesPicture'), icon: <ImageIcon className="size-4" />, marks: { 'data-series-picture': true }, onClick: () => { void chooseSeriesPicture(group); } },
+      ...(hasPicture ? [{ id: 'picture-remove', label: t('coursePictureRemove'), icon: <Trash2 className="size-4" />, marks: { 'data-series-picture-remove': true }, onClick: () => { void removeSeriesPicture(group); } }] : []),
+      ...(group.playlist ? [
+        { id: 'refresh', label: t('lectureOnlineRefresh'), icon: <RefreshCw className="size-4" />, separator: true, marks: { 'data-series-refresh': true }, onClick: () => setFromYouTube(group) },
+        { id: 'on-youtube', label: t('lectureOnlinePlaylistOpen'), icon: <ExternalLink className="size-4" />, marks: { 'data-series-on-youtube': true }, onClick: () => { void window.electronAPI.openExternal(playlistAddress(group.playlist!.playlistId)); } },
+      ] : []),
+      { id: 'delete', label: t('lectureSeriesDelete'), icon: <Trash2 className="size-4" />, danger: true, separator: true, marks: { 'data-series-delete': true }, onClick: () => setDeletingSeries(group) },
+    ];
+  };
   const dropOn = (id: string, take: (lecture: string) => void) => ({
     onDragOver: (event: React.DragEvent) => { if (!event.dataTransfer.types.includes(LECTURE_DRAG_TYPE)) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setOver(id); },
     onDrop: (event: React.DragEvent) => { if (!event.dataTransfer.types.includes(LECTURE_DRAG_TYPE)) return; event.preventDefault(); event.stopPropagation(); setOver(null); const dragged = event.dataTransfer.getData(LECTURE_DRAG_TYPE); if (dragged) take(dragged); },
@@ -348,6 +389,19 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
     {transcribing && <AutoTranscribeDialog lectureId={transcribing.id} title={transcribing.title} filePath={transcribing.path} onClose={() => setTranscribing(null)}
       onCompleted={() => {}} onOpenTranscript={() => { const id = transcribing.id; setTranscribing(null); onOpen(id); }} />}
     {fromYouTube && <OnlineLecturesDialog series={fromYouTube === 'new' ? undefined : fromYouTube} onAdded={onOnline} onClose={() => setFromYouTube(null)} />}
-    {picturing && <Modal open onClose={() => setPicturing(null)} title={t('lectureSeriesPicture')} description={picturing.name}><CoursePictureButton kind="series" id={picturing.id} title={picturing.name} /></Modal>}
+    <LectureConfirmModal
+      open={Boolean(deletingSeries)}
+      mark="series-delete"
+      title={t('lectureSeriesDelete')}
+      subject={deletingSeries?.name}
+      message={t('lectureSeriesDeleteConfirm')}
+      confirmLabel={t('delete')}
+      onCancel={() => setDeletingSeries(null)}
+      onConfirm={() => {
+        const target = deletingSeries;
+        setDeletingSeries(null);
+        if (target) void apply(api.series.remove(target.id));
+      }}
+    />
   </div>;
 }

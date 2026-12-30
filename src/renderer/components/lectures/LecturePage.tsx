@@ -4,7 +4,7 @@
  * is said and one's notes. Everything else is in ⋯.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, BookOpen, Check, ExternalLink, EyeOff, FileText, FileX, FolderOpen, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, RotateCcw, RotateCw, Search, Settings, SkipForward, Trash2, WandSparkles, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, CheckCircle2, ExternalLink, EyeOff, FileText, FileX, FolderOpen, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, Play, RotateCcw, RotateCw, Search, Settings, SkipForward, Trash2, WandSparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { StepCircleOf } from '../steps/StepCircle';
 import { useStepProgress } from '../../hooks/useStepProgress';
@@ -12,6 +12,7 @@ import { isWholeLecture } from '../../../shared/step-parts';
 import { useAddToPathway } from '../steps/AddToPathway';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { Menu, type MenuItemProps } from '../ui/Menu';
+import { useToastOptional } from '../ui/Toast';
 import { addPlaceToList } from '../lists/PersonalListControls';
 import { setLectureBlur, VideoModestyOverlay } from '../modesty/VideoModestyOverlay';
 import { useStudyNotes } from '../../hooks/useStudyNotes';
@@ -19,17 +20,18 @@ import { registerCloseGuard } from '../../utils/close-guard';
 import { openScreenSettings } from '../../utils/settings-navigation';
 import { localAssetUrl } from '../../utils/file-path-helper';
 import { lectureListRef } from '../../../shared/personal-lists';
-import { clockTime, nearestRate, type Lecture } from '../../../shared/lectures';
+import { clockTime, nearestRate, type Lecture, type LectureSection } from '../../../shared/lectures';
 import { videoAddress } from '../../../shared/online-lectures';
 import { YouTubePlayer } from '../../libs/youtube-player';
 import type { LecturePlayer } from './lecture-player';
+import { resolveLectureOpenPosition } from './lecture-media-state';
 import { nextSeriesLecture, type LectureSeries } from '../../../shared/lecture-series';
 import { isRtlCue, type SubtitleCue } from '../../../shared/subtitles';
 import { LECTURE_TRANSCRIBED_EVENT, lectureTranscribing } from '../../libs/lecture-transcribing';
 import { AutoTranscribeDialog } from './AutoTranscribeDialog';
 import { LectureColumn, type LectureTab } from './LectureColumn';
 import { LectureContinueNext } from './LectureContinueNext';
-import { LectureBookDialog, LectureSectionsDialog } from './LectureDialogs';
+import { LectureBookDialog, LectureSectionsDialog, restoreLectureSection } from './LectureDialogs';
 import { LectureMediaControls } from './LectureMediaControls';
 import { keepPicture } from '../../libs/note-pictures';
 import { LectureNoteLine, type LectureNoteLineHandle } from './LectureNoteLine';
@@ -45,7 +47,8 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
   lecture: Lecture; seek: number | null; autoplay: boolean; series: LectureSeries | undefined; next: ReturnType<typeof nextSeriesLecture>; nextDuration?: number;
   blur: { available: boolean; on: boolean }; onBack: () => void; onChanged: (lecture: Lecture) => void; onNext: () => void; onProgress: () => Promise<void>; onRemove: () => void;
 }) {
-  const { t, books, openBookForReading } = useWorkspace();
+  const { t, dir, books, openBookForReading } = useWorkspace();
+  const toast = useToastOptional();
   const { notes } = useStudyNotes();
   // A lecture that plays from YouTube is asked the same things as a file, through its own player (KEY-835).
   const [online] = useState(() => lecture.online ? new YouTubePlayer(lecture.online.videoId) : null);
@@ -54,8 +57,17 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
   const file = media as React.RefObject<HTMLVideoElement | null>;
   const line = useRef<LectureNoteLineHandle>(null);
   const restoredRef = useRef(false);
+  const completedRef = useRef(Boolean(lecture.completed));
+  const durationRef = useRef(lecture.duration);
+  const autoplayRef = useRef(autoplay);
+  const sectionsRef = useRef<LectureSection[]>(lecture.sections);
+  useEffect(() => { if (lecture.completed) completedRef.current = true; }, [lecture.completed]);
+  useEffect(() => { durationRef.current = lecture.duration; }, [lecture.duration]);
+  useEffect(() => { autoplayRef.current = autoplay; }, [autoplay]);
+  useEffect(() => { sectionsRef.current = lecture.sections; }, [lecture.sections]);
   const api = window.electronAPI.lectures;
   const [ended, setEnded] = useState<number | null>(null);
+  const [heardPrompt, setHeardPrompt] = useState(false);
   const [cues, setCues] = useState<SubtitleCue[]>([]);
   // The words are under the video already; over it they come in full screen, or when they are asked for.
   const [captions, setCaptions] = useState<boolean | null>(null);
@@ -146,7 +158,8 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
     const duration = Number.isFinite(element.duration) && element.duration > 0 ? element.duration : 0;
     const position = Number.isFinite(element.currentTime) && element.currentTime >= 0 ? element.currentTime : 0;
     if (!duration && position === 0 && !finished) return;
-    const completed = Boolean(finished || lecture.completed || element.ended || duration > 0 && position / duration >= 0.95);
+    const completed = Boolean(finished || lecture.completed || completedRef.current || element.ended || duration > 0 && position / duration >= 0.95);
+    if (completed) completedRef.current = true;
     if (completed && !lecture.completed) onChanged({ ...lecture, completed: true, position });
     return api.saveProgress(lecture.id, { position, rate: nearestRate(element.playbackRate), completed });
   }, [api, lecture, onChanged]);
@@ -155,25 +168,43 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
   useEffect(() => {
     let alive = true;
     restoredRef.current = false;
+    setHeardPrompt(false);
     void Promise.resolve(api.progress(lecture.id)).then(saved => {
       const element = media.current;
       if (!alive || !element) return;
-      const start = seek ?? saved?.position ?? 0, rate = saved?.rate ?? 1;
+      if (saved?.completed) completedRef.current = true;
+      const rate = saved?.rate ?? 1;
+      const isCompleted = Boolean(saved?.completed || completedRef.current);
       // YouTube's player keeps what it is asked until it is there; without the internet the moment is the one at which one stopped.
       if (online) {
-        if (!restoredRef.current) { online.currentTime = start; online.playbackRate = rate; }
+        const resolved = resolveLectureOpenPosition({
+          seek,
+          savedPosition: saved?.position,
+          duration: durationRef.current || online.duration,
+          completed: isCompleted,
+        });
+        if (!restoredRef.current) { online.currentTime = resolved.start; online.playbackRate = rate; }
         restoredRef.current = true;
         setNow(online.currentTime);
         return;
       }
       const apply = () => {
         if (!alive) return;
+        const knownDuration = (Number.isFinite(element.duration) && element.duration > 0 ? element.duration : 0) || durationRef.current || 0;
+        const resolved = resolveLectureOpenPosition({
+          seek,
+          savedPosition: saved?.position,
+          duration: knownDuration,
+          completed: isCompleted,
+        });
         try {
-          if (start > 0) element.currentTime = start;
+          // Moving to where it already stands would count as a jump and close the offer to hear it again.
+          if (element.currentTime !== resolved.start) element.currentTime = resolved.start;
           element.playbackRate = rate;
         } catch { /* A media element without its data cannot be moved yet. */ }
         restoredRef.current = true;
-        setNow(element.currentTime || start);
+        setNow(resolved.start);
+        setHeardPrompt(resolved.heardToEnd && !autoplayRef.current);
       };
       if (element.readyState >= 1) apply();
       else {
@@ -184,7 +215,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
     const timer = setInterval(() => { if (media.current && !media.current.paused) void saveRef.current(); }, SAVE_EVERY_MS);
     const guard = registerCloseGuard(async () => { await Promise.resolve(saveRef.current()); return true; });
     return () => { alive = false; clearInterval(timer); guard(); void saveRef.current(); };
-  }, [api, lecture.id, lecture.path, seek]);
+  }, [api, lecture.id, lecture.path, online, seek]);
 
   // What a file says of itself through the element below, YouTube's player says here.
   const [length, setLength] = useState(lecture.duration ?? 0);
@@ -207,6 +238,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
     if (!element) return;
     until.current = Infinity;
     restoredRef.current = true;
+    setHeardPrompt(false);
     element.currentTime = seconds;
     setNow(seconds);
     void save();
@@ -256,6 +288,63 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
     try { await api.series.update(series.id, { autoplayNext: enabled }); await onProgress(); setFault(null); } catch { setFault('series'); }
   };
   const toList = (at: number) => addPlaceToList({ kind: 'lecture', itemRef: lectureListRef(lecture.id, at), label: `${lecture.title} · ${clockTime(at)}` });
+
+  const removeSection = async (removed: LectureSection, nextSections: LectureSection[]) => {
+    const updated = await api.update(lecture.id, { sections: nextSections });
+    sectionsRef.current = updated.sections;
+    onChanged(updated);
+    toast?.showToast({
+      message: t('lectureSectionRemoved', { title: removed.title }),
+      duration: 10_000,
+      action: {
+        label: t('undo'),
+        onClick: async () => {
+          try {
+            const restored = restoreLectureSection(sectionsRef.current, removed);
+            const saved = await api.update(lecture.id, { sections: restored });
+            sectionsRef.current = saved.sections;
+            onChanged(saved);
+            toast.showToast({ message: t('lectureSectionRestored', { title: removed.title }) });
+          } catch {
+            setFault('player');
+          }
+        },
+      },
+    });
+  };
+  const heardOverlay = heardPrompt ? (
+    <div
+      dir={dir}
+      data-lecture-heard-prompt
+      className="absolute inset-0 bottom-16 grid place-items-center bg-[rgb(12_20_24/.62)] p-6 text-center text-white"
+    >
+      <div className="flex max-w-md flex-col items-center gap-4">
+        <CheckCircle2 className="size-8 text-white/90" aria-hidden="true" />
+        <p className="text-lg font-bold leading-snug">{t('lectureHeardPromptTitle')}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            data-lecture-from-beginning
+            onClick={() => go(0)}
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            <Play className="size-4" aria-hidden="true" />
+            <span>{t('lectureFromBeginning')}</span>
+          </button>
+          {next && (
+            <button
+              type="button"
+              data-lecture-on-to-next
+              onClick={onNext}
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-[10px] border border-white/25 bg-[rgb(12_20_24/.75)] px-4 text-sm font-medium text-white hover:bg-[rgb(12_20_24/.9)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              {t('lectureOnToNext')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  ) : undefined;
 
   const unavailable = !online && (Boolean(lecture.missing) || failed);
   const linked = useMemo(() => notesOfLecture(notes, lecture.id), [notes, lecture.id]);
@@ -368,11 +457,11 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
               </div>
             </div>
           ) : online ? <OnlineLectureFilm lecture={lecture} player={online} duration={length} now={now} pins={pins} step={stepSpan} onPin={go} onSeek={seconds => { online.currentTime = seconds; setNow(online.currentTime); void save(); }} />
-          : <LectureMediaControls audio={lecture.kind === 'audio'} sections={lecture.sections} pins={pins} step={stepSpan} onPin={go} onSave={() => void save()} subtitleControls={{ available: cues.length > 0, enabled: over, toggle: () => setCaptions(!over) }}>
+          : <LectureMediaControls audio={lecture.kind === 'audio'} sections={lecture.sections} pins={pins} step={stepSpan} onPin={go} onSave={() => void save()} centerOverlay={heardOverlay} subtitleControls={{ available: cues.length > 0, enabled: over, toggle: () => setCaptions(!over) }}>
             <video key={`${lecture.id}:${lecture.path}:${retryCount}`} ref={file} src={localAssetUrl(lecture.path)} crossOrigin="anonymous" autoPlay={autoplay} preload="metadata" dir="ltr" data-lecture-player
               className={lecture.kind === 'audio' ? 'hidden' : 'absolute inset-0 size-full object-contain'}
-              onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}
-              onPlay={() => setEnded(null)} onEnded={event => { setEnded(event.timeStamp); void Promise.resolve(save(true)).then(onProgress); }}
+              onTimeUpdate={event => setNow(event.currentTarget.currentTime)} onPause={() => void save()} onSeeked={event => { setHeardPrompt(false); setNow(event.currentTarget.currentTime); void save(); }} onRateChange={() => void save()}
+              onPlay={() => { setEnded(null); setHeardPrompt(false); }} onEnded={event => { setEnded(event.timeStamp); setHeardPrompt(false); void Promise.resolve(save(true)).then(onProgress); }}
               onError={() => setFailed(true)} onLoadedMetadata={event => { setFailed(false); const { duration } = event.currentTarget; if (Number.isFinite(duration) && duration > 0) void api.saveDuration?.(lecture.id, duration)?.catch(() => {}); }} />
             <VideoModestyOverlay video={file} audio={lecture.kind === 'audio'} />
             {over && said && lecture.kind === 'video' && <p data-lecture-subtitle dir={isRtlCue(said) ? 'rtl' : 'ltr'} className={`pointer-events-none absolute inset-x-[8%] bottom-[74px] z-[2] m-0 whitespace-pre-wrap text-center leading-relaxed [text-shadow:0_1px_4px_#000,0_0_2px_#000] ${full ? 'text-3xl' : 'text-[21px]'}`}>{said}</p>}
@@ -402,7 +491,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
         empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: beingWritten.percent }) : t('lectureTranscribeWaits') : t(online || unavailable ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
           <div className="flex flex-wrap gap-2">{!online && !unavailable && !beingWritten && <button type="button" className={quiet} onClick={() => setDialog('transcribe')}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
     </div>
-    {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} />}
+    {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} onRemoveSection={removeSection} />}
     {dialog === 'book' && <LectureBookDialog books={attachable} value={linkedWorkId} onPick={id => void linkBook(id)} onClose={() => setDialog(null)} />}
     {dialog === 'transcribe' && <AutoTranscribeDialog lectureId={lecture.id} title={lecture.title} filePath={lecture.path} onClose={() => setDialog(null)}
       onCompleted={made => { setCues(made); setWritten(true); setFault(null); }} onOpenTranscript={made => { setCues(made); setWritten(true); setTab('said'); setFault(null); setDialog(null); }} />}

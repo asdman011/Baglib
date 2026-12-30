@@ -108,7 +108,7 @@ function Card({
     <section
       dir={dir}
       {...rest}
-      className={`flex h-full min-w-0 flex-col gap-3 rounded-2xl border bg-surface p-4 shadow-xs ${TONE[tone].card} ${className}`}
+      className={`@container flex h-full min-w-0 flex-col gap-3 rounded-2xl border bg-surface p-4 shadow-xs ${TONE[tone].card} ${className}`}
     >
       {children}
     </section>
@@ -120,12 +120,14 @@ function CardHeader({
   icon: Icon,
   title,
   meta,
+  wrapMeta = false,
   action,
 }: {
   tone: Tone;
   icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' }>;
   title: string;
   meta?: React.ReactNode;
+  wrapMeta?: boolean;
   action?: React.ReactNode;
 }) {
   return (
@@ -136,7 +138,7 @@ function CardHeader({
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-sm font-bold text-text">{title}</h2>
-          {meta && <div className="truncate text-[11px] text-text-muted">{meta}</div>}
+          {meta && <div className={`${wrapMeta ? '' : 'truncate'} text-[11px] text-text-muted`}>{meta}</div>}
         </div>
       </div>
       {action}
@@ -357,10 +359,11 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
         tone="indigo"
         icon={MoonStar}
         title={t('todayPrayerTitle')}
+        wrapMeta
         meta={
-          <span className="inline-flex max-w-full items-center gap-1">
+          <span className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-0.5">
             <span className="truncate">{snapshot.mosqueName || placeName(snapshot.locationLabel, lang)}</span>
-            <span aria-hidden="true" className="shrink-0">·</span>
+            <span aria-hidden="true" className="hidden shrink-0 @min-[17rem]:inline">·</span>
             <button
               type="button"
               data-today-prayer-change-city
@@ -390,7 +393,7 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
           </p>
         </div>
       </div>
-      <ol className="mt-auto grid grid-cols-5 gap-1 text-center">
+      <ol data-today-prayer-list className="mt-auto flex flex-col gap-0.5 @min-[17rem]:grid @min-[17rem]:grid-cols-5 @min-[17rem]:gap-1 @min-[17rem]:text-center">
         {FIVE_PRAYERS.map(name => {
           const isNext = name === next.name && !next.isTomorrow;
           return (
@@ -398,11 +401,11 @@ function PrayerCard({ snapshot, className }: { snapshot: PrayerStatusSnapshot; c
               key={name}
               data-today-prayer-slot={name}
               aria-current={isNext ? 'time' : undefined}
-              className={`rounded-lg px-0.5 py-1 ${isNext ? TONE.indigo.soft : 'text-text-muted'}`}
+              className={`flex items-center justify-between gap-2 rounded-lg px-2 py-1 @min-[17rem]:block @min-[17rem]:px-0.5 @min-[17rem]:py-1 ${isNext ? TONE.indigo.soft : 'text-text-muted'}`}
             >
-              <span className="block truncate text-[10px] leading-tight">{PRAYER_LABELS[name][effectiveLang]}</span>
-              <span className="block truncate text-[11px] font-semibold tabular-nums leading-tight">
-                {show(snapshot.times[name]).replace(/\s?(AM|PM|ص|م)$/u, '')}
+              <span className="text-xs font-medium leading-tight @min-[17rem]:block @min-[17rem]:text-[10px] @min-[17rem]:font-normal">{PRAYER_LABELS[name][effectiveLang]}</span>
+              <span className="shrink-0 text-xs font-semibold tabular-nums leading-tight @min-[17rem]:block @min-[17rem]:text-[11px]">
+                {show(snapshot.times[name]).replace(/\s?(AM|PM|\u0635|\u0645)$/u, '')}
               </span>
             </li>
           );
@@ -934,20 +937,20 @@ export function TodayFocus({
         className={`grid grid-cols-1 gap-4 @min-[38rem]:grid-cols-2 ${quran ? '@min-[60rem]:grid-cols-4' : '@min-[60rem]:grid-cols-3'}`}
       >
         {quran && (
-          <div data-today-quran-slot dir={dir} className={`min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : '@min-[38rem]:col-span-2 @min-[60rem]:col-span-1'}`}>
+          <div data-today-quran-slot dir={dir} className={`order-2 @min-[38rem]:order-1 min-w-0 ${firstRow ? '@min-[38rem]:row-span-2' : '@min-[38rem]:col-span-2 @min-[60rem]:col-span-1'}`}>
             {quran}
           </div>
         )}
-        {hasHadith && hadith && <HadithCard data={hadith} className={hadithSpan} />}
-        {hasPrayer && prayer && <PrayerCard snapshot={prayer} className={prayerSpan} />}
+        {hasHadith && hadith && <HadithCard data={hadith} className={`${hadithSpan} order-3 @min-[60rem]:order-2`} />}
+        {hasPrayer && prayer && <PrayerCard snapshot={prayer} className={`${prayerSpan} order-1 @min-[38rem]:order-2 @min-[60rem]:order-3`} />}
         {steps && !ownBooks ? (
-          <FirstStepsCard steps={steps} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
+          <FirstStepsCard steps={steps} className={`order-4 @min-[38rem]:col-span-2 ${booksSpan}`} />
         ) : hasLibrary ? (
-          <BooksCard className={`@min-[38rem]:col-span-2 ${booksSpan} ${TODAY_FIXED_HEIGHT}`} />
+          <BooksCard className={`order-4 @min-[38rem]:col-span-2 ${booksSpan} ${TODAY_FIXED_HEIGHT}`} />
         ) : (
-          <EmptyLibraryCard onAddBooks={onAddBooks} className={`@min-[38rem]:col-span-2 ${booksSpan}`} />
+          <EmptyLibraryCard onAddBooks={onAddBooks} className={`order-4 @min-[38rem]:col-span-2 ${booksSpan}`} />
         )}
-        {hasCards && due && <CardsCard summary={due} className="@min-[38rem]:col-span-2 @min-[60rem]:col-span-1" />}
+        {hasCards && due && <CardsCard summary={due} className="order-5 @min-[38rem]:col-span-2 @min-[60rem]:col-span-1" />}
       </div>
       {/* KEY-720: courses take half the row at a fixed height; the scratchpad takes the other half. */}
       <div data-today-courses-row dir={dir} className="mt-4 grid grid-cols-1 gap-4 @min-[38rem]:grid-cols-2">

@@ -19,9 +19,61 @@ import { useRemoteConsent } from '../../ai/useRemoteConsent';
 import { useLearningMode } from '../../ai/useLearningMode';
 import { BUILT_IN_TEMPLATES } from '../PathwayTemplateGallery';
 import { summarizeOutline } from '../../../../shared/pathway-model';
+import { formatCountText } from '../../../../shared/count-format';
 import { parseOutline, type Pathway, type PathwayKind, type PathwayTemplate } from '../../../../shared/pathways';
 import { DeadlineFields, emptyDeadline, saveDeadline, type DeadlineValue } from './DeadlineFields';
 import { field } from './pathway-ui';
+import type { TranslationKey } from '../../../translations';
+
+function formatPlanSummary(
+  stages: number,
+  steps: number,
+  lang: 'ar' | 'en',
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
+): string {
+  const stepText = formatCountText(
+    steps,
+    lang,
+    {
+      ar: {
+        zero: t('pwStepCount_zero'),
+        one: t('pwStepCount_one'),
+        two: t('pwStepCount_two'),
+        few: t('pwStepCount_few'),
+        many: t('pwStepCount_many'),
+        other: t('pwStepCount_other'),
+      },
+      en: {
+        zero: t('pwStepCount_zero'),
+        one: t('pwStepCount_one'),
+        other: t('pwStepCount_other'),
+      },
+    },
+    { localizeDigits: true },
+  );
+  if (stages <= 0) return stepText;
+  const stageText = formatCountText(
+    stages,
+    lang,
+    {
+      ar: {
+        zero: t('pwStageCount_zero'),
+        one: t('pwStageCount_one'),
+        two: t('pwStageCount_two'),
+        few: t('pwStageCount_few'),
+        many: t('pwStageCount_many'),
+        other: t('pwStageCount_other'),
+      },
+      en: {
+        zero: t('pwStageCount_zero'),
+        one: t('pwStageCount_one'),
+        other: t('pwStageCount_other'),
+      },
+    },
+    { localizeDigits: true },
+  );
+  return t('pwPlanSummaryJoin', { first: stageText, last: stepText });
+}
 
 /** 'none': only a name and the material; steps come later. */
 type Mode = 'none' | 'template' | 'outline' | 'ai';
@@ -113,16 +165,17 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
   };
 
   if (!open) return null;
+  const planSummary = summary.steps > 0 ? formatPlanSummary(stageCount, summary.steps, lang === 'ar' ? 'ar' : 'en', t) : '';
   return <><Modal asChild open onClose={onClose} label={t('pwNewPathway')} initialFocus={nameBox}>
-    <div dir={dir} data-pathway-create className="fixed inset-0 z-[200] flex items-start justify-center overflow-auto bg-black/40 p-4 sm:pt-[6vh] outline-none"
+    <div dir={dir} data-pathway-create className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4 outline-none"
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-      <form className="w-full max-w-[680px] rounded-[20px] border border-border bg-surface shadow-xl" onSubmit={event => { event.preventDefault(); void create(); }}>
-        <header className="flex items-center justify-between gap-4 border-b border-border py-3.5 pe-5 ps-7">
+      <form className="flex max-h-[min(88vh,calc(100vh-2rem))] w-full max-w-[680px] flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-xl" onSubmit={event => { event.preventDefault(); void create(); }}>
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border py-3.5 pe-5 ps-7">
           <h2 className="font-display text-2xl font-bold leading-normal [word-spacing:.1em]">{t('pwNewPathway')}</h2>
           <AddIconButton label={t('close')} onClick={onClose}><X className="size-[22px]" aria-hidden="true" /></AddIconButton>
         </header>
 
-        <div className="flex flex-col gap-6 px-7 py-6">
+        <div data-pathway-create-body className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-7 py-6">
           <label className="flex flex-col gap-2 text-[15px] font-bold">{t('pathwayNameLabel')}
             <input ref={nameBox} autoFocus className="h-[52px] w-full min-w-0 rounded-xl border border-border-hover bg-surface-raised px-4 text-[17px] font-normal text-text outline-none focus-visible:outline-2 focus-visible:outline-focus" value={name} onChange={event => setName(event.target.value)} maxLength={200} placeholder={template && mode === 'template' ? template.name : ''} dir="auto" data-pathway-name />
           </label>
@@ -177,7 +230,6 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
 
           {(mode === 'outline' || (mode === 'ai' && drafted)) && <label className="flex flex-col gap-1.5 text-sm">{t('pathwayOutline')}
             <textarea className="min-h-40 w-full rounded-xl border border-border bg-surface-raised p-3 text-sm leading-loose" rows={8} value={outline} onChange={event => setOutline(event.target.value)} maxLength={20000} placeholder={t('pathwayOutlineHint')} dir="auto" data-pathway-outline />
-            {summary.steps > 0 && <span className="text-xs text-text-muted">{t('pwTemplateMeta', { stages: summary.sections.length, steps: summary.steps })}</span>}
           </label>}
 
             {(mode === 'outline' || mode === 'ai' && drafted) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><span id="pw-kind" className="text-[15px]">{t('pathwayKind')}</span>
@@ -190,8 +242,10 @@ export function NewPathwayDialog({ open, templates, also, onClose, onCreated, on
           {failed && <p role="alert" className="text-sm">{t('pathwayError')}</p>}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-end gap-2 px-7 pb-7">
-          {(mode === 'outline' || mode === 'ai') && !steps.length && <span className="me-auto text-xs text-text-muted">{t('pwOutlineNeeded')}</span>}
+        <footer data-pathway-create-footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-surface px-7 py-4">
+          <span className="text-xs text-text-muted" data-pathway-create-summary>
+            {(mode === 'outline' || mode === 'ai') && !steps.length ? t('pwOutlineNeeded') : planSummary}
+          </span>
           <AddButton type="submit" big disabled={!ready || busy} data-pathway-create-submit>{t('pathwayCreate')}</AddButton>
         </footer>
       </form>

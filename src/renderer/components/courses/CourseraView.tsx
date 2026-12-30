@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Camera, ExternalLink, Library, ListTodo, Loader2, PenLine, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, ExternalLink, FileText, Home, Library, ListTodo, Loader2, MoreHorizontal, PenLine, RefreshCw, RotateCw, Settings, WifiOff, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
-import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
+import { Menu, type MenuItemProps } from '../ui/Menu';
+import { BAR_ICON } from '../ui/ScreenBar';
+import { openSettingsWindow } from '../../utils/settings-navigation';
 import { StepCircle } from '../steps/StepCircle';
-import { AddToPathwayRow } from '../steps/AddToPathway';
+import { useAddToPathway } from '../steps/AddToPathway';
 import { courseReference } from '../../../shared/step-parts';
 import { CourseNoteBox, type CourseNoteRequest } from './CourseNoteBox';
 import { CourseNotes } from './CourseNotes';
@@ -27,8 +29,31 @@ export const OVERLAY_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"
 const BESIDE = '[data-note-window], .cm-tooltip, [data-baglib-menu]';
 const meets = (a: DOMRect, b: DOMRect) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-const EMPTY: CourseraViewState = { url: '', title: '', canGoBack: false, canGoForward: false, loading: true, attached: false, signedIn: false };
-const tool = 'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 max-md:px-1 py-1.5 text-sm text-main hover:bg-subtle disabled:opacity-40 disabled:hover:bg-transparent';
+const EMPTY: CourseraViewState = { url: '', title: '', canGoBack: false, canGoForward: false, loading: true, attached: false, signedIn: false, loadFailed: false };
+const tool = 'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 max-md:px-1 py-1.5 text-sm text-main hover:bg-subtle disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent';
+
+/** PTH-11: show one calm address or title in the Coursera bar, never the address twice. */
+export function courseraBarAddress(title: string, url: string, fallback: string): string {
+  const cleanTitle = title.trim();
+  let host = '';
+  let hostAndPath = '';
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      host = parsed.hostname.replace(/^www\./iu, '');
+      hostAndPath = `${host}${parsed.pathname.replace(/\/+$/u, '')}`;
+    } catch {
+      host = '';
+    }
+  }
+  const looksLikeAddress = !cleanTitle
+    || /^https?:\/\//iu.test(cleanTitle)
+    || (host && cleanTitle.toLowerCase().replace(/^www\./iu, '').replace(/\/+$/u, '') === hostAndPath.toLowerCase())
+    || (host && cleanTitle.toLowerCase().replace(/^www\./iu, '').startsWith(`${host.toLowerCase()}/`))
+    || (host && cleanTitle.toLowerCase().replace(/^www\./iu, '') === host.toLowerCase());
+  if (!looksLikeAddress) return cleanTitle;
+  return host || fallback;
+}
 
 function sameBounds(a: CourseraViewBounds | null, b: CourseraViewBounds | null): boolean {
   return Boolean(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height) || (!a && !b);
@@ -65,12 +90,13 @@ export function placeholderBounds(element: HTMLElement | null, doc: Document = d
 }
 
 export function CourseraView() {
-  const { t } = useThemeLanguage();
+  const { t, lang } = useThemeLanguage();
   // The preload object is untyped (`satisfies`), so name its contract here.
   const api: CoursesAPI | undefined = typeof window !== 'undefined' ? window.electronAPI?.courses : undefined;
   const placeholder = useRef<HTMLDivElement | null>(null);
   const last = useRef<CourseraViewBounds | null>(null);
   const shown = useRef(false);
+  const loadFailedRef = useRef(false);
   const [state, setState] = useState<CourseraViewState>(EMPTY);
   const [still, setStill] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -82,11 +108,13 @@ export function CourseraView() {
   const courseSnapshot = useCourseSnapshot();
   const unfinished = unfinishedCourses(courseSnapshot).length;
   const openSlug = courseSlugOf(state.url), openCourse = openSlug ? courseSnapshot?.courses.find(row => row.url && courseSlugOf(row.url) === openSlug) : undefined;
+  const pathwayItem = useAddToPathway(openCourse ? { reference: courseReference(openCourse.id), title: openCourse.name, size: openCourse.left?.known ? openCourse.left.total : null } : null);
+  const number = (value: number) => value.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-arab' : 'en-US');
 
-  // Keep the live view over the placeholder; step aside for overlays and hidden tabs.
+  // Keep the live view over the placeholder; step aside for overlays, hidden tabs, and offline errors.
   const sync = useCallback(async () => {
     if (!api) return;
-    const next = placeholderBounds(placeholder.current);
+    const next = loadFailedRef.current ? null : placeholderBounds(placeholder.current);
     if (sameBounds(next, last.current) && shown.current === Boolean(next)) return;
     const previous = last.current;
     last.current = next;
@@ -98,11 +126,18 @@ export function CourseraView() {
       api.viewBounds(next);
     } else if (shown.current) {
       shown.current = false;
-      // Capture the page first so the space doesn't go blank while the overlay is open.
-      if (previous) setStill(await api.viewSnapshot().catch(() => null));
+      // Capture the page first so the space doesn't go blank while an overlay is open, except when unreachable.
+      if (previous && !loadFailedRef.current) setStill(await api.viewSnapshot().catch(() => null));
+      else setStill(null);
       api.viewHide();
     }
   }, [api]);
+
+  useEffect(() => {
+    loadFailedRef.current = Boolean(state.loadFailed);
+    if (state.loadFailed) setStill(null);
+    void sync();
+  }, [state.loadFailed, sync]);
 
   useEffect(() => {
     if (!api) return;
@@ -165,8 +200,18 @@ export function CourseraView() {
     } catch { setMessage(t('lectureShotFailed')); } finally { setTaking(false); }
   };
 
+  const openCourseNotes = () => {
+    if (!api) return;
+    const slug = courseSlugOf(state.url);
+    void api.notes().then(saved => setNotesOf(Object.entries(saved.courses).find(([, course]) => course.slug === slug)?.[0] ?? ''), () => setNotesOf(''));
+  };
+
   const syncProgress = async () => {
     if (!api) return;
+    if (state.loadFailed) {
+      setMessage(t('coursesUnavailable'));
+      return;
+    }
     setSyncing(true);
     try {
       const snapshot = await api.syncSession();
@@ -183,70 +228,102 @@ export function CourseraView() {
 
   if (!api) return <div className="flex-1 bg-canvas" />;
 
+  const barAddress = courseraBarAddress(state.title, state.url, t('courseraTitle'));
+  const menuItems = (): MenuItemProps[] => [
+    ...(pathwayItem ? [pathwayItem] : []),
+    { id: 'forward', label: t('courseraForward'), icon: <ArrowRight className="size-4 rtl:-scale-x-100" />, disabled: !state.canGoForward, separator: Boolean(pathwayItem), marks: { 'data-coursera-forward': true }, onClick: () => command('forward') },
+    { id: 'home', label: t('courseraHome'), icon: <Home className="size-4" />, marks: { 'data-coursera-home': true }, onClick: () => command('home') },
+    { id: 'shot', label: <span title={t('courseraShotHint')}>{t('lectureShotNote')}</span>, icon: <Camera className="size-4" />, disabled: !state.url || taking || Boolean(state.loadFailed), separator: true, marks: { 'data-coursera-shot': true }, onClick: () => { void picture(); } },
+    { id: 'course-notes', label: t('courseNotesTitle'), icon: <Library className="size-4" />, marks: { 'data-coursera-course-notes': true }, onClick: openCourseNotes },
+    { id: 'sync', label: <span title={t('courseraSyncHint')}>{t('courseraSync')}</span>, icon: <RefreshCw className={`size-4 ${syncing ? 'animate-spin' : ''}`} />, disabled: syncing, marks: { 'data-coursera-sync': true }, onClick: () => { void syncProgress(); } },
+    { id: 'external', label: t('courseraOpenExternal'), icon: <ExternalLink className="size-4 rtl:-scale-x-100" />, disabled: !state.url, separator: true, marks: { 'data-coursera-external': true }, onClick: () => { if (state.url) void window.electronAPI.openExternal(state.url); } },
+    { id: 'settings', label: t('settingsForThisScreen'), icon: <Settings className="size-4" />, marks: { 'data-screen-settings-entry': 'courses' }, onClick: () => openSettingsWindow({ section: 'courses' }) },
+  ];
+
   return (
     <section className="flex-1 flex flex-col min-h-0 min-w-0 bg-canvas" data-coursera-view aria-label={t('courseraTitle')}>
-      <div className="flex items-center gap-1 border-b border-subtle px-2 py-1.5 min-w-0" role="toolbar" aria-label={t('courseraTitle')}>
+      <div className="flex items-center gap-1.5 border-b border-subtle px-2.5 py-1.5 min-w-0" role="toolbar" aria-label={t('courseraTitle')}>
         <PathwaysTabs compact />
-        <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
         <button type="button" className={tool} disabled={!state.canGoBack} onClick={() => command('back')} aria-label={t('courseraBack')} title={t('courseraBack')} data-coursera-back>
-          <ArrowLeft className="size-4 rtl:-scale-x-100" />
-        </button>
-        <button type="button" className={tool} disabled={!state.canGoForward} onClick={() => command('forward')} aria-label={t('courseraForward')} title={t('courseraForward')} data-coursera-forward>
-          <ArrowRight className="size-4 rtl:-scale-x-100" />
+          <ArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden="true" />
         </button>
         <button type="button" className={tool} onClick={() => command(state.loading ? 'stop' : 'reload')} aria-label={t(state.loading ? 'courseraStop' : 'courseraReload')} title={t(state.loading ? 'courseraStop' : 'courseraReload')} data-coursera-reload>
-          {state.loading ? <X className="size-4" /> : <RotateCw className="size-4" />}
+          {state.loading ? <X className="size-4" aria-hidden="true" /> : <RotateCw className="size-4" aria-hidden="true" />}
         </button>
-        <button type="button" className={`${tool} hidden shrink-0 whitespace-nowrap md:inline-flex`} onClick={() => command('home')} title={t('courseraHome')} data-coursera-home>
-          {t('courseraHome')}
-        </button>
-        <div className="flex-1 min-w-0 px-2 flex items-center gap-2" aria-live="polite">
+        <div className="flex-1 min-w-0 px-1.5 flex items-center gap-2" aria-live="polite">
           {state.loading && <Loader2 className="size-3.5 animate-spin text-muted shrink-0" aria-label={t('courseraLoading')} />}
-          <span dir="auto" className="truncate text-sm font-semibold" data-coursera-title>{state.title || t('courseraTitle')}</span>
-          <bdi dir="ltr" className="hidden md:inline truncate text-xs text-muted" data-coursera-url>{state.url}</bdi>
+          <span className="truncate text-sm text-text-muted" data-coursera-title><bdi dir="auto">{barAddress}</bdi></span>
         </div>
         <StepCircle reference={openCourse ? courseReference(openCourse.id) : null} place={openCourse?.left?.known ? openCourse.left.finished : null} total={openCourse?.left?.known ? openCourse.left.total : undefined} />
-        <button type="button" disabled={!state.url} onClick={() => void write()} title={t('courseraNoteHint')} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50" data-coursera-note>
+        <button type="button" className={tool} aria-pressed={leftOpen} onClick={() => { setNoting(null); setLeftOpen(value => !value); }} title={t('coursesLeftTitle')} aria-label={t('coursesLeftTitle')} data-coursera-left>
+          <ListTodo className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">{t('coursesLeftTitle')}</span>
+          {unfinished > 0 && <span className="text-xs font-semibold tabular-nums text-text-muted">· {number(unfinished)}</span>}
+        </button>
+        <button type="button" disabled={!state.url || Boolean(state.loadFailed)} onClick={() => void write()} title={t('courseraNoteHint')} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] bg-primary px-3.5 py-1.5 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-default disabled:opacity-50" data-coursera-note>
           <PenLine className="size-4" aria-hidden="true" />{t('courseraNote')}
         </button>
-        <button type="button" disabled={!state.url || taking} onClick={() => void picture()} aria-label={t('lectureShotNote')} title={t('courseraShotHint')} className={`${tool} shrink-0 cursor-pointer border border-border`} data-coursera-shot>
-          <Camera className="size-4" aria-hidden="true" /><span className="hidden lg:inline">{t('lectureShotNote')}</span>
-        </button>
-        <button type="button" className={tool} onClick={() => { const slug = courseSlugOf(state.url); void api.notes().then(saved => setNotesOf(Object.entries(saved.courses).find(([, course]) => course.slug === slug)?.[0] ?? ''), () => setNotesOf('')); }} title={t('courseNotesTitle')} aria-label={t('courseNotesTitle')} data-coursera-course-notes>
-          <Library className="size-4" />
-        </button>
-        <button type="button" className={tool} aria-pressed={leftOpen} onClick={() => { setNoting(null); setLeftOpen(value => !value); }} title={t('coursesLeftTitle')} aria-label={t('coursesLeftTitle')} data-coursera-left>
-          <ListTodo className="size-4" /><span className="hidden lg:inline">{t('coursesLeftTitle')}</span>{unfinished > 0 && <span className="rounded-full bg-primary/10 px-1.5 text-xs text-primary-text">{unfinished}</span>}
-        </button>
-        <button type="button" className={tool} disabled={syncing} onClick={() => void syncProgress()} title={t('courseraSyncHint')} data-coursera-sync>
-          <RefreshCw className={`size-4 ${syncing ? 'animate-spin' : ''}`} /><span className="hidden lg:inline">{t('courseraSync')}</span>
-        </button>
-        <button type="button" className={tool} disabled={!state.url} onClick={() => state.url && void window.electronAPI.openExternal(state.url)} aria-label={t('courseraOpenExternal')} title={t('courseraOpenExternal')} data-coursera-external>
-          <ExternalLink className="size-4 rtl:-scale-x-100" />
-        </button>
-        <ScreenSettingsMenu screen="coursera" first={openCourse && (close => <AddToPathwayRow icon material={{ reference: courseReference(openCourse.id), title: openCourse.name, size: openCourse.left?.known ? openCourse.left.total : null }} onDone={close}
-          className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-start text-xs font-semibold text-text hover:bg-surface-raised" />)} />
+        <Menu portal align="end" items={[]} onOpenMenu={menuItems} trigger={props => (
+          <button {...props} type="button" data-screen-more-menu="coursera" aria-label={t('todayMoreActions')} title={t('todayMoreActions')} className={BAR_ICON}>
+            <MoreHorizontal className="size-[18px]" aria-hidden="true" />
+          </button>
+        )} />
       </div>
       {notesOf !== null && <CourseNotes open onClose={() => setNotesOf(null)} initialCourse={notesOf} />}
       {message && <p role="status" className="border-b border-subtle bg-surface px-3 py-1.5 text-xs" data-coursera-message>{message}</p>}
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
-      <div ref={placeholder} className="relative flex-1 min-h-0 min-w-0 bg-white" data-coursera-placeholder>
-        {still && <img src={still} alt="" aria-hidden className="absolute inset-0 size-full object-cover object-top" />}
-        {!still && !state.attached && (
-          <div className="absolute inset-0 grid place-items-center text-sm text-neutral-500">
-            <Loader2 className="size-5 animate-spin" aria-label={t('courseraLoading')} />
+      <div ref={placeholder} className={`relative flex-1 min-h-0 min-w-0 ${state.loadFailed ? 'bg-canvas' : 'bg-white'}`} data-coursera-placeholder>
+        {state.loadFailed ? (
+          <div role="status" data-coursera-offline className="absolute inset-0 grid place-items-center overflow-y-auto p-6 text-center">
+            <div className="flex max-w-md flex-col items-center gap-4">
+              <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary-text">
+                <WifiOff className="size-6" aria-hidden="true" />
+              </span>
+              <div className="space-y-2">
+                <h2 className="text-lg font-bold leading-snug text-text">{t('courseraUnreachableTitle')}</h2>
+                <p className="text-sm leading-relaxed text-text-muted">{t('courseraUnreachableBody')}</p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  data-coursera-retry
+                  onClick={() => command('reload')}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  <RotateCw className="size-4" aria-hidden="true" />
+                  <span>{t('lectureTryAgain')}</span>
+                </button>
+                <button
+                  type="button"
+                  data-coursera-offline-notes
+                  onClick={openCourseNotes}
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-4 text-sm font-medium text-text hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  <FileText className="size-4 text-text-muted" aria-hidden="true" />
+                  <span>{t('courseNotesTitle')}</span>
+                </button>
+              </div>
+            </div>
           </div>
+        ) : (
+          <>
+            {still && <img src={still} alt="" aria-hidden className="absolute inset-0 size-full object-cover object-top" />}
+            {!still && !state.attached && (
+              <div className="absolute inset-0 grid place-items-center text-sm text-text-muted">
+                <Loader2 className="size-5 animate-spin" aria-label={t('courseraLoading')} />
+              </div>
+            )}
+          </>
         )}
       </div>
       {noting && <div ref={setColumn} className="h-[45%] shrink-0 border-t border-subtle md:h-auto md:w-[344px] md:border-s md:border-t-0" data-course-note-column>
         {column && <CourseNoteBox key={noting.id} request={noting} column={column} page={() => placeholder.current} onClose={() => setNoting(null)} />}
       </div>}
       {leftOpen && <aside className="max-h-[45%] w-full shrink-0 overflow-y-auto border-t border-subtle bg-surface p-3 md:max-h-none md:w-80 md:border-s md:border-t-0" aria-label={t('coursesLeftTitle')} data-coursera-left-panel>
-        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">{t('coursesLeftTitle')}</h2><button type="button" className={tool} onClick={() => setLeftOpen(false)} aria-label={t('quranClosePanel')} title={t('quranClosePanel')}><X className="size-4" /></button></div>
+        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold">{t('coursesLeftTitle')}</h2><button type="button" className={tool} onClick={() => setLeftOpen(false)} aria-label={t('quranClosePanel')} title={t('quranClosePanel')}><X className="size-4" aria-hidden="true" /></button></div>
         <CoursesLeft snapshot={courseSnapshot} limit={5} />
       </aside>}
       </div>
-      <p className="border-t border-subtle px-3 py-1 text-[11px] text-muted leading-relaxed" data-coursera-notice>{t('courseraNotice')}</p>
     </section>
   );
 }

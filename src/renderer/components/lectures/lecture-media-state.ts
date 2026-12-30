@@ -102,3 +102,30 @@ export function readMediaPlaybackState(
     hasCaptions,
   };
 }
+
+/**
+ * LEC-12: When opening a lecture without an explicit seek target, a lecture already heard to its end
+ * (position >= 95% of duration, or already completed at 0) starts at the beginning so re-listening is
+ * one press. A lecture stopped in the middle still opens right where it was.
+ */
+export function resolveLectureOpenPosition({
+  seek,
+  savedPosition,
+  duration,
+  completed,
+}: {
+  seek: number | null;
+  savedPosition: number | null | undefined;
+  duration: number | null | undefined;
+  completed: boolean;
+}): { start: number; heardToEnd: boolean } {
+  if (seek !== null && Number.isFinite(seek) && seek >= 0) {
+    return { start: seek, heardToEnd: false };
+  }
+  const pos = typeof savedPosition === 'number' && Number.isFinite(savedPosition) && savedPosition > 0 ? savedPosition : 0;
+  const dur = typeof duration === 'number' && Number.isFinite(duration) && duration > 0 ? duration : 0;
+  if ((dur > 0 && pos / dur >= 0.95) || (completed && pos === 0)) {
+    return { start: 0, heardToEnd: true };
+  }
+  return { start: pos, heardToEnd: false };
+}

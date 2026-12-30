@@ -19,6 +19,7 @@ import { getQuranReaderCatalog, getQuranReaderCatalogOnIdle } from '../../utils/
 import { addDays, khatmahStats, localDate, pageRanges } from '../../../shared/khatmah';
 import { openQuranPage } from '../../utils/quran-navigation';
 import { loadedTranslations as translations } from '../../locales/loader';
+import { formatCountText } from '../../../shared/count-format';
 import { PRAYER_LABELS, formatPrayerTime } from '../../../shared/athan-calculator';
 import type { PrayerStatusSnapshot } from '../../../shared/types/athan';
 import type { QuranReaderSource } from '../../../shared/types/quran';
@@ -341,6 +342,10 @@ export const KhatmahDashboardModule: React.FC<KhatmahDashboardModuleProps> = ({
   );
 };
 
+const arDigitFormatter = new Intl.NumberFormat('ar-EG-u-nu-arab');
+const localizeCompanionDigits = (value: string, locale: 'ar' | 'en'): string =>
+  locale === 'ar' ? value.replace(/\d/g, (digit) => arDigitFormatter.format(Number(digit))) : value;
+
 /**
  * Lightweight Companion Widget View (supports both floating/dashboard summary tile
  * AND Electron frameless desktop mini-window overlay).
@@ -350,12 +355,14 @@ export const CompanionMiniWidget: React.FC<{
   prayerSnapshot: PrayerStatusSnapshot | null;
   readingStreakDays: number;
   onClose?: () => void;
+  onChooseWird?: () => void;
   onPopoutDesktop?: () => void;
   isFramelessWindow?: boolean;
 }> = ({
   prayerSnapshot,
   readingStreakDays,
   onClose,
+  onChooseWird,
   onPopoutDesktop,
   isFramelessWindow = false,
 }) => {
@@ -363,7 +370,7 @@ export const CompanionMiniWidget: React.FC<{
   const khatmah = useKhatmah();
 
   const forceAr = prayerSnapshot?.settings.localization.forceArabicWidgets ?? false;
-  const effectiveLang = forceAr ? 'ar' : lang;
+  const effectiveLang: 'ar' | 'en' = forceAr ? 'ar' : lang === 'ar' ? 'ar' : 'en';
   const effectiveDir = forceAr ? 'rtl' : dir;
   const tr = translations[effectiveLang];
 
@@ -371,6 +378,52 @@ export const CompanionMiniWidget: React.FC<{
   const kStats = activePlan ? khatmahStats(activePlan, khatmah.today) : null;
   const remainingPages = kStats ? kStats.todayPages.length : 0;
   const effectiveStreak = Math.max(readingStreakDays, kStats?.streak || 0);
+
+  const pagesText = kStats
+    ? remainingPages === 0
+      ? tr.dashCompanionWirdDone
+      : formatCountText(
+          remainingPages,
+          effectiveLang,
+          {
+            ar: {
+              zero: tr.dashCompanionPages_zero,
+              one: tr.dashCompanionPages_one,
+              two: tr.dashCompanionPages_two,
+              few: tr.dashCompanionPages_few,
+              many: tr.dashCompanionPages_many,
+              other: tr.dashCompanionPages_other,
+            },
+            en: {
+              zero: tr.dashCompanionPages_zero,
+              one: tr.dashCompanionPages_one,
+              other: tr.dashCompanionPages_other,
+            },
+          },
+          { localizeDigits: true },
+        )
+    : '';
+
+  const streakText = formatCountText(
+    effectiveStreak,
+    effectiveLang,
+    {
+      ar: {
+        zero: tr.dashCompanionDays_zero,
+        one: tr.dashCompanionDays_one,
+        two: tr.dashCompanionDays_two,
+        few: tr.dashCompanionDays_few,
+        many: tr.dashCompanionDays_many,
+        other: tr.dashCompanionDays_other,
+      },
+      en: {
+        zero: tr.dashCompanionDays_zero,
+        one: tr.dashCompanionDays_one,
+        other: tr.dashCompanionDays_other,
+      },
+    },
+    { localizeDigits: true },
+  );
 
   if (khatmah.loading) return <FeedbackSkeleton />;
 
@@ -380,7 +433,7 @@ export const CompanionMiniWidget: React.FC<{
       data-companion-widget
       aria-label={tr.dashCompanionTitle}
       className={`rounded-2xl border border-emerald-500/30 bg-surface/95 backdrop-blur-md p-4 shadow-xl space-y-3 ${
-        isFramelessWindow ? 'h-full w-full min-h-0 rounded-none border-0 flex flex-col justify-between cursor-move' : ''
+        isFramelessWindow ? 'h-full w-full min-h-0 rounded-none border-0 flex flex-col justify-start cursor-move' : ''
       }`}
       // KEY-464: the desktop overlay has no frame, so its whole surface drags the window; buttons stay clickable.
       style={isFramelessWindow ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
@@ -388,7 +441,7 @@ export const CompanionMiniWidget: React.FC<{
     >
       <div className="flex items-center justify-between gap-2 border-b border-subtle pb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Target className="w-4 h-4 text-emerald-500 shrink-0" />
+          <Target className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
           <span className="text-xs font-bold text-main truncate">
             {tr.dashCompanionTitle}
           </span>
@@ -400,8 +453,9 @@ export const CompanionMiniWidget: React.FC<{
               onClick={onPopoutDesktop}
               title={tr.dashboardPopoutMiniWindow}
               className="p-1 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
-             aria-label={tr.dashboardPopoutMiniWindow}>
-              <ExternalLink className="w-3.5 h-3.5" />
+              aria-label={tr.dashboardPopoutMiniWindow}
+            >
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
           {onClose && (
@@ -411,7 +465,7 @@ export const CompanionMiniWidget: React.FC<{
               aria-label={tr.studyClose}
               className="p-1 rounded-lg hover:bg-canvas text-muted hover:text-main transition-colors cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -419,36 +473,55 @@ export const CompanionMiniWidget: React.FC<{
 
       <div className={`grid gap-2.5 text-center ${prayerSnapshot ? 'grid-cols-3' : 'grid-cols-2'}`}>
         {/* Remaining Khatmah Target */}
-        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1">
+        <div data-companion-wird className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1 flex flex-col justify-center">
           <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 block leading-relaxed">
             {tr.dashCompanionKhatmahTarget}
           </span>
-          <span className="text-sm font-black text-main font-mono block">
-            {tr.khatmahPagesShort.replace('{count}', String(remainingPages))}
-          </span>
+          {kStats ? (
+            <span className="text-sm font-bold text-main block">
+              {pagesText}
+            </span>
+          ) : onChooseWird ? (
+            <button
+              type="button"
+              data-companion-choose-wird
+              onClick={onChooseWird}
+              style={isFramelessWindow ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+              className="mx-auto text-xs font-bold text-primary-text hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-focus rounded-xs"
+            >
+              {tr.dashCompanionChooseWird}
+            </button>
+          ) : (
+            <span data-companion-choose-wird className="text-xs font-semibold text-primary-text block">
+              {tr.dashCompanionChooseWird}
+            </span>
+          )}
         </div>
 
         {/* Current Streak */}
-        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1">
+        <div data-companion-streak className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 space-y-1 flex flex-col justify-center">
           <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 block leading-relaxed">
             {tr.dashCompanionStreak}
           </span>
-          <span className="text-sm font-black text-main font-mono inline-flex items-center justify-center gap-1">
-            <Flame className="w-3.5 h-3.5 text-amber-500" />
-            {effectiveStreak}
+          <span className="text-sm font-bold text-main inline-flex items-center justify-center gap-1">
+            <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+            <span>{streakText}</span>
           </span>
         </div>
 
         {/* Next Prayer Time */}
-        {prayerSnapshot && <div data-companion-prayer className="p-2.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/20 space-y-1">
+        {prayerSnapshot && <div data-companion-prayer className="p-2.5 rounded-xl bg-pale-sky-500/10 border border-pale-sky-500/20 space-y-1 flex flex-col justify-center">
           <span className="text-[10px] font-bold text-pale-sky-700 dark:text-pale-sky-300 block leading-relaxed">
             {PRAYER_LABELS[prayerSnapshot.nextPrayer.name][effectiveLang]}
           </span>
-          <span className="text-xs font-black text-main font-mono block">
-            {formatPrayerTime(prayerSnapshot.nextPrayer.time, prayerSnapshot.settings.localization.timeFormat, lang)}
+          <span className="text-xs font-bold text-main tabular-nums block">
+            {localizeCompanionDigits(
+              formatPrayerTime(prayerSnapshot.nextPrayer.time, prayerSnapshot.settings.localization.timeFormat, effectiveLang),
+              effectiveLang,
+            )}
           </span>
-          <span className="text-[10px] font-mono text-muted block">
-            {prayerSnapshot.nextPrayer.countdownFormatted}
+          <span className="text-[10px] tabular-nums text-muted block">
+            {localizeCompanionDigits(prayerSnapshot.nextPrayer.countdownFormatted, effectiveLang)}
           </span>
         </div>}
       </div>

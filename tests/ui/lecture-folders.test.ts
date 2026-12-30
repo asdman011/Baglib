@@ -128,6 +128,7 @@ for (const lang of ['ar', 'en'] as const) {
     ];
     const addCalls: boolean[] = [];
     const createdNames: string[] = [];
+    let pictureChooseCalls = 0;
 
     Object.defineProperty(window, 'electronAPI', {
       configurable: true,
@@ -139,7 +140,7 @@ for (const lang of ['ar', 'en'] as const) {
         settings: { get: async () => ({}), set: async () => undefined },
         knowledge: { getAll: empty },
         studyNotes: { list: empty, onChanged: () => () => {} },
-        coursePictures: { choose: async () => null },
+        coursePictures: { choose: async () => { pictureChooseCalls += 1; return null; } },
         lectures: {
           list: async () => [lec1, lec2],
           add: async (folder: boolean) => { addCalls.push(folder); return []; },
@@ -179,7 +180,9 @@ for (const lang of ['ar', 'en'] as const) {
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-series-more-menu="series-1"]')!.click());
       for (const mark of ['data-series-rename', 'data-series-autoplay', 'data-series-picture', 'data-series-delete']) assert.ok(window.document.querySelector(`[${mark}]`), mark);
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-series-picture]')!.click());
-      assert.ok(window.document.querySelector('[data-course-picture="series:series-1"]'));
+      // LEC-05: choosing a series picture opens the file picker directly instead of a one-button modal.
+      assert.equal(pictureChooseCalls, 1);
+      assert.equal(window.document.querySelector('[data-course-picture="series:series-1"]'), null);
 
       // 3. Files or a folder are added from one button.
       await act(async () => window.document.querySelector<HTMLButtonElement>('[data-lecture-add]')!.click());

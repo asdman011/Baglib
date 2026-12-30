@@ -52,12 +52,24 @@ export function toWindowBounds(bounds: CourseraViewBounds, zoomFactor: number): 
   };
 }
 
+/** PTH-02: true when a main-frame load failed for a real reason (ignoring -3 ERR_ABORTED). */
+export function isLoadFailure(errorCode: number, isMainFrame: boolean): boolean {
+  return isMainFrame && errorCode !== -3;
+}
+
+/** Whether the page still counts as unreachable. The browser reports its own blank error page as "finished", so only a new start clears it. */
+export function loadFailedAfter(event: 'start' | 'finish' | 'fail', before: boolean): boolean {
+  return event === 'fail' ? true : event === 'start' ? false : before;
+}
+
 export class CourseraEmbed {
   private view: WebContentsView | null = null;
   private host: BrowserWindow | null = null;
   private owner: WebContents | null = null;
   private attached = false;
   private loading = false;
+  private loadFailed = false;
+  private lastRequestedUrl: string | null = null;
   private lastBounds: CourseraViewBounds | null = null;
   private signedIn = false;
   /** A lecture video fills the screen (KEY-832): the page has the whole window, whatever room BagLib left for it. */
@@ -92,8 +104,16 @@ export class CourseraEmbed {
     this.hooks.guard(contents);
     this.hooks.capture(contents);
     const publish = () => { void this.publish(); };
-    contents.on('did-start-loading', () => { this.loading = true; publish(); });
+    contents.on('did-start-loading', () => { this.loading = true; this.loadFailed = loadFailedAfter('start', this.loadFailed); publish(); });
+    contents.on('did-finish-load', () => { this.loading = false; this.loadFailed = loadFailedAfter('finish', this.loadFailed); publish(); });
     contents.on('did-stop-loading', () => { this.loading = false; publish(); });
+    contents.on('did-fail-load', (_event, errorCode, _errorDescription, validatedURL, isMainFrame) => {
+      if (!isLoadFailure(errorCode, isMainFrame)) return;
+      if (validatedURL && this.safeUrl(validatedURL)) this.lastRequestedUrl = validatedURL;
+      this.loadFailed = loadFailedAfter('fail', this.loadFailed);
+      this.loading = false;
+      publish();
+    });
     contents.on('did-navigate', publish);
     contents.on('did-navigate-in-page', publish);
     contents.on('page-title-updated', publish);
@@ -121,6 +141,7 @@ export class CourseraEmbed {
         if (contents.isDestroyed()) return;
         // Now that the extension host exists, register the page as a tab of its window (show() may have run first).
         if (this.host && !this.host.isDestroyed()) this.registerExtensionTab(this.host);
+        this.lastRequestedUrl = first;
         return contents.loadURL(first);
       })
       .catch(() => undefined);
@@ -206,9 +227,26 @@ export class CourseraEmbed {
     switch (command) {
       case 'back': if (history.canGoBack()) history.goBack(); break;
       case 'forward': if (history.canGoForward()) history.goForward(); break;
-      case 'reload': contents.reload(); break;
+      case 'reload': {
+        this.loadFailed = false;
+        const current = this.safeUrl(contents.getURL());
+        if (!current) {
+          const target = this.lastRequestedUrl ?? this.home();
+          this.lastRequestedUrl = target;
+          await contents.loadURL(target).catch(() => undefined);
+        } else {
+          contents.reload();
+        }
+        break;
+      }
       case 'stop': contents.stop(); break;
-      case 'home': await contents.loadURL(this.home()).catch(() => undefined); break;
+      case 'home': {
+        this.loadFailed = false;
+        const target = this.home();
+        this.lastRequestedUrl = target;
+        await contents.loadURL(target).catch(() => undefined);
+        break;
+      }
       default: throw new Error('invalid-request');
     }
     return this.publish();
@@ -216,6 +254,8 @@ export class CourseraEmbed {
 
   async open(url: string): Promise<CourseraViewState> {
     const contents = this.ensureView().webContents;
+    this.loadFailed = false;
+    this.lastRequestedUrl = url;
     // The view is still waiting to load its first page: load this one then, not the start page over it (KEY-717).
     if (this.firstLoadPending) { this.firstPage = url; return this.publish(); }
     contents.stop();
@@ -315,6 +355,7 @@ export class CourseraEmbed {
       loading: alive ? this.loading : false,
       attached: this.attached,
       signedIn: this.signedIn,
+      loadFailed: alive ? this.loadFailed : false,
     };
   }
 
@@ -333,6 +374,7 @@ export class CourseraEmbed {
 
   private drop(): void {
     this.filmFull = false;
+    this.loadFailed = false;
     const view = this.view;
     this.view = null;
     if (!view) return;

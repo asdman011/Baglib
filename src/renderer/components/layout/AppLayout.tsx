@@ -373,7 +373,7 @@ const AppLayoutContent: React.FC = () => {
   }
   if (isCompanionWindow) {
     return (
-      <div className="h-screen w-screen overflow-hidden bg-canvas text-main p-2 flex flex-col justify-center select-none font-sans" dir={dir} suppressHydrationWarning>
+      <div className="h-screen w-screen overflow-hidden bg-canvas text-main p-2 flex flex-col justify-start select-none font-sans" dir={dir} suppressHydrationWarning>
         <React.Suspense fallback={<div className="h-screen w-screen bg-canvas" />}>
           <CompanionMiniWidgetWithAthan readingStreakDays={widgetStreak} />
         </React.Suspense>

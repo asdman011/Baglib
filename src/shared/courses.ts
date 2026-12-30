@@ -92,6 +92,8 @@ export interface CourseraViewState {
   /** The live page is on screen (not hidden behind a BagLib overlay or another tab). */
   attached: boolean;
   signedIn: boolean;
+  /** PTH-02: true when the main page could not be reached (offline or network error). */
+  loadFailed?: boolean;
 }
 /** What the lecture shows now, as a PNG in base64, and its moment; without a lecture on the page, the page itself. */
 export interface CourseraFrame { png: string; at: number | null; url: string; title: string }

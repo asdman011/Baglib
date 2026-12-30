@@ -204,9 +204,9 @@ export function StepRow({ item, peers, actions, highlight, dateLabel, source, op
         : <Circle className={`size-6 ${highlight ? 'text-primary-text' : 'text-border-hover'} peer-focus-visible:text-focus`} aria-hidden="true" />}
     </label>
     <StepBody onOpen={highlight && source && open ? () => open(source.view, part, item.id) : onSet ? () => onSet(item) : undefined}>
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span dir="auto" className={`break-words text-[15px] leading-relaxed ${item.done ? 'text-text-muted line-through' : highlight ? 'font-bold' : ''}`}>{item.title}</span>
-      {source && source.view.kind !== 'deck' && !item.done && <span dir="auto" className="truncate text-[13px] leading-snug text-text-muted">{source.view.title}</span>}
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-start">
+      <span className={`break-words text-[15px] leading-relaxed ${item.done ? 'text-text-muted line-through' : highlight ? 'font-bold' : ''}`}><bdi>{item.title}</bdi></span>
+      {source && source.view.kind !== 'deck' && !item.done && <span data-pathway-step-source-title className="truncate text-[13px] leading-snug text-text-muted"><bdi>{source.view.title}</bdi></span>}
     </span>
     {where && !item.done && <span data-pathway-step-part className={`inline-flex min-h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[9px] px-2.5 text-sm ${highlight ? 'bg-primary font-bold text-primary-contrast' : 'bg-canvas font-medium text-text'}`}><PartIcon unit={part!.unit} />{where}{others > 0 && <span className="opacity-75"> +{others}</span>}</span>}
     </StepBody>

@@ -12,12 +12,14 @@
  *                    such as a lecture's playback time or the reader's page (KEY-415)
  */
 
-import { AnchoredPopup, Layer } from '../ui/Layer';
+import { AnchoredPopup } from '../ui/Layer';
+import { Modal } from '../ui/Modal';
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, BookText, Clapperboard, Feather, FileText, ListPlus, ScrollText, Star, StickyNote, X } from 'lucide-react';
+import { BookOpen, BookText, Check, Clapperboard, Feather, FileText, List, ListPlus, Plus, ScrollText, Star, StickyNote, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
 import type { MenuItemProps } from '../ui/Menu';
 import type { TranslationKey } from '../../translations';
+import { formatCountText } from '../../../shared/count-format';
 import { STARRED_LIST_ID, type PersonalList, type PersonalListItem, type PersonalListItemKind } from '../../../shared/personal-lists';
 import { personalLists, useListFilter, useListMembership, usePersonalLists } from '../../libs/personal-lists';
 import { ContextMenu } from '../ui/ContextMenu';
@@ -91,7 +93,7 @@ export function ItemListButtons({ item, className = '' }: { item: ListItemInput;
 }
 
 function AddPlaceDialog({ item, onClose }: { item: ListItemInput; onClose: () => void }) {
-  const { t, dir } = useThemeLanguage();
+  const { t, lang } = useThemeLanguage();
   const { lists } = usePersonalLists();
   const [added, setAdded] = useState<string[]>([]);
   const [error, setError] = useState(false);
@@ -104,32 +106,92 @@ function AddPlaceDialog({ item, onClose }: { item: ListItemInput; onClose: () =>
       setError(true);
     }
   };
+  const momentCount = (count: number) => formatCountText(
+    count,
+    lang === 'ar' ? 'ar' : 'en',
+    {
+      ar: {
+        zero: t('listsMoments_zero'),
+        one: t('listsMoments_one'),
+        two: t('listsMoments_two'),
+        few: t('listsMoments_few'),
+        many: t('listsMoments_many'),
+        other: t('listsMoments_other'),
+      },
+      en: {
+        zero: t('listsMoments_zero'),
+        one: t('listsMoments_one'),
+        other: t('listsMoments_other'),
+      },
+    },
+    { localizeDigits: true },
+  );
+  const heading = item.kind === 'lecture' ? t('listsAddMoment') : item.kind === 'page' ? t('listsAddPage') : t('listsAddTo');
   return (
-    <Layer><div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="add-place-title" onMouseDown={onClose}>
-      <div dir={dir} data-add-place-dialog={item.kind} onMouseDown={event => event.stopPropagation()} onKeyDown={event => event.key === 'Escape' && onClose()} className="w-full max-w-sm space-y-3 rounded-2xl border border-subtle bg-surface p-4 shadow-2xl">
-        <h3 id="add-place-title" className="font-bold text-main">{t('listsAddTo')}</h3>
-        <p className="text-sm text-muted" dir="auto" data-add-place-label>{item.label}</p>
-        <ul className="max-h-64 space-y-1 overflow-y-auto">
+    <Modal
+      open
+      onClose={onClose}
+      size="sm"
+      title={heading}
+      description={<span dir="auto" data-add-place-label>{item.label}</span>}
+    >
+      <div data-add-place-dialog={item.kind} className="space-y-3">
+        <ul className="max-h-64 space-y-2 overflow-y-auto">
           {lists.map(l => {
             const done = added.includes(l.id);
+            const count = l.counts[item.kind] ?? 0;
             return (
               <li key={l.id}>
-                <button type="button" autoFocus={l.kind === 'starred'} disabled={done} data-add-place-list={l.id} onClick={() => void add(l.id)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-sm text-main hover:bg-canvas disabled:opacity-70">
-                  {l.kind === 'starred' ? <Star className="size-4 shrink-0 text-amber-500" fill="currentColor" /> : <ListPlus className="size-4 shrink-0 text-muted" />}
-                  <span className="min-w-0 flex-1 truncate" dir="auto">{listName(l, t)}</span>
-                  {done && <span className="text-xs text-success" data-add-place-added>{t('listsAdded')}</span>}
+                <button
+                  type="button"
+                  autoFocus={l.kind === 'starred'}
+                  disabled={done}
+                  data-add-place-list={l.id}
+                  onClick={() => void add(l.id)}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-start text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-default ${
+                    done
+                      ? 'border-primary bg-primary/10 text-text'
+                      : 'border-border bg-surface-raised text-text hover:bg-canvas'
+                  }`}
+                >
+                  {l.kind === 'starred'
+                    ? <Star className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+                    : <List className="size-4 shrink-0 text-text-muted" aria-hidden="true" />}
+                  <span className="min-w-0 flex-1 truncate font-medium" dir="auto">{listName(l, t)}</span>
+                  {done ? (
+                    <span className="inline-flex shrink-0 items-center text-primary-text" data-add-place-added aria-label={t('listsAdded')}>
+                      <Check className="size-4" aria-hidden="true" />
+                    </span>
+                  ) : item.kind === 'lecture' && l.kind === 'custom' && count > 0 ? (
+                    <span className="shrink-0 text-xs text-text-muted">{momentCount(count)}</span>
+                  ) : null}
                 </button>
               </li>
             );
           })}
         </ul>
+        <button
+          type="button"
+          data-add-place-new
+          onClick={() => { onClose(); createListWith(item); }}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-text-muted hover:bg-canvas hover:text-text focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          <span>{t('listsNew')}</span>
+        </button>
         {error && <p role="alert" className="text-xs text-danger">{t('listsActionFailed')}</p>}
-        <div className="flex justify-between gap-2">
-          <button type="button" data-add-place-new onClick={() => { onClose(); createListWith(item); }} className="rounded-lg px-3 py-1.5 text-sm text-accent hover:bg-canvas">{t('listsNew')}</button>
-          <button type="button" data-add-place-close onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-canvas">{t('close')}</button>
+        <div className="flex justify-end border-t border-border/70 pt-3">
+          <button
+            type="button"
+            data-add-place-close
+            onClick={onClose}
+            className="inline-flex h-9 cursor-pointer items-center justify-center rounded-[10px] bg-primary px-4 text-sm font-medium text-primary-contrast hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {t('listsDone')}
+          </button>
         </div>
       </div>
-    </div></Layer>
+    </Modal>
   );
 }
 
@@ -156,10 +218,11 @@ export function NewListDialogHost() {
 
 /** The "New list" dialog. Electron has no window.prompt, so this asks for the name. */
 function NewListDialog() {
-  const { t, dir } = useThemeLanguage();
+  const { t } = useThemeLanguage();
   const [pending, setPending] = useState<{ item: ListItemInput | null } | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const open = (event: Event) => {
       setPending({ item: ((event as CustomEvent).detail as ListItemInput | null) ?? null });
@@ -181,17 +244,31 @@ function NewListDialog() {
     }
   };
   return (
-    <Layer><div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="new-list-title" onMouseDown={() => setPending(null)}>
-      <form dir={dir} data-new-list-dialog onMouseDown={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); void submit(); }} className="w-full max-w-sm space-y-3 rounded-2xl border border-subtle bg-surface p-4 shadow-2xl">
-        <h3 id="new-list-title" className="font-bold text-main">{t('listsNew')}</h3>
-        <input autoFocus dir="auto" value={name} maxLength={120} data-new-list-name placeholder={t('listsNewPrompt')} aria-label={t('listsNewPrompt')} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Escape' && setPending(null)} className="w-full rounded-lg border border-subtle bg-canvas px-3 py-2 text-sm text-main" />
+    <Modal open onClose={() => setPending(null)} size="sm" initialFocus={inputRef} title={t('listsNew')}>
+      <form data-new-list-dialog onSubmit={event => { event.preventDefault(); void submit(); }} className="space-y-3">
+        <input
+          ref={inputRef}
+          autoFocus
+          dir="auto"
+          value={name}
+          maxLength={120}
+          data-new-list-name
+          placeholder={t('listsNewPrompt')}
+          aria-label={t('listsNewPrompt')}
+          onChange={e => setName(e.target.value)}
+          className="h-10 w-full rounded-[10px] border border-border bg-surface-raised px-3 text-sm text-text"
+        />
         {error && <p role="alert" className="text-xs text-danger">{t('listsActionFailed')}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => setPending(null)} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-canvas">{t('cancel')}</button>
-          <button type="submit" data-new-list-create disabled={!name.trim()} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{t('listsCreate')}</button>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" onClick={() => setPending(null)} className="h-9 cursor-pointer rounded-[10px] border border-border bg-surface px-3.5 text-sm font-medium text-text hover:bg-canvas">
+            {t('cancel')}
+          </button>
+          <button type="submit" data-new-list-create disabled={!name.trim()} className="h-9 cursor-pointer rounded-[10px] bg-primary px-4 text-sm font-medium text-primary-contrast hover:opacity-90 disabled:cursor-default disabled:opacity-50">
+            {t('listsCreate')}
+          </button>
         </div>
       </form>
-    </div></Layer>
+    </Modal>
   );
 }
 

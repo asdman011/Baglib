@@ -118,6 +118,7 @@ export function OnlineCoursesPanel() {
       <summary className="cursor-pointer text-sm font-bold">{t('coursesTitle')}</summary>
       <div className="space-y-3 pt-3">
         <p className="text-xs text-muted leading-relaxed">{t('coursesPersonalNotice')}</p>
+        <p className="text-xs text-muted leading-relaxed" data-coursera-notice>{t('courseraNotice')}</p>
         <details className="rounded-lg border border-subtle p-2.5" data-courses-howto open={!snapshot}>
           <summary className="cursor-pointer text-xs font-semibold">{t('coursesHowToTitle')}</summary>
           <ol className="list-decimal ps-5 pt-2 space-y-1.5 text-xs text-muted leading-relaxed">
