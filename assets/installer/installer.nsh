@@ -242,7 +242,23 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
   ReadRegStr $baglibSkipPdf HKCU "Software\${APP_GUID}\Setup" "SkipPdfTools"
 !macroend
 
+; The template keeps the whole setup file (about 1 GB) in the user's local folder for partial updates, also after
+; uninstalling. BagLib has no automatic updates, so it goes at once (KEY-982). Only this one file, then the empty folder.
+!macro baglibRemoveKeptSetup
+  !ifdef APP_INSTALLER_STORE_FILE
+    ${if} $installMode == "all"
+      SetShellVarContext current
+    ${endIf}
+    Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
+    RMDir "$LOCALAPPDATA\baglib-updater"
+    ${if} $installMode == "all"
+      SetShellVarContext all
+    ${endIf}
+  !endif
+!macroend
+
 !macro customInstall
+  !insertmacro baglibRemoveKeptSetup
   ; A silent install leaves $baglibOptionsShown empty and keeps the defaults.
   ${if} $baglibOptionsShown == "1"
     ${if} $baglibDesktop != ${BST_CHECKED}
@@ -353,6 +369,7 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
 
 !macro customUnInstall
   ${ifNot} ${isUpdated}
+    !insertmacro baglibRemoveKeptSetup
     !insertmacro baglibRemoveFileAssociations
     DeleteRegKey HKCU "Software\${APP_GUID}\Setup"
   ${endIf}

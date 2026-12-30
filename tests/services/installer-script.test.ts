@@ -66,3 +66,12 @@ test('the installer can skip the Research Editor and drops Tesseract training to
   assert.ok(tesseract?.filter);
   assert.deepEqual(tesseract.filter, ['tesseract.exe', '*.dll']);
 });
+
+test('the copy of the setup that the template keeps is removed after installing and when uninstalling (KEY-982)', () => {
+  assert.match(script, /Delete "\$LOCALAPPDATA\\\$\{APP_INSTALLER_STORE_FILE\}"/u);
+  assert.doesNotMatch(script, /RMDir \/r "?\$LOCALAPPDATA/u);
+  for (const macro of ['customInstall', 'customUnInstall']) {
+    const body = script.split(new RegExp(`!macro ${macro}\\r?\\n`, 'u'))[1].split('!macroend')[0];
+    assert.match(body, /!insertmacro baglibRemoveKeptSetup/u);
+  }
+});

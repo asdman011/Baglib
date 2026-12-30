@@ -1,3 +1,11 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-982 The setup leaves no 1 GB copy of itself on drive C; an update keeps the user's work
+
+- electron-builder's template keeps the setup in `%LOCALAPPDATA%/baglib-updater` for partial updates, also after uninstalling. `installer.nsh` now deletes that one file (and the folder if empty) after installing and when uninstalling. If seamless updates with partial downloads are chosen later, keep it again (KEY-983).
+- The user's decision: version one updates by hand, the new setup run over the old one. Other options: KEY-983 (epic KEY-655, phase-2).
+- Rebuilt `release/version-one/Baglib Setup 0.2.0.exe` (1,052 MB; installed 2,570 MB). Older setups were deleted at the user's request; one sample book of `release/review-0.2.0` stays, as it differs from the copy in `tests/real-files`.
+- Checks: trial with its own app id: nothing in `baglib-updater` after installing, installing again or uninstalling; `scripts/setup-check/update.mjs`: a book, a note and a setting stay when the setup runs again on top (same version, as there is no newer one yet); 34 of 34 checks in Arabic and English; PDF tools and OCR pass; installer tests pass. Not checked: the wizard clicked by hand.
+
+**Screens:** none (the setup only).
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-981 The setup of version one: two books of hadith, three eras of poetry, speech to text coming soon
 
 - The user's request: the setup brings Bukhari and Muslim, the Mu'allaqat with the pre-Islamic, Umayyad and Abbasid poems, the whole Quran part, no speech to text, no PaddleOCR; the rest says "Coming soon". Only the setup is trimmed; development runs and the full data stay whole.
