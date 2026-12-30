@@ -6,7 +6,7 @@ What someone new sees: the welcome, the first book, the first steps on Home, and
 
 - **State:** drawn; suggestions wait · Jira KEY-940
 - **Design:** https://claude.ai/artifact/LPnXH3YsSHDQWiQyNAvAfk (private to the user) · saved 2026-12-29, version 1798513555-cb07
-- **Pictures:** 189. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/first/<name>.webp`. Its page is `docs/design/canvases/first/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The installation itself, a person who has never seen BagLib, a touch screen, everything with the keyboard alone
 
@@ -54,10 +54,10 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `fst-n-off
 
 ### FST-04 · The guide begins behind an open window
 
-Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-now`
+Untidy · Small work · **Built on 30 December 2026 (KEY-979)** · `fst-over-was` `fst-over-now` `ar-fst-over-was` `ar-fst-over-now`
 
-- Now: If the details of a book are open when you start the guide, they stay on top and cover half of the first page.
-- Change: Whatever lies over the page closes when a guide begins.
+- How it was: If the details of a book are open when you start the guide, they stay on top and cover half of the first page.
+- Now: Whatever lies over the page closes when a guide begins.
 - Gain: You see what the guide talks about.
 
 ## Scenarios
@@ -132,7 +132,7 @@ Untidy · Small work · **Waiting for the user** · `fst-over-now` `ar-fst-over-
   - The guide notices it, waits, and offers to take you back.
 - **The welcome again** · `fst-again-now` `ar-fst-again-now`
   - It can be opened again from the settings.
-- **Started from another window** · `fst-over-now` `ar-fst-over-now` · FST-04
+- **Started from another window** · `fst-over-was` `fst-over-now` `ar-fst-over-was` `ar-fst-over-now` · FST-04
 
 ### Library, Notes, Quran
 

@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-82 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+73 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (45)
+## Confusing (42)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **LIB-04** · Medium · “Export” saves a technical file that no reading program opens. [Library](outlines/library.md)
@@ -25,8 +25,6 @@
 - **QRN-08** · Large · The page for books speaks to programmers. [Quran](outlines/quran.md)
 - **QRN-13** · Medium · A new khatmah asks in another way than the wird. [Quran](outlines/quran.md)
 - **QRN-15** · Medium · The Arabic app explains Arabic words in English. [Quran](outlines/quran.md)
-- **SUN-02** · Medium · Four places for your own words. [Sunnah](outlines/sunnah.md)
-- **SUN-03** · Medium · The top looks different from the Quran, the Library and your notes. [Sunnah](outlines/sunnah.md)
 - **SUN-08** · Medium · Commentary is there twice, and “Related” hides four other things. [Sunnah](outlines/sunnah.md)
 - **SUN-10** · Medium · “Similar hadiths 0” for a hadith that comes in fourteen places. [Sunnah](outlines/sunnah.md)
 - **SUN-12** · Medium · Thousands of cards without a word. [Sunnah](outlines/sunnah.md)
@@ -42,7 +40,6 @@
 - **TSK-06** · Large · The calendar is a small window with empty boxes. [Tasks](outlines/tasks.md)
 - **STA-03** · Large · One page, five screens long. [Statistics](outlines/stats.md)
 - **STA-05** · Medium · The same success, told twice, in the words of specialists. [Statistics](outlines/stats.md)
-- **STA-07** · Small · The empty page is a row of empty boxes. [Statistics](outlines/stats.md)
 - **FED-07** · Medium · Four pages with the words of a programmer. [Feed](outlines/feed.md)
 - **FED-08** · Medium · Three empty boxes and four buttons for one note. [Feed](outlines/feed.md)
 - **FED-12** · Medium · A rule is a form with codes. [Feed](outlines/feed.md)
@@ -52,7 +49,7 @@
 - **SET-04** · Medium · Seven pages with one single row. [Settings](outlines/settings.md)
 - **SET-05** · Medium · Words only programmers know. [Settings](outlines/settings.md)
 
-## Untidy (33)
+## Untidy (27)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-06** · Medium · Eleven windows have 3 kinds of corners, 4 sizes of title, 2 kinds of letters, 4 sizes of the closing button (one of them framed), and 5 strengths of shade behind them. [Foundation](outlines/foundation.md)
@@ -62,9 +59,7 @@
 - **LIB-11** · Large · The edit window has seven button colours and a cut-off row. [Library](outlines/library.md)
 - **LIB-13** · Medium · Sorted by author, one book fills half the screen. [Library](outlines/library.md)
 - **LIB-14** · Medium · The list has a wide gap in the middle and an empty column. [Library](outlines/library.md)
-- **LIB-15** · Small · A search writes your word three times and does not look inside books. [Library](outlines/library.md)
 - **LIB-16** · Medium · Nine controls for turning pages under the books. [Library](outlines/library.md)
-- **HOM-10** · Small · The page of the Quran is too small to read, and on a large screen its end fades out. [Home](outlines/home.md)
 - **RDR-14** · Medium · With the panel open, an empty block stands above it and the words in the bar are cut. [Reader](outlines/reader.md)
 - **RDR-21** · Small · The player has colours and names of its own. [Reader](outlines/reader.md)
 - **PDF-15** · Medium · Words of the workshop in the panels. [PDF tools](outlines/pdf.md)
@@ -81,12 +76,8 @@
 - **REV-13** · Small · A whole screen squeezed into a window. [Review](outlines/review.md)
 - **LEC-08** · Medium · Sound recordings all look the same. [Lectures](outlines/lectures.md)
 - **PTH-06** · Medium · “Account and import” opens a grey block below the edge. [Pathways](outlines/path.md)
-- **TSK-10** · Small · A menu as long as the window. [Tasks](outlines/tasks.md)
 - **STA-08** · Medium · Plans hide in the statistics. [Statistics](outlines/stats.md)
-- **STA-09** · Small · A row of boxes for a simple question. [Statistics](outlines/stats.md)
-- **STA-10** · Small · The assistant’s button covers “Show more statistics”. [Statistics](outlines/stats.md)
 - **SEA-12** · Medium · One book fills the whole list. [Search and dictionary](outlines/search.md)
-- **FST-04** · Small · The guide begins behind an open window. [First start and tours](outlines/first.md)
 
 ## Idea (4)
 
@@ -95,7 +86,7 @@
 - **NOT-17** · Medium · “[[” does not offer your own notes. [Notes](outlines/notes.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (243)
+## Answered, repaired or recorded as a bug (252)
 
 - **FND-01** · The app’s own green button. FND-01 [Foundation](outlines/foundation.md)
 - **FND-02** · The light green the app already has for words at night, in 33 places in 13 windows. FND-02 [Foundation](outlines/foundation.md)
@@ -110,6 +101,7 @@
 - **LIB-09** · A finished book says “In progress”. Built on 29 December 2026 (KEY-953) [Library](outlines/library.md)
 - **LIB-10** · Nothing shows that a book is lent. Built on 29 December 2026 (KEY-953) [Library](outlines/library.md)
 - **LIB-12** · The bar for several books has nine actions in seven colours on two rows. Built on 29 December 2026 (KEY-953) [Library](outlines/library.md)
+- **LIB-15** · A search writes your word three times and does not look inside books. Built on 30 December 2026 (KEY-979) [Library](outlines/library.md)
 - **LIB-17** · “New” cannot be read on dark covers, and “Digital” fills in for a missing subject. Built on 29 December 2026 (KEY-953) [Library](outlines/library.md)
 - **LIB-18** · Arabic titles under the covers are small, bold and tight. Built on 29 December 2026 (KEY-953) [Library](outlines/library.md)
 - **LIB-20** · The list of shortcuts shows code names of keys. Built on 29 December 2026 (KEY-952) [Library](outlines/library.md)
@@ -144,6 +136,7 @@
 - **HOM-07** · The quick note uses technical words. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-08** · A course you have not begun stands before the one you are in. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-09** · In the English app the name of an Arabic book stands far from its cover. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
+- **HOM-10** · The page of the Quran is too small to read, and on a large screen its end fades out. Built on 30 December 2026 (KEY-979) [Home](outlines/home.md)
 - **HOM-11** · The small day view has three names and shows “0 p”. Built on 30 December 2026 (KEY-971) [Home](outlines/home.md)
 - **HOM-12** · In a small window the names of the prayers are cut off. Built on 30 December 2026 (KEY-971) [Home](outlines/home.md)
 - **HOM-13** · The Arabic Home mixes two kinds of digits. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
@@ -204,6 +197,8 @@
 - **QRN-24** · Scroll bars between the pages. Built on 30 December 2026 (KEY-970) [Quran](outlines/quran.md)
 - **QRN-25** · A strip from top to bottom for one line. Built on 30 December 2026 (KEY-970) [Quran](outlines/quran.md)
 - **SUN-01** · What you write here is in no backup. Repaired on 28 December 2026 (KEY-902) [Sunnah](outlines/sunnah.md)
+- **SUN-02** · Four places for your own words. Built on 30 December 2026 (KEY-980) [Sunnah](outlines/sunnah.md)
+- **SUN-03** · The top looks different from the Quran, the Library and your notes. Built on 30 December 2026 (KEY-980) [Sunnah](outlines/sunnah.md)
 - **SUN-04** · “Matches in this book” even when it looked everywhere. Built on 29 December 2026 (KEY-954) [Sunnah](outlines/sunnah.md)
 - **SUN-05** · Nothing found, although 17 hadiths have the word. Built on 29 December 2026 (KEY-954) [Sunnah](outlines/sunnah.md)
 - **SUN-06** · The commentary begins far down, under lines for programmers. Built on 30 December 2026 (KEY-969) [Sunnah](outlines/sunnah.md)
@@ -289,10 +284,14 @@
 - **TSK-07** · Deleting cannot be taken back. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
 - **TSK-08** · One screen, two names. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
 - **TSK-09** · The timer waits without saying why. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
+- **TSK-10** · A menu as long as the window. Built on 30 December 2026 (KEY-979) [Tasks](outlines/tasks.md)
 - **TSK-11** · A joke in place of an answer. Built on 29 December 2026 (KEY-950) [Tasks](outlines/tasks.md)
 - **STA-01** · Pages are called books. Recorded as a bug: KEY-929 [Statistics](outlines/stats.md)
 - **STA-02** · No list of the books you read. Built on 29 December 2026 (KEY-964) [Statistics](outlines/stats.md)
 - **STA-04** · The bars have no measure. Built on 29 December 2026 (KEY-961) [Statistics](outlines/stats.md)
+- **STA-07** · The empty page is a row of empty boxes. Built on 30 December 2026 (KEY-979) [Statistics](outlines/stats.md)
+- **STA-09** · A row of boxes for a simple question. Built on 30 December 2026 (KEY-979) [Statistics](outlines/stats.md)
+- **STA-10** · The assistant’s button covers “Show more statistics”. Built on 30 December 2026 (KEY-979) [Statistics](outlines/stats.md)
 - **FED-01** · Headings, lists and quotes look like plain text. Repaired on 28 December 2026 (KEY-930) [Feed](outlines/feed.md)
 - **FED-02** · Removing a source takes your chosen articles with it, at once. Repaired on 28 December 2026 (KEY-931) [Feed](outlines/feed.md)
 - **FED-03** · When something fails, the words are wrong or missing. Repaired on 28 December 2026 (KEY-932) [Feed](outlines/feed.md)
@@ -338,5 +337,6 @@
 - **FST-01** · The guide of Pathways cannot go on. Repaired on 28 December 2026 [First start and tours](outlines/first.md)
 - **FST-02** · Without the PDF tools a message covers “Show answer”. Repaired on 28 December 2026 [First start and tours](outlines/first.md)
 - **FST-03** · The page says “post it”, but nothing can be posted. Built on 29 December 2026 (KEY-956) [First start and tours](outlines/first.md)
+- **FST-04** · The guide begins behind an open window. Built on 30 December 2026 (KEY-979) [First start and tours](outlines/first.md)
 - **FST-05** · The guide explains books that are not there yet. Built on 29 December 2026 (KEY-956) [First start and tours](outlines/first.md)
 - **FST-06** · “No thanks” cannot be taken back. Built on 29 December 2026 (KEY-956) [First start and tours](outlines/first.md)

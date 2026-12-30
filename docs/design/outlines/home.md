@@ -6,7 +6,7 @@ What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-29, version 1798510871-1c97
-- **Pictures:** 77. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 79. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).
 
@@ -86,10 +86,10 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `home-day-01-
 
 ### HOM-10 · The page of the Quran is too small to read, and on a large screen its end fades out
 
-Untidy · Small work · **Waiting for the user** · `home-day-05-now` `home-day-05-better` `ar-home-day-05-now` `ar-home-day-05-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-979)** · `home-day-05-was` `home-day-05-now` `ar-home-day-05-was` `ar-home-day-05-now`
 
-- Now: The text takes a bit more than half the width of the card, so its letters are tiny. Below the page the card stays empty. On a large screen the last lines fade out although there is room.
-- Change: The page fills its card: larger letters, always the whole page.
+- How it was: The text takes a bit more than half the width of the card, so its letters are tiny. Below the page the card stays empty. On a large screen the last lines fade out although there is room.
+- Now: The page fills its card: larger letters, always the whole page.
 - Gain: You can read your page on Home before you open the Quran.
 
 ### HOM-11 · The small day view has three names and shows “0 p”
@@ -144,7 +144,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-w
 - **All courses** · `home-day-04-was` `home-day-04-now` `ar-home-day-04-was` `ar-home-day-04-now` · HOM-08
   - Your own courses and those from Coursera stand in one list, and the arrows change the order.
   - HOM-08 here: The course you used last stands first. Those not begun come at the end. Your own order still counts. Gain: One press takes you back to where you were. How it was: The course not begun stands above the one with 25 percent.
-- **An ordinary page of the Quran** · `home-day-05-now` `home-day-05-better` `ar-home-day-05-now` `ar-home-day-05-better` · HOM-10
+- **An ordinary page of the Quran** · `home-day-05-was` `home-day-05-now` `ar-home-day-05-was` `ar-home-day-05-now` · HOM-10
 - **In the other theme** · `home-day-06-now` `ar-home-day-06-now`
   - English in the dark theme and Arabic in the light one: everything can be read, and the page of the Quran changes with the theme.
 
@@ -193,9 +193,9 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-w
 - **The smallest window, at the end** · `home-size-03-now` `ar-home-size-03-now` · HOM-12
   - The page ends a little lower, so nothing lies under the round button.
   - HOM-12 here: In a narrow card the five times stand below each other. The next prayer stays first in every size. Gain: Everything can be read at half a screen. How it was: The words on the main button break into two lines.
-- **A large screen** · `home-size-04-now` `ar-home-size-04-now` · HOM-10
-  - HOM-10 here: The last line of the page fades out, although the card has room below.
+- **A large screen** · `home-size-04-was` `home-size-04-now` `ar-home-size-04-was` `ar-home-size-04-now` · HOM-10
   - The cards grow with the window. Nothing is stretched.
+  - HOM-10 here: The page fills its card: larger letters, always the whole page. Gain: You can read your page on Home before you open the Quran. How it was: The last line of the page fades out, although the card has room below.
 
 ## Other pages
 

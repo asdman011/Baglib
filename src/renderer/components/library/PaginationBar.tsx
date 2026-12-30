@@ -27,6 +27,8 @@ export const PaginationBar: React.FC<PaginationBarProps> = ({
   const [jumpInput, setJumpInput] = useState('');
 
   const safeTotalPages = Math.max(1, totalPages);
+  // LIB-15: hide the pagination row when everything fits on one page.
+  if (safeTotalPages <= 1 && currentPage <= 1) return null;
   const from = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const to = Math.min(totalCount, currentPage * pageSize);
 

@@ -6,7 +6,7 @@ All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-29, version 1798513463-60a9
-- **Pictures:** 141. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 143. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
 
@@ -158,10 +158,10 @@ Untidy · Medium work · **Waiting for the user** · `lib-find-09-was` `lib-find
 
 ### LIB-15 · A search writes your word three times and does not look inside books
 
-Untidy · Small work · **Waiting for the user** · `lib-find-03-now` `lib-find-03-better` `ar-lib-find-03-now` `ar-lib-find-03-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-979)** · `lib-find-03-was` `lib-find-03-now` `ar-lib-find-03-was` `ar-lib-find-03-now`
 
-- Now: Your word stands three times: as the title, in the field and on a chip. A full row for turning pages stays under one single book.
-- Change: The field keeps the word, the number says “1 of 27”. Under the result one line offers to look inside books and notes.
+- How it was: Your word stands three times: as the title, in the field and on a chip. A full row for turning pages stays under one single book.
+- Now: The field keeps the word, the number says “1 of 27”. Under the result one line offers to look inside books and notes.
 - Gain: A quiet screen, and the way to the large search when the title was not enough.
 
 ### LIB-16 · Nine controls for turning pages under the books
@@ -234,7 +234,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-04-wa
 
 - **Open the Library** · `lib-find-01-was` `lib-find-01-now` `lib-find-01-better` `ar-lib-find-01-was` `ar-lib-find-01-now` `ar-lib-find-01-better` · LIB-05, LIB-17, LIB-18, LIB-24
 - **Star the first book** · `lib-find-02-was` `lib-find-02-now` `ar-lib-find-02-was` `ar-lib-find-02-now` · LIB-06
-- **Search and find one book** · `lib-find-03-now` `lib-find-03-better` `ar-lib-find-03-now` `ar-lib-find-03-better` · LIB-15
+- **Search and find one book** · `lib-find-03-was` `lib-find-03-now` `ar-lib-find-03-was` `ar-lib-find-03-now` · LIB-15
 - **Search and find nothing** · `lib-find-04-was` `lib-find-04-now` `ar-lib-find-04-was` `ar-lib-find-04-now` · LIB-26
 - **Sort, and change the view** · `lib-find-07-now` `lib-find-07-better` `ar-lib-find-07-now` `ar-lib-find-07-better` · LIB-07
 - **Open the filters** · `lib-find-08-now` `ar-lib-find-08-now` · LIB-07
@@ -321,8 +321,8 @@ Idea · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-04-wa
 - **Copies in the cloud** · `lib-care-07-now` · FND-04
   - The fields change with the kind of server. Nothing was sent: the test copy has no internet, so a real copy was not made.
   - FND-04 here: How it was: Three button colours in one row: orange, grey and green. One main button is enough.
-- **Free books and your network** · `lib-care-08-now` `ar-lib-care-08-now` · FND-09
-  - FND-09 here: Without internet the window says “Error invoking remote method opds:browse-catalog: TypeError: fetch failed”. Change: A plain sentence, and “Try again”. The window’s name says what it is for, not “OPDS”. Gain: You know what is wrong and what to do.
+- **Free books and your network** · `lib-care-08-was` `lib-care-08-now` `ar-lib-care-08-was` `ar-lib-care-08-now` · FND-09
+  - FND-09 here: A plain sentence, and “Try again”. The window’s name says what it is for, not “OPDS”. Gain: You know what is wrong and what to do. How it was: Without internet the window says “Error invoking remote method opds:browse-catalog: TypeError: fetch failed”.
 - **The trash** · `lib-care-09-now` `ar-lib-care-09-now`
   - Restore one or several books. Deleting for ever asks first.
 

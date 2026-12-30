@@ -559,11 +559,8 @@ export const LibraryGridView: React.FC = () => {
     if (selectedTag && selectedTag !== 'ALL') {
       return selectedTag.startsWith('#') ? selectedTag.slice(1) : selectedTag;
     }
-    if (debouncedSearchQuery && debouncedSearchQuery.trim()) {
-      return `"${debouncedSearchQuery.trim()}"`;
-    }
     return t('allBooksTitle') || t('libraryTitle');
-  }, [activeLibraryCategory, selectedTopics, selectedTag, debouncedSearchQuery, allCategories, lang, t]);
+  }, [activeLibraryCategory, selectedTopics, selectedTag, allCategories, lang, t]);
 
   const advancedFilterCount = useMemo(() => {
     return countActiveAdvancedFilters(filterState);
@@ -579,16 +576,21 @@ export const LibraryGridView: React.FC = () => {
       labels: {
         physical: t('badgePhysical'),
         digital: t('badgeDigital'),
-        readingStatusPrefix: t('colStatus') || 'الحالة',
-        locationPrefix: t('sortLocation') || 'الموقع',
-        lendingPrefix: t('filterLendingAll') || 'الإعارة',
-        storagePrefix: t('storageManagerTitle') || 'التخزين',
-        statusUnread: t('statusUnread') || 'لم يُقرأ',
-        statusReading: t('statusReading') || 'قيد القراءة',
-        statusCompleted: t('statusCompleted') || 'مكتمل',
+        readingStatusPrefix: t('colStatus') || 'Status',
+        locationPrefix: t('sortLocation') || 'Location',
+        lendingPrefix: t('filterLendingAll') || 'Lending',
+        storagePrefix: t('storageManagerTitle') || 'Storage',
+        statusUnread: t('statusUnread') || 'Unread',
+        statusReading: t('statusReading') || 'Reading',
+        statusCompleted: t('statusCompleted') || 'Completed',
       },
     });
   }, [filterState, allCategories, lang, t]);
+  // LIB-15: the search word already sits in the search field; non-search filters keep their chips.
+  const visibleChips = useMemo(
+    () => activeChips.filter(chip => chip.type !== 'search'),
+    [activeChips],
+  );
 
   const handleFilterChange = (updates: Partial<LibraryFilterState>) => {
     if (updates.searchQuery !== undefined) setSearchQuery(updates.searchQuery);
@@ -1233,7 +1235,7 @@ export const LibraryGridView: React.FC = () => {
         }}
         className="sticky top-0 z-30 shrink-0 border-b border-border bg-surface"
       >
-        <ScreenBar className="!border-b-0" name={<div className="flex min-w-0 items-baseline gap-2" data-collection-header><BarName title={collectionTitle}><bdi>{collectionTitle}</bdi></BarName><MaterialCount items={seriesOnly ? filteredAndSortedBooks.filter(book => inSeries.of.has(book.id)) : filteredAndSortedBooks} series={seriesCount} className="!border-0 !bg-transparent text-[13px] @max-3xl:hidden" /></div>}
+        <ScreenBar className="!border-b-0" name={<div className="flex min-w-0 items-baseline gap-2" data-collection-header><BarName title={collectionTitle}><bdi>{collectionTitle}</bdi></BarName><MaterialCount items={seriesOnly ? filteredAndSortedBooks.filter(book => inSeries.of.has(book.id)) : filteredAndSortedBooks} series={seriesCount} total={books.length} className="!border-0 !bg-transparent text-[13px] @max-3xl:hidden" /></div>}
           end={<FilterMenu mark="library" count={advancedFilterCount + (seriesOnly ? 1 : 0)} onClear={resetAllFilters} toggle={{ label: t('seriesOnly'), checked: seriesOnly, onChange: value => { setSeriesOnly(value); setCurrentPage(1); } }} choices={[
             { id: 'view', label: t('notesShowAs'), value: viewMode, onChange: value => { setViewMode(value as typeof viewMode); persistPreferences({ viewMode: value as typeof viewMode }); }, options: [{ value: 'grid', label: t('viewGrid') }, { value: 'list', label: t('viewList') }] },
             ...(viewMode === 'grid' ? [{ id: 'size', label: t('libraryCoverSize'), value: cardDensity, onChange: (value: string) => { const next = value as CardDensity; setCardDensity(next); persistPreferences({ cardDensity: next }); }, options: [{ value: 'compact', label: t('libraryCoverSmall') }, { value: 'comfortable', label: t('libraryCoverMedium') }, { value: 'spacious', label: t('libraryCoverLarge') }] }] : []),
@@ -1262,9 +1264,9 @@ export const LibraryGridView: React.FC = () => {
           <BarSearch value={searchQuery} onChange={value => handleFilterChange({ searchQuery: value })} placeholder={t('librarySearchHere')} label={t('simpleSearchPlaceholder')} inputProps={{ 'data-simple-search-input': true }} />
         </ScreenBar>
         <div hidden={isHeaderCollapsed} data-library-shelf-row className="flex flex-wrap items-center gap-1.5 px-3 sm:px-5 [&:has(>*:not(:empty))]:pb-2">
-          {(activeChips.length > 0 || seriesOnly) && <div className="contents" data-active-filter-chips>
+          {(visibleChips.length > 0 || seriesOnly) && <div className="contents" data-active-filter-chips>
             {seriesOnly && <FilterWord mark="library" id="series-only" onRemove={() => setSeriesOnly(false)}>{t('seriesOnlyWord')}</FilterWord>}
-            {activeChips.map(chip => <FilterWord key={chip.id} mark="library" id={chip.id} onRemove={() => handleFilterChange(chip.onClear)}>{chip.label}</FilterWord>)}
+            {visibleChips.map(chip => <FilterWord key={chip.id} mark="library" id={chip.id} onRemove={() => handleFilterChange(chip.onClear)}>{chip.label}</FilterWord>)}
             <button type="button" onClick={resetAllFilters} className="rounded-md px-2 py-1 text-[13px] text-text-muted hover:bg-text/6 hover:text-text">{t('clearAllFilters')}</button>
           </div>}
           <LibraryShelves books={books} filters={filterState} sort={sortState} onClear={resetAllFilters}
@@ -1427,6 +1429,28 @@ export const LibraryGridView: React.FC = () => {
                 ))}
               </div>}
               </section>)}
+
+              {/* LIB-15: offer to look inside books and notes with the same query. */}
+              {searching && (
+                <p data-library-search-inside-row className="flex flex-wrap items-center gap-2 pt-2 text-sm text-text-muted">
+                  <span>{t('librarySearchInsideLead')}</span>
+                  <button
+                    type="button"
+                    data-library-search-inside
+                    onClick={() => {
+                      window.dispatchEvent(
+                        new CustomEvent(GLOBAL_SEARCH_HUB_OPEN_EVENT, {
+                          detail: { query: debouncedSearchQuery.trim(), scope: 'fulltext' },
+                        })
+                      );
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <Search className="size-3.5" aria-hidden="true" />
+                    <span>{t('searchPlaceholder')}</span>
+                  </button>
+                </p>
+              )}
 
               {/* Pagination Bar for Grid View (Story 9: 9.2) */}
               <PaginationBar
@@ -1848,6 +1872,28 @@ export const LibraryGridView: React.FC = () => {
                   </table>
                 </div>
               </div>
+
+              {/* LIB-15: offer to look inside books and notes with the same query. */}
+              {searching && (
+                <p data-library-search-inside-row className="flex flex-wrap items-center gap-2 pt-2 text-sm text-text-muted">
+                  <span>{t('librarySearchInsideLead')}</span>
+                  <button
+                    type="button"
+                    data-library-search-inside
+                    onClick={() => {
+                      window.dispatchEvent(
+                        new CustomEvent(GLOBAL_SEARCH_HUB_OPEN_EVENT, {
+                          detail: { query: debouncedSearchQuery.trim(), scope: 'fulltext' },
+                        })
+                      );
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 font-medium text-primary-text hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <Search className="size-3.5" aria-hidden="true" />
+                    <span>{t('searchPlaceholder')}</span>
+                  </button>
+                </p>
+              )}
 
               {/* Pagination Bar for List View (Story 9: 9.2) */}
               <PaginationBar

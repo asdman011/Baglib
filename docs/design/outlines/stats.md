@@ -54,10 +54,10 @@ Confusing · Medium work · **Waiting for the user** · `sta-cat-03-now` `sta-ca
 
 ### STA-07 · The empty page is a row of empty boxes
 
-Confusing · Small work · **Waiting for the user** · `sta-sim-01-now` `sta-sim-01-better` `ar-sta-sim-01-now` `ar-sta-sim-01-better`
+Confusing · Small work · **Built on 30 December 2026 (KEY-979)** · `sta-sim-01-was` `sta-sim-01-now` `ar-sta-sim-01-was` `ar-sta-sim-01-now`
 
-- Now: Four noughts, a chart frame with nothing in it, and the grey line “Your journey will appear here as you record activity”. Nothing says what to do.
-- Change: One sentence, and a button that opens the book you read last.
+- How it was: Four noughts, a chart frame with nothing in it, and the grey line “Your journey will appear here as you record activity”. Nothing says what to do.
+- Now: One sentence, and a button that opens the book you read last.
 - Gain: The first visit leads to a book.
 
 ### STA-08 · Plans hide in the statistics
@@ -70,18 +70,18 @@ Untidy · Medium work · **Waiting for the user** · `sta-cat-01-now` `sta-cat-0
 
 ### STA-09 · A row of boxes for a simple question
 
-Untidy · Small work · **Waiting for the user** · `sta-pace-01-now` `sta-pace-01-better` `ar-sta-pace-01-now` `ar-sta-pace-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-979)** · `sta-pace-01-was` `sta-pace-01-now` `ar-sta-pace-01-was` `ar-sta-pace-01-now`
 
-- Now: The kind first, then a long pull-down list without a search, then two dates in American order. It does not say how much a day that will be before you save.
-- Change: Find it by its name, choose a week, a month or a day, and read “seven pages a day” at once.
+- How it was: The kind first, then a long pull-down list without a search, then two dates in American order. It does not say how much a day that will be before you save.
+- Now: Find it by its name, choose a week, a month or a day, and read “seven pages a day” at once.
 - Gain: You choose an end that you can keep.
 
 ### STA-10 · The assistant’s button covers “Show more statistics”
 
-Untidy · Small work · **Waiting for the user** · `sta-min-02-now` `sta-min-02-better` `ar-sta-min-02-now` `ar-sta-min-02-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-979)** · `sta-min-02-was` `sta-min-02-now` `ar-sta-min-02-was` `ar-sta-min-02-now`
 
-- Now: In a small window the round button lies on half of it.
-- Change: The page leaves room at its side.
+- How it was: In a small window the round button lies on half of it.
+- Now: The page leaves room at its side.
 - Gain: Every button can be pressed.
 
 ### STA-06 · Figures with nothing to compare them with
@@ -96,7 +96,7 @@ Idea · Medium work · **Waiting for the user** · `sta-sim-04-was` `sta-sim-04-
 
 ### The simple view
 
-- **Before anything is read** · `sta-sim-01-now` `sta-sim-01-better` `ar-sta-sim-01-now` `ar-sta-sim-01-better` · STA-07
+- **Before anything is read** · `sta-sim-01-was` `sta-sim-01-now` `ar-sta-sim-01-was` `ar-sta-sim-01-now` · STA-07
 - **A month** · `sta-sim-04-was` `sta-sim-04-now` `sta-sim-04-better` `ar-sta-sim-04-was` `ar-sta-sim-04-now` `ar-sta-sim-04-better` · STA-04, STA-06
   - Four short facts, two charts: this is the right amount.
 - **A week** · `sta-sim-06-was` `sta-sim-06-now` `ar-sta-sim-06-was` `ar-sta-sim-06-now` · STA-04
@@ -136,7 +136,7 @@ Idea · Medium work · **Waiting for the user** · `sta-sim-04-was` `sta-sim-04-
 - **Learning by heart** · `sta-adv-12-now` `ar-sta-adv-12-now` · STA-08
   - STA-08 here: Two lines of theory stand above them each time.
   - Three buttons: again, again, new. They open the poem at the right lines.
-- **A new end date** · `sta-pace-01-now` `sta-pace-01-better` `ar-sta-pace-01-now` `ar-sta-pace-01-better` · STA-09
+- **A new end date** · `sta-pace-01-was` `sta-pace-01-now` `ar-sta-pace-01-was` `ar-sta-pace-01-now` · STA-09
 
 ### The reading window
 
@@ -155,7 +155,7 @@ Idea · Medium work · **Waiting for the user** · `sta-sim-04-was` `sta-sim-04-
   - One line, as on every screen.
 - **The smallest window** · `sta-min-01-now` `ar-sta-min-01-now`
   - Everything fits.
-- **At its foot** · `sta-min-02-now` `sta-min-02-better` `ar-sta-min-02-now` `ar-sta-min-02-better` · STA-10
+- **At its foot** · `sta-min-02-was` `sta-min-02-now` `ar-sta-min-02-was` `ar-sta-min-02-now` · STA-10
 - **More statistics** · `sta-min-03-now` `ar-sta-min-03-now`
   - Two columns still work.
 - **Further down** · `sta-min-04-now` `ar-sta-min-04-now`

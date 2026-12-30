@@ -304,6 +304,9 @@ export const DashboardQuranCard: React.FC = () => {
   if (!quranEnabled) return null;
 
   const previewHint = t('dashQuranCardPreviewHint', { page: formatNum(pageNumber) });
+  const hasQuranApi = typeof window !== 'undefined' && Boolean(window.electronAPI?.quran);
+  const showLoading = (loading && !state?.mushafPage && !state?.noLayoutInstalled) || (!state && hasQuranApi);
+  const fitMode = state?.mushafPage?.glyphLines ? 'text' : 'svg';
 
   return (
     <section
@@ -350,8 +353,11 @@ export const DashboardQuranCard: React.FC = () => {
         </button>
       </header>
 
-      {loading && !state ? (
-        <div className="rounded-xl border border-border/60 bg-canvas/50 p-4">
+      {showLoading ? (
+        <div
+          data-dashboard-quran-loading
+          className="flex flex-1 min-h-[22rem] w-full items-center justify-center rounded-xl border border-border/60 bg-canvas/50 p-4"
+        >
           <FeedbackSkeleton />
         </div>
       ) : state?.mushafPage ? (
@@ -359,6 +365,7 @@ export const DashboardQuranCard: React.FC = () => {
           role="button"
           tabIndex={0}
           data-dashboard-quran-preview
+          data-dashboard-quran-fit={fitMode}
           aria-label={previewHint}
           title={previewHint}
           onClick={handleOpenReader}
@@ -368,28 +375,52 @@ export const DashboardQuranCard: React.FC = () => {
               handleOpenReader();
             }
           }}
-          // The box hugs the page: no wide empty bands beside it on a wide dashboard.
-          className="group relative mx-auto w-full flex-1 min-h-[260px] max-h-[440px] rounded-xl border border-emerald-600/20 bg-white dark:bg-zinc-950 overflow-hidden cursor-pointer transition-colors hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          // HOM-10: fill the card cleanly without clipping or fading at 1024, 1440 and 1920 wide,
+          // while keeping a stable flex-1 footprint so the rest of Home does not jump while loading.
+          className="group relative mx-auto w-full flex-1 min-h-[22rem] rounded-xl border border-emerald-600/20 bg-white dark:bg-zinc-950 overflow-hidden cursor-pointer transition-colors hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
-          <QuranMushafView
-            preview
-            page={state.mushafPage}
-            surahs={DASHBOARD_SURAHS}
-            t={t}
-            lang={lang}
-            dir={dir}
-            selectedAyah={null}
-            onSelectAyah={NOOP}
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-white/95 via-white/40 to-transparent dark:from-zinc-950/95 dark:via-zinc-950/40"
-          />
+          {fitMode === 'svg' && (
+            <style>{`
+              [data-dashboard-quran-fit="svg"] [data-quran-mushaf-preview="true"],
+              [data-dashboard-quran-fit="svg"] [data-quran-mushaf-preview="true"] > div,
+              [data-dashboard-quran-fit="svg"] .mushaf-svg-surface,
+              [data-dashboard-quran-fit="svg"] .mushaf-svg-surface > div {
+                width: 100% !important;
+                height: 100% !important;
+                max-width: 100%;
+                max-height: 100%;
+                padding: 0 !important;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                container-type: normal !important;
+              }
+              [data-dashboard-quran-fit="svg"] .mushaf-svg-surface svg {
+                width: 100% !important;
+                height: 100% !important;
+                max-width: 100%;
+                max-height: 100%;
+                display: block;
+              }
+            `}</style>
+          )}
+          <div className={fitMode === 'svg' ? 'absolute inset-0 flex items-center justify-center p-2' : 'p-2'}>
+            <QuranMushafView
+              preview
+              page={state.mushafPage}
+              surahs={DASHBOARD_SURAHS}
+              t={t}
+              lang={lang}
+              dir={dir}
+              selectedAyah={null}
+              onSelectAyah={NOOP}
+            />
+          </div>
         </div>
       ) : (
         <div
           data-dashboard-quran-setup
-          className="rounded-xl border border-dashed border-emerald-600/25 bg-emerald-500/5 px-4 py-5 text-center space-y-2"
+          className="flex flex-1 min-h-[22rem] flex-col items-center justify-center rounded-xl border border-dashed border-emerald-600/25 bg-emerald-500/5 px-4 py-5 text-center space-y-2"
         >
           <p className="text-xs text-text-muted leading-relaxed">
             {t('dashQuranCardSetupPrompt')}

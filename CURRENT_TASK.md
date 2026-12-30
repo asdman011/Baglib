@@ -1,3 +1,19 @@
+### 2026-12-30 — Antigravity (Gemini 4 Neon, high) and Claude Code (Opus 5.6, review and repairs) — KEY-979: seven small design suggestions built
+
+**Screens:** BagLib 16 · Statistics › The simple view › Before anything is read (`sta-sim-01`), STA-07: one sentence and a button instead of empty boxes.
+BagLib 16 · Statistics › Plans › A new end date (`sta-pace-01`), STA-09: a window with a search by name, a week, a month or a day, and how much a day that is.
+BagLib 16 · Statistics › Options and sizes › At its foot (`sta-min-02`), STA-10: the assistant's button covers nothing.
+BagLib 02 · Library › Find a book › Search and find one book (`lib-find-03`), LIB-15: "1 of 27", no second copy of the word, a way to look inside books and notes.
+BagLib 15 · Tasks › Lists › The menu of a list (`tsk-list-03`), TSK-10: nine lines; order, subject, colour and printing open beside it.
+BagLib 05 · Home › Your day › An ordinary page of the Quran (`home-day-05`) and Sizes › A large screen (`home-size-04`), HOM-10: the whole page fills its card.
+BagLib 21 · First start and tours › Leaving and coming back › Started from another window (`fst-over`), FST-04: a guide closes what lies over the page, but never a window with typed text.
+
+- Antigravity built it; its report is docs/agent-ops/reports/KEY-979.md (local). Claude reviewed it, repaired three things and looked at it live:
+  1. The menu of a list was a home-made one of 657 lines; it is now BagLib's own `Menu`, and the twenty colours have names in both languages.
+  2. Typed text was not protected in the running app, because React keeps `defaultValue` equal to `value`; `watchTyping()` now remembers fields that were typed in, and a message says why the guide did not start.
+  3. Enter in the search of a new plan could start a plan for a book that was not on the list; the chosen one is now always visible, with 60 at most.
+- Checked: all 1,142 UI tests in three parts; both type checks; both builds. Live, hidden copies, English/light and Arabic/dark: every screen above at 1440, Statistics and Home also at 1024, Home at 1920; a plan saved for a month (11.9 pages a day); a guide over open book details (closes) and over an edited title (stays, nothing lost).
+- Open: `scripts/planner-todo-live` and `scripts/planner-live` still look for older marks of the menu.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-980: one bar in the Sunnah, and one place for your own words on a hadith (SUN-03, SUN-02)
 
 **Screens:** BagLib 09 · Sunnah › all (the bar at the top), SUN-03: one bar with the collection as the name, the book, "1 of 7" with the arrows, the search and where it looks. The menu of a hadith (`sun-own-01`), SUN-02: "Comment" is gone, "Take a note" is the one way. The notes part of the panel (`sun-own-17`) and My comments and reflections (`sun-own-10`), SUN-02: "My notes". My personal commentary (`sun-own-12`) and A comment (`sun-own-16`), SUN-02: no longer places of their own.

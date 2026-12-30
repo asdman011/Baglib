@@ -281,7 +281,7 @@ app.on('browser-window-created', (_event, win) => {
     await pause(250);
     await evaluate("document.querySelector('[data-planner-list-menu]').click()");
     await until("!!document.querySelector('[data-planner-hide-completed]')", 'planner-list-menu');
-    const plannerFollowed = await evaluate("document.querySelector('[data-planner-hide-completed]').getAttribute('aria-checked') === 'true'");
+    const plannerFollowed = await evaluate("document.querySelector('[data-planner-hide-completed]').dataset.plannerHideCompleted === 'on'");
     await evaluate("document.querySelector('[data-planner-list-menu]').click()");
     settingsWin.close();
 

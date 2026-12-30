@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BookOpen, Brain, ChartNoAxesCombined, Gauge, GraduationCap, Layers, Moon, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { useThemeLanguage } from '../context/WorkspaceContext';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { ScreenSettingsMenu } from '../layout/ScreenSettingsMenu';
 import { useAddonEnabled } from '../features/useAddons';
+import { Button } from '../ui/Button';
 import { formatDurationMinutes, SeriesChart, ProgressRing } from './StatisticsCharts';
 import { MemorisePlansPanel } from '../knowledge/MemorisePlansPanel';
 import { PacePanel } from './PacePanel';
@@ -26,10 +27,12 @@ import { civilDate, parseCivilDate } from '../../../shared/study-planner';
 import type { Pathway } from '../../../shared/pathways';
 import { nextPathwayDate, type CurriculumExamConfig } from '../../../shared/curriculum-exam';
 import type { KhatmahPlan } from '../../../shared/types/khatmah';
+import type { ReadingBookStat } from '../../../shared/types/reading-statistics';
 import type { QuranWirdConfig } from '../../../shared/quran-wird';
 import type { TranslationKey } from '../../translations';
 import { BooksReadList, daysText } from './BooksReadList';
 import { takeStatisticsAtBooks } from './open-statistics';
+import { findLastReadBook, hasRecordedStatisticsActivity, savedResumePage } from './statistics-empty';
 
 type StudyPath = Pathway & { exam: CurriculumExamConfig | null };
 const RANGE_KEYS: Record<StatisticsRange, TranslationKey> = {
@@ -111,7 +114,7 @@ function StatisticsSection({ id, title, icon: Icon, children }: {
 }
 
 export function StatisticsWorkspace() {
-  const { t, lang, dir } = useThemeLanguage();
+  const { t, lang, dir, books, openBookForReading, setReadingPage, setViewMode } = useWorkspace();
   const quranEnabled = useAddonEnabled('quran');
   const { snapshot, streak, error, retry } = useStatisticsSnapshot();
   const [openAtBooks] = useState(takeStatisticsAtBooks);
@@ -125,6 +128,7 @@ export function StatisticsWorkspace() {
   const [paths, setPaths] = useState<StudyPath[]>([]);
   const [plans, setPlans] = useState<KhatmahPlan[]>([]);
   const [wird, setWird] = useState<QuranWirdConfig | null>(null);
+  const [bookStats, setBookStats] = useState<ReadingBookStat[]>([]);
   const [detailsError, setDetailsError] = useState(false);
   const [revision, setRevision] = useState(0);
   const [detailsLoaded, setDetailsLoaded] = useState(false);
@@ -140,17 +144,21 @@ export function StatisticsWorkspace() {
     let alive = true;
     const api = window.electronAPI;
     void Promise.allSettled([
-      api.pathways.list().then(async rows => Promise.all(rows.map(async (path: Pathway) => ({ ...path, exam: path.kind === 'curriculum' ? await api.pathwayExam.getConfig(path.id) : null })))),
-      quranEnabled
+      api.pathways?.list
+        ? api.pathways.list().then(async rows => Promise.all(rows.map(async (path: Pathway) => ({ ...path, exam: path.kind === 'curriculum' ? await api.pathwayExam.getConfig(path.id) : null }))))
+        : Promise.resolve([] as StudyPath[]),
+      quranEnabled && api.quran?.khatmahList
         ? api.quran.khatmahList().then(result => { if (!result.ok) throw new Error(result.error); return result.data.plans; })
         : Promise.resolve([] as KhatmahPlan[]),
-      api.studyWird.getConfig(),
-    ]).then(([pathResult, planResult, wirdResult]) => {
+      api.studyWird?.getConfig ? api.studyWird.getConfig() : Promise.resolve(null),
+      api.statistics?.getAllBookStats ? api.statistics.getAllBookStats().catch(() => [] as ReadingBookStat[]) : Promise.resolve([] as ReadingBookStat[]),
+    ]).then(([pathResult, planResult, wirdResult, bookStatsResult]) => {
       if (!alive) return;
       setDetailsError([pathResult, planResult, wirdResult].some(result => result.status === 'rejected'));
       if (pathResult.status === 'fulfilled') setPaths(pathResult.value);
       if (planResult.status === 'fulfilled') setPlans(planResult.value);
       if (wirdResult.status === 'fulfilled') setWird(wirdResult.value);
+      if (bookStatsResult.status === 'fulfilled' && Array.isArray(bookStatsResult.value)) setBookStats(bookStatsResult.value);
       setDetailsLoaded(true);
     });
     return () => { alive = false; };
@@ -174,8 +182,27 @@ export function StatisticsWorkspace() {
   const recallPct = reviewTotal > 0 ? Math.round((retained / reviewTotal) * 100) : null;
   const activeSections = sectionsForCategory(category, prefs.sections);
   const anyVisibleSection = STATISTICS_SECTION_IDS.some(id => prefs.sections[id]);
+  const lastReadBook = useMemo(() => findLastReadBook(books, bookStats), [books, bookStats]);
+  const hasRecordedActivity = snapshot
+    ? hasRecordedStatisticsActivity(snapshot, {
+        pathways: paths.length,
+        khatmahPlans: plans.length,
+        hasWird: Boolean(wird?.lastCompletedDate),
+      })
+    : true;
+  const showCompletelyEmpty =
+    prefs.mode === 'simple' && anyVisibleSection && Boolean(snapshot) && detailsLoaded && !error && !hasRecordedActivity;
+  const handleEmptyPrimaryAction = () => {
+    if (lastReadBook) {
+      const page = savedResumePage(lastReadBook.lastReadLocation);
+      openBookForReading(lastReadBook);
+      if (page > 1) setReadingPage(page);
+      return;
+    }
+    setViewMode('library');
+  };
   const empty = <p className="text-sm text-text-muted leading-relaxed">{t('statisticsEmpty')}</p>;
-  return <div data-statistics-workspace dir={dir} className="flex-1 min-h-0 overflow-y-auto bg-canvas/40 p-3 sm:p-6 space-y-5 text-text">
+  return <div data-statistics-workspace dir={dir} className="flex-1 min-h-0 overflow-y-auto bg-canvas/40 p-3 pb-24 sm:p-6 sm:pb-24 space-y-5 text-text">
     <header className="flex flex-wrap justify-between items-start gap-4">
       <div className="space-y-1">
         <h1 className="flex items-center gap-3 text-xl sm:text-2xl font-bold leading-relaxed"><ChartNoAxesCombined className="w-6 h-6 text-primary-text" aria-hidden="true" />{t('statisticsTitle')}</h1>
@@ -265,7 +292,27 @@ export function StatisticsWorkspace() {
         {t('statisticsNoSectionsSelected')}
       </div>
     )}
-    {prefs.mode === 'simple' && anyVisibleSection && (
+    {showCompletelyEmpty && (
+      <div data-statistics-empty-state className="flex min-h-[22rem] flex-col items-center justify-center rounded-3xl border border-border bg-surface px-6 py-12 text-center">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
+          <ChartNoAxesCombined className="size-6" aria-hidden="true" />
+        </div>
+        <h2 className="font-display text-lg font-bold leading-relaxed text-text">{t('statisticsEmptyTitle')}</h2>
+        <p className="mt-1.5 max-w-md text-sm leading-relaxed text-text-muted">{t('statisticsEmptyLead')}</p>
+        <div className="mt-5">
+          <Button
+            type="button"
+            variant="primary"
+            data-statistics-empty-action={lastReadBook ? 'book' : 'library'}
+            icon={<BookOpen className="size-4" aria-hidden="true" />}
+            onClick={handleEmptyPrimaryAction}
+          >
+            {lastReadBook ? t('statisticsContinueReading') : t('statisticsOpenLibrary')}
+          </Button>
+        </div>
+      </div>
+    )}
+    {prefs.mode === 'simple' && anyVisibleSection && !showCompletelyEmpty && (
       <div data-statistics-simple className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {prefs.sections.reading && (
@@ -329,7 +376,7 @@ export function StatisticsWorkspace() {
             )}
           </div>
         )}
-        <div className="rounded-2xl border border-border bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div data-statistics-more-bar className="rounded-2xl border border-border bg-surface ps-4 pe-20 xl:pe-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-text-muted">{t('statisticsSimpleMoreHint')}</p>
           <button
             type="button"

@@ -78,10 +78,10 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-day-01-w
 
 ### TSK-10 · A menu as long as the window
 
-Untidy · Small work · **Waiting for the user** · `tsk-list-03-now` `tsk-list-03-better` `ar-tsk-list-03-now` `ar-tsk-list-03-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-979)** · `tsk-list-03-was` `tsk-list-03-now` `ar-tsk-list-03-was` `ar-tsk-list-03-now`
 
-- Now: Twelve lines, a pull-down list and twenty colours at once. “Rename list” and “Manage list” do nearly the same.
-- Change: Nine lines. Order, subject, colour and printing open beside it when you need them.
+- How it was: Twelve lines, a pull-down list and twenty colours at once. “Rename list” and “Manage list” do nearly the same.
+- Now: Nine lines. Order, subject, colour and printing open beside it when you need them.
 - Gain: You find the line you want.
 
 ### TSK-11 · A joke in place of an answer
@@ -127,7 +127,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-mini-02-wa
 - **A list of your own** · `tsk-list-02-was` `tsk-list-02-now` `ar-tsk-list-02-was` `ar-tsk-list-02-now` · FND-04
   - With its own colour.
   - FND-04 here: How it was: The colours here are not those of the Foundation, but you choose them yourself.
-- **The menu of a list** · `tsk-list-03-now` `tsk-list-03-better` `ar-tsk-list-03-now` `ar-tsk-list-03-better` · TSK-10
+- **The menu of a list** · `tsk-list-03-was` `tsk-list-03-now` `ar-tsk-list-03-was` `ar-tsk-list-03-now` · TSK-10
 - **Changing a list** · `tsk-list-04-was` `tsk-list-04-now` `ar-tsk-list-04-was` `ar-tsk-list-04-now` · TSK-02
 - **A new list** · `tsk-list-05-now` `ar-tsk-list-05-now`
   - Written in its place, without a window.

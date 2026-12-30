@@ -11,6 +11,7 @@ import { TOUR_IDS, welcomeDue, type TourId } from '../../../shared/onboarding';
 import { ensureExampleDeck, removeExampleDeck } from './example-deck';
 import { CHAPTER_DONE_BY, pageOfStep, resumeStep, TOURS, TOUR_FOR_VIEW, TOUR_NAMES, viewOfTour, type TourMove, type TourStep } from './tour-model';
 import { findMark, readerPage } from './tour-dom';
+import { dismissOverlaysForTour, watchTyping } from './tour-overlays';
 import { loadOnboarding, saveOnboarding, START_TOUR_EVENT, useOnboarding } from './tour-store';
 
 // The guide itself is only loaded when someone asks for it.
@@ -26,7 +27,7 @@ export function TourHost({ ready }: { ready: boolean }) {
   const { viewMode, setViewMode, openBookForReading, activeBook } = useTabView();
   const { setReadingPage } = useTabReading();
   const { refreshBooks } = useWorkspaceLibraryActions();
-  const { setIsSupportSheetOpen, setCommandPaletteOpen, setIsImportWizardOpen } = useWorkspaceOverlayActions();
+  const { setIsSupportSheetOpen, setCommandPaletteOpen, setSearchHubOpen, setIsImportWizardOpen } = useWorkspaceOverlayActions();
   const { showToast } = useToast();
   const saved = useOnboarding();
   const [welcome, setWelcome] = useState(false);
@@ -77,6 +78,11 @@ export function TourHost({ ready }: { ready: boolean }) {
     setWelcome(false);
     setIsSupportSheetOpen(false);
     setCommandPaletteOpen(false);
+    setSearchHubOpen(false);
+    // FST-04: let workspace overlays unmount, then close any open dialogs over the page
+    // unless a window holds unsaved work or shows its own confirmation question.
+    await wait(20);
+    if (!await dismissOverlaysForTour()) { showToast({ message: t('tourCloseWindowFirst') }); return; }
     if (tour === 'firstBook') {
       const first = step ?? resumeStep(undefined);
       if (!await openFirstBook(pageOfStep(first))) return;
@@ -98,7 +104,7 @@ export function TourHost({ ready }: { ready: boolean }) {
       }
     }
     setPlaying(current => ({ tour, run: (current?.run ?? 0) + 1 }));
-  }, [openFirstBook, setCommandPaletteOpen, setIsSupportSheetOpen, setViewMode, showToast, t, viewMode]);
+  }, [openFirstBook, setCommandPaletteOpen, setIsSupportSheetOpen, setSearchHubOpen, setViewMode, showToast, t, viewMode]);
 
   /** KEY-803: the demo books, for someone who wants to try the readers before adding books of their own. */
   const addDemoBooks = useCallback(async () => {
@@ -122,6 +128,7 @@ export function TourHost({ ready }: { ready: boolean }) {
   }, [second, addDemoBooks]);
 
   const latest = useRef(start);
+  useEffect(() => watchTyping(), []);
   useEffect(() => { latest.current = start; });
   useEffect(() => {
     if (second) return;
