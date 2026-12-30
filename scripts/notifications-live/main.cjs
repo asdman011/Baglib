@@ -60,11 +60,14 @@ app.on('browser-window-created', (_, win) => {
       await click('[data-settings-entry="prayer"]');
       await until('!!document.querySelector("[data-prayer-reminder-settings]")');
       assert.equal(await evaluate('document.documentElement.dir'), language === 'ar' ? 'rtl' : 'ltr');
+      // PRA-03: the town stands behind its card; the lines below keep every change at once.
+      await click('[data-prayer-place] summary');
       await input('[data-prayer-city]', `القاهرة Cairo ${prefix}`);
       await input('[data-prayer-madhab]', 'hanafi', 'HTMLSelectElement');
       await input('[data-prayer-sound="fajr"]', 'madinah-recorded', 'HTMLSelectElement');
       await input('[data-prayer-sound="isha"]', 'adhan-recorded', 'HTMLSelectElement');
-      await input('[data-prayer-row="fajr"] input[type="number"]', '23');
+      await input('[data-prayer-remind="fajr"]', '20', 'HTMLSelectElement');
+      await click('[data-prayer-dhikr] summary');
       await click('[data-notification-add-custom]');
       await until(`!!document.querySelector('[data-dhikr-row]:last-of-type input[maxlength="200"]')`);
       await input('[data-dhikr-row]:last-of-type input[maxlength="200"]', `ذِكر Study ${prefix}`);
@@ -78,7 +81,7 @@ app.on('browser-window-created', (_, win) => {
       await click('[data-notification-save]');
       await until(`(await window.electronAPI.athan.getState()).settings.manualLocation.cityName===${JSON.stringify(`القاهرة Cairo ${prefix}`)}`);
       const saved = (await evaluate('window.electronAPI.athan.getState()')).settings;
-      assert.equal(saved.asrMethod, 'hanafi'); assert.equal(saved.audio.prayerSounds.fajr, 'madinah-recorded'); assert.equal(saved.audio.prayerSounds.isha, 'adhan-recorded'); assert.equal(saved.notifications.preReminderByPrayer.fajr, 23);
+      assert.equal(saved.asrMethod, 'hanafi'); assert.equal(saved.audio.prayerSounds.fajr, 'madinah-recorded'); assert.equal(saved.audio.prayerSounds.isha, 'adhan-recorded'); assert.equal(saved.notifications.preReminderByPrayer.fajr, 20);
       await escape();
       await click('[data-settings-entry="prayer"]');
       await until('!!document.querySelector("[data-prayer-city]")');

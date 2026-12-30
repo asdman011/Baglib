@@ -204,7 +204,7 @@ test('KEY-939 UI: choosing a suggestion via keyboard updates coords, method, pre
     assert.equal(details.hasAttribute('open'), false);
 
     // No lost '?' signs anywhere in the form
-    const formText = document.querySelector('[data-prayer-reminder-settings]')?.textContent ?? '';
+    const formText = document.querySelector('#root')?.textContent ?? '';
     assert.ok(!formText.includes(' ? '), `Found lost sign '?' in form: ${formText}`);
     assert.ok(!formText.includes('(?)'), `Found '(?)' in form: ${formText}`);
     assert.ok(formText.includes('After-prayer adhkar · Dhuhr'));
@@ -258,7 +258,7 @@ test('KEY-939 UI: choosing a town respects methodConfiguredByUser=true', async (
 test('KEY-939 UI: typing without choosing resolves unique town, asks on ambiguous town, and blocks unknown town', async () => {
   // 1. Unique town typed without picking from listbox -> resolves on Save
   await withPrayerSettings({ lang: 'ar' }, async ({ document, saved, setInput, submit }) => {
-    const formText = document.querySelector('[data-prayer-reminder-settings]')?.textContent ?? '';
+    const formText = document.querySelector('#root')?.textContent ?? '';
     assert.ok(formText.includes('أذكار بعد صلاة الظهر'));
     assert.ok(!formText.includes(' ? '));
 
@@ -416,4 +416,58 @@ test('KEY-939 UI: a town name never stays on coordinates that lie in another pla
     assert.equal(saved[0].manualLocation?.timezone, 'Europe/London');
     assert.ok(Math.abs(saved[0].manualLocation!.latitude - 51.5) < 0.1);
   });
+});
+
+const press = async (element: Element | null, name: 'onChange' | 'onClick' | 'onBlur', target: Record<string, unknown> = {}) => {
+  const key = Object.keys(element!).find((k) => k.startsWith('__reactProps$'))!;
+  const run = (element as unknown as Record<string, Record<string, (event: unknown) => void>>)[key][name];
+  await act(async () => { run({ target, currentTarget: target }); await new Promise((resolve) => setTimeout(resolve, 0)); });
+};
+
+test('PRA-03: one line for each prayer, every change is kept at once and alone, and Save only keeps the town', async () => {
+  for (const lang of ['en', 'ar'] as const) {
+    await withPrayerSettings({ lang }, async ({ document, saved, setInput, submit }) => {
+      assert.equal(document.querySelectorAll('[data-prayer-row]').length, 5);
+      assert.ok([...document.querySelectorAll('[data-prayer-row] td:nth-child(2)')].every((cell) => cell.textContent?.trim()), 'every prayer shows its time');
+      const line = document.querySelector('[data-prayer-remind="asr"]')!;
+      assert.ok(line.textContent!.includes(lang === 'ar' ? 'قبلها بـ١٥ دقيقة' : '15 minutes before'), line.textContent!);
+
+      // A town that is being chosen, not saved yet, stays out of a change in the lines below.
+      await setInput(document.querySelector('[data-prayer-city]') as HTMLInputElement, 'Cairo');
+      await press(line, 'onChange', { value: '30' });
+      assert.equal(saved.length, 1);
+      assert.deepEqual(Object.keys(saved[0]), ['notifications']);
+      assert.equal(saved[0].notifications?.preReminderByPrayer?.asr, 30);
+
+      await press(document.querySelector('[data-prayer-sound="fajr"]'), 'onChange', { value: 'none' });
+      assert.equal(saved[1].notifications?.enabledPrayers.fajr, false);
+      assert.equal(saved[1].notifications?.enabledPrayers.asr, true);
+
+      await submit();
+      const town = saved.at(-1)!;
+      assert.equal(town.manualLocation?.cityName, 'Cairo');
+      assert.ok(!('notifications' in town) && !('audio' in town) && !('dhikrReminders' in town), 'the town must not put the lines back');
+    });
+  }
+});
+
+test('PRA-03: one reminder chosen while all are off switches on that one only', async () => {
+  const notifications = { ...structuredClone(DEFAULT_ATHAN_SETTINGS.notifications), preReminderEnabled: false };
+  await withPrayerSettings({ lang: 'en', initialSettings: { notifications } }, async ({ document, saved }) => {
+    await press(document.querySelector('[data-prayer-remind="maghrib"]'), 'onChange', { value: '10' });
+    assert.equal(saved[0].notifications?.preReminderEnabled, true);
+    assert.deepEqual(saved[0].notifications?.preReminderByPrayer, { fajr: 0, dhuhr: 0, asr: 0, maghrib: 10, isha: 0 });
+  });
+});
+
+test('PRA-03: the name of a reminder of your own is kept when the window closes right after typing', async () => {
+  const dhikrReminders = [{ id: 'mine', kind: 'custom' as const, title: '', enabled: false, time: '12:00', prayer: null, offsetMinutes: 0 }];
+  let kept: Array<Partial<AthanSettings>> = [];
+  await withPrayerSettings({ lang: 'en', initialSettings: { dhikrReminders } }, async ({ document, saved }) => {
+    kept = saved;
+    await press(document.querySelector('[data-dhikr-row="mine"] input[placeholder]'), 'onChange', { value: 'Read al-Kahf' });
+    assert.equal(saved.length, 0);
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(kept.at(-1)?.dhikrReminders?.[0].title, 'Read al-Kahf');
 });

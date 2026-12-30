@@ -1,3 +1,13 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-976: prayer times and alerts in one short window (PRA-03)
+
+**Screens:** BagLib 19 · Prayer and Islamic studies › Your place and the times › The window (`pra-set-02`), PRA-03: the town is one card with "Change". The screens of that card (`pra-city-01`, `pra-city-02`, `pra-city-03`, `pra-city-04`, `pra-city-06`, `pra-city-06-wrong`, `pra-city-07`, `pra-tz-01`): same work, new frame. Athan and reminders › Each prayer (`pra-set-02-1`), PRA-03: one line for each prayer. Dhikr times (`pra-set-02-3`), The end of the window (`pra-set-02-5`), A reminder of your own (`pra-cus-01`), Saved (`pra-cus-02`): one step further, kept at once, with the Hijri day below.
+
+- `PrayerAlertRows.tsx` (new): five lines (today's time, reminder, sound at the time, try it), messages and sound on or off, volume, dhikr times, Hijri day. Every change is one small, queued `updateSettings` of its own part, so an unsaved town is never saved with it. Text fields are kept 0.6 s after typing, on leaving the field and when the window closes.
+- `PrayerReminderSettings.tsx`: only the town and the calculation. Save sends the place without notifications, audio and dhikr, so it cannot put the lines back.
+- When all reminders were off and one is chosen, only that one is switched on (the others become "No reminder"). The global list of settings fields and the schedule are unchanged; no database change.
+- Window wider (`xl`). The Hijri day and "try it" were in the approved drawing of PRA-03; the rest of PRA-06 (more recordings, times from a mosque) still waits for the user.
+- Found while checking and repaired: the name of a new reminder was lost if the window closed right after typing.
+- Checked: 4 new tests, all UI tests in three parts (one found the wrong green on the pin: repaired, then passed), 265 tests around athan, notifications and settings, both type checks, both builds, live in English/light and Arabic/dark with the sound muted. Not checked: hearing the athan from the new button; `scripts/notifications-live` was adapted, not run.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-975 — the "/" menu of notes in groups, and the designs of KEY-973 and KEY-974
 
 **Screens:** BagLib 11 · Notes › Writing › The menu behind “/” (`not-write-02`), Looking for “/qu” (`not-write-03`), NOT-03: four groups, from your library first, in the language of the app. Pictures only: `top-place-02`, `top-tab-04`, `pdf-find-11`, `pdf-write-04`, `pdf-other-03`, `read-word-01`, `fnd-09`, `chk-new-08`, `lec-write-01`, `lec-write-02`, `lec-write-03`, `lec-write-07`.

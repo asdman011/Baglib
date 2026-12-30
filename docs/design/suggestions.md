@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-85 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+84 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (48)
+## Confusing (47)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **LIB-04** · Medium · “Export” saves a technical file that no reading program opens. [Library](outlines/library.md)
@@ -49,7 +49,6 @@
 - **FED-08** · Medium · Three empty boxes and four buttons for one note. [Feed](outlines/feed.md)
 - **FED-12** · Medium · A rule is a form with codes. [Feed](outlines/feed.md)
 - **SEA-05** · Medium · “Find books” is really the search in everything. [Search and dictionary](outlines/search.md)
-- **PRA-03** · Medium · One window, seven screens long. [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-06** · Medium · Four finished things that nobody can reach. [Prayer and Islamic studies](outlines/prayer.md)
 - **SET-03** · Medium · The same thing in several places. [Settings](outlines/settings.md)
 - **SET-04** · Medium · Seven pages with one single row. [Settings](outlines/settings.md)
@@ -98,7 +97,7 @@
 - **NOT-17** · Medium · “[[” does not offer your own notes. [Notes](outlines/notes.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (240)
+## Answered, repaired or recorded as a bug (241)
 
 - **FND-01** · The app’s own green button. FND-01 [Foundation](outlines/foundation.md)
 - **FND-02** · The light green the app already has for words at night, in 33 places in 13 windows. FND-02 [Foundation](outlines/foundation.md)
@@ -317,6 +316,7 @@
 - **SEA-14** · Some dictionaries show another word. Repaired on 29 December 2026 (KEY-938) [Search and dictionary](outlines/search.md)
 - **PRA-01** · It said Cairo and showed the times of Makkah. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-02** · To get right times you had to know numbers. Built on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
+- **PRA-03** · One window, seven screens long. Built on 30 December 2026 (KEY-976) [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-04** · Question marks where a sign was lost. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-05** · Maghrib was three minutes late, sunrise three minutes early. Repaired on 29 December 2026 (KEY-939) [Prayer and Islamic studies](outlines/prayer.md)
 - **PRA-07** · “Custom angles” can be chosen, but not written. Built on 29 December 2026 (KEY-958) [Prayer and Islamic studies](outlines/prayer.md)

@@ -6,7 +6,7 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507907-c086
-- **Pictures:** 101. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 107. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone
 
@@ -30,7 +30,7 @@ Broken · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-city-
 
 ### PRA-02 · To get right times you had to know numbers
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-939)** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-939)** · `pra-set-02-was` `pra-set-02-now` `ar-pra-set-02-was` `ar-pra-set-02-now`
 
 - How it was: It asked for your time zone in English, for latitude and longitude, and for the method of calculation.
 - Now: You type your town and choose it from a list, which works without internet. “Find my place” is there as well.
@@ -38,10 +38,10 @@ Confusing · Medium work · **Built on 29 December 2026 (KEY-939)** · `pra-set-
 
 ### PRA-03 · One window, seven screens long
 
-Confusing · Medium work · **Waiting for the user** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-976)** · `pra-set-02-was` `pra-set-02-now` `ar-pra-set-02-was` `ar-pra-set-02-now`
 
-- Now: Every prayer and every dhikr has its own box with all its choices open. “Save” stands at the very end, and nothing says so.
-- Change: One line for each prayer with its time, reminder and athan. The dhikr times are one step further. Changes are kept at once.
+- How it was: Every prayer and every dhikr has its own box with all its choices open. “Save” stands at the very end, and nothing says so.
+- Now: One line for each prayer with its time, reminder and athan. The dhikr times are one step further. Changes are kept at once.
 - Gain: You see everything about the five prayers at one glance.
 
 ### PRA-06 · Four finished things that nobody can reach
@@ -78,7 +78,7 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-al-li
 
 ### PRA-04 · Question marks where a sign was lost
 
-Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-now` `ar-pra-set-02-3-now`
+Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-02-3-was` `pra-set-02-3-now` `ar-pra-set-02-3-was` `ar-pra-set-02-3-now`
 
 - How it was: It said “Minutes from prayer (?)” and “After-prayer adhkar ? Dhuhr”, and in the message “Upcoming Maghrib prayer ? 15 minutes”.
 - Now: The right signs are back.
@@ -107,7 +107,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-lock-03-
 - **The way there** · `pra-set-01-now` `ar-pra-set-01-now` · HOM-04
   - The prayer times have a place of their own in the settings.
   - HOM-04 here: How it was: Nobody asks where you live. Home shows the times of Makkah until you find this button.
-- **The window** · `pra-set-02-now` `pra-set-02-better` `ar-pra-set-02-now` `ar-pra-set-02-better` · PRA-02, PRA-03
+- **The window** · `pra-set-02-was` `pra-set-02-now` `ar-pra-set-02-was` `ar-pra-set-02-now` · PRA-02, PRA-03
   - Your town, and at once its five times. The method of calculation follows the country and can be changed.
 - **Typing a town** · `pra-city-01-now` `ar-pra-city-01-now`
   - It finds the town in Arabic and in English while you type, with its country beside it.
@@ -128,12 +128,12 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-lock-03-
 
 ### Athan and reminders
 
-- **Each prayer** · `pra-set-02-1-now` `ar-pra-set-02-1-now` · PRA-03
-  - PRA-03 here: The same box five times.
-- **Dhikr times** · `pra-set-02-3-now` `ar-pra-set-02-3-now` · PRA-03, PRA-04
-  - PRA-03 here: Seven more boxes, all switched off.
-- **The end of the window** · `pra-set-02-5-now` `ar-pra-set-02-5-now` · PRA-03
-  - PRA-03 here: “Save” is only here, six screens below the town.
+- **Each prayer** · `pra-set-02-1-was` `pra-set-02-1-now` `ar-pra-set-02-1-was` `ar-pra-set-02-1-now` · PRA-03
+  - PRA-03 here: One line for each prayer with its time, reminder and athan. The dhikr times are one step further. Changes are kept at once. Gain: You see everything about the five prayers at one glance. How it was: The same box five times.
+- **Dhikr times** · `pra-set-02-3-was` `pra-set-02-3-now` `ar-pra-set-02-3-was` `ar-pra-set-02-3-now` · PRA-03, PRA-04
+  - PRA-03 here: One line for each prayer with its time, reminder and athan. The dhikr times are one step further. Changes are kept at once. Gain: You see everything about the five prayers at one glance. How it was: Seven more boxes, all switched off.
+- **The end of the window** · `pra-set-02-5-was` `pra-set-02-5-now` `ar-pra-set-02-5-was` `ar-pra-set-02-5-now` · PRA-03
+  - PRA-03 here: One line for each prayer with its time, reminder and athan. The dhikr times are one step further. Changes are kept at once. Gain: You see everything about the five prayers at one glance. How it was: “Save” is only here, six screens below the town.
 - **A reminder of your own** · `pra-cus-01-now` `ar-pra-cus-01-now`
   - You name it and choose a prayer or an hour.
 - **Saved** · `pra-cus-02-now` `ar-pra-cus-02-now`

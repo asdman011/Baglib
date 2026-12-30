@@ -1231,7 +1231,7 @@ export function SettingsDirectory({
             <Modal
               open
               onClose={close}
-              size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' || panel === 'quranBooks' ? 'xl' : undefined}
+              size={panel === 'features' || panel === 'dictionaries' || panel === 'dataExport' || panel === 'quranBooks' || panel === 'prayer' ? 'xl' : undefined}
               title={panel === 'quranBooks' ? t('settingProfile') : t(selected?.label || 'settingReader')}
             >
               {panel === 'theme' && (

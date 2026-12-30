@@ -1,6 +1,7 @@
 'use client';
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { MapPin } from 'lucide-react';
 import { Button } from '../ui';
 import { AnchoredPopup } from '../ui/Layer';
 import { useToast } from '../ui/Toast';
@@ -16,11 +17,8 @@ import {
   resolveDefaultCalculationMethodForLocation,
 } from '../../../shared/athan-calculator';
 import {
-  DEFAULT_DHIKR_REMINDERS,
-  PRAYERS,
   isValidIanaTimezone,
   validateReminderSettings,
-  type DhikrReminder,
 } from '../../../shared/notifications';
 import {
   distanceKm,
@@ -31,7 +29,8 @@ import {
   searchPrayerPlaces,
   type PrayerPlace,
 } from '../../../shared/prayer-places';
-import type { AthanSettings, CalculationMethodId, MandatoryPrayerName, PrayerName } from '../../../shared/types/athan';
+import type { AthanSettings, CalculationMethodId, MandatoryPrayerName } from '../../../shared/types/athan';
+import { PrayerAlertRows } from './PrayerAlertRows';
 import type { useAthan } from '../../hooks/useAthan';
 import { placeName } from '../../utils/place-names';
 
@@ -134,6 +133,8 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
   const [locateError, setLocateError] = useState(false);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** PRA-03: the town is one line until it is to be changed; without a town it stands open. */
+  const [placeOpen, setPlaceOpen] = useState(() => !initialCityInput(athan.snapshot.settings, uiLang));
   const [failed, setFailed] = useState(false);
 
   const cityInputRef = useRef<HTMLInputElement>(null);
@@ -292,32 +293,6 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
     return { displayLabel, methodLabel, prayerList };
   }, [draft, uiLang]);
 
-  const reminders = draft.dhikrReminders ?? DEFAULT_DHIKR_REMINDERS;
-  const dhikrTitle = (reminder: DhikrReminder) => {
-    if (reminder.kind === 'afterPrayer' && reminder.prayer) {
-      return t('notificationAfterPrayerNamed', { prayer: PRAYER_LABELS[reminder.prayer][uiLang] });
-    }
-    return {
-      morning: t('notificationMorning'),
-      evening: t('notificationEvening'),
-      afterPrayer: t('notificationAfterPrayer'),
-      custom: reminder.title || t('notificationCustom'),
-    }[reminder.kind];
-  };
-  const changeReminder = (id: string, partial: Partial<DhikrReminder>) =>
-    setDraft({
-      ...draft,
-      dhikrReminders: reminders.map((item) => (item.id === id ? { ...item, ...partial } : item)),
-    });
-
-  const soundOptions = (
-    <>
-      <option value="">{t('notificationInherit')}</option>
-      <option value="madinah-recorded">{t('athanSoundMadinah')}</option>
-      <option value="adhan-recorded">{t('athanSoundShort')}</option>
-    </>
-  );
-
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setFailed(false);
@@ -420,7 +395,10 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
     setBusy(true);
     try {
       validateReminderSettings(toSave);
-      await athan.updateSettings(toSave);
+      // Only what stands in this part: the lines below keep their own changes at once, and must not be put back.
+      const { notifications: _alerts, audio: _audio, dhikrReminders: _dhikr, ...place } = toSave;
+      await athan.updateSettings(place);
+      setPlaceOpen(false);
       setDraft(toSave);
       setCityDirty(false);
       showToast({ message: t('notificationSaved'), type: 'success' });
@@ -447,10 +425,20 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
       : undefined;
 
   return (
+    <div className="space-y-5">
+    <details data-prayer-place open={placeOpen} onToggle={(event) => { if (event.target === event.currentTarget) setPlaceOpen(event.currentTarget.open); }} className="rounded-xl border border-border bg-canvas/60">
+      <summary className="flex cursor-pointer list-none items-center gap-3 p-3 text-start leading-relaxed focus-visible:outline-2 focus-visible:outline-focus">
+        <MapPin className="size-5 shrink-0 text-primary-text" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold text-text">{preview?.displayLabel ?? t('athanCityLabel')}</span>
+          <span className="block text-xs text-text-muted">{preview?.methodLabel} · {t('prayerAsrLine', { method: t(draft.asrMethod === 'hanafi' ? 'prayerAsrHanafi' : 'prayerAsrStandard') })}</span>
+        </span>
+        <span className="shrink-0 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-medium text-text">{t(placeOpen ? 'close' : 'prayerChange')}</span>
+      </summary>
     <form
       noValidate
       data-prayer-reminder-settings
-      className="space-y-5 text-start leading-loose"
+      className="space-y-4 border-t border-border p-3 text-start leading-loose"
       onSubmit={handleSubmit}
     >
       <fieldset disabled={busy} className="min-w-0 space-y-4">
@@ -915,246 +903,6 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
           );
         })()}
 
-        <label className="block">
-          <input
-            type="checkbox"
-            checked={draft.notifications.enabled}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                notifications: { ...draft.notifications, enabled: event.target.checked },
-              })
-            }
-          />{' '}
-          {t('notificationEnable')}
-        </label>
-        <label className="block">
-          <input
-            type="checkbox"
-            checked={draft.notifications.preReminderEnabled}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                notifications: { ...draft.notifications, preReminderEnabled: event.target.checked },
-              })
-            }
-          />{' '}
-          {t('athanPreReminderLabel')}
-        </label>
-        <h3 className="font-semibold">{t('notificationPerPrayer')}</h3>
-        {PRAYERS.filter((prayer) => prayer !== 'sunrise').map((prayer) => (
-          <fieldset key={prayer} data-prayer-row={prayer} className="min-w-0 rounded-xl border border-subtle p-3">
-            <legend className="px-2 font-semibold">{PRAYER_LABELS[prayer][uiLang]}</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={draft.notifications.enabledPrayers[prayer]}
-                onChange={(event) =>
-                  setDraft({
-                    ...draft,
-                    notifications: {
-                      ...draft.notifications,
-                      enabledPrayers: {
-                        ...draft.notifications.enabledPrayers,
-                        [prayer]: event.target.checked,
-                      },
-                    },
-                  })
-                }
-              />{' '}
-              {t('settingsEnabled')}
-            </label>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label>
-                {t('athanPreReminderLabel')}
-                <input
-                  type="number"
-                  min={0}
-                  max={180}
-                  className={field}
-                  value={draft.notifications.preReminderByPrayer?.[prayer] ?? draft.notifications.preReminderMinutes}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      notifications: {
-                        ...draft.notifications,
-                        preReminderByPrayer: {
-                          ...draft.notifications.preReminderByPrayer,
-                          [prayer]: Number(event.target.value),
-                        },
-                      },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                {t('notificationSound')}
-                <select
-                  data-prayer-sound={prayer}
-                  className={field}
-                  value={draft.audio.prayerSounds?.[prayer] ?? ''}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      audio: {
-                        ...draft.audio,
-                        prayerSounds: {
-                          ...draft.audio.prayerSounds,
-                          [prayer]: (event.target.value || undefined) as
-                            | AthanSettings['audio']['soundPreset']
-                            | undefined,
-                        },
-                      },
-                    })
-                  }
-                >
-                  {soundOptions}
-                </select>
-              </label>
-            </div>
-          </fieldset>
-        ))}
-        <label className="block">
-          <input
-            type="checkbox"
-            checked={draft.audio.enabled && !draft.audio.muted}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                audio: { ...draft.audio, enabled: event.target.checked, muted: !event.target.checked },
-              })
-            }
-          />{' '}
-          {t('athanUnmuteAudio')}
-        </label>
-        <label className="block">
-          {t('athanVolumeLabel')}
-          <input
-            className="block w-full"
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={draft.audio.volume}
-            onChange={(event) =>
-              setDraft({ ...draft, audio: { ...draft.audio, volume: Number(event.target.value) } })
-            }
-          />
-        </label>
-        {/* KEY-603: what may reach you during focus mode, for prayer times and every other source, is in Settings > Notifications. */}
-        <p data-prayer-focus-moved className="text-xs text-muted">
-          {t('notificationPrefsMoved')}
-        </p>
-        <h3 className="font-semibold">{t('notificationDhikr')}</h3>
-        {reminders.map((reminder) => (
-          <fieldset
-            key={reminder.id}
-            data-dhikr-row={reminder.id}
-            className="min-w-0 space-y-2 rounded-xl border border-subtle p-3"
-          >
-            <legend className="px-2">{dhikrTitle(reminder)}</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={reminder.enabled}
-                onChange={(event) => changeReminder(reminder.id, { enabled: event.target.checked })}
-              />{' '}
-              {t('settingsEnabled')}
-            </label>
-            {reminder.kind === 'custom' && (
-              <label className="block">
-                {t('notificationTitle')}
-                <input
-                  maxLength={200}
-                  dir="auto"
-                  className={field}
-                  value={reminder.title}
-                  onChange={(event) => changeReminder(reminder.id, { title: event.target.value })}
-                />
-              </label>
-            )}
-            <label className="block">
-              {t('notificationTime')}
-              <select
-                className={field}
-                value={reminder.prayer ?? ''}
-                onChange={(event) =>
-                  changeReminder(reminder.id, { prayer: (event.target.value || null) as PrayerName | null })
-                }
-              >
-                <option value="">{t('notificationFixed')}</option>
-                {PRAYERS.filter((prayer) => prayer !== 'sunrise').map((prayer) => (
-                  <option key={prayer} value={prayer}>
-                    {PRAYER_LABELS[prayer][uiLang]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {reminder.prayer ? (
-              <label className="block">
-                {t('notificationOffset')}
-                <input
-                  required
-                  type="number"
-                  min={-720}
-                  max={720}
-                  className={field}
-                  value={reminder.offsetMinutes}
-                  onChange={(event) =>
-                    changeReminder(reminder.id, { offsetMinutes: Number(event.target.value) })
-                  }
-                />
-              </label>
-            ) : (
-              <label className="block">
-                {t('notificationFixed')}
-                <input
-                  required
-                  type="time"
-                  className={field}
-                  value={reminder.time}
-                  onChange={(event) => changeReminder(reminder.id, { time: event.target.value })}
-                />
-              </label>
-            )}
-            {reminder.kind === 'custom' && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() =>
-                  setDraft({ ...draft, dhikrReminders: reminders.filter((item) => item.id !== reminder.id) })
-                }
-              >
-                {t('notificationRemove')}
-              </Button>
-            )}
-          </fieldset>
-        ))}
-        <Button
-          type="button"
-          data-notification-add-custom
-          variant="secondary"
-          disabled={reminders.length >= 60}
-          onClick={() =>
-            setDraft({
-              ...draft,
-              dhikrReminders: [
-                ...reminders,
-                {
-                  id: crypto.randomUUID(),
-                  kind: 'custom',
-                  title: '',
-                  enabled: false,
-                  time: '12:00',
-                  prayer: null,
-                  offsetMinutes: 0,
-                },
-              ],
-            })
-          }
-        >
-          {t('notificationAddCustom')}
-        </Button>
       </fieldset>
       {failed && (
         <p role="alert" className="text-sm text-danger">
@@ -1165,5 +913,8 @@ export function PrayerReminderSettings({ athan }: { athan: ReturnType<typeof use
         {t('save')}
       </Button>
     </form>
+    </details>
+    <PrayerAlertRows athan={athan} times={Object.fromEntries((preview?.prayerList ?? []).map((item) => [item.prayer, item.time]))} />
+    </div>
   );
 }
