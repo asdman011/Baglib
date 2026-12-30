@@ -137,40 +137,41 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <Layer><Modal open={isOpen} onClose={() => { if (!isLoading && !isTesting) onClose(); }} asChild focusRef={dialogRef} label={t('aiSettingsModalTitle')}><div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('aiSettingsModalTitle')} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <Layer><Modal open={isOpen} onClose={() => { if (!isLoading && !isTesting) onClose(); }} asChild focusRef={dialogRef} label={t('aiSettingsModalTitle')}><div ref={dialogRef} role="dialog" aria-modal="true" aria-label={t('aiSettingsModalTitle')} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
       <div
-        className="relative w-full max-w-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl flex flex-col max-h-[calc(100dvh-2rem)] overflow-hidden text-start"
+        className="relative w-full max-w-2xl bg-surface border border-border rounded-2xl shadow-xl flex flex-col max-h-[calc(100dvh-2rem)] overflow-hidden text-start text-text"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between gap-2 p-3 sm:p-6 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30">
+        <div className="flex shrink-0 items-center justify-between gap-2 p-4 sm:p-6 border-b border-border/70 bg-surface">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-              <Sparkles className="w-6 h-6" />
+            <div className="p-2.5 rounded-xl bg-primary/10 text-primary-text border border-primary/20">
+              <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100">
+              <h2 className="font-display text-lg font-bold text-text">
                 {t('aiSettingsModalTitle')}
               </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-text-muted mt-0.5">
                 {t('aiSettingsModalSubtitle')}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label={t('close')}
-            className="p-2 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+            className="p-2 rounded-lg text-text-muted hover:text-text hover:bg-canvas transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Body Content */}
-        <div className="p-3 sm:p-6 min-h-0 overflow-y-auto overscroll-contain space-y-6 flex-1 text-sm text-zinc-800 dark:text-zinc-200">
+        <div className="p-4 sm:p-6 min-h-0 overflow-y-auto overscroll-contain space-y-6 flex-1 text-sm text-text">
           {/* Provider Selection */}
           <div>
-            <label className="block font-semibold mb-2 text-zinc-900 dark:text-zinc-100">
+            <label className="block font-semibold mb-2 text-text">
               {t('aiProviderLabel')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -189,10 +190,10 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setSettings({ ...settings, provider: p.id as AIProviderId })}
-                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all ${
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold shadow-sm ring-1 ring-indigo-500/30'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                        ? 'border-primary bg-primary/10 text-primary-text font-semibold shadow-xs'
+                        : 'border-border bg-canvas/60 text-text-muted hover:bg-surface-raised hover:text-text'
                     }`}
                   >
                     <Icon className="w-5 h-5 mb-1.5 opacity-90" />
@@ -204,11 +205,11 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
           </div>
 
           {/* Dynamic Provider Fields */}
-          <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/20 space-y-4">
+          <div className="p-4 rounded-xl border border-border bg-canvas/50 space-y-4">
             {settings.provider === 'ollama' && (
               <>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiEndpointLabel')}
                   </label>
                   <input
@@ -216,11 +217,11 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.ollamaEndpoint || 'http://127.0.0.1:11434'}
                     onChange={(e) => setSettings({ ...settings, ollamaEndpoint: e.target.value })}
                     placeholder="http://127.0.0.1:11434"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiModelLabel')}
                   </label>
                   <input
@@ -228,7 +229,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.ollamaModel || 'llama3.2'}
                     onChange={(e) => setSettings({ ...settings, ollamaModel: e.target.value })}
                     placeholder="llama3.2, mistral, qwen2.5, etc."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
               </>
@@ -237,7 +238,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             {settings.provider === 'openai' && (
               <>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiEndpointLabel')}
                   </label>
                   <input
@@ -245,11 +246,11 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.baseUrl || 'https://api.openai.com/v1'}
                     onChange={(e) => setSettings({ ...settings, baseUrl: e.target.value })}
                     placeholder={t('aiEndpointPlaceholder')}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiApiKeyLabel')}
                   </label>
                   <input
@@ -257,11 +258,11 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.apiKey || ''}
                     onChange={(e) => setSettings({ ...settings, apiKey: e.target.value })}
                     placeholder="sk-..."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiModelLabel')}
                   </label>
                   <input
@@ -269,7 +270,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.model || 'gpt-4o-mini'}
                     onChange={(e) => setSettings({ ...settings, model: e.target.value })}
                     placeholder="gpt-4o-mini, gpt-4o, etc."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
               </>
@@ -280,7 +281,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             {settings.provider === 'gemini' && (
               <>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiApiKeyLabel')}
                   </label>
                   <input
@@ -288,11 +289,11 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.geminiApiKey || ''}
                     onChange={(e) => setSettings({ ...settings, geminiApiKey: e.target.value })}
                     placeholder="AIzaSy..."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiModelLabel')}
                   </label>
                   <input
@@ -300,7 +301,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.geminiModel || 'gemini-flash-lite-latest'}
                     onChange={(e) => setSettings({ ...settings, geminiModel: e.target.value })}
                     placeholder="gemini-flash-lite-latest" list="baglib-gemini-models"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                   <datalist id="baglib-gemini-models">
                     {['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-pro-latest', 'gemini-3.1-flash-lite'].map(model => <option key={model} value={model} />)}
@@ -312,7 +313,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             {settings.provider === 'claude' && (
               <>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiApiKeyLabel')}
                   </label>
                   <input
@@ -320,11 +321,11 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     value={settings.claudeApiKey || ''}
                     onChange={(e) => setSettings({ ...settings, claudeApiKey: e.target.value })}
                     placeholder="sk-ant-..."
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                  <label className="block text-xs font-semibold mb-1 text-text">
                     {t('aiModelLabel')}
                   </label>
                   <input
@@ -333,7 +334,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     onChange={(e) => setSettings({ ...settings, claudeModel: e.target.value })}
                     placeholder={DEFAULT_CLAUDE_MODEL}
                     list="baglib-claude-models"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                    className="w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text"
                   />
                   <datalist id="baglib-claude-models">
                     {CLAUDE_MODELS.map((model) => <option key={model} value={model} />)}
@@ -344,13 +345,13 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
           </div>
 
           {/* Anti-Spoiler RAG Ceiling Toggle (Readest Architecture) */}
-          <div className="p-4 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/40 dark:bg-indigo-950/20 flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 mt-0.5">
+          <div className="p-4 rounded-xl border border-border bg-canvas/50 flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-primary/10 text-primary-text mt-0.5">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-semibold text-text text-sm">
                   {t('aiAntiSpoilerToggle')}
                 </span>
                 <input
@@ -359,10 +360,10 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                   onChange={(e) =>
                     setSettings({ ...settings, antiSpoilerCeiling: e.target.checked })
                   }
-                  className="w-4 h-4 text-indigo-600 rounded border-zinc-300 focus:ring-indigo-500 cursor-pointer"
+                  className="w-4 h-4 accent-primary rounded border-border cursor-pointer"
                 />
               </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+              <p className="text-xs text-text-muted mt-1">
                 {t('aiAntiSpoilerDesc')}
               </p>
             </div>
@@ -370,7 +371,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
 
           {/* Translation Engine Configuration */}
           <div>
-            <label className="block font-semibold mb-2 text-zinc-900 dark:text-zinc-100">
+            <label className="block font-semibold mb-2 text-text">
               {t('aiTranslationProviderLabel')}
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -383,7 +384,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                       translationProvider: e.target.value as TranslationProviderId,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none"
+                  className="w-full px-3 py-2 text-sm bg-canvas border border-border rounded-lg focus:outline-none text-text"
                 >
                   <option value="llm">{t('aiTranslationProviderLLM')}</option>
                   <option value="deepl">{t('aiTranslationProviderDeepL')}</option>
@@ -396,7 +397,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                 <select
                   value={settings.targetLanguage || 'ar'}
                   onChange={(e) => setSettings({ ...settings, targetLanguage: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none"
+                  className="w-full px-3 py-2 text-sm bg-canvas border border-border rounded-lg focus:outline-none text-text"
                 >
                   <option value="ar">{t('aiTargetLangAr')}</option>
                   <option value="en">{t('aiTargetLangEn')}</option>
@@ -409,7 +410,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
 
             {settings.translationProvider !== 'llm' && (
               <div className="mt-3">
-                <label className="block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300">
+                <label className="block text-xs font-semibold mb-1 text-text">
                   {t('aiApiKeyLabel')} ({settings.translationProvider})
                 </label>
                 <input
@@ -417,27 +418,27 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                   value={settings.translationApiKey || ''}
                   onChange={(e) => setSettings({ ...settings, translationApiKey: e.target.value })}
                   placeholder={t('aiTranslationKeyPlaceholder')}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono"
+                  className="w-full px-3 py-2 text-sm bg-canvas border border-border rounded-lg focus:outline-none font-mono text-text"
                 />
               </div>
             )}
           </div>
 
-          <div data-translation-privacy className="space-y-2 text-xs leading-loose">
-            {settings.translationProvider === 'google' && <label className="flex items-start gap-2"><input data-google-public type="checkbox" checked={settings.googlePublicTranslation === true} onChange={event => setSettings({ ...settings, googlePublicTranslation: event.target.checked, translationConsent: undefined })} />{t('aiTranslationPublicGoogle')}</label>}
-            {translationDestination(settings) && <><p dir="auto">{translationDestination(settings)!.provider} · {translationDestination(settings)!.endpoint}</p><p>{t('aiTranslationConsentNotice')}</p>{settings.translationConsent && <button data-translation-revoke type="button" className="underline" onClick={async () => { const saved = await window.electronAPI.ai.saveSettings({ translationConsent: undefined }); setSettings(current => ({ ...current, translationConsent: saved.translationConsent })); window.dispatchEvent(new Event('baglib:ai-settings-changed')); }}>{t('assistantConsentRevoke')}</button>}</>}
+          <div data-translation-privacy className="space-y-2 text-xs leading-loose text-text-muted">
+            {settings.translationProvider === 'google' && <label className="flex items-start gap-2 text-text"><input data-google-public type="checkbox" checked={settings.googlePublicTranslation === true} onChange={event => setSettings({ ...settings, googlePublicTranslation: event.target.checked, translationConsent: undefined })} className="accent-primary mt-1" />{t('aiTranslationPublicGoogle')}</label>}
+            {translationDestination(settings) && <><p dir="auto">{translationDestination(settings)!.provider} · {translationDestination(settings)!.endpoint}</p><p>{t('aiTranslationConsentNotice')}</p>{settings.translationConsent && <button data-translation-revoke type="button" className="underline text-primary-text cursor-pointer" onClick={async () => { const saved = await window.electronAPI.ai.saveSettings({ translationConsent: undefined }); setSettings(current => ({ ...current, translationConsent: saved.translationConsent })); window.dispatchEvent(new Event('baglib:ai-settings-changed')); }}>{t('assistantConsentRevoke')}</button>}</>}
           </div>
-          <label className="flex items-center gap-2 text-sm"><input data-assistant-button-setting type="checkbox" checked={buttonShown} onChange={event => showAssistantButton(event.target.checked)} />{t('assistantShowButton')}</label>
+          <label className="flex items-center gap-2 text-sm text-text"><input data-assistant-button-setting type="checkbox" checked={buttonShown} onChange={event => showAssistantButton(event.target.checked)} className="accent-primary" />{t('assistantShowButton')}</label>
           {/* Learning Mode per Module (KEY-436) */}
           <div
             data-learning-modes-section
-            className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/30 space-y-3"
+            className="p-4 rounded-xl border border-border bg-canvas/50 space-y-3"
           >
             <div>
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-semibold text-text">
                 {t('aiLearningModeTitle')}
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
+              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
                 {t('aiLearningModeDesc')}
               </p>
             </div>
@@ -454,9 +455,9 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                 return (
                   <label
                     key={mod}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs"
                   >
-                    <span className="font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                    <span className="font-medium text-text truncate">
                       {t(labelKeys[mod])}
                     </span>
                     <select
@@ -472,7 +473,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                           },
                         }));
                       }}
-                      className="px-2 py-1 text-xs bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-md focus:outline-none shrink-0"
+                      className="px-2 py-1 text-xs bg-canvas border border-border rounded-md focus:outline-none text-text shrink-0"
                     >
                       {AI_LEARNING_MODES.map((m) => (
                         <option key={m} value={m}>
@@ -487,8 +488,8 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
           </div>
 
           {/* KEY-449: Optional AI action output folder setting */}
-          <div className="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/20 space-y-3">
-            <label className="block font-semibold text-zinc-900 dark:text-zinc-100">
+          <div className="p-4 rounded-xl border border-border bg-canvas/50 space-y-3">
+            <label className="block font-semibold text-text">
               {t('aiActionOutputFolderSettingTitle')}
             </label>
             <div className="flex flex-wrap gap-2">
@@ -500,10 +501,10 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                     type="button"
                     data-ai-output-mode={mode}
                     onClick={() => setSettings({ ...settings, aiActionOutputMode: mode })}
-                    className={`rounded-lg border px-3 py-1.5 text-xs transition ${
+                    className={`rounded-lg border px-3 py-1.5 text-xs transition cursor-pointer ${
                       active
-                        ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold'
-                        : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300'
+                        ? 'border-primary bg-primary/10 text-primary-text font-semibold'
+                        : 'border-border bg-surface text-text-muted hover:text-text'
                     }`}
                   >
                     {t(mode === 'next-to-source' ? 'aiActionOutputModeNextToSource' : 'aiActionOutputModeCustom')}
@@ -513,7 +514,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             </div>
             {(settings.aiActionOutputMode ?? 'next-to-source') === 'custom' && (
               <div className="flex flex-wrap items-center gap-2">
-                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 font-mono text-xs text-zinc-700 dark:text-zinc-300">
+                <span dir="ltr" className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-xs text-text-muted">
                   {settings.aiActionOutputDir || t('aiActionOutputNoFolderChosen')}
                 </span>
                 <button
@@ -525,7 +526,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
                       setSettings({ ...settings, aiActionOutputDir: picked.folderPath });
                     }
                   }}
-                  className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="rounded-lg border border-border bg-surface-raised px-3 py-1.5 text-xs font-medium text-text hover:bg-canvas cursor-pointer"
                 >
                   {t('aiActionOutputChooseFolder')}
                 </button>
@@ -538,8 +539,8 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             <div
               className={`p-3.5 rounded-xl border flex items-start gap-2.5 text-xs ${
                 testResult.success
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
+                  ? 'bg-success/10 border-success/30 text-success'
+                  : 'bg-danger/10 border-danger/30 text-danger'
               }`}
             >
               {testResult.success ? (
@@ -555,12 +556,12 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-between">
+        <div className="p-4 border-t border-border bg-surface flex items-center justify-between">
           <button
             type="button"
             onClick={handleTestConnection}
             disabled={isTesting}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border border-border bg-surface-raised hover:bg-canvas text-text transition cursor-pointer disabled:opacity-50"
           >
             {isTesting ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -574,7 +575,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold border border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 transition"
+              className="px-4 py-2 rounded-xl text-xs font-semibold border border-transparent hover:bg-canvas text-text-muted hover:text-text transition cursor-pointer"
             >
               {t('bulkCancelBtn')}
             </button>
@@ -582,7 +583,7 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({
               type="button"
               onClick={handleSave}
               disabled={isLoading || saveSuccess}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-contrast shadow-md transition disabled:opacity-50"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-contrast shadow-xs transition cursor-pointer disabled:opacity-50"
             >
               {saveSuccess ? (
                 <Check className="w-3.5 h-3.5" />

@@ -1,3 +1,12 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-968: five small improvements of Settings (built by Antigravity on Neon high, checked by Claude)
+
+**Screens:** BagLib 20 · Settings › Searching for “dark” (`set-srch-0`), SET-08; › The files of your books, A file is gone (`set-stor-miss`), SET-10; › Checking the library (`set-adv-1`), SET-13; › Putting it back (`set-snap-4`, new `set-snap-ask` and `set-snap-ask-del`), SET-14; › the lock, the assistant and the copies (`set-p-lock`, `set-lock-1` to `set-lock-8`, `set-p-ai`, `set-p-sync`, `set-snap-1`, `set-snap-3`), SET-06.
+
+- SET-06: the lock, the assistant and the copies in BagLib's colours and letters. SET-08: everyday words find settings, each hit names its page, light and dark change in the list. SET-10: one language in a message, one way to write sizes, right Arabic counts. SET-13: one line when all is well, the tables behind "Details". SET-14: BagLib's own question before a copy is put back or deleted, "Cancel" chosen first.
+- SET-11 and SET-12 were already so (KEY-967, KEY-951); their answers are written down now.
+- Added by Claude: «٥ دقائق» instead of «٥ دقيقة» in the lock window.
+- Checks: both type checks 0; all 1,100 UI tests passed before the last small change, afterwards the 350 that touch these files, and one comment with Arabic letters repaired and tested again. Live in English and Arabic: lock now, wrong PIN, too many PINs, a copy made, asked, kept with Esc, put back; a lost file.
+- Open: the window about the files of the books still has cards in colours of its own.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-969: read at once in the Quran, the Sunnah and Poetry
 
 **Screens:** BagLib 08 · Quran › Subjects of the ayah (`qrn-win-06`), QRN-06; BagLib 09 · Sunnah › Commentary (`sun-panel-01`), SUN-06; BagLib 10 · Poetry › Looking for a poet (`byn-find-02`), BYN-05.

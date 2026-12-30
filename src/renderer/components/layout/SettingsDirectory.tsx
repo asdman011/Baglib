@@ -20,6 +20,8 @@ import { AppStorageSettings } from './AppStorageSettings';
 import { PackStatus } from './PackStatus';
 import { ONBOARDING_KEY, type OnboardingPreferences } from '../../../shared/onboarding';
 import { useToastOptional } from '../ui/Toast';
+import type { TranslationKey } from '../../translations';
+import { formatLibraryNumber } from '../../utils/book-count';
 import {
   SETTINGS_BUTTON_WORDS,
   SETTINGS_DIRECTORY,
@@ -69,6 +71,15 @@ const QuranBooks = React.lazy(() => import('../quran/QuranView').then(module => 
 const Dictionaries = React.lazy(() => import('../knowledge/DictionariesPanel').then(module => ({ default: module.DictionariesPanel })));
 const NotificationPrefs = React.lazy(() => import('./NotificationSettings').then(module => ({ default: module.NotificationSettings })));
 const Prayer = React.lazy(() => import('./PrayerReminderSettings').then(module => ({ default: module.PrayerReminderSettings })));
+
+const SEARCH_COUNT_KEYS: Record<Intl.LDMLPluralRule, TranslationKey> = {
+  zero: 'settingsSearchCountZero',
+  one: 'settingsSearchCountOne',
+  two: 'settingsSearchCountTwo',
+  few: 'settingsSearchCountFew',
+  many: 'settingsSearchCountMany',
+  other: 'settingsSearchCountOther',
+};
 
 const INLINE_BOOLEAN_SETTINGS: Record<string, { settingKey: string; fallback: boolean }> = {
   todayHadithSharh: { settingKey: TODAY_HADITH_SHARH_KEY, fallback: true },
@@ -866,6 +877,10 @@ export function SettingsDirectory({
     () => SETTINGS_SECTIONS.find(s => s.id === activeSection),
     [activeSection]
   );
+  const sectionLabelById = useMemo(
+    () => new Map<SettingsSectionId, TranslationKey>(SETTINGS_SECTIONS.map(s => [s.id, s.label])),
+    []
+  );
 
   const selected = SETTINGS_DIRECTORY.find(entry => entry.action === panel || entry.id === panel);
   const close = () => setPanel(null);
@@ -1002,15 +1017,31 @@ export function SettingsDirectory({
     }
     if (entry.action === 'theme') {
       return (
-        <Button
-          size="sm"
-          variant="secondary"
-          data-settings-entry={entry.id}
-          data-settings-keys={entry.keys.join(' ')}
-          onClick={() => void open('theme')}
+        <div
+          role="group"
+          aria-label={t(entry.label)}
+          className="inline-flex items-center rounded-xl border border-border bg-canvas p-0.5"
         >
-          {t(theme === 'dark' ? 'themeDark' : 'themeLight')}
-        </Button>
+          {(['light', 'dark'] as const).map(mode => {
+            const active = theme === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={active}
+                data-settings-entry={!active ? entry.id : undefined}
+                data-settings-theme-option={mode}
+                data-settings-keys={!active ? entry.keys.join(' ') : undefined}
+                onClick={() => { if (!active) void open('theme'); }}
+                className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+                  active ? 'bg-primary text-primary-contrast shadow-2xs' : 'text-text-muted hover:text-text'
+                }`}
+              >
+                {t(mode === 'light' ? 'themeLight' : 'themeDark')}
+              </button>
+            );
+          })}
+        </div>
       );
     }
     if (entry.action === 'language') {
@@ -1134,7 +1165,10 @@ export function SettingsDirectory({
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle pb-3">
             <h1 data-settings-section-heading className="font-display text-xl font-semibold leading-loose">
               {isSearching
-                ? t('settingsSearchResults')
+                ? t(SEARCH_COUNT_KEYS[new Intl.PluralRules(lang).select(displayedEntries.length)], {
+                    count: formatLibraryNumber(displayedEntries.length, lang),
+                    query: query.trim(),
+                  })
                 : t(currentSectionDef?.label ?? 'settingsTitle')}
             </h1>
           </header>
@@ -1151,6 +1185,14 @@ export function SettingsDirectory({
                   className="flex items-center justify-between gap-4 px-5 py-4"
                 >
                   <div className="min-w-0 flex-1">
+                    {isSearching && (
+                      <div
+                        data-settings-result-section={entry.section}
+                        className="mb-0.5 text-xs text-text-muted"
+                      >
+                        {t(sectionLabelById.get(entry.section) ?? 'settingsTitle')}
+                      </div>
+                    )}
                     <div className="text-sm font-semibold leading-relaxed text-main">
                       {t(entry.label)}
                     </div>

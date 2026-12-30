@@ -24,7 +24,8 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import type { TranslationKey } from '../../translations';
-import { bookCountLabel } from '../../utils/book-count';
+import { bookCountLabel, formatLibraryNumber } from '../../utils/book-count';
+import { formatByteSize, localizeStorageError } from '../layout/storage-format';
 import type {
   StorageHealthSummary,
   StorageAnalytics,
@@ -38,14 +39,6 @@ export interface StorageManagerModalProps {
   initialTab?: 'all' | 'missing' | 'duplicates' | 'healthy';
   books?: BookItem[];
   onRemoveDuplicate?: (id: string) => void;
-}
-
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
 
 export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
@@ -165,10 +158,10 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         await loadData(false);
         refreshBooks();
       } else {
-        showToast(t('storageLocateError', { error: res.error || '' }));
+        showToast(t('storageLocateError', { error: localizeStorageError(res.error || '', lang, t) }));
       }
     } catch (err: unknown) {
-      showToast(t('storageLocateError', { error: errorMessage(err) || '' }));
+      showToast(t('storageLocateError', { error: localizeStorageError(errorMessage(err) || '', lang, t) }));
     } finally {
       repairActive.current = false;
       setIsRepairing(false);
@@ -264,7 +257,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         refreshBooks();
       }
     } catch (err: unknown) {
-      showToast(errorMessage(err) || t('storageDuplicatePruneError'));
+      showToast(localizeStorageError(errorMessage(err) || '', lang, t) || t('storageDuplicatePruneError'));
     } finally {
       repairActive.current = false;
       setIsRepairing(false);
@@ -370,7 +363,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               {t('storageTotalFootprint')}
             </span>
             <div className="mt-1 text-lg font-bold text-text dark:text-zinc-100">
-              {formatBytes(summary?.totalSizeBytes)}
+              {formatByteSize(summary?.totalSizeBytes, lang)}
             </div>
             <span className="text-[10px] text-text-muted dark:text-zinc-400">
               {bookCountLabel(summary?.totalDigitalWorks ?? 0, lang, t)}
@@ -391,10 +384,10 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
             <div className="mt-1 text-lg font-bold text-success">
-              {summary?.availableFiles ?? 0}
+              {formatLibraryNumber(summary?.availableFiles ?? 0, lang)}
             </div>
             <span className="text-[10px] text-success">
-              {summary?.totalFiles ? Math.round(((summary.availableFiles || 0) / summary.totalFiles) * 100) : 0}%
+              {formatLibraryNumber(summary?.totalFiles ? Math.round(((summary.availableFiles || 0) / summary.totalFiles) * 100) : 0, lang)}%
             </span>
           </div>
 
@@ -412,7 +405,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               <AlertTriangle className="w-3.5 h-3.5" />
             </div>
             <div className="mt-1 text-lg font-bold text-danger">
-              {summary?.missingFiles ?? 0}
+              {formatLibraryNumber(summary?.missingFiles ?? 0, lang)}
             </div>
             <span className="text-[10px] text-danger">
               {t('storageNeedsRelink')}
@@ -429,7 +422,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               <Unplug className="w-3.5 h-3.5" />
             </div>
             <div className="mt-1 text-lg font-bold text-warning">
-              {summary?.unmountedFiles ?? 0}
+              {formatLibraryNumber(summary?.unmountedFiles ?? 0, lang)}
             </div>
             <span className="text-[10px] text-warning">
               {t('storageDriveDetached')}
@@ -446,7 +439,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               <XCircle className="w-3.5 h-3.5" />
             </div>
             <div className="mt-1 text-lg font-bold text-orange-800 dark:text-orange-300">
-              {summary?.corruptedFiles ?? 0}
+              {formatLibraryNumber(summary?.corruptedFiles ?? 0, lang)}
             </div>
             <span className="text-[10px] text-orange-800 dark:text-orange-300">
               {t('storageBadHash')}
@@ -467,10 +460,10 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
               <Copy className="w-3.5 h-3.5" />
             </div>
             <div className="mt-1 text-lg font-bold text-purple-700 dark:text-purple-300">
-              {summary?.duplicateFiles ?? 0}
+              {formatLibraryNumber(summary?.duplicateFiles ?? 0, lang)}
             </div>
             <span className="text-[10px] text-purple-700 dark:text-purple-300">
-              {t('storageWasted', { size: formatBytes(summary?.reclaimableSizeBytes) })}
+              {t('storageWasted', { size: formatByteSize(summary?.reclaimableSizeBytes, lang) })}
             </span>
           </div>
         </div>
@@ -487,7 +480,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                   : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
-              {t('storageTabAll')} ({summary?.items?.length ?? 0})
+              {t('storageTabAll')} ({formatLibraryNumber(summary?.items?.length ?? 0, lang)})
             </button>
 
             <button
@@ -498,7 +491,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                   : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
-              {t('storageTabMissing')} ({(summary?.missingFiles ?? 0) + (summary?.unmountedFiles ?? 0) + (summary?.corruptedFiles ?? 0)})
+              {t('storageTabMissing')} ({formatLibraryNumber((summary?.missingFiles ?? 0) + (summary?.unmountedFiles ?? 0) + (summary?.corruptedFiles ?? 0), lang)})
             </button>
 
             <button
@@ -509,7 +502,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                   : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
-              {t('storageTabDuplicates')} ({summary?.duplicateFiles ?? 0})
+              {t('storageTabDuplicates')} ({formatLibraryNumber(summary?.duplicateFiles ?? 0, lang)})
             </button>
 
             <button
@@ -520,7 +513,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                   : 'text-text-muted hover:text-text dark:text-zinc-400 dark:hover:text-zinc-200'
               }`}
             >
-              {t('storageTabHealthy')} ({summary?.availableFiles ?? 0})
+              {t('storageTabHealthy')} ({formatLibraryNumber(summary?.availableFiles ?? 0, lang)})
             </button>
           </div>
 
@@ -566,11 +559,11 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                         {t(`storageDuplicateCluster_${new Intl.PluralRules(isRtl ? 'ar' : 'en').select(group.count)}` as TranslationKey, { count: new Intl.NumberFormat(isRtl ? 'ar-EG' : 'en-US').format(group.count) })}
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-mono">
-                        {formatBytes(group.fileSizeBytes)}
+                        {formatByteSize(group.fileSizeBytes, lang)}
                       </span>
                     </div>
                     <span className="text-xs text-purple-700 dark:text-purple-300 font-medium">
-                      {t('storageWastedSpace', { size: formatBytes(group.wastedBytes) })}
+                      {t('storageWastedSpace', { size: formatByteSize(group.wastedBytes, lang) })}
                     </span>
                   </div>
 
@@ -692,7 +685,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
 
                         {/* Size */}
                         <td className="py-3 px-3 font-mono text-text-secondary dark:text-zinc-300">
-                          {formatBytes(item.fileSizeBytes)}
+                          {formatByteSize(item.fileSizeBytes, lang)}
                         </td>
 
                         {/* Status Badge */}
@@ -735,8 +728,8 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                             {item.filePath || '—'}
                           </div>
                           {item.errorReason && (
-                            <div className="text-[10px] text-danger mt-0.5 truncate">
-                              {item.errorReason}
+                            <div data-storage-error-reason className="text-[10px] text-danger mt-0.5 truncate">
+                              {localizeStorageError(item.errorReason, lang, t)}
                             </div>
                           )}
                         </td>
@@ -783,7 +776,7 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-3 border-t border-border dark:border-zinc-800 bg-surface-raised dark:bg-zinc-900/90 text-xs text-text-muted dark:text-zinc-400">
           <div>
-            {t('metricTotal')}: <strong className="text-text dark:text-zinc-200">{summary?.totalFiles ?? 0}</strong>
+            {t('metricTotal')}: <strong className="text-text dark:text-zinc-200">{formatLibraryNumber(summary?.totalFiles ?? 0, lang)}</strong>
           </div>
           <button
             onClick={closeSafely}
@@ -815,13 +808,13 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
 
               <div className="p-3 rounded-xl bg-surface-raised dark:bg-zinc-800/60 border border-border dark:border-zinc-700 text-xs space-y-1">
                 <div>
-                  {t('storageFilesScanned')} <strong>{batchResult.scannedFilesCount}</strong>
+                  {t('storageFilesScanned')} <strong>{formatLibraryNumber(batchResult.scannedFilesCount ?? 0, lang)}</strong>
                 </div>
                 <div className="text-success">
-                  {t('storageRelinked')} <strong>{batchResult.resolvedCount}</strong>
+                  {t('storageRelinked')} <strong>{formatLibraryNumber(batchResult.resolvedCount ?? 0, lang)}</strong>
                 </div>
                 <div className="text-text-muted">
-                  {t('storageRemainingMissing')} <strong>{batchResult.unresolvedCount}</strong>
+                  {t('storageRemainingMissing')} <strong>{formatLibraryNumber(batchResult.unresolvedCount ?? 0, lang)}</strong>
                 </div>
               </div>
 
@@ -837,7 +830,9 @@ export const StorageManagerModal: React.FC<StorageManagerModalProps> = ({
                           {m.title}
                         </span>
                         <span className="px-1.5 py-0.5 rounded text-[9px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-mono">
-                          {m.matchType === 'hash' ? '100% Hash' : `${Math.round(m.confidence * 100)}% Name`}
+                          {m.matchType === 'hash'
+                            ? t('storageMatchExact')
+                            : t('storageMatchByName', { percent: formatLibraryNumber(Math.round(m.confidence * 100), lang) })}
                         </span>
                       </div>
                     ))}

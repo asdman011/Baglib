@@ -10,8 +10,8 @@ import { PROVIDER_PRESETS, chatModelIds, isLocalAddress } from '../../../shared/
 import type { AISettings } from '../../../shared/types/ai';
 import type { TranslationKey } from '../../translations';
 
-const field = 'w-full px-3 py-2 text-sm bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg focus:outline-none font-mono';
-const label = 'block text-xs font-semibold mb-1 text-zinc-700 dark:text-zinc-300';
+const field = 'w-full px-3 py-2 text-sm bg-surface border border-border rounded-lg focus:outline-none font-mono text-text';
+const label = 'block text-xs font-semibold mb-1 text-text';
 
 export function CustomProviderFields({ settings, setSettings, t }: {
   settings: AISettings;
@@ -43,7 +43,7 @@ export function CustomProviderFields({ settings, setSettings, t }: {
   };
 
   return <div className="space-y-4" data-ai-custom-provider>
-    <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{t('aiCustomHint')}</p>
+    <p className="text-xs leading-relaxed text-text-muted">{t('aiCustomHint')}</p>
     <div>
       <label className={label} htmlFor="ai-custom-preset">{t('aiPresetLabel')}</label>
       <select id="ai-custom-preset" data-ai-custom-preset value={preset} onChange={event => choosePreset(event.target.value)} className={field}>
@@ -65,16 +65,16 @@ export function CustomProviderFields({ settings, setSettings, t }: {
       <div className="flex gap-2">
         <input id="ai-custom-model" data-ai-custom-model dir="ltr" list="baglib-custom-models" value={settings.customModel || ''} onChange={event => setSettings({ ...settings, customModel: event.target.value })} className={field} />
         <button type="button" data-ai-load-models onClick={() => void loadModels()} disabled={status.kind === 'loading' || !settings.customBaseUrl}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-300 px-3 text-xs font-semibold hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 text-xs font-semibold text-text hover:bg-canvas cursor-pointer disabled:opacity-50">
           <RefreshCw className={`size-3.5 ${status.kind === 'loading' ? 'animate-spin' : ''}`} />{t('aiLoadModels')}
         </button>
       </div>
       <datalist id="baglib-custom-models">{models.map(model => <option key={model} value={model} />)}</datalist>
-      {notChat && <p data-ai-model-not-chat role="alert" className="mt-1 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">{t('aiModelNotChat')}</p>}
-      {status.text && <p data-ai-models-status={status.kind} className={`mt-1 text-[11px] ${status.kind === 'error' ? 'text-red-600 dark:text-red-400' : 'text-zinc-500'}`}>{status.text}</p>}
+      {notChat && <p data-ai-model-not-chat role="alert" className="mt-1 rounded-md bg-warning/10 px-2 py-1 text-[11px] text-warning">{t('aiModelNotChat')}</p>}
+      {status.text && <p data-ai-models-status={status.kind} className={`mt-1 text-[11px] ${status.kind === 'error' ? 'text-danger' : 'text-text-muted'}`}>{status.text}</p>}
       {models.length > 0 && <div className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
         {models.map(model => <button key={model} type="button" data-ai-model-option={model} onClick={() => setSettings({ ...settings, customModel: model })}
-          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] ${settings.customModel === model ? 'border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'border-zinc-300 dark:border-zinc-700'}`}>{model}</button>)}
+          className={`rounded-full border px-2 py-0.5 font-mono text-[11px] cursor-pointer ${settings.customModel === model ? 'border-primary bg-primary/10 text-primary-text font-semibold' : 'border-border bg-surface text-text-muted hover:text-text'}`}>{model}</button>)}
       </div>}
     </div>
   </div>;
