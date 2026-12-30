@@ -6,7 +6,7 @@ Every page and window of the settings: language and look, messages, space, copie
 
 - **State:** drawn; suggestions wait · Jira KEY-940
 - **Design:** https://claude.ai/artifact/KeNVjpW8vQ3ZT5FCwqdLDF (private to the user) · saved 2026-12-29, version 1798513551-1022
-- **Pictures:** 225. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 227. A name in `this form` is a picture: `docs/design/previews/settings/<name>.webp`. Its page is `docs/design/canvases/settings/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Signing in to a cloud, a real key for the assistant, putting a copy back after the restart, an empty library, moving BagLib to another drive, browser extensions, Windows Hello, a touch screen, everything with the keyboard alone
 
@@ -346,3 +346,9 @@ Untidy · Small work · **Built on 30 December 2026 (KEY-968)** · `set-snap-4-w
 ### Overview
 
 - Overview · `Main`
+
+### New screens
+
+**Add-ons in the setup: speech to text is coming soon: what the installed version one shows (KEY-981): Transcription is grey and says Coming soon, with no switch and no download. The same words stand beside the other hadith books, the other eras of poetry, and the transcribe buttons of lectures and voice notes. A development run shows everything**
+
+- Now: Add-ons in the setup: speech to text is coming soon · `set-soon-01-now` `ar-set-soon-01-now`
