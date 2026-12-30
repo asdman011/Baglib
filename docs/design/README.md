@@ -41,7 +41,7 @@ Without the command: the letters before the number are in the table below, the o
 | 05 | Home | What to do today, and where you left off | drawn; suggestions wait | HOM-… (1 wait) | [home](outlines/home.md) | [open](https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D) |
 | 06 | Reader | Reading and marking PDF, EPUB and plain text | drawn; suggestions wait | RDR-… (6 wait) | [reader](outlines/reader.md) | [open](https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw) |
 | 07 | PDF tools | Editing, organising, converting, recognising text, signing and protecting | drawn; suggestions wait | PDF-… (8 wait) | [pdf](outlines/pdf.md) | [open](https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose) |
-| 08 | Quran | Reading, listening, tafsir, marks and the daily wird | drawn; suggestions wait | QRN-… (6 wait) | [quran](outlines/quran.md) | [open](https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj) |
+| 08 | Quran | Reading, listening, tafsir, marks and the daily wird | drawn; suggestions wait | QRN-… (5 wait) | [quran](outlines/quran.md) | [open](https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj) |
 | 09 | Sunnah | Hadith collections, their explanations, search, lists and cards | drawn; suggestions wait | SUN-… (9 wait) | [sunnah](outlines/sunnah.md) | [open](https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY) |
 | 10 | Poetry | The library of Arabic poems: finding, reading, reciting and learning them by heart | drawn; suggestions wait | BYN-… (4 wait) | [poetry](outlines/poetry.md) | [open](https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN) |
 | 11 | Notes | Your own words: writing, folders, finding, comments, lists, taking notes out | drawn; suggestions wait | NOT-… (9 wait) | [notes](outlines/notes.md) | [open](https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU) |

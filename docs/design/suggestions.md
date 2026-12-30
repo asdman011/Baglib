@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-83 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+82 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (46)
+## Confusing (45)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **LIB-04** · Medium · “Export” saves a technical file that no reading program opens. [Library](outlines/library.md)
@@ -22,7 +22,6 @@
 - **PDF-17** · Small · The page shrinks as soon as you want to place something. [PDF tools](outlines/pdf.md)
 - **PDF-19** · Medium · The screen speaks to programmers. [PDF tools](outlines/pdf.md)
 - **PDF-23** · Medium · The form for a summary has eight fields. [PDF tools](outlines/pdf.md)
-- **QRN-03** · Medium · Nine parts, and only four can be seen. [Quran](outlines/quran.md)
 - **QRN-08** · Large · The page for books speaks to programmers. [Quran](outlines/quran.md)
 - **QRN-13** · Medium · A new khatmah asks in another way than the wird. [Quran](outlines/quran.md)
 - **QRN-15** · Medium · The Arabic app explains Arabic words in English. [Quran](outlines/quran.md)
@@ -96,7 +95,7 @@
 - **NOT-17** · Medium · “[[” does not offer your own notes. [Notes](outlines/notes.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (242)
+## Answered, repaired or recorded as a bug (243)
 
 - **FND-01** · The app’s own green button. FND-01 [Foundation](outlines/foundation.md)
 - **FND-02** · The light green the app already has for words at night, in 33 places in 13 windows. FND-02 [Foundation](outlines/foundation.md)
@@ -186,6 +185,7 @@
 - **PDF-22** · A PDF with a password cannot be read. BagLib says it “may be damaged”. Repaired on 28 December 2026 [PDF tools](outlines/pdf.md)
 - **QRN-01** · The hadiths listed do not hold the words of the ayah. Repaired on 28 December 2026 (KEY-900) [Quran](outlines/quran.md)
 - **QRN-02** · The ayah being recited is the hardest one to read. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
+- **QRN-03** · Nine parts, and only four can be seen. Built on 30 December 2026 (KEY-978) [Quran](outlines/quran.md)
 - **QRN-04** · Comparing pushes the page out of sight. Built on 29 December 2026 (KEY-956) [Quran](outlines/quran.md)
 - **QRN-05** · “Search all topics” first says that there are none. Built on 29 December 2026 (KEY-951) [Quran](outlines/quran.md)
 - **QRN-06** · Long lists of numbers in place of ayahs. Built on 30 December 2026 (KEY-969) [Quran](outlines/quran.md)

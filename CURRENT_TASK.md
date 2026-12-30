@@ -1,3 +1,12 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-978: five parts that always fit in the window beside the Quran (QRN-03)
+
+**Screens:** BagLib 08 · Quran › The window about an ayah › Tafsir (`qrn-win-01`), QRN-03: Tafsir, Translation, Words, Related, Notes in place of nine names; quran.ai is "More…" beside the books. The same row in Translation (`qrn-win-02`), Meanings of the words (`qrn-win-03`), Grammar (`qrn-win-04`), Other places of a root (`qrn-win-05`), Subjects of the ayah (`qrn-win-06`), Similar ayahs (`qrn-win-09`), Hadith (`qrn-win-10`), quran.ai (`qrn-win-11`), Your notes on the ayah (`qrn-win-12`), Comparing two tafsirs (`qrn-win-13`).
+
+- `QuranVerseWindow.tsx`: `VERSE_GROUPS` and `verseGroupOf`. The nine `VerseTab` names stay as they are, so every button elsewhere that opens a part still does. Words holds meanings and grammar, Related holds subjects, similar ayahs and hadith, as chips one step below. Arrow keys, Home and End go along the five.
+- "More…" also stands there when no tafsir is installed.
+- `scripts/four-repairs-live` presses "Related" before "Hadith" now (not run). `scripts/quran-views-live` needs no change by its order of presses (not run).
+- Checked: 2 new tests, all UI tests (1132) before one name was shortened, 126 related tests after it, both type checks, both builds, live in English/light and Arabic/dark: all nine parts, comparing, 1440, 1024 and 520 wide, nothing cut and nothing outside the window.
+- Not checked: quran.ai switched on (it sends the verse out, so it stayed off).
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-977: one small bar at the bottom for chosen verses in Poetry (BYN-04)
 
 **Screens:** BagLib 10 · Poetry › Reading a poem › A chosen verse (`byn-read-04`), BYN-04: a small bar at the bottom in place of the panel over the title. The menu of a verse (`byn-read-03`): "Save verse to notes" is gone, "Take a note" has its key. Opened from a result (`byn-find-05`), BYN-04: the found verse with the new bar.

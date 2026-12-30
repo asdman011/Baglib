@@ -147,7 +147,7 @@ async function run(win) {
       await click('[data-quran-bar-result=reference]');
       await until(`!!document.querySelector('article[data-verse="${ayah}"][aria-label$=" ${number}"] [data-quran-word="1"]')`, 'the ayah ' + number); await pause(400);
       await click(`article[data-verse="${ayah}"][aria-label$=" ${number}"] [data-quran-word="1"]`); await until("!!document.querySelector('[data-verse-window-tab=\"hadith\"]')", 'its window');
-      await click('[data-verse-window-tab="hadith"]');
+      await click('[data-verse-window-tab="topics"]'); await click('[data-verse-window-tab="hadith"]');
       await until("!!document.querySelector('[data-ayah-words], [data-ayah-hadith-none]')", 'its hadiths ' + number);
       return js("({ marked: [...document.querySelectorAll('[data-ayah-words]')].map(e => e.textContent), note: document.querySelector('[data-ayah-hadith-note]')?.textContent ?? '', none: document.querySelector('[data-ayah-hadith-none]')?.textContent ?? '' })");
     };

@@ -6,7 +6,7 @@ Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
 - **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-29, version 1798513209-11e3
-- **Pictures:** 235. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 238. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.
 
@@ -30,10 +30,10 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-rec-0
 
 ### QRN-03 · Nine parts, and only four can be seen
 
-Confusing · Medium work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01-better` `ar-qrn-win-01-now` `ar-qrn-win-01-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-978)** · `qrn-win-01-was` `qrn-win-01-now` `qrn-win-01-better` `ar-qrn-win-01-was` `ar-qrn-win-01-now` `ar-qrn-win-01-better`
 
-- Now: Similar ayahs, hadith, quran.ai, your notes and the subjects are outside the window. Nothing shows that there is more.
-- Change: Five short names that always fit: Tafsir, Translation, Words, Related, Notes. “Related” holds subjects, similar ayahs and hadith; quran.ai stands under “More…” where the books are.
+- How it was: Similar ayahs, hadith, quran.ai, your notes and the subjects are outside the window. Nothing shows that there is more.
+- Now: Five short names that always fit: Tafsir, Translation, Words, Related, Notes. “Related” holds subjects, similar ayahs and hadith; quran.ai stands under “More…” where the books are.
 - Gain: You see at once all that is there for an ayah.
 
 ### QRN-04 · Comparing pushes the page out of sight
@@ -182,7 +182,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-read-13-
 
 ### QRN-21 · The assistant’s button lies on the text
 
-Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01-better` `ar-qrn-win-01-now` `ar-qrn-win-01-better`
+Untidy · Small work · **Waiting for the user** · `qrn-win-01-was` `qrn-win-01-now` `qrn-win-01-better` `ar-qrn-win-01-was` `ar-qrn-win-01-now` `ar-qrn-win-01-better`
 
 - Now: The round button covers the last lines of the tafsir, wherever you stop.
 - Change: While this window is open the button stands beside it.
@@ -286,13 +286,13 @@ Untidy · Small work · **Built on 30 December 2026 (KEY-970)** · `qrn-mark-07-
 
 ### The window about an ayah
 
-- **Tafsir** · `qrn-win-01-now` `qrn-win-01-better` `ar-qrn-win-01-now` `ar-qrn-win-01-better` · QRN-03, QRN-21
+- **Tafsir** · `qrn-win-01-was` `qrn-win-01-now` `qrn-win-01-better` `ar-qrn-win-01-was` `ar-qrn-win-01-now` `ar-qrn-win-01-better` · QRN-03, QRN-21
 - **Translation** · `qrn-win-02-now` `ar-qrn-win-02-now`
   - With the notes of the translator, folded.
 - **Meanings of the words** · `qrn-win-03-now` `qrn-win-03-better` `ar-qrn-win-03-now` `ar-qrn-win-03-better` · QRN-15
 - **Grammar** · `qrn-win-04-now` `ar-qrn-win-04-now` · QRN-15
   - QRN-15 here: Root, basic form and stem of each word below each other, mostly “No annotation”.
-- **Other places of a root** · `qrn-win-05-now` · QRN-06
+- **Other places of a root** · `qrn-win-05-was` `qrn-win-05-now` · QRN-06
   - QRN-06 here: Each place with the beginning of the ayah, four at first, then “Show all”. Gain: You read along the subject without leaving the page. How it was: Forty numbers, no words.
 - **Subjects of the ayah** · `qrn-win-06-was` `qrn-win-06-now` `ar-qrn-win-06-was` `ar-qrn-win-06-now` · QRN-06
 - **“Search all topics”** · `qrn-win-07-was` `qrn-win-07-now` `ar-qrn-win-07-was` `ar-qrn-win-07-now` · QRN-05

@@ -23,16 +23,22 @@ import { adjacentVerse, type VerseReference, type VerseTab, type WordReference }
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 type StudyTool = 'meanings' | 'transliteration' | 'morphology' | 'topics' | 'themes' | 'similar' | 'mutashabihat';
-const tabs: readonly [VerseTab, TranslationKey][] = [
-  ['tafsir', 'quranCatTafsir'], ['translations', 'quranCatTranslation'], ['meanings', 'quranCatMeanings'], ['grammar', 'quranCatMorphology'],
-  ['topics', 'quranTopics'], ['similar', 'quranSimilarAyahs'], ['hadith', 'quranVerseHadith'], ['online', 'quranOnlineTab'], ['notes', 'navNotesLog'],
+/** QRN-03: five names that always fit; what belongs together stands one step below. quran.ai is "More…" beside the books. */
+export const VERSE_GROUPS: readonly { label: TranslationKey; parts: readonly [VerseTab, TranslationKey][]; more?: VerseTab }[] = [
+  { label: 'quranPartTafsir', parts: [['tafsir', 'quranCatTafsir']], more: 'online' },
+  { label: 'quranPartTranslation', parts: [['translations', 'quranCatTranslation']] },
+  { label: 'quranPartWords', parts: [['meanings', 'quranCatMeanings'], ['grammar', 'quranCatMorphology']] },
+  { label: 'quranPartRelated', parts: [['topics', 'quranTopics'], ['similar', 'quranCatSimilar'], ['hadith', 'quranVerseHadith']] },
+  { label: 'quranPartNotes', parts: [['notes', 'navNotesLog']] },
 ];
+export const verseGroupOf = (tab: VerseTab) => VERSE_GROUPS.find(group => group.more === tab || group.parts.some(([id]) => id === tab)) ?? VERSE_GROUPS[0];
+const chip = 'cursor-pointer rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed hover:bg-canvas aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text focus-visible:outline-2 focus-visible:outline-primary';
 const button = 'inline-flex items-center justify-center rounded-lg p-2 text-muted hover:bg-canvas hover:text-main disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-primary';
 const pick = 'min-w-0 rounded-lg border border-subtle bg-canvas px-2 py-1.5 text-sm';
 
 const uiLanguage = () => (typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'ar');
 
-function TafsirTab({ script, sources, profile, preferred, reference, t }: { script: string; profile: 'hafs' | 'warsh'; sources: QuranReaderSource[]; preferred: string; reference: VerseReference; t: Translate }) {
+function TafsirTab({ script, sources, profile, preferred, reference, more, t }: { more: React.ReactNode; script: string; profile: 'hafs' | 'warsh'; sources: QuranReaderSource[]; preferred: string; reference: VerseReference; t: Translate }) {
   const [chosen, setChosen] = useState('');
   const id = sources.some(source => source.id === chosen) ? chosen : sources.some(source => source.id === preferred) ? preferred : sources[0]?.id ?? '';
   const key = JSON.stringify([script, id, reference.surah, reference.ayah]);
@@ -45,10 +51,10 @@ function TafsirTab({ script, sources, profile, preferred, reference, t }: { scri
       .catch(() => { if (alive) setResult({ key, value: null }); });
     return () => { alive = false; };
   }, [key, id, script, reference.surah, reference.ayah]);
-  if (!id) return <p className="text-sm text-muted">{t(profile === 'warsh' ? 'quranCompatibleStudyUnavailable' : 'quranWordPackNotInstalled')}</p>;
+  if (!id) return <><div className="mb-4 flex">{more}</div><p className="text-sm text-muted">{t(profile === 'warsh' ? 'quranCompatibleStudyUnavailable' : 'quranWordPackNotInstalled')}</p></>;
   const commentary = result?.key === key ? result.value : undefined;
   return <>
-    <div role="group" aria-label={t('quranTafsirChoice')} className="mb-4 flex flex-wrap gap-2">{sources.map(source => <button key={source.id} type="button" aria-pressed={source.id === id} data-verse-tafsir={source.id} onClick={() => setChosen(source.id)} className="rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text"><bdi>{quranResourceName(source, uiLanguage())}</bdi></button>)}</div>
+    <div role="group" aria-label={t('quranTafsirChoice')} className="mb-4 flex flex-wrap gap-2">{sources.map(source => <button key={source.id} type="button" aria-pressed={source.id === id} data-verse-tafsir={source.id} onClick={() => setChosen(source.id)} className="rounded-full border border-subtle px-3 py-1 text-xs leading-relaxed aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary-text"><bdi>{quranResourceName(source, uiLanguage())}</bdi></button>)}{more}</div>
     {commentary === undefined ? <p role="status" className="text-sm">{t('quranLoading')}</p> : commentary === null ? <p className="text-sm text-muted">{t('quranNoTafsir')}</p>
       : <div dir="auto" className="space-y-3 break-words font-reading text-xl leading-[2.2]">{commentary.from !== commentary.to && <p dir="ltr" className="font-sans text-xs text-muted">{commentary.from}–{commentary.to}</p>}<QuranRichText nodes={commentary.nodes} /></div>}
   </>;
@@ -197,6 +203,8 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
   const page = React.useMemo(() => ({ profile, pageNumber: 0, words: [] }), [profile]);
   const verse = React.useMemo(() => ({ surah: reference.surah, ayah: reference.ayah }), [reference.surah, reference.ayah]);
   const study = (tool: StudyTool, label: TranslationKey) => <section key={tool} className="mb-4"><h3 className="text-sm font-semibold">{t(label)}</h3><StudyContent tool={tool} reference={verse} page={page} selection={selection} metadata={metadata} t={t} lang={lang} surahName={surahOf} onNavigateAyah={go} /></section>;
+  const group = verseGroupOf(tab);
+  const online = <button type="button" data-verse-window-tab="online" aria-pressed={tab === 'online'} title={t('quranOnlineTab')} onClick={() => onTab('online')} className={chip}>{t('quranPartMore')}</button>;
   const compare = comparing && tab === 'tafsir' && tafsirs.length > 1;
   return <>
     <aside ref={panel} dir={dir} data-quran-verse-window={`${reference.surah}:${reference.ayah}`} aria-label={`${t('quranVerseWindow')} ${reference.surah}:${reference.ayah}`} tabIndex={-1} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close.current(); } }}
@@ -234,19 +242,21 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
           </div>}
           <p dir="rtl" lang="ar" className="mt-3 select-text text-start font-reading text-xl leading-[2.2]">{ayah.words.map(item => item.marker ? <span key={item.position}>{item.text}</span> : <React.Fragment key={item.position}><span role="button" tabIndex={0} data-verse-window-word={item.position} aria-pressed={item.position === word?.position} onClick={() => onReference({ ...reference, word: item.position })} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onReference({ ...reference, word: item.position }); } }} className={`cursor-pointer rounded-md hover:text-emerald-600 focus-visible:outline-2 focus-visible:outline-emerald-500 ${item.position === word?.position ? 'text-emerald-600 dark:text-emerald-400' : ''}`}>{item.text}</span>{' '}</React.Fragment>)}</p>
         </>}
-        <div role="tablist" aria-label={t('quranVerseWindow')} className="sticky -top-3 z-10 -mx-3 mt-3 flex gap-1 overflow-x-auto border-b border-subtle bg-surface px-3 py-2 [&::-webkit-scrollbar]:hidden [scrollbar-width:none] sm:-top-5 sm:-mx-5 sm:px-5" onKeyDown={event => {
+        <div role="tablist" aria-label={t('quranVerseWindow')} className="sticky -top-3 z-10 -mx-3 mt-3 grid grid-cols-5 border-b border-subtle bg-surface px-1 sm:-top-5 sm:-mx-5 sm:px-3" onKeyDown={event => {
           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
           const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')];
           const delta = (event.key === 'ArrowRight' ? 1 : -1) * (dir === 'rtl' ? -1 : 1);
-          const target = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (tabs.findIndex(([id]) => id === tab) + delta + buttons.length) % buttons.length;
+          const target = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (VERSE_GROUPS.indexOf(group) + delta + buttons.length) % buttons.length;
           buttons[target].click();
           buttons[target].focus();
-        }}>{tabs.map(([id, label]) => <button key={id} type="button" role="tab" data-verse-window-tab={id} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1} onClick={() => onTab(id)} className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs leading-relaxed text-muted hover:bg-canvas aria-selected:bg-primary/10 aria-selected:text-primary-text focus-visible:outline-2 focus-visible:outline-primary">{t(label)}</button>)}</div>
-        <div role="tabpanel" aria-label={t(tabs.find(([id]) => id === tab)![1])} data-verse-window-panel={tab} tabIndex={0} className="pt-4 outline-none">
+        }}>{VERSE_GROUPS.map(item => <button key={item.label} type="button" role="tab" data-verse-window-tab={item.parts[0][0]} data-verse-window-group={item.label} aria-selected={item === group} tabIndex={item === group ? 0 : -1} onClick={() => { if (item !== group || tab === 'online') onTab(item.parts[0][0]); }} className="-mb-px min-w-0 cursor-pointer border-b-2 border-transparent px-0.5 py-2.5 text-center text-xs leading-relaxed text-muted hover:text-main aria-selected:border-primary-text aria-selected:font-semibold aria-selected:text-main focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">{t(item.label)}</button>)}</div>
+        <div role="tabpanel" aria-label={t(group.parts.find(([id]) => id === tab)?.[1] ?? 'quranOnlineTab')} data-verse-window-panel={tab} tabIndex={0} className="pt-4 outline-none">
+          {group.parts.length > 1 && <div role="group" aria-label={t(group.label)} data-verse-window-parts className="mb-4 flex flex-wrap gap-2">{group.parts.map(([id, label], place) => <button key={id} type="button" data-verse-window-part={id} data-verse-window-tab={place ? id : undefined} aria-pressed={tab === id} onClick={() => onTab(id)} className={chip}>{t(label)}</button>)}</div>}
+          {tab === 'online' && <div className="mb-4 flex"><button type="button" data-verse-window-books onClick={() => onTab('tafsir')} className={chip}>{t('quranPartBooks')}</button></div>}
           {tab === 'tafsir' && tafsirs.length > 1 && <button type="button" data-tafsir-compare-toggle aria-pressed={compare} onClick={() => setComparing(on => !on)} className="mb-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-subtle px-3 py-1.5 text-xs hover:bg-canvas"><Columns2 className="size-4" aria-hidden="true" />{t(compare ? 'quranTafsirSingle' : 'quranTafsirCompare')}</button>}
           {compare && <QuranTafsirCompare script={selection.script} profile={profile} preferred={selection.tafsir} reference={verse} surahs={surahs} t={t} lang={lang} onReference={go} />}
-          {tab === 'tafsir' && !compare && <TafsirTab profile={profile} script={selection.script} sources={tafsirs} preferred={selection.tafsir} reference={verse} t={t} />}
+          {tab === 'tafsir' && !compare && <TafsirTab profile={profile} script={selection.script} sources={tafsirs} preferred={selection.tafsir} reference={verse} more={online} t={t} />}
           {tab === 'translations' && <TranslationsTab profile={profile} script={selection.script} sources={translations} reference={verse} t={t} />}
           {tab === 'meanings' && <>{study('meanings', 'quranCatMeanings')}{study('transliteration', 'quranCatTransliteration')}</>}
           {tab === 'grammar' && study('morphology', 'quranCatMorphology')}
