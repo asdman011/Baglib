@@ -6,7 +6,7 @@ The search over everything, the large search window with books online, texts and
 
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/DmTHzhRoaikKRbcxrQNevV (private to the user) · saved 2026-12-29, version 1798510218-25d5
-- **Pictures:** 142. A name in `this form` is a picture: `docs/design/previews/search/<name>.webp`. Its page is `docs/design/canvases/search/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 153. A name in `this form` is a picture: `docs/design/previews/search/<name>.webp`. Its page is `docs/design/canvases/search/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The online libraries with internet, buttons that open a website, the card from Wikipedia, text recognition of scans, poems, own dictionary files, a touch screen, everything with the keyboard alone
 
@@ -22,7 +22,7 @@ Broken · Small work · **Repaired on 29 December 2026 (KEY-935)** · `sea-dic-0
 
 ### SEA-02 · «الصبر» finds nothing in the Quran
 
-Broken · Medium work · **Repaired on 29 December 2026 (KEY-936)** · `sea-pal-02-now` `sea-pal-02-better` `ar-sea-pal-02-now` `ar-sea-pal-02-better`
+Broken · Medium work · **Repaired on 29 December 2026 (KEY-936)** · `sea-pal-02-was` `sea-pal-02-now` `ar-sea-pal-02-was` `ar-sea-pal-02-now`
 
 - How it was: A word with «ال» finds only ayahs in which it stands exactly so. «الصبر» gives none, «بالصبر» gives four, and no word tells you that something was left out.
 - Now: The beginnings و ف ب ل ك and ال make no difference.
@@ -62,50 +62,50 @@ Confusing · Medium work · **Waiting for the user** · `sea-hub-01-now` `sea-hu
 
 ### SEA-06 · The top speaks to a programmer
 
-Confusing · Small work · **Waiting for the user** · `sea-dic-02-now` `sea-dic-02-better` `ar-sea-dic-02-now` `ar-sea-dic-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-957)** · `sea-dic-02-was` `sea-dic-02-now` `ar-sea-dic-02-was` `ar-sea-dic-02-now`
 
-- Now: “Instant lookup (97 ms)”, “Analyzed Morphology & Root Tokens”, “(Stem)”, “Format: StarDict, MDict, Babylon, Slob”. The name of the window stands there twice.
-- Change: The word, its root, and how many dictionaries have it.
+- How it was: “Instant lookup (97 ms)”, “Analyzed Morphology & Root Tokens”, “(Stem)”, “Format: StarDict, MDict, Babylon, Slob”. The name of the window stands there twice.
+- Now: The word, its root, and how many dictionaries have it.
 - Gain: The meaning starts at the top of the window.
 
 ### SEA-07 · Ten long articles one under the other
 
-Confusing · Medium work · **Waiting for the user** · `sea-dic-02-now` `sea-dic-02-better` `ar-sea-dic-02-now` `ar-sea-dic-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-961)** · `sea-dic-02-was` `sea-dic-02-now` `ar-sea-dic-02-was` `ar-sea-dic-02-now`
 
-- Now: About fourteen screens. In the English BagLib eight Arabic articles come before the first English one.
-- Change: Your language first, each article folded after a few lines, with “Read on”.
+- How it was: About fourteen screens. In the English BagLib eight Arabic articles come before the first English one.
+- Now: Your language first, each article folded after a few lines, with “Read on”.
 - Gain: You see the meaning without scrolling.
 
 ### SEA-08 · An English word gives whole articles
 
-Confusing · Medium work · **Waiting for the user** · `sea-dic-04-now` `sea-dic-04-better` `ar-sea-dic-04-now` `ar-sea-dic-04-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-964)** · `sea-dic-04-was` `sea-dic-04-now` `ar-sea-dic-04-was` `ar-sea-dic-04-now`
 
-- Now: You type “light” and get long articles in which “light” stands somewhere. “book” brings notebook and wall socket.
-- Change: First a list of the Arabic words that mean it, each with its meaning. A press opens the article.
+- How it was: You type “light” and get long articles in which “light” stands somewhere. “book” brings notebook and wall socket.
+- Now: First a list of the Arabic words that mean it, each with its meaning. A press opens the article.
 - Gain: You find the Arabic word you were looking for.
 
 ### SEA-11 · For your own dictionary it sends you elsewhere
 
-Confusing · Small work · **Waiting for the user** · `sea-no-01-now` `sea-no-01-better` `ar-sea-no-01-now` `ar-sea-no-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-957)** · `sea-no-01-was` `sea-no-01-now` `ar-sea-no-01-was` `ar-sea-no-01-now`
 
-- Now: “add others under Notes, in Saved cards”: nobody looks for a dictionary there.
-- Change: A second button here that chooses the file.
+- How it was: “add others under Notes, in Saved cards”: nobody looks for a dictionary there.
+- Now: A second button here that chooses the file.
 - Gain: No searching through Notes.
 
 ### SEA-09 · It says “No matching books found”
 
-Untidy · Small work · **Waiting for the user** · `sea-pal-05-now` `sea-pal-05-better` `ar-sea-pal-05-now` `ar-sea-pal-05-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-957)** · `sea-pal-05-was` `sea-pal-05-now` `ar-sea-pal-05-was` `ar-sea-pal-05-now`
 
-- Now: It looked in the Quran, the Sunnah, your notes and the dictionaries as well, and still speaks of books.
-- Change: It says where it looked, and what you can do next.
+- How it was: It looked in the Quran, the Sunnah, your notes and the dictionaries as well, and still speaks of books.
+- Now: It says where it looked, and what you can do next.
 - Gain: You know that the word is really nowhere.
 
 ### SEA-10 · The number of the ayah stands there twice
 
-Untidy · Small work · **Waiting for the user** · `sea-pal-02-now` `sea-pal-02-better` `ar-sea-pal-02-now` `ar-sea-pal-02-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-957)** · `sea-pal-02-was` `sea-pal-02-now` `ar-sea-pal-02-was` `ar-sea-pal-02-now`
 
-- Now: “Al-Kahf 18:68 … (68)”. In Arabic «٤٥ (45)» stands behind the ayah, and the word you searched is not marked.
-- Change: The place once, in the digits of your language, and the word marked also in Arabic.
+- How it was: “Al-Kahf 18:68 … (68)”. In Arabic «٤٥ (45)» stands behind the ayah, and the word you searched is not marked.
+- Now: The place once, in the digits of your language, and the word marked also in Arabic.
 - Gain: You see why a line was found.
 
 ### SEA-12 · One book fills the whole list
@@ -118,10 +118,10 @@ Untidy · Medium work · **Waiting for the user** · `sea-hub-08-now` `sea-hub-0
 
 ### SEA-13 · Names of surahs in the other language
 
-Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-better` `ar-sea-px-06-now`
+Untidy · Small work · **Built on 29 December 2026 (KEY-957)** · `sea-px-06-was` `sea-px-06-now` `ar-sea-px-06-was` `ar-sea-px-06-now`
 
-- Now: In the English BagLib the names of the surahs here are Arabic.
-- Change: The name as you see it in the Quran.
+- How it was: In the English BagLib the names of the surahs here are Arabic.
+- Now: The name as you see it in the Quran.
 - Gain: One name for one surah.
 
 ## Scenarios
@@ -130,7 +130,7 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
 
 - **Opened with Ctrl and K** · `sea-pal-01-now` `ar-sea-pal-01-now`
   - It opens at once, on every screen, and waits for a word. What it could show while it is empty is suggested in the artifact about the top bar.
-- **One word, all of BagLib** · `sea-pal-02-now` `sea-pal-02-better` `ar-sea-pal-02-now` `ar-sea-pal-02-better` · SEA-10, SEA-02
+- **One word, all of BagLib** · `sea-pal-02-was` `sea-pal-02-now` `ar-sea-pal-02-was` `ar-sea-pal-02-now` · SEA-10, SEA-02
   - Quran, Sunnah, books, notes and dictionaries in one list, in less than a second. Enter opens the chosen line.
 - **What can be done with a line** · `sea-pal-03-now` `ar-sea-pal-03-now`
   - Open, copy, copy with its source. The last one is what you need for a paper.
@@ -151,7 +151,7 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
   - Your tasks and the settings are found as well.
 - **While it searches** · `sea-pal-09-now` `ar-sea-pal-09-now`
   - What is found first is shown first.
-- **Nothing found** · `sea-pal-05-now` `sea-pal-05-better` `ar-sea-pal-05-now` `ar-sea-pal-05-better` · SEA-09
+- **Nothing found** · `sea-pal-05-was` `sea-pal-05-now` `ar-sea-pal-05-was` `ar-sea-pal-05-now` · SEA-09
 - **Books that were left out** · `sea-pal-08-now` `ar-sea-pal-08-now`
   - Very honest: it says which books could not be searched and why, and offers to make them searchable.
 - **As a small window of its own** · `sea-win-01-now` `ar-sea-win-01-now`
@@ -188,19 +188,19 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
   - The right page of the right book.
 - **Quran, Sunnah, poetry** · `sea-hub-14-now` `ar-sea-hub-14-now`
   - Ready to type.
-- **Results there** · `sea-hub-05-now` `ar-sea-hub-05-now` · SEA-10
-  - SEA-10 here: Only “18:67”, without the name of the surah, and the word is not marked.
+- **Results there** · `sea-hub-05-was` `sea-hub-05-now` `ar-sea-hub-05-was` `ar-sea-hub-05-now` · SEA-10
   - Whole ayahs, not only pieces.
+  - SEA-10 here: The place once, in the digits of your language, and the word marked also in Arabic. Gain: You see why a line was found. How it was: Only “18:67”, without the name of the surah, and the word is not marked.
 - **Opened from there** · `sea-px-07-now` `ar-sea-px-07-now`
   - The ayah on its page.
-- **Typing 2:255** · `sea-hub-13-now` `ar-sea-hub-13-now` · SEA-09
-  - SEA-09 here: Just below it says for the Quran “No matching books found”.
+- **Typing 2:255** · `sea-hub-13-was` `sea-hub-13-now` `ar-sea-hub-13-was` `ar-sea-hub-13-now` · SEA-09
   - It understands the number and offers to go there.
+  - SEA-09 here: It says where it looked, and what you can do next. Gain: You know that the word is really nowhere. How it was: Just below it says for the Quran “No matching books found”.
 - **Phrases** · `sea-hub-06-now` `ar-sea-hub-06-now`
   - What stands in one place of a phrase? A rare and useful tool, with three examples to press.
 - **A phrase with a gap** · `sea-hub-07-now` `ar-sea-hub-07-now`
   - Every word that stands there, with how often.
-- **One of them opened** · `sea-px-06-now` `sea-px-06-better` `ar-sea-px-06-now` · SEA-13
+- **One of them opened** · `sea-px-06-was` `sea-px-06-now` `ar-sea-px-06-was` `ar-sea-px-06-now` · SEA-13
   - The places themselves.
 - **A phrase that is nowhere** · `sea-hub-15-now` `ar-sea-hub-15-now`
   - A clear sentence.
@@ -215,12 +215,12 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
   - Each can be opened again or taken away.
 - **The list emptied** · `sea-px-04-now` `ar-sea-px-04-now`
   - Works.
-- **An Arabic word** · `sea-dic-02-now` `sea-dic-02-better` `ar-sea-dic-02-now` `ar-sea-dic-02-better` · SEA-06, SEA-07
+- **An Arabic word** · `sea-dic-02-was` `sea-dic-02-now` `ar-sea-dic-02-was` `ar-sea-dic-02-now` · SEA-06, SEA-07
   - Ten dictionaries at once, from the oldest to the newest.
 - **At the end** · `sea-dic-06-now` `ar-sea-dic-06-now` · SEA-14
 - **One dictionary** · `sea-dic-07-now` `ar-sea-dic-07-now` · SEA-01
   - One press chooses the dictionary.
-- **An English word** · `sea-dic-04-now` `sea-dic-04-better` `ar-sea-dic-04-now` `ar-sea-dic-04-better` · SEA-08, SEA-01
+- **An English word** · `sea-dic-04-was` `sea-dic-04-now` `ar-sea-dic-04-was` `ar-sea-dic-04-now` · SEA-08, SEA-01
   - SEA-01 here: English runs from left to right, and the Arabic words in it keep their own direction. Gain: The two dictionaries for English readers can be read. How it was: The same: English from right to left. Picture: It already shows the repaired screen. The one from before was not kept.
 - **A word with “the”** · `sea-dic-09-now` `ar-sea-dic-09-now`
   - «الرحمة» is understood as «رحمة».
@@ -228,19 +228,19 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
   - One tab for each word.
 - **Added to revision** · `sea-dic-10-now` `ar-sea-dic-10-now`
   - The word becomes a card in Review.
-- **A word that does not exist** · `sea-dic-03-now` `ar-sea-dic-03-now` · SEA-06
-  - SEA-06 here: Three made-up forms of the word are offered, as if they were roots.
+- **A word that does not exist** · `sea-dic-03-was` `sea-dic-03-now` `ar-sea-dic-03-was` `ar-sea-dic-03-now` · SEA-06
   - It says clearly that no dictionary has it.
+  - SEA-06 here: The word, its root, and how many dictionaries have it. Gain: The meaning starts at the top of the window. How it was: Three made-up forms of the word are offered, as if they were roots.
 - **What it stands for in the Quran** · `sea-px-01-now` `ar-sea-px-01-now`
   - How the word is translated in the Quran, with how often.
 - **Its family** · `sea-px-02-now` `ar-sea-px-02-now`
   - Words of the same root.
 - **More of its root** · `sea-px-03-now` `ar-sea-px-03-now`
   - Tried: each opens its own article.
-- **Without dictionaries** · `sea-no-01-now` `sea-no-01-better` `ar-sea-no-01-now` `ar-sea-no-01-better` · SEA-11
+- **Without dictionaries** · `sea-no-01-was` `sea-no-01-now` `ar-sea-no-01-was` `ar-sea-no-01-now` · SEA-11
   - One button brings the eleven Arabic dictionaries.
-- **A word without dictionaries** · `sea-no-02-now` `ar-sea-no-02-now` · SEA-11
-  - SEA-11 here: The same words again.
+- **A word without dictionaries** · `sea-no-02-was` `sea-no-02-now` `ar-sea-no-02-was` `ar-sea-no-02-now` · SEA-11
+  - SEA-11 here: A second button here that chooses the file. Gain: No searching through Notes. How it was: The same words again.
 
 ### A word while reading
 
@@ -255,7 +255,7 @@ Untidy · Small work · **Waiting for the user** · `sea-px-06-now` `sea-px-06-b
 
 - **A small window: search** · `sea-sm-01-now` `ar-sea-sm-01-now`
   - Fits.
-- **A small window: the large search** · `sea-sm-02-now` `ar-sea-sm-02-now` · SEA-10
+- **A small window: the large search** · `sea-sm-02-was` `sea-sm-02-now` `ar-sea-sm-02-was` `ar-sea-sm-02-now` · SEA-10
   - Fits, the tabs take two rows.
 - **A small window: dictionary** · `sea-sm-03-now` `ar-sea-sm-03-now`
   - Fits.

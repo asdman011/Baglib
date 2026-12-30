@@ -6,8 +6,7 @@ Colours, letters, buttons, windows, and the eight approved rules every screen fo
 
 - **State:** drawn; the rules are approved, the suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/HS5FQF8jwqkuhnbBH7LfC2 (private to the user) · saved 2026-12-28, version 1798438157-af22
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code)
-- **Pictures:** 38. A name in `this form` is a picture: `docs/design/previews/foundation/<name>.webp`. Its page is `docs/design/canvases/foundation/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 39. A name in `this form` is a picture: `docs/design/previews/foundation/<name>.webp`. Its page is `docs/design/canvases/foundation/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 
 ## Suggestions
 
@@ -103,7 +102,8 @@ Untidy · Small work · **Your decision** · `fnd-09-now` `fnd-09-better` `ar-fn
 **FND-01 · A button that could not be seen**
 
 - HOW IT WAS · Storage window, light · `fnd-01-was` `ar-fnd-01-was`
-- NOW, DRAWN (ITS PICTURE FOLLOWS) · Storage window, light · `fnd-01-now` `ar-fnd-01-now`
+- Now: Storage window, light · `fnd-01-now` `ar-fnd-01-now`
+- Better: Storage window, light, calmer · `fnd-01-better`
 
 **FND-02 · The chosen tab was the one you could not read**
 
@@ -122,7 +122,7 @@ Untidy · Small work · **Your decision** · `fnd-09-now` `fnd-09-better` `ar-fn
 **FND-04 · Six colours for one job**
 
 - HOW IT WAS · Main buttons · `fnd-04-was`
-- NOW, DRAWN (ITS PICTURE FOLLOWS) · Main buttons · `fnd-04-now`
+- Now: Main buttons · `fnd-04-now`
 
 **FND-06 · One head for every window**
 

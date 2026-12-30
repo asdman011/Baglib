@@ -6,7 +6,6 @@ Reading, listening, tafsir, marks and the daily wird.
 
 - **State:** drawn; suggestions wait · Jira KEY-899
 - **Design:** https://claude.ai/artifact/4MEM6C9DoqEC4XBd4ZELjj (private to the user) · saved 2026-12-29, version 1798513209-11e3
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); subjects, options, no Mushaf, page errors, menu colours, word frequency, wird ring (KEY-951); KEY-956: the surah list steps aside for the ayah window
 - **Pictures:** 211. A name in `this form` is a picture: `docs/design/previews/quran/<name>.webp`. Its page is `docs/design/canvases/quran/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The share window of Windows, downloads and sign-in at QUL, answers of quran.ai, a reminder at its hour, Warsh, a touch screen, everything with the keyboard alone, moving the marks bar, a note on one word, adding to a manuscript or asking the AI.
@@ -55,10 +54,10 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-951)** · `qrn-win-0
 
 ### QRN-06 · Long lists of numbers in place of ayahs
 
-Confusing · Medium work · **Waiting for the user** · `qrn-win-06-now` `qrn-win-06-better` `ar-qrn-win-06-now` `ar-qrn-win-06-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-969)** · `qrn-win-06-was` `qrn-win-06-now` `ar-qrn-win-06-was` `ar-qrn-win-06-now`
 
-- Now: “2:3 2:4 2:6 2:8 …”, forty for each subject. You must open each one to know what it says.
-- Change: Each place with the beginning of the ayah, four at first, then “Show all”.
+- How it was: “2:3 2:4 2:6 2:8 …”, forty for each subject. You must open each one to know what it says.
+- Now: Each place with the beginning of the ayah, four at first, then “Show all”.
 - Gain: You read along the subject without leaving the page.
 
 ### QRN-08 · The page for books speaks to programmers
@@ -272,8 +271,8 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
 - **Grammar** · `qrn-win-04-now` `ar-qrn-win-04-now` · QRN-15
   - QRN-15 here: Root, basic form and stem of each word below each other, mostly “No annotation”.
 - **Other places of a root** · `qrn-win-05-now` · QRN-06
-  - QRN-06 here: Forty numbers, no words.
-- **Subjects of the ayah** · `qrn-win-06-now` `qrn-win-06-better` `ar-qrn-win-06-now` `ar-qrn-win-06-better` · QRN-06
+  - QRN-06 here: Each place with the beginning of the ayah, four at first, then “Show all”. Gain: You read along the subject without leaving the page. How it was: Forty numbers, no words.
+- **Subjects of the ayah** · `qrn-win-06-was` `qrn-win-06-now` `ar-qrn-win-06-was` `ar-qrn-win-06-now` · QRN-06
 - **“Search all topics”** · `qrn-win-07-was` `qrn-win-07-now` `ar-qrn-win-07-was` `ar-qrn-win-07-now` · QRN-05
 - **Searching the subjects** · `qrn-win-08-now`
   - Each with a sentence that explains it.
@@ -383,7 +382,7 @@ Untidy · Small work · **Waiting for the user** · `qrn-win-01-now` `qrn-win-01
   - QRN-08 here: The sets are here, below 17 pages of single books.
 - **How often a word comes** · `qrn-book-06-was` `qrn-book-06-now` `ar-qrn-book-06-was` `ar-qrn-book-06-now` · QRN-18
 - **The places of a root** · `qrn-book-07-now` · QRN-06
-  - QRN-06 here: 980 places as numbers.
+  - QRN-06 here: Each place with the beginning of the ayah, four at first, then “Show all”. Gain: You read along the subject without leaving the page. How it was: 980 places as numbers.
 - **Cards from the roots** · `qrn-book-08-now`
   - The most frequent roots become cards.
 - **Settings of the Quran** · `qrn-book-09-was` `qrn-book-09-now` `ar-qrn-book-09-was` `ar-qrn-book-09-now` · QRN-09

@@ -6,8 +6,7 @@ Your own words: writing, folders, finding, comments, lists, taking notes out.
 
 - **State:** drawn; suggestions wait · Jira KEY-912
 - **Design:** https://claude.ai/artifact/Krf79USCaWUnsu7TuN8VNU (private to the user) · saved 2026-12-29, version 1798510144-d977
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); a few main buttons are evergreen (KEY-948); a link to a person opens a small window, a new page is needed (KEY-868, Claude Code)
-- **Pictures:** 179. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 197. A name in `this form` is a picture: `docs/design/previews/notes/<name>.webp`. Its page is `docs/design/canvases/notes/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A real microphone, choosing files in the windows of Windows, the share window of Windows, answers of an AI, dragging a source into a note, the board of tasks on the canvas, an installed dictionary, a touch screen, everything with the keyboard alone.
 
@@ -63,26 +62,26 @@ Confusing · Medium work · **Waiting for the user** · `not-know-01-now` `not-k
 
 ### NOT-08 · Three boxes all say “All notes”
 
-Confusing · Small work · **Waiting for the user** · `not-find-05-now` `not-find-05-better` `ar-not-find-05-now` `ar-not-find-05-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-959)** · `not-find-05-was` `not-find-05-now` `ar-not-find-05-was` `ar-not-find-05-now`
 
-- Now: Show, Tag and Author all say “All notes”. “Book-attached notes” then opens a second box, and all notes stay in the list until you use it. “Open questions” takes the list away and shows settings and a trash instead.
-- Change: Each box says what it is about: any tag, any book, any author. What is not finished stands below, with its number.
+- How it was: Show, Tag and Author all say “All notes”. “Book-attached notes” then opens a second box, and all notes stay in the list until you use it. “Open questions” takes the list away and shows settings and a trash instead.
+- Now: Each box says what it is about: any tag, any book, any author. What is not finished stands below, with its number.
 - Gain: You see what each choice will do.
 
 ### NOT-11 · The message speaks of “unavailable sources”
 
-Confusing · Small work · **Waiting for the user** · `not-state-01-now` `not-state-01-better` `ar-not-state-01-now` `ar-not-state-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-959)** · `not-state-01-was` `not-state-01-now` `ar-not-state-01-was` `ar-not-state-01-now`
 
-- Now: “Unavailable source: study notes · Unavailable source: library and knowledge notes” in a box over the whole width. Three old notes stay below it, under wrong titles.
-- Change: One sentence: they are still on your computer. And “Try again”.
+- How it was: “Unavailable source: study notes · Unavailable source: library and knowledge notes” in a box over the whole width. Three old notes stay below it, under wrong titles.
+- Now: One sentence: they are still on your computer. And “Try again”.
 - Gain: You are not afraid for your notes.
 
 ### NOT-19 · A folder is gone at one press
 
-Confusing · Small work · **Waiting for the user** · `not-fold-05-now` `not-fold-05-better` `ar-not-fold-05-now` `ar-not-fold-05-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-959)** · `not-fold-05-was` `not-fold-05-now` `ar-not-fold-05-was` `ar-not-fold-05-now`
 
-- Now: “Words and terms” has gone at one press. BagLib does not ask, does not say so, and offers no way back. The notes themselves stay. After deleting a note there is an “Undo”.
-- Change: The same small message as for a note, with “Undo”.
+- How it was: “Words and terms” has gone at one press. BagLib does not ask, does not say so, and offers no way back. The notes themselves stay. After deleting a note there is an “Undo”.
+- Now: The same small message as for a note, with “Undo”.
 - Gain: A wrong press costs nothing.
 
 ### NOT-05 · An ayah in the text looks unlike an ayah above it
@@ -103,10 +102,10 @@ Untidy · Medium work · **Waiting for the user** · `not-lists-01-now` `not-lis
 
 ### NOT-10 · Nothing found is said twice
 
-Untidy · Small work · **Waiting for the user** · `not-find-03-now` `not-find-03-better` `ar-not-find-03-now` `ar-not-find-03-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-959)** · `not-find-03-was` `not-find-03-now` `ar-not-find-03-was` `ar-not-find-03-now`
 
-- Now: The list and the page beside it both say that there is nothing, each with a “New note” button. The note you had open is gone.
-- Change: One sentence in the list, “Look everywhere”, and the open note stays.
+- How it was: The list and the page beside it both say that there is nothing, each with a “New note” button. The note you had open is gone.
+- Now: One sentence in the list, “Look everywhere”, and the open note stays.
 - Gain: You do not lose your place.
 
 ### NOT-12 · Raw signs and bright blue in your text
@@ -119,10 +118,10 @@ Untidy · Small work · **Waiting for the user** · `not-note-01-now` `not-note-
 
 ### NOT-13 · The options for Word push the whole page down
 
-Untidy · Small work · **Waiting for the user** · `not-out-04-now` `not-out-04-better` `ar-not-out-04-now` `ar-not-out-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-959)** · `not-out-04-was` `not-out-04-now` `ar-not-out-04-was` `ar-not-out-04-now`
 
-- Now: A box across the whole screen, above the notes. PDF, web page and Markdown have no options at all.
-- Change: One window for all four: what it is for, page size, contents.
+- How it was: A box across the whole screen, above the notes. PDF, web page and Markdown have no options at all.
+- Now: One window for all four: what it is for, page size, contents.
 - Gain: One way to take a note out.
 
 ### NOT-14 · The recorder is a box in a box
@@ -143,26 +142,26 @@ Untidy · Medium work · **Waiting for the user** · `not-note-07-now` `not-note
 
 ### NOT-16 · A long title is cut off, also in the open note
 
-Untidy · Small work · **Waiting for the user** · `not-note-05-now` `not-note-05-better` `ar-not-note-05-now` `ar-not-note-05-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-959)** · `not-note-05-was` `not-note-05-now` `ar-not-note-05-was` `ar-not-note-05-now`
 
-- Now: The title ends in “…” even in the open note, where there is room below it. You can only read the rest by moving through it.
-- Change: The title goes on in a second line.
+- How it was: The title ends in “…” even in the open note, where there is room below it. You can only read the rest by moving through it.
+- Now: The title goes on in a second line.
 - Gain: You read what you wrote.
 
 ### NOT-18 · A “/” you gave up stays as a note
 
-Untidy · Small work · **Waiting for the user** · `not-write-03-now` `ar-not-write-03-now`
+Untidy · Small work · **Built on 29 December 2026 (KEY-959)** · `not-write-03-was` `not-write-03-now` `ar-not-write-03-was` `ar-not-write-03-now`
 
-- Now: If you type “/” or “/quran” and then change your mind, a note called “/quran” stays in your list.
-- Change: A note that holds nothing else is not kept.
+- How it was: If you type “/” or “/quran” and then change your mind, a note called “/quran” stays in your list.
+- Now: A note that holds nothing else is not kept.
 - Gain: Your list holds only what you wrote.
 
 ### NOT-20 · An empty title above the title you wrote
 
-Untidy · Small work · **Waiting for the user** · `not-note-03-now` `not-note-03-better` `ar-not-note-03-now` `ar-not-note-03-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-959)** · `not-note-03-was` `not-note-03-now` `ar-not-note-03-was` `ar-not-note-03-now`
 
-- Now: The note begins with a heading, “Plan for chapter three”, and the list uses it as the title. The page still shows a grey “Title of the note” above it.
-- Change: The first heading becomes the title, and stands there once.
+- How it was: The note begins with a heading, “Plan for chapter three”, and the list uses it as the title. The page still shows a grey “Title of the note” above it.
+- Now: The first heading becomes the title, and stands there once.
 - Gain: No empty line at the top.
 
 ### NOT-17 · “[[” does not offer your own notes
@@ -191,17 +190,19 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - Quran, Sunnah and Library can only be moved.
 - **A new folder** · `not-fold-04-now` `ar-not-fold-04-now`
   - You write its name where it will stand.
-- **A folder is deleted** · `not-fold-05-now` `not-fold-05-better` `ar-not-fold-05-now` `ar-not-fold-05-better` · NOT-19
+- **A folder is deleted** · `not-fold-05-was` `not-fold-05-now` `ar-not-fold-05-was` `ar-not-fold-05-now` · NOT-19
+- **Brought back** · `not-fold-06-now` `ar-not-fold-06-now`
+  - “Undo” brings the folder back, with its notes in it.
 
 ### An open note
 
 - **A note on an ayah** · `not-note-01-now` `not-note-01-better` `ar-not-note-01-now` `ar-not-note-01-better` · NOT-12
 - **A note on a hadith** · `not-note-02-now` `ar-not-note-02-now`
   - Its place, title, tag and source, then your words.
-- **A note with a table** · `not-note-03-now` `not-note-03-better` `ar-not-note-03-now` `ar-not-note-03-better` · NOT-20
+- **A note with a table** · `not-note-03-was` `not-note-03-now` `ar-not-note-03-was` `ar-not-note-03-now` · NOT-20
 - **A long note** · `not-note-04-now` `ar-not-note-04-now`
   - The small lines at the edge are the headings. Press one to go there.
-- **A very long title, and 273 notes** · `not-note-05-now` `not-note-05-better` `ar-not-note-05-now` `ar-not-note-05-better` · NOT-16
+- **A very long title, and 273 notes** · `not-note-05-was` `not-note-05-now` `ar-not-note-05-was` `ar-not-note-05-now` · NOT-16
   - Opens as fast as with ten notes, and only draws the rows you see.
 - **Only the note** · `not-note-06-now` `ar-not-note-06-now`
   - Folders and list step aside.
@@ -214,7 +215,7 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 - **A new note** · `not-write-01-now` `ar-not-write-01-now`
   - Ready to write at once. It goes into the folder you are in.
 - **The menu behind “/”** · `not-write-02-now` `not-write-02-better` `ar-not-write-02-now` `ar-not-write-02-better` · NOT-03
-- **Looking for “/qu”** · `not-write-03-now` `ar-not-write-03-now` · NOT-03, NOT-18
+- **Looking for “/qu”** · `not-write-03-was` `not-write-03-now` `ar-not-write-03-was` `ar-not-write-03-now` · NOT-03, NOT-18
   - NOT-03 here: “Inline equation” and “Equation” come before the Quran.
 - **Choosing an ayah** · `not-write-04-now` `ar-not-write-04-now` · NOT-06
   - NOT-06 here: A window in the plain grey style of another program. Before you type it says “No results”.
@@ -256,8 +257,8 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - Starred, your lists, or a new one.
 - **Add to a folder** · `not-menu-04-now` `ar-not-menu-04-now`
   - With the way to it: “Sunday lesson › Chapter three”.
-- **Export** · `not-menu-05-now` `ar-not-menu-05-now`
-  - PDF, web page, Word and Markdown.
+- **Export** · `not-menu-05-was` `not-menu-05-now` `ar-not-menu-05-was` `ar-not-menu-05-now` · NOT-13
+  - NOT-13 here: One window for all four: what it is for, page size, contents. Gain: One way to take a note out. How it was: PDF, web page, Word and Markdown, each in its own way.
 - **More actions** · `not-menu-06-now` `ar-not-menu-06-now`
   - Picture, voice, templates, details, explain it back.
 - **A note is deleted** · `not-menu-07-now` `ar-not-menu-07-now`
@@ -269,16 +270,16 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - Looks in titles, text and tags.
 - **A tag** · `not-find-02-now`
   - Found by its tag.
-- **Nothing found** · `not-find-03-now` `not-find-03-better` `ar-not-find-03-now` `ar-not-find-03-better` · NOT-10
-- **No notes yet** · `not-find-04-now` `ar-not-find-04-now` · NOT-10
-  - NOT-10 here: The same twice. It does not show how notes begin.
-- **Sort and filter** · `not-find-05-now` `not-find-05-better` `ar-not-find-05-now` `ar-not-find-05-better` · NOT-08
+- **Nothing found** · `not-find-03-was` `not-find-03-now` `ar-not-find-03-was` `ar-not-find-03-now` · NOT-10
+- **No notes yet** · `not-find-04-was` `not-find-04-now` `ar-not-find-04-was` `ar-not-find-04-now` · NOT-10
+  - NOT-10 here: One sentence in the list, “Look everywhere”, and the open note stays. Gain: You do not lose your place. How it was: The same twice. It does not show how notes begin.
+- **Sort and filter** · `not-find-05-was` `not-find-05-now` `ar-not-find-05-was` `ar-not-find-05-now` · NOT-08
 - **With one tag** · `not-find-06-now` `ar-not-find-06-now`
   - The choice stands under the search, with its own ×.
-- **“Open questions and follow-up”** · `not-find-07-now` `ar-not-find-07-now` · NOT-08
-  - NOT-08 here: No notes any more, but “versions: 9 · bytes: 15574” and “Knowledge trash”.
-- **“Book-attached notes”** · `not-find-08-now` `ar-not-find-08-now` · NOT-08
-  - NOT-08 here: A second box, and still all notes.
+- **“Open questions and follow-up”** · `not-find-07-was` `not-find-07-now` `ar-not-find-07-was` `ar-not-find-07-now` · NOT-08
+  - NOT-08 here: Each box says what it is about: any tag, any book, any author. What is not finished stands below, with its number. Gain: You see what each choice will do. How it was: No notes any more, but “versions: 9 · bytes: 15574” and “Knowledge trash”.
+- **“Book-attached notes”** · `not-find-08-was` `not-find-08-now` `ar-not-find-08-was` `ar-not-find-08-now` · NOT-08
+  - NOT-08 here: Each box says what it is about: any tag, any book, any author. What is not finished stands below, with its number. Gain: You see what each choice will do. How it was: A second box, and still all notes.
 - **“With a link that leads nowhere”** · `not-find-09-now` `ar-not-find-09-now`
   - Finds notes with a link that leads nowhere; here there is none.
 
@@ -316,11 +317,15 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
   - In folders like here, or in one file.
 - **Bringing in** · `not-out-03-now` `ar-not-out-03-now` · FND-10
   - FND-10 here: “Baglib” here, “BagLib” elsewhere.
-- **One note as a Word file** · `not-out-04-now` `not-out-04-better` `ar-not-out-04-now` `ar-not-out-04-better` · NOT-13
+- **One note as a Word file** · `not-out-04-was` `not-out-04-now` `ar-not-out-04-was` `ar-not-out-04-now` · NOT-13
+- **As a PDF** · `not-out-05-now` `ar-not-out-05-now`
+  - The same window, with the page size and the margins.
+- **Other formats** · `not-out-06-now` `ar-not-out-06-now`
+  - For other programs, behind one more press.
 
 ### Waiting, faults, sizes and settings
 
-- **Notes could not be read** · `not-state-01-now` `not-state-01-better` `ar-not-state-01-now` `ar-not-state-01-better` · NOT-11
+- **Notes could not be read** · `not-state-01-was` `not-state-01-now` `ar-not-state-01-was` `ar-not-state-01-now` · NOT-11
 - **Loading** · `not-state-02-now` `ar-not-state-02-now`
   - Since 28 December 2026 grey bars stand until the notes have been read in full.
 - **Changed in two places** · `not-state-03-now` `ar-not-state-03-now`
@@ -344,3 +349,9 @@ Idea · Medium work · **Waiting for the user** · `not-write-09-now` `not-write
 ### Overview
 
 - Overview · `Main`
+
+### New screens
+
+**The window about a person: opens when you press the name of a scholar, author or narrator that is linked in a note**
+
+- Now: The window about a person · `not-person-01-now` `ar-not-person-01-now`

@@ -6,8 +6,7 @@ My Day, the lists, one task, reminders, the calendar and the small window.
 
 - **State:** drawn; suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/7EGs494q4Ui3Vf3R6Vx2m5 (private to the user) · saved 2026-12-28, version 1798490634-4ed5
-- **The app has changed since; not shown here yet:** deleting with Undo, searching, dates, lists, the small timer, the name Tasks (KEY-950); KEY-956: a pathway is one line in Tasks; a task has named rows
-- **Pictures:** 99. A name in `this form` is a picture: `docs/design/previews/tasks/<name>.webp`. Its page is `docs/design/canvases/tasks/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 107. A name in `this form` is a picture: `docs/design/previews/tasks/<name>.webp`. Its page is `docs/design/canvases/tasks/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A reminder at its hour, printing and copying a list, dragging, reminders while BagLib is closed, a touch screen, everything with the keyboard alone
 
@@ -120,12 +119,12 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-mini-02-wa
 
 - **All tasks, empty** · `tsk-empty-02-now` `ar-tsk-empty-02-now`
   - The same calm page.
-- **All tasks** · `tsk-list-01-now` `ar-tsk-list-01-now` · TSK-04
+- **All tasks** · `tsk-list-01-was` `tsk-list-01-now` `ar-tsk-list-01-was` `ar-tsk-list-01-now` · TSK-04
   - TSK-04 here: Today, Tomorrow, Thursday, “4 days late”. One place for the star. Gain: You see at one look what is due. How it was: In no order that you can see: late, today and next year stand mixed. The drawing for TSK-01 sorts them by time.
 - **With a pathway** · `tsk-path-01-was` `tsk-path-01-now` `ar-tsk-path-01-was` `ar-tsk-path-01-now` · TSK-01
-- **After the pathway is deleted** · `tsk-path-02-now` `ar-tsk-path-02-now` · TSK-01
+- **After the pathway is deleted** · `tsk-path-02-was` `tsk-path-02-now` `ar-tsk-path-02-was` `ar-tsk-path-02-now` · TSK-01
   - TSK-01 here: The pathway stands as one line with its next step. At the side it has a place of its own, with its name. Gain: Your own tasks stay in sight. How it was: The eight steps stay for ever as loose tasks. Deleting a pathway should ask whether its steps go too (see also PTH-04).
-- **A list of your own** · `tsk-list-02-now` `ar-tsk-list-02-now` · FND-04
+- **A list of your own** · `tsk-list-02-was` `tsk-list-02-now` `ar-tsk-list-02-was` `ar-tsk-list-02-now` · FND-04
   - With its own colour.
   - FND-04 here: How it was: The colours here are not those of the Foundation, but you choose them yourself.
 - **The menu of a list** · `tsk-list-03-now` `tsk-list-03-better` `ar-tsk-list-03-now` `ar-tsk-list-03-better` · TSK-10
@@ -164,7 +163,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `tsk-mini-02-wa
 
 - **A reminder** · `tsk-rem-02-now` `ar-tsk-rem-02-now`
   - Later today, tomorrow, next week. “Clear reminder” is smaller and underlined, unlike its neighbours.
-- **With its hour** · `tsk-rem-01-now` `ar-tsk-rem-01-now` · TSK-03
+- **With its hour** · `tsk-rem-01-was` `tsk-rem-01-now` `ar-tsk-rem-01-was` `ar-tsk-rem-01-now` · TSK-03
   - TSK-03 here: Each row has its name and its answer: Due · Today, Repeat · Never, List · Study. Gain: You read it without guessing. How it was: Here too the day is written in American order.
 - **Repeating** · `tsk-rem-03-now` `ar-tsk-rem-03-now`
   - Every usual rhythm, and your own.

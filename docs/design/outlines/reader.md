@@ -6,8 +6,7 @@ Reading and marking PDF, EPUB and plain text.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/3gqSwwixgGwtiXoGY9JvFw (private to the user) · saved 2026-12-29, version 1798513335-4e2d
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); found words are coloured; the bar at selected words has names (KEY-956); KEY-956: found words coloured, named actions, whole-book reading; KEY-956: the … menu is one short list
-- **Pictures:** 191. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 203. A name in `this form` is a picture: `docs/design/previews/reader/<name>.webp`. Its page is `docs/design/canvases/reader/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The sound of reading aloud (the test copy has no voice), the Wikipedia link, some small filter and customise buttons.
 
@@ -31,7 +30,7 @@ Broken · Small work · **Repaired on 28 December 2026** · `read-hear-03-now` `
 
 ### RDR-03 · Words taken from an Arabic PDF are saved with letters in the wrong order
 
-Broken · Medium work · **Repaired on 28 December 2026** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better`
+Broken · Medium work · **Repaired on 28 December 2026** · `read-panel-04-was` `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-was` `ar-read-panel-04-now` `ar-read-panel-04-better`
 
 - How it was: The page says «نفسها. وهذا سطر»; the saved mark says «هوذا». In a real Arabic book «العالمين» became «العاملني» and «وغيرهما» became «وغريمها». Notes, cards, quotes and the dictionary get the wrong words too.
 - Now: BagLib reads the letters in their true order before it saves them.
@@ -63,7 +62,7 @@ Broken · Medium work · **Repaired on 28 December 2026** · `ar-read-find-05-no
 
 ### RDR-07 · The found word is not marked on the page
 
-Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-find-02-was` `read-find-02-now` `read-find-02-better` `ar-read-find-02-was` `ar-read-find-02-now` `ar-read-find-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-find-02-was` `read-find-02-now` `ar-read-find-02-was` `ar-read-find-02-now`
 
 - How it was: The page opens, but nothing on it shows where the word stands. The Enter key skips the first result and shows the second, “2/120”. In a long list the chosen result scrolls out of sight.
 - Now: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows.
@@ -71,7 +70,7 @@ Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-fin
 
 ### RDR-08 · The same marks stand in two lists with two designs
 
-Confusing · Medium work · **Waiting for the user** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better`
+Confusing · Medium work · **Waiting for the user** · `read-panel-04-was` `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-was` `ar-read-panel-04-now` `ar-read-panel-04-better`
 
 - Now: “Marks” and “Notes” both show your highlights, notes and bookmarks. One has six choice fields and small cards, the other tabs, circles and large cards, called “Annotations & Notes Log”. Only one can export, only the other can sort.
 - Change: One list called “Marks”: search, one filter, kinds, and the marks by page. Export and “put them in a note” stand at its end.
@@ -87,10 +86,10 @@ Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `read-mar
 
 ### RDR-10 · The window “Reader Plugins” shows program code
 
-Confusing · Small work · **Waiting for the user** · `read-look-07-now` `read-look-07-better` `ar-read-look-07-now` `ar-read-look-07-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-967)** · `read-look-07-was` `read-look-07-now` `ar-read-look-07-was` `ar-read-look-07-now`
 
-- Now: Lines of code stand under each extra. The names are “Classical Turath Typography” and “Arabic Morphology Engine”, with version numbers and “Author: Baglib Core”. The switches are purple and have no name for a screen reader.
-- Change: Three lines: what it is called, what it does, a switch.
+- How it was: Lines of code stand under each extra. The names are “Classical Turath Typography” and “Arabic Morphology Engine”, with version numbers and “Author: Baglib Core”. The switches are purple and have no name for a screen reader.
+- Now: Three lines: what it is called, what it does, a switch.
 - Gain: You can decide without knowing how it is made.
 
 ### RDR-11 · In a PDF most of the text settings do nothing
@@ -127,7 +126,7 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-956)** · `read-mark
 
 ### RDR-14 · With the panel open, an empty block stands above it and the words in the bar are cut
 
-Untidy · Medium work · **Waiting for the user** · `read-panel-01-now` `read-panel-01-better` `ar-read-panel-01-now` `ar-read-panel-01-better`
+Untidy · Medium work · **Waiting for the user** · `read-panel-01-was` `read-panel-01-now` `read-panel-01-better` `ar-read-panel-01-was` `ar-read-panel-01-now` `ar-read-panel-01-better`
 
 - Now: The panel pushes the bar aside. Above the panel an empty beige block is left, and in the bar “Convert” becomes “Conver”, at a smaller window “Organize” becomes “Or”.
 - Change: The bar keeps its full width. The panel begins under it, with its places and one close button in one row.
@@ -135,34 +134,34 @@ Untidy · Medium work · **Waiting for the user** · `read-panel-01-now` `read-p
 
 ### RDR-15 · The places of the panel have a second title, a second close button and rows that run over the edge
 
-Untidy · Small work · **Waiting for the user** · `read-panel-01-now` `read-panel-01-better` `ar-read-panel-01-now` `ar-read-panel-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-panel-01-was` `read-panel-01-now` `read-panel-01-better` `ar-read-panel-01-was` `ar-read-panel-01-now` `ar-read-panel-01-better`
 
-- Now: “Table of Contents” breaks into two lines, and the pin at the end is cut off by the edge. Search and Notes have a title and a close button of their own under those of the panel.
-- Change: Short names in one row: Chapters, Pages, Bookmarks. One title, one close button.
+- How it was: “Table of Contents” breaks into two lines, and the pin at the end is cut off by the edge. Search and Notes have a title and a close button of their own under those of the panel.
+- Now: Short names in one row: Chapters, Pages, Bookmarks. One title, one close button.
 - Gain: Less to read before you reach your list.
 
 ### RDR-16 · Messages and lists use working names
 
-Untidy · Small work · **Waiting for the user** · `read-mark-07b-now` `read-mark-07b-better` `ar-read-mark-07b-now` `ar-read-mark-07b-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-mark-07b-was` `read-mark-07b-now` `ar-read-mark-07b-was` `ar-read-mark-07b-now`
 
-- Now: After undoing, one message still says “Mark deleted. Undo” and a second one says “Undid highlight — move to trash (from Reader)”. A note is called “Comment on the page (C)”. An underline is saved as “Highlight”. The window with the reading keys is headed “Radiant Reader”.
-- Change: One short message: “The highlight is back.” Each thing has one name everywhere: highlight, underline, note, bookmark.
+- How it was: After undoing, one message still says “Mark deleted. Undo” and a second one says “Undid highlight — move to trash (from Reader)”. A note is called “Comment on the page (C)”. An underline is saved as “Highlight”. The window with the reading keys is headed “Radiant Reader”.
+- Now: One short message: “The highlight is back.” Each thing has one name everywhere: highlight, underline, note, bookmark.
 - Gain: The app speaks like a person.
 
 ### RDR-17 · Each time BagLib saves, the buttons in the bar jump
 
-Untidy · Small work · **Waiting for the user** · `read-more-04-now` `read-more-04-better` `ar-read-more-04-now` `ar-read-more-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-more-04-was` `read-more-04-now` `ar-read-more-04-was` `ar-read-more-04-now`
 
-- Now: “Saving to the file…” appears in the middle of the bar for two seconds and pushes the pages, the size and the search to the side. It happens after every highlight.
-- Change: The save button shows a small tick. Nothing moves.
+- How it was: “Saving to the file…” appears in the middle of the bar for two seconds and pushes the pages, the size and the search to the side. It happens after every highlight.
+- Now: The save button shows a small tick. Nothing moves.
 - Gain: The button you want to press stays where it is.
 
 ### RDR-18 · The marking tools stand beside a book that is not there
 
-Untidy · Small work · **Waiting for the user** · `read-more-02-now` `read-more-02-better` `ar-read-more-02-now` `ar-read-more-02-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-more-02-was` `read-more-02-now` `ar-read-more-02-was` `ar-read-more-02-now`
 
-- Now: The window says clearly what happened. The toolbar stays beside it although there is nothing to mark.
-- Change: Only the message and its three buttons, and one sentence that your marks are safe.
+- How it was: The window says clearly what happened. The toolbar stays beside it although there is nothing to mark.
+- Now: Only the message and its three buttons, and one sentence that your marks are safe.
 - Gain: You are not afraid for your notes.
 
 ### RDR-19 · The bar stays behind the card window
@@ -175,10 +174,10 @@ Untidy · Small work · **Waiting for the user** · `read-word-01-now` `read-wor
 
 ### RDR-20 · The head of the note box cuts off the page number
 
-Untidy · Small work · **Waiting for the user** · `read-note-02-now` `read-note-02-better` `ar-read-note-02-now` `ar-read-note-02-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-note-02-was` `read-note-02-now` `ar-read-note-02-was` `ar-read-note-02-now`
 
-- Now: The line begins with the author and the title. With a longer title the end is cut, and the page number stands at the end.
-- Change: The page comes first, then the title.
+- How it was: The line begins with the author and the title. With a longer title the end is cut, and the page number stands at the end.
+- Now: The page comes first, then the title.
 - Gain: You always see which page a note belongs to.
 
 ### RDR-21 · The player has colours and names of its own
@@ -191,18 +190,18 @@ Untidy · Small work · **Waiting for the user** · `read-hear-01-now` `read-hea
 
 ### RDR-22 · The window with the keys has five equal lines and a working name
 
-Untidy · Small work · **Waiting for the user** · `read-mark-11-now` `read-mark-11-better` `ar-read-mark-11-now` `ar-read-mark-11-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-mark-11-was` `read-mark-11-now` `ar-read-mark-11-was` `ar-read-mark-11-now`
 
-- Now: “Choose the highlight colour” stands five times below each other. The list is headed “Radiant Reader”, a name nobody has seen, and runs out of the window.
-- Change: One line for the five colours, and three short groups: marking, reading, file.
+- How it was: “Choose the highlight colour” stands five times below each other. The list is headed “Radiant Reader”, a name nobody has seen, and runs out of the window.
+- Now: One line for the five colours, and three short groups: marking, reading, file.
 - Gain: All keys fit on one screen.
 
 ### RDR-23 · The choices of the search have difficult names and take four lines
 
-Untidy · Small work · **Waiting for the user** · `read-find-02-was` `read-find-02-now` `read-find-02-better` `ar-read-find-02-was` `ar-read-find-02-now` `ar-read-find-02-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-967)** · `read-find-02-was` `read-find-02-now` `ar-read-find-02-was` `ar-read-find-02-now`
 
-- Now: “Normalize Diacritics & Morphology” and “Match Whole Word” break into two and three lines, and the count runs into the button “Aa”. Each result says its page twice.
-- Change: The count and the arrows stand below the field. The choices are behind one button, with everyday names. The page stands once, above its results.
+- How it was: “Normalize Diacritics & Morphology” and “Match Whole Word” break into two and three lines, and the count runs into the button “Aa”. Each result says its page twice.
+- Now: The count and the arrows stand below the field. The choices are behind one button, with everyday names. The page stands once, above its results.
 - Gain: More results fit on the screen.
 
 ### RDR-25 · Three finished reading aids have no button
@@ -262,16 +261,16 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 
 ### The reading panel
 
-- **Contents** · `read-panel-01-now` `read-panel-01-better` `ar-read-panel-01-now` `ar-read-panel-01-better` · RDR-14, RDR-15
+- **Contents** · `read-panel-01-was` `read-panel-01-now` `read-panel-01-better` `ar-read-panel-01-was` `ar-read-panel-01-now` `ar-read-panel-01-better` · RDR-14, RDR-15
 - **Small pictures of the pages** · `read-panel-02-now` `ar-read-panel-02-now`
   - You see every page and jump with one press.
 - **Bookmarks** · `read-panel-03-now` `ar-read-panel-03-now`
   - Your bookmarks, with their page.
-- **Marks** · `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-now` `ar-read-panel-04-better` · RDR-08, RDR-16, RDR-03
-  - RDR-16 here: A note is called “Comment on the page (C)”, with the letter of its key.
-- **Notes** · `read-panel-05-now` `ar-read-panel-05-now` · RDR-08, RDR-15
+- **Marks** · `read-panel-04-was` `read-panel-04-now` `read-panel-04-better` `ar-read-panel-04-was` `ar-read-panel-04-now` `ar-read-panel-04-better` · RDR-08, RDR-16, RDR-03
+  - RDR-16 here: One short message: “The highlight is back.” Each thing has one name everywhere: highlight, underline, note, bookmark. Gain: The app speaks like a person. How it was: A note is called “Comment on the page (C)”, with the letter of its key.
+- **Notes** · `read-panel-05-was` `read-panel-05-now` `ar-read-panel-05-was` `ar-read-panel-05-now` · RDR-08, RDR-15
   - RDR-08 here: The same three marks as in the place “Marks”, in another design.
-  - RDR-15 here: A second title and a second close button.
+  - RDR-15 here: Short names in one row: Chapters, Pages, Bookmarks. One title, one close button. Gain: Less to read before you reach your list. How it was: A second title and a second close button.
 - **Cards** · `read-panel-06-now` `ar-read-panel-06-now`
   - The cards made from this book, and which of them still need a question.
 - **Nothing marked yet** · `read-panel-07-now` `ar-read-panel-07-now` · RDR-08
@@ -280,10 +279,10 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
 
 ### Search in the book
 
-- **Open the search** · `read-find-01-now` `ar-read-find-01-now` · RDR-15
-  - RDR-15 here: Two titles and two close buttons before the field.
-- **The results** · `read-find-02-was` `read-find-02-now` `read-find-02-better` `ar-read-find-02-was` `ar-read-find-02-now` `ar-read-find-02-better` · RDR-07, RDR-23
-- **The next result** · `read-find-03-now` `ar-read-find-03-now` · RDR-07
+- **Open the search** · `read-find-01-was` `read-find-01-now` `ar-read-find-01-was` `ar-read-find-01-now` · RDR-15
+  - RDR-15 here: Short names in one row: Chapters, Pages, Bookmarks. One title, one close button. Gain: Less to read before you reach your list. How it was: Two titles and two close buttons before the field.
+- **The results** · `read-find-02-was` `read-find-02-now` `ar-read-find-02-was` `ar-read-find-02-now` · RDR-07, RDR-23
+- **The next result** · `read-find-03-was` `read-find-03-now` `ar-read-find-03-was` `ar-read-find-03-now` · RDR-07
   - RDR-07 here: Every place on the page is coloured, the chosen one strongly. Enter goes to the first result, and the list follows. Gain: You see the word at once instead of reading the page for it. How it was: The page is the right one. Where the word stands on it, you must find yourself.
 - **Nothing found** · `read-find-04-now` `ar-read-find-04-now`
   - Says so, and what you can try.
@@ -306,20 +305,20 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - A text box, a rectangle and an area stay where you draw them.
 - **Delete a highlight** · `read-mark-07-now` `ar-read-mark-07-now`
   - It goes at once, and “Undo” stands in the message.
-- **Undo** · `read-mark-07b-now` `read-mark-07b-better` `ar-read-mark-07b-now` `ar-read-mark-07b-better` · RDR-16
+- **Undo** · `read-mark-07b-was` `read-mark-07b-now` `ar-read-mark-07b-was` `ar-read-mark-07b-now` · RDR-16
 - **The colour of the tool** · `read-mark-08-now` `ar-read-mark-08-now`
   - Five colours with number keys, and for shapes how strong and how thick.
 - **The menu of the toolbar** · `read-mark-09-now` `ar-read-mark-09-now`
   - Move it, fade it, hide it, choose its tools. All of it works.
 - **Choose the tools** · `read-mark-10-now` `ar-read-mark-10-now`
   - Two columns: what is in the toolbar and what can be added.
-- **The keys for reading** · `read-mark-11-now` `read-mark-11-better` `ar-read-mark-11-now` `ar-read-mark-11-better` · RDR-22
+- **The keys for reading** · `read-mark-11-was` `read-mark-11-now` `ar-read-mark-11-was` `ar-read-mark-11-now` · RDR-22
 
 ### Notes beside the text
 
 - **A new note** · `read-note-01-now` `ar-read-note-01-now`
   - The box opens beside the page, at the height of the words, and the pointer is already in it.
-- **Written** · `read-note-02-now` `read-note-02-better` `ar-read-note-02-now` `ar-read-note-02-better` · RDR-20
+- **Written** · `read-note-02-was` `read-note-02-now` `ar-read-note-02-was` `ar-read-note-02-now` · RDR-20
   - Saved while you write. “Saved” appears beside the colours.
 - **Add an ayah, a hadith, a line of poetry** · `read-note-03-now` `ar-read-note-03-now`
   - The key “/” opens a short menu. It says so in the empty box.
@@ -329,9 +328,9 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - A sign on the page opens the same box.
 - **Keep the note at the side** · `read-note-06-now` `ar-read-note-06-now`
   - The box moves to the corner and stays while you turn pages.
-- **The menu of the note** · `read-note-07-now` `ar-read-note-07-now` · RDR-16
+- **The menu of the note** · `read-note-07-was` `read-note-07-now` `ar-read-note-07-was` `ar-read-note-07-now` · RDR-16
   - Answer, set as done, delete.
-  - RDR-16 here: “Make current properties default” means: use this colour for new notes.
+  - RDR-16 here: One short message: “The highlight is back.” Each thing has one name everywhere: highlight, underline, note, bookmark. Gain: The app speaks like a person. How it was: “Make current properties default” means: use this colour for new notes.
 
 ### Words and cards
 
@@ -374,18 +373,18 @@ Idea · Small work · **Waiting for the user** · `read-open-06-now` `ar-read-op
   - RDR-21 here: It has a green button of its own, and the name of the file in place of the title.
 - **Cut off empty margins** · `read-look-06-now` `ar-read-look-06-now`
   - The page becomes larger by its white border. One press brings it back.
-- **The extras of the Reader** · `read-look-07-now` `read-look-07-better` `ar-read-look-07-now` `ar-read-look-07-better` · RDR-10
+- **The extras of the Reader** · `read-look-07-was` `read-look-07-now` `ar-read-look-07-was` `ar-read-look-07-now` · RDR-10
 - **Two pages of an Arabic EPUB** · `ar-read-look-08-now` · RDR-05
 
 ### File, versions, scans
 
-- **Earlier versions** · `read-more-01-now` `ar-read-more-01-now` · RDR-16
+- **Earlier versions** · `read-more-01-was` `read-more-01-now` `ar-read-more-01-was` `ar-read-more-01-now` · RDR-16
   - Every change of a mark can be taken back, one by one.
-  - RDR-16 here: “Comment on the page (C) — save or edit”, and the name of a hidden folder, are working words.
-- **The file of the book is gone** · `read-more-02-now` `read-more-02-better` `ar-read-more-02-now` `ar-read-more-02-better` · RDR-18
+  - RDR-16 here: One short message: “The highlight is back.” Each thing has one name everywhere: highlight, underline, note, bookmark. Gain: The app speaks like a person. How it was: “Comment on the page (C) — save or edit”, and the name of a hidden folder, are working words.
+- **The file of the book is gone** · `read-more-02-was` `read-more-02-now` `ar-read-more-02-was` `ar-read-more-02-now` · RDR-18
 - **Text of scanned pages** · `read-more-03-now` `ar-read-more-03-now`
   - Belongs to the area “PDF tools” and is looked at there.
-- **Bookmark the page** · `read-more-04-now` `read-more-04-better` `ar-read-more-04-now` `ar-read-more-04-better` · RDR-17
+- **Bookmark the page** · `read-more-04-was` `read-more-04-now` `ar-read-more-04-was` `ar-read-more-04-now` · RDR-17
 
 ### Sizes and themes
 

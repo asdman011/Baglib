@@ -6,8 +6,7 @@ The sources and lists, the articles, reading one with notes and cards, adding an
 
 - **State:** drawn; suggestions wait · Jira KEY-928
 - **Design:** https://claude.ai/artifact/18SvaYVTbD2sSjbfx3jH5p (private to the user) · saved 2026-12-29, version 1798508650-4f33
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
-- **Pictures:** 106. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 117. A name in `this form` is a picture: `docs/design/previews/feed/<name>.webp`. Its page is `docs/design/canvases/feed/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Real websites and films from the internet, hundreds of sources, the reminder for Raqa'iq, choosing the articles of a page by pointing, files with a list of sources, a touch screen, everything with the keyboard alone
 
@@ -47,18 +46,18 @@ Broken · Small work · **Repaired on 28 December 2026 (KEY-933)** · `fed-sub-0
 
 ### FED-05 · Three rows of filters above the list
 
-Confusing · Medium work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-better` `ar-fed-l-01-now` `ar-fed-l-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-962)** · `fed-l-01-was` `fed-l-01-now` `ar-fed-l-01-was` `ar-fed-l-01-now`
 
-- Now: Kind, subject and “Unread only” take the room of an article. The subjects are cut and have a scroll bar. “Unread only” stands beside “All Unread”.
-- Change: One filter button. What is chosen shows as one small mark that you can take away.
+- How it was: Kind, subject and “Unread only” take the room of an article. The subjects are cut and have a scroll bar. “Unread only” stands beside “All Unread”.
+- Now: One filter button. What is chosen shows as one small mark that you can take away.
 - Gain: One article more on the screen, and no doubt about what you see.
 
 ### FED-06 · Two rows with eleven buttons above every article
 
-Confusing · Medium work · **Waiting for the user** · `fed-read-01-now` `fed-read-01-better` `ar-fed-read-01-now` `ar-fed-read-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-962)** · `fed-read-01-was` `fed-read-01-now` `ar-fed-read-01-was` `ar-fed-read-01-now`
 
-- Now: “Integrated Browser”, “Refresh article”, “Free copy”, “Mark Unread” and “Add to List” are always there, though you need them rarely.
-- Change: One row: easy to read or the website itself, read later, star, notes, the article alone, and keeping it. The rest is in the menu.
+- How it was: “Integrated Browser”, “Refresh article”, “Free copy”, “Mark Unread” and “Add to List” are always there, though you need them rarely.
+- Now: One row: easy to read or the website itself, read later, star, notes, the article alone, and keeping it. The rest is in the menu.
 - Gain: More article, less machine.
 
 ### FED-07 · Four pages with the words of a programmer
@@ -79,10 +78,10 @@ Confusing · Medium work · **Waiting for the user** · `fed-know-01-now` `fed-k
 
 ### FED-11 · The reason is written for a machine
 
-Confusing · Small work · **Waiting for the user** · `fed-he-01-now` `fed-he-01-better` `ar-fed-he-01-now` `ar-fed-he-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-958)** · `fed-he-01-was` `fed-he-01-now` `ar-fed-he-01-was` `ar-fed-he-01-now`
 
-- Now: “net::ERR_NAME_NOT_RESOLVED”, “HTTP 404”, “Fetch warning · failed attempts in a row: 2”.
-- Change: What it means, whether it will pass by itself, and the one thing that helps.
+- How it was: “net::ERR_NAME_NOT_RESOLVED”, “HTTP 404”, “Fetch warning · failed attempts in a row: 2”.
+- Now: What it means, whether it will pass by itself, and the one thing that helps.
 - Gain: You know whether you must do something.
 
 ### FED-12 · A rule is a form with codes
@@ -95,18 +94,18 @@ Confusing · Medium work · **Waiting for the user** · `fed-rule-01-now` `fed-r
 
 ### FED-09 · In Arabic the name of the place is cut
 
-Untidy · Small work · **Waiting for the user** · `fed-theme-01-now` `ar-fed-theme-01-now` `ar-fed-theme-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-958)** · `fed-theme-01-was` `fed-theme-01-now` `ar-fed-theme-01-was` `ar-fed-theme-01-now`
 
-- Now: As soon as a source has a problem, «الرافد» becomes “الرا…” and the words of the button beside it break into two lines.
-- Change: The name first, and one small button with a plus.
+- How it was: As soon as a source has a problem, «الرافد» becomes “الرا…” and the words of the button beside it break into two lines.
+- Now: The name first, and one small button with a plus.
 - Gain: The head of the page stays calm.
 
 ### FED-10 · Every article has only a day
 
-Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-better` `ar-fed-l-01-now` `ar-fed-l-01-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-958)** · `fed-l-01-was` `fed-l-01-now` `ar-fed-l-01-was` `ar-fed-l-01-now`
 
-- Now: Five articles say “Dec 28”. In Arabic the numbers at the left are not Arabic ones.
-- Change: “2 hours ago”, “Yesterday”. Arabic digits in Arabic.
+- How it was: Five articles say “Dec 28”. In Arabic the numbers at the left are not Arabic ones.
+- Now: “2 hours ago”, “Yesterday”. Arabic digits in Arabic.
 - Gain: You see what is new.
 
 ## Scenarios
@@ -119,12 +118,14 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 
 ### The list
 
-- **Unread** · `fed-l-01-now` `fed-l-01-better` `ar-fed-l-01-now` `ar-fed-l-01-better` · FED-05, FED-10
+- **Unread** · `fed-l-01-was` `fed-l-01-now` `ar-fed-l-01-was` `ar-fed-l-01-now` · FED-05, FED-10
   - Three columns: where from, what, and the article. Pictures, the first lines and a dot for unread.
-- **One subject** · `fed-fil-02-now` `ar-fed-fil-02-now` · FED-05
-  - FED-05 here: The chosen subject is half hidden at the edge.
-- **Coming back later** · `fed-fil-03-now` `ar-fed-fil-03-now` · FED-05
-  - FED-05 here: The filter is still on when you return, and “All Unread 8” above two articles is the only hint.
+- **The filter** · `fed-fil-00-now` `ar-fed-fil-00-now`
+  - New since 29 December 2026: kind, subject and “Unread only” behind one button. What you choose stands under the bar in words, and one press takes it away.
+- **One subject** · `fed-fil-02-was` `fed-fil-02-now` `ar-fed-fil-02-was` `ar-fed-fil-02-now` · FED-05
+  - FED-05 here: One filter button. What is chosen shows as one small mark that you can take away. Gain: One article more on the screen, and no doubt about what you see. How it was: The chosen subject is half hidden at the edge.
+- **Coming back later** · `fed-fil-03-was` `fed-fil-03-now` `ar-fed-fil-03-was` `ar-fed-fil-03-now` · FED-05
+  - FED-05 here: One filter button. What is chosen shows as one small mark that you can take away. Gain: One article more on the screen, and no doubt about what you see. How it was: The filter is still on when you return, and “All Unread 8” above two articles is the only hint.
 - **Only videos** · `fed-fil-01-now` `ar-fed-fil-01-now`
   - Quick and clear.
 - **Searching for a word** · `fed-find-01-now` `ar-fed-find-01-now` · FED-03
@@ -136,12 +137,12 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
 - **Giving a subject** · `fed-sub-01-now` `ar-fed-sub-01-now` · FED-04
 - **Everything marked as read** · `fed-mark-01-now` `ar-fed-mark-01-now`
   - Since 28 December 2026 the page says “Everything is read”, and Undo brings the marks back.
-- **The menu** · `fed-more-01-now` `ar-fed-more-01-now`
-  - One line, as on every screen.
+- **The menu of an article** · `fed-more-01-now` `ar-fed-more-01-now`
+  - Since 29 December 2026 what you need rarely stands here: read or unread, a list, getting the article again, a free copy.
 
 ### An article
 
-- **Reading** · `fed-read-01-now` `fed-read-01-better` `ar-fed-read-01-now` `ar-fed-read-01-better` · FED-06, FED-01
+- **Reading** · `fed-read-01-was` `fed-read-01-now` `ar-fed-read-01-was` `ar-fed-read-01-now` · FED-06, FED-01
   - Only the article: no advertising, no menus of the website.
   - FED-01 here: The same letters and spaces as in the reader: headings, points, quotes. Gain: A long article can be read. How it was: The first lines are there, but see further down. Picture: It already shows the repaired screen. The one from before was not kept.
 - **Further down** · `fed-read-03-now` `ar-fed-read-03-now` · FED-01
@@ -155,8 +156,8 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
   - FED-08 here: Your note stands at the very bottom, in small letters.
 - **About the author** · `fed-know-03-now` `ar-fed-know-03-now`
   - It says openly that nothing is known about this author.
-- **Looking for a free copy** · `fed-free-01-now` `ar-fed-free-01-now` · FED-06
-  - FED-06 here: “No DOI was found for this article”: true for nearly every article that is not a study. The message squeezes the buttons until their words break.
+- **Looking for a free copy** · `fed-free-01-was` `fed-free-01-now` `ar-fed-free-01-was` `ar-fed-free-01-now` · FED-06
+  - FED-06 here: One row: easy to read or the website itself, read later, star, notes, the article alone, and keeping it. The rest is in the menu. Gain: More article, less machine. How it was: “No DOI was found for this article”: true for nearly every article that is not a study. The message squeezes the buttons until their words break.
 - **Into a list** · `fed-add-list-now` `ar-fed-add-list-now`
   - A list with a tick.
 - **Keeping it** · `fed-save-01-now` `ar-fed-save-01-now`
@@ -203,19 +204,19 @@ Untidy · Small work · **Waiting for the user** · `fed-l-01-now` `fed-l-01-bet
   - Since 28 December 2026 it says what will go and what stays: articles with a star, put aside, in a list or with notes stay.
 - **Changing it** · `fed-edit-01-now` `ar-fed-edit-01-now` · FED-07
   - FED-07 here: Two addresses, a “category slug” and a “subject mode”: name and place would be enough, the rest under “More”.
-- **Sources with problems** · `fed-he-01-now` `fed-he-01-better` `ar-fed-he-01-now` `ar-fed-he-01-better` · FED-11
+- **Sources with problems** · `fed-he-01-was` `fed-he-01-now` `ar-fed-he-01-was` `ar-fed-he-01-now` · FED-11
 - **Rules** · `fed-rule-01-now` `fed-rule-01-better` `ar-fed-rule-01-now` `ar-fed-rule-01-better` · FED-12
 - **With one rule** · `fed-rule-02-now` `ar-fed-rule-02-now`
   - Rules can be turned off without losing them.
 
 ### Sizes and themes
 
-- **The smallest window** · `fed-min-01-now` `ar-fed-min-01-now` · FED-06
-  - FED-06 here: The buttons take three rows, and their words break.
+- **The smallest window** · `fed-min-01-was` `fed-min-01-now` `ar-fed-min-01-was` `ar-fed-min-01-now` · FED-06
   - Three columns still work.
+  - FED-06 here: One row: easy to read or the website itself, read later, star, notes, the article alone, and keeping it. The rest is in the menu. Gain: More article, less machine. How it was: The buttons take three rows, and their words break.
 - **A large screen** · `fed-hd-01-now` `ar-fed-hd-01-now`
   - The article keeps a good width.
-- **In the other theme** · `fed-theme-01-now` `ar-fed-theme-01-now` `ar-fed-theme-01-better` · FED-09
+- **In the other theme** · `fed-theme-01-was` `fed-theme-01-now` `ar-fed-theme-01-was` `ar-fed-theme-01-now` · FED-09
   - Everything can be read.
 
 ## Other pages

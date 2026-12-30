@@ -6,7 +6,6 @@ Hadith collections, their explanations, search, lists and cards.
 
 - **State:** drawn; suggestions wait · Jira KEY-901
 - **Design:** https://claude.ai/artifact/K9g48TLV4QrxcQPXzp6CAY (private to the user) · saved 2026-12-29, version 1798513211-f1ea
-- **The app has changed since; not shown here yet:** small suggestions built (KEY-954)
 - **Pictures:** 167. A name in `this form` is a picture: `docs/design/previews/sunnah/<name>.webp`. Its page is `docs/design/canvases/sunnah/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Importing another file of collections, pages of Shamela on the web, the share window of Windows, dragging a hadith into a note, adding a hadith to a note, answers of an AI, a touch screen, everything with the keyboard alone, the copy buttons.
@@ -55,10 +54,10 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-954)** · `sun-find-
 
 ### SUN-06 · The commentary begins far down, under lines for programmers
 
-Confusing · Medium work · **Waiting for the user** · `sun-panel-01-now` `sun-panel-01-better` `ar-sun-panel-01-now` `ar-sun-panel-01-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-969)** · `sun-panel-01-was` `sun-panel-01-now` `ar-sun-panel-01-was` `ar-sun-panel-01-now`
 
-- Now: “Shamela:1673:v1:p9:s2880629”, “Automated text match score: 100% — not a correctness probability”, three buttons; and then the whole hadith again, which stands beside it.
-- Change: Name of the book, author and page. The commentary begins at once. The rest is behind the “i”.
+- How it was: “Shamela:1673:v1:p9:s2880629”, “Automated text match score: 100% — not a correctness probability”, three buttons; and then the whole hadith again, which stands beside it.
+- Now: Name of the book, author and page. The commentary begins at once. The rest is behind the “i”.
 - Gain: You read Ibn Hajar where you now read numbers.
 
 ### SUN-08 · Commentary is there twice, and “Related” hides four other things
@@ -237,10 +236,10 @@ Untidy · Small work · **Waiting for the user** · `sun-go-02-now` `sun-go-02-b
 
 ### The study panel
 
-- **Commentary** · `sun-panel-01-now` `sun-panel-01-better` `ar-sun-panel-01-now` `ar-sun-panel-01-better` · SUN-06
+- **Commentary** · `sun-panel-01-was` `sun-panel-01-now` `ar-sun-panel-01-was` `ar-sun-panel-01-now` · SUN-06
 - **Commentary of al-Nawawi on Muslim** · `sun-panel-02-now` · SUN-06
-  - SUN-06 here: The same lines above it.
   - Each collection has its own commentary.
+  - SUN-06 here: Name of the book, author and page. The commentary begins at once. The rest is behind the “i”. Gain: You read Ibn Hajar where you now read numbers. How it was: The same lines above it.
 - **“Beside the hadith”** · `sun-panel-03-was` `sun-panel-03-now` `ar-sun-panel-03-was` `ar-sun-panel-03-now` · SUN-07
 - **“Compact text area”** · `sun-panel-04-now` · SUN-07
   - SUN-07 here: Take the button away. A large view of the commentary takes its place. Gain: One button less, and lines you can read. How it was: The same text in a smaller box. Nobody will miss it.

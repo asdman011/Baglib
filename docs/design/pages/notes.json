@@ -1,0 +1,66 @@
+[
+ {
+  "id": "not-person-01",
+  "name": "The window about a person",
+  "does": "opens when you press the name of a scholar, author or narrator that is linked in a note",
+  "task": "KEY-868",
+  "en": {
+   "picture": ".baglib-data/atlas-shots/notes11/now/person-en.png",
+   "window": [
+    1456,
+    939
+   ],
+   "links": [
+    {
+     "at": [
+      935,
+      407,
+      28,
+      28
+     ],
+     "name": "Close",
+     "say": "Closes the window. The note stays open."
+    },
+    {
+     "at": [
+      493,
+      507,
+      470,
+      36
+     ],
+     "name": "تهافت الفلاسفة",
+     "to": "read-open-01"
+    }
+   ]
+  },
+  "ar": {
+   "picture": ".baglib-data/atlas-shots/notes11/now/person-ar.png",
+   "window": [
+    1456,
+    939
+   ],
+   "links": [
+    {
+     "at": [
+      493,
+      407,
+      28,
+      28
+     ],
+     "name": "إغلاق",
+     "say": "يغلق النافذة، وتبقى الملاحظة مفتوحة."
+    },
+    {
+     "at": [
+      493,
+      507,
+      470,
+      36
+     ],
+     "name": "تهافت الفلاسفة",
+     "to": "read-open-01"
+    }
+   ]
+  }
+ }
+]

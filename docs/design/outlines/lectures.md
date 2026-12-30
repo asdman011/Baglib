@@ -6,8 +6,7 @@ Films and recordings: series, the player, what is said, notes at a moment, writi
 
 - **State:** drawn; suggestions wait · Jira KEY-917
 - **Design:** https://claude.ai/artifact/HgMGJpLWoHv7mZge11vavo (private to the user) · saved 2026-12-28, version 1798477065-b17a
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: a line says the text was written from the sound; a sentence can be corrected
-- **Pictures:** 190. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 198. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows, the small film above other windows, the blurring of faces, looking for new videos, a lecture of many hours, a touch screen.
 
@@ -31,50 +30,50 @@ Confusing · Small work · **Waiting for the user** · `lec-write-01-now` `lec-w
 
 ### LEC-03 · The next lecture announces itself in tiny letters
 
-Confusing · Small work · **Waiting for the user** · `lec-end-01-now` `lec-end-01-better` `ar-lec-end-01-now` `ar-lec-end-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-end-01-was` `lec-end-01-now` `ar-lec-end-01-was` `ar-lec-end-01-now`
 
-- Now: “Next: What stays. Playback starts in (seconds): 4. Cancel automatic playback.” Three small lines, underlined, at the edge. Before you have read them, the next lecture is playing.
-- Change: A clear card with the name, the seconds, “Play now” and “Stay here”.
+- How it was: “Next: What stays. Playback starts in (seconds): 4. Cancel automatic playback.” Three small lines, underlined, at the edge. Before you have read them, the next lecture is playing.
+- Now: A clear card with the name, the seconds, “Play now” and “Stay here”.
 - Gain: You decide in time.
 
 ### LEC-04 · Nothing says how a note is kept
 
-Confusing · Small work · **Waiting for the user** · `lec-one-10-now` `lec-one-10-better` `ar-lec-one-10-now` `ar-lec-one-10-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-one-10-was` `lec-one-10-now` `ar-lec-one-10-was` `ar-lec-one-10-now`
 
-- Now: “Write what you heard, or /” stands in the line. What “/” does is not said, and not that Enter keeps the note. There is no button either. After deleting a note, the message “Undo” lies on this line.
-- Change: “Write a note for this moment”. As soon as you write, “Enter keeps it at 0:27” and a button. Messages stand above the line.
+- How it was: “Write what you heard, or /” stands in the line. What “/” does is not said, and not that Enter keeps the note. There is no button either. After deleting a note, the message “Undo” lies on this line.
+- Now: “Write a note for this moment”. As soon as you write, “Enter keeps it at 0:27” and a button. Messages stand above the line.
 - Gain: You write without thinking about it.
 
 ### LEC-07 · Buttons that cannot work
 
-Confusing · Small work · **Waiting for the user** · `lec-state-03-now` `lec-state-03-better` `ar-lec-state-03-now` `ar-lec-state-03-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-state-03-was` `lec-state-03-now` `ar-lec-state-03-was` `ar-lec-state-03-now`
 
-- Now: The file is gone, but “Play”, “Write down what is said” and the speed are still offered, and do nothing. The line above is a path of a disk. For a broken file it says “It may use a codec the app does not support”.
-- Change: One calm message in place of the film: what may have happened, “Find the file”, “Try again”, and that your notes are still here.
+- How it was: The file is gone, but “Play”, “Write down what is said” and the speed are still offered, and do nothing. The line above is a path of a disk. For a broken file it says “It may use a codec the app does not support”.
+- Now: One calm message in place of the film: what may have happened, “Find the file”, “Try again”, and that your notes are still here.
 - Gain: You know what to do.
 
 ### LEC-09 · In a small window two good things are gone
 
-Confusing · Small work · **Waiting for the user** · `lec-size-01-now` `lec-size-01-better` `ar-lec-size-01-now` `ar-lec-size-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-size-01-was` `lec-size-01-now` `ar-lec-size-01-was` `ar-lec-size-01-now`
 
-- Now: The field to search what is said has vanished, without a sign in its place. The large sentence under the film is gone too, though there is room for it.
-- Change: A magnifier in the bar, and the sentence between the film and your notes.
+- How it was: The field to search what is said has vanished, without a sign in its place. The large sentence under the film is gone too, though there is room for it.
+- Now: A magnifier in the bar, and the sentence between the film and your notes.
 - Gain: It works beside another window, too.
 
 ### LEC-10 · A PDF by mistake gives a list of ten formats
 
-Confusing · Small work · **Waiting for the user** · `lec-drop-02-now` `lec-drop-02-better` `ar-lec-drop-02-now` `ar-lec-drop-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-drop-02-was` `lec-drop-02-now` `ar-lec-drop-02-was` `ar-lec-drop-02-now`
 
-- Now: “Unsupported media format or unavailable file. Choose MP4, M4V, MOV, MKV, WebM …” It does not say which file, and not that a book belongs in the Library.
-- Change: One sentence with the name of the file, and a button that puts the book where it belongs.
+- How it was: “Unsupported media format or unavailable file. Choose MP4, M4V, MOV, MKV, WebM …” It does not say which file, and not that a book belongs in the Library.
+- Now: One sentence with the name of the file, and a button that puts the book where it belongs.
 - Gain: A small slip is put right with one press.
 
 ### LEC-11 · A lecture cannot get another name
 
-Confusing · Small work · **Waiting for the user** · `lec-all-03-now` `lec-all-03-better` `ar-lec-all-03-now` `ar-lec-all-03-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-all-03-was` `lec-all-03-now` `ar-lec-all-03-was` `ar-lec-all-03-now`
 
-- Now: A recording keeps the name of its file for ever: “VID-20260311-WA0007”, or a name of seven lines. A series can be renamed, a lecture cannot. “Move up” and “Move down” stand here although the cards lie side by side.
-- Change: Another name, earlier and later in the series, write down what is said, mark as heard.
+- How it was: A recording keeps the name of its file for ever: “VID-20260311-WA0007”, or a name of seven lines. A series can be renamed, a lecture cannot. “Move up” and “Move down” stand here although the cards lie side by side.
+- Now: Another name, earlier and later in the series, write down what is said, mark as heard.
 - Gain: Your list has the names you gave.
 
 ### LEC-05 · Small windows from another time
@@ -128,8 +127,8 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
 - **The folder as a series** · `lec-ask-04-now` `ar-lec-ask-04-now`
   - A folder becomes a series by itself.
 - **Dropping a file on the page** · `lec-drop-01-now` `ar-lec-drop-01-now` · LEC-10
-  - LEC-10 here: Nothing changes on the page while you hold a file over it, so you do not know that you may drop it.
-- **A file that does not fit** · `lec-drop-02-now` `lec-drop-02-better` `ar-lec-drop-02-now` `ar-lec-drop-02-better` · LEC-10
+  - LEC-10 here: One sentence with the name of the file, and a button that puts the book where it belongs. Gain: A small slip is put right with one press. How it was: Nothing changes on the page while you hold a file over it, so you do not know that you may drop it.
+- **A file that does not fit** · `lec-drop-02-was` `lec-drop-02-now` `ar-lec-drop-02-was` `ar-lec-drop-02-now` · LEC-10
 
 ### All lectures
 
@@ -137,7 +136,10 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
   - “You stopped at 0:27”, your last note, and one button to go on. Exactly what you want when you come back.
 - **Further down** · `lec-all-02-now` `ar-lec-all-02-now` · LEC-08
   - LEC-08 here: A name with seven lines, and a series called “en”.
-- **The menu of a card** · `lec-all-03-now` `lec-all-03-better` `ar-lec-all-03-now` `ar-lec-all-03-better` · LEC-11
+- **A new name** · `lec-all-10-now` `ar-lec-all-10-now`
+  - The file on your disk keeps its own name.
+  - An empty name is not taken.
+- **The menu of a card** · `lec-all-03-was` `lec-all-03-now` `ar-lec-all-03-was` `ar-lec-all-03-now` · LEC-11
 - **Into a series** · `lec-all-04-now` `ar-lec-all-04-now`
   - The present one has a mark.
 - **The menu of a series** · `lec-all-05-now` `ar-lec-all-05-now`
@@ -203,7 +205,7 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
 
 ### Notes at a moment
 
-- **Writing** · `lec-one-10-now` `lec-one-10-better` `ar-lec-one-10-now` `ar-lec-one-10-better` · LEC-04
+- **Writing** · `lec-one-10-was` `lec-one-10-now` `ar-lec-one-10-was` `ar-lec-one-10-now` · LEC-04
   - The film stops while you write, and the moment is kept.
 - **It is kept** · `lec-note-01-now` `ar-lec-note-01-now`
   - Stands at once between the sentences.
@@ -213,9 +215,9 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
   - In the order of the lecture.
 - **Changing one** · `lec-note-04-now` `ar-lec-note-04-now`
   - In its place, without a window.
-- **Deleting one** · `lec-note-05-now` `ar-lec-note-05-now` · LEC-04
-  - LEC-04 here: The message covers the line in which you write.
+- **Deleting one** · `lec-note-05-was` `lec-note-05-now` `ar-lec-note-05-was` `ar-lec-note-05-now` · LEC-04
   - Can be undone.
+  - LEC-04 here: “Write a note for this moment”. As soon as you write, “Enter keeps it at 0:27” and a button. Messages stand above the line. Gain: You write without thinking about it. How it was: The message covers the line in which you write.
 
 ### The text of what is said
 
@@ -275,7 +277,7 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
 
 ### The end, and faults
 
-- **The end of a lecture** · `lec-end-01-now` `lec-end-01-better` `ar-lec-end-01-now` `ar-lec-end-01-better` · LEC-03
+- **The end of a lecture** · `lec-end-01-was` `lec-end-01-now` `ar-lec-end-01-was` `ar-lec-end-01-now` · LEC-03
 - **The next one plays** · `lec-end-02-now` `ar-lec-end-02-now`
   - By itself, if you want it.
 - **Back in the list** · `lec-end-03-now` `ar-lec-end-03-now`
@@ -285,15 +287,17 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
   - The sentence that is said now stands large in the middle. A good use of the free space.
 - **A file is missing** · `lec-state-02-now` `ar-lec-state-02-now`
   - The card says so.
-- **Opening it** · `lec-state-03-now` `lec-state-03-better` `ar-lec-state-03-now` `ar-lec-state-03-better` · LEC-07
+- **Opening it** · `lec-state-03-was` `lec-state-03-now` `ar-lec-state-03-was` `ar-lec-state-03-now` · LEC-07
 - **A broken file in the list** · `lec-state-04-now` `ar-lec-state-04-now`
   - It looks like the others until you open it.
-- **Opening it** · `lec-state-05-now` `ar-lec-state-05-now` · LEC-07
-  - LEC-07 here: “codec” is a word for experts, and the large play button does nothing.
+- **Opening it** · `lec-state-05-was` `lec-state-05-now` `ar-lec-state-05-was` `ar-lec-state-05-now` · LEC-07
+  - LEC-07 here: One calm message in place of the film: what may have happened, “Find the file”, “Try again”, and that your notes are still here. Gain: You know what to do. How it was: “codec” is a word for experts, and the large play button does nothing.
 
 ### Sizes
 
-- **A lecture in a small window** · `lec-size-01-now` `lec-size-01-better` `ar-lec-size-01-now` `ar-lec-size-01-better` · LEC-09
+- **Searching in a small window** · `lec-size-06-now` `ar-lec-size-06-now`
+  - The magnifier opens the same search as in a wide window; the cross closes it.
+- **A lecture in a small window** · `lec-size-01-was` `lec-size-01-now` `ar-lec-size-01-was` `ar-lec-size-01-now` · LEC-09
   - One column, in the right order.
 - **The list in a small window** · `lec-size-02-now` `ar-lec-size-02-now`
   - Two cards beside each other.

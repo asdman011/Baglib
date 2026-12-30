@@ -6,8 +6,7 @@ What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-29, version 1798510871-1c97
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the quick note, the prayer card, the greeting and the wording (KEY-950); KEY-956: Pause for prayer lets you choose how long and really pauses
-- **Pictures:** 67. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 71. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).
 
@@ -142,7 +141,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-w
 - **The end of the page** · `home-day-02-was` `home-day-02-now` `ar-home-day-02-was` `ar-home-day-02-now` · HOM-02, HOM-08
 - **All books of today** · `home-day-03-now` `ar-home-day-03-now`
   - All books you are reading, with a bar for each. Two arrows change the order, and the first stands in the card.
-- **All courses** · `home-day-04-now` `ar-home-day-04-now` · HOM-08
+- **All courses** · `home-day-04-was` `home-day-04-now` `ar-home-day-04-was` `ar-home-day-04-now` · HOM-08
   - Your own courses and those from Coursera stand in one list, and the arrows change the order.
   - HOM-08 here: The course you used last stands first. Those not begun come at the end. Your own order still counts. Gain: One press takes you back to where you were. How it was: The course not begun stands above the one with 25 percent.
 - **An ordinary page of the Quran** · `home-day-05-now` `home-day-05-better` `ar-home-day-05-now` `ar-home-day-05-better` · HOM-10
@@ -164,7 +163,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-w
 - **Write a note** · `home-note-01-was` `home-note-01-now` `ar-home-note-01-was` `ar-home-note-01-now` · HOM-07, HOM-02
   - HOM-02 here: The page ends a little lower, so nothing lies under the round button. Gain: Every button can be pressed. How it was: The round button lies on the note here too. Picture: It already shows the repaired screen. The one from before was not kept.
 - **Its menu “…”** · `home-note-02-was` `home-note-02-now` `ar-home-note-02-was` `ar-home-note-02-now` · HOM-06
-- **Add a source** · `home-note-03-now` `ar-home-note-03-now` · HOM-06
+- **Add a source** · `home-note-03-was` `home-note-03-now` `ar-home-note-03-was` `ar-home-note-03-now` · HOM-06
   - One field finds books, notes, ayahs and hadiths.
   - HOM-06 here: A narrow menu that closes with Escape or with a press beside it, like all others. Gain: You are never stuck with an open menu. How it was: The menu stays open while you look for a source, and covers your text.
 - **The hint** · `home-note-04-now` `ar-home-note-04-now`

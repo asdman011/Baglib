@@ -6,7 +6,7 @@ Cards and decks: today's cards, making cards, the list of cards, options, number
 
 - **State:** drawn; suggestions wait · Jira KEY-916
 - **Design:** https://claude.ai/artifact/4WoXPWwa1K7dcXtukEtC8j (private to the user) · saved 2026-12-29, version 1798513390-2393
-- **Pictures:** 240. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 244. A name in `this form` is a picture: `docs/design/previews/review/<name>.webp`. Its page is `docs/design/canvases/review/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows (bringing in from Anki, pictures), cards with sound, decks made from a dictionary, a touch screen.
 
@@ -197,9 +197,9 @@ Idea · Small work · **Built on 29 December 2026 (KEY-955)** · `rev-rev-10-was
 - **The menu of a deck** · `rev-decks-05-was` `rev-decks-05-now` `ar-rev-decks-05-was` `ar-rev-decks-05-now` · REV-20
   - Everything about one deck in one place.
   - REV-20 here: Offered here, right after new cards, and on the page of a deck. Gain: New words stay longer. How it was: “Exercises & Practice” is one of the best things here, and stands in the sixth line of a menu behind a small wheel.
-- **Another name** · `rev-decks-06-now` `ar-rev-decks-06-now` · REV-12
+- **Another name** · `rev-decks-06-was` `rev-decks-06-now` `ar-rev-decks-06-was` `ar-rev-decks-06-now` · REV-12
   - REV-12 here: “Name” and “Inside”. The title of each window has the name of the deck. Gain: You know what you are changing. How it was: The window does not say which deck.
-- **Into another deck** · `rev-decks-07-now` `ar-rev-decks-07-now` · REV-12
+- **Into another deck** · `rev-decks-07-was` `rev-decks-07-now` `ar-rev-decks-07-was` `ar-rev-decks-07-now` · REV-12
   - REV-12 here: “Name” and “Inside”. The title of each window has the name of the deck. Gain: You know what you are changing. How it was: “Top level (no parent)”. The deck is not named.
 - **Deleting a deck** · `rev-decks-08-was` `rev-decks-08-now` `ar-rev-decks-08-was` `ar-rev-decks-08-now` · REV-04
 - **After deleting it** · `rev-decks-09-was` `rev-decks-09-now` `ar-rev-decks-09-was` `ar-rev-decks-09-now` · REV-04

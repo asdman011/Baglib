@@ -6,8 +6,8 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 
 - **State:** approved and built; new suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R (private to the user) · saved 2026-12-28, version 1798490479-4156
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); KEY-956: removing a step, stage or pathway says its name and offers Undo; KEY-956: one exam window with the plan day by day
-- **Pictures:** 220. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Right here, but not in the artifact online yet:** KEY-965
+- **Pictures:** 224. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The draft plan by an AI, an organisation account, writing files, choosing a picture, a touch screen, Coursera with an account (tried earlier)
 
@@ -15,10 +15,10 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 
 ### PTH-01 · A pathway cannot get another name
 
-Confusing · Small work · **Waiting for the user** · `chk-one-05-was` `chk-one-05-now` `chk-one-05-better` `ar-chk-one-05-was` `ar-chk-one-05-now` `ar-chk-one-05-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-965)** · `chk-one-05-was` `chk-one-05-now` `ar-chk-one-05-was` `ar-chk-one-05-now`
 
-- Now: A spelling mistake or a changed plan stays for ever: neither here nor on the card can the name be changed. A stage can be renamed.
-- Change: A pencil beside the name, and “Rename” in this menu.
+- How it was: A spelling mistake or a changed plan stays for ever: neither here nor on the card can the name be changed. A stage can be renamed.
+- Now: A pencil beside the name, and “Rename” in this menu.
 - Gain: A small correction no longer means beginning again.
 
 ### PTH-02 · Without internet there is only a white page
@@ -47,34 +47,34 @@ Confusing · Medium work · **Built on 29 December 2026 (KEY-956)** · `chk-del-
 
 ### PTH-05 · Changing a stage or a step is hidden behind the right button
 
-Confusing · Small work · **Waiting for the user** · `chk-stage-01-now` `chk-stage-01-better` `ar-chk-stage-01-now` `ar-chk-stage-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-965)** · `chk-stage-01-was` `chk-stage-01-now` `ar-chk-stage-01-was` `ar-chk-stage-01-now`
 
-- Now: Renaming, moving, “opens after” and deleting come only with the right button of the mouse. Nothing on the page hints at it.
-- Change: Three points at the end of each stage and each step, faint until the mouse is near. Stages can also be moved.
+- How it was: Renaming, moving, “opens after” and deleting come only with the right button of the mouse. Nothing on the page hints at it.
+- Now: Three points at the end of each stage and each step, faint until the mouse is near. Stages can also be moved.
 - Gain: You find by looking what you can do.
 
 ### PTH-09 · After the exam nothing changes
 
-Confusing · Small work · **Waiting for the user** · `chk-late-02-now` `chk-late-02-better` `ar-chk-late-02-now` `ar-chk-late-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-965)** · `chk-late-02-was` `chk-late-02-now` `ar-chk-late-02-was` `ar-chk-late-02-now`
 
-- Now: “The date has passed” stands in small letters, and BagLib goes on asking for the next pages as if the exam were still to come.
-- Change: One question: a new date, go on without one, or is the pathway finished?
+- How it was: “The date has passed” stands in small letters, and BagLib goes on asking for the next pages as if the exam were still to come.
+- Now: One question: a new date, go on without one, or is the pathway finished?
 - Gain: An old plan does not lie about for ever.
 
 ### PTH-12 · What you search for appears below the edge
 
-Confusing · Small work · **Waiting for the user** · `chk-all-05-now` `chk-all-05-better` `ar-chk-all-05-now` `ar-chk-all-05-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-965)** · `chk-all-05-was` `chk-all-05-now` `ar-chk-all-05-was` `ar-chk-all-05-now`
 
-- Now: You write “algebra” at the top, and nothing seems to happen: the large card of another pathway and “Coming up” stay. The result is far below. When nothing is found, the page looks the same too.
-- Change: While you search, only what fits is shown, directly under the field, with the word marked.
+- How it was: You write “algebra” at the top, and nothing seems to happen: the large card of another pathway and “Coming up” stay. The result is far below. When nothing is found, the page looks the same too.
+- Now: While you search, only what fits is shown, directly under the field, with the word marked.
 - Gain: You see at once whether it was found.
 
 ### PTH-13 · What you search for is cut off in the small window
 
-Confusing · Small work · **Waiting for the user** · `chk-step-08-now` `chk-step-08-better` `ar-chk-step-08-now` `ar-chk-step-08-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-965)** · `chk-step-08-was` `chk-step-08-now` `ar-chk-step-08-was` `ar-chk-step-08-now`
 
-- Now: The window stays as low as before. Under the field there is room for half a line, so “No matching results” is cut, and a list of results can only be read line by line. Nothing says that an ayah is found by its number.
-- Change: The window grows, and shows notes, hadiths and a hint for ayahs below the field.
+- How it was: The window stays as low as before. Under the field there is room for half a line, so “No matching results” is cut, and a list of results can only be read line by line. Nothing says that an ayah is found by its number.
+- Now: The window grows, and shows notes, hadiths and a hint for ayahs below the field.
 - Gain: You can choose, instead of guessing.
 
 ### PTH-06 · “Account and import” opens a grey block below the edge
@@ -129,9 +129,9 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - Each card says the next step and the days that are left.
 - **Only research** · `chk-all-04-now` `ar-chk-all-04-now`
   - Two presses, nothing more.
-- **Searching** · `chk-all-05-now` `chk-all-05-better` `ar-chk-all-05-now` `ar-chk-all-05-better` · PTH-12
-- **Nothing found** · `chk-all-06-now` `ar-chk-all-06-now` · PTH-12
-  - PTH-12 here: “No pathway matches this search” stands at the lower edge, under another pathway.
+- **Searching** · `chk-all-05-was` `chk-all-05-now` `ar-chk-all-05-was` `ar-chk-all-05-now` · PTH-12
+- **Nothing found** · `chk-all-06-was` `chk-all-06-now` `ar-chk-all-06-was` `ar-chk-all-06-now` · PTH-12
+  - PTH-12 here: While you search, only what fits is shown, directly under the field, with the word marked. Gain: You see at once whether it was found. How it was: “No pathway matches this search” stands at the lower edge, under another pathway.
 - **The menu of a card** · `chk-all-07-now` `ar-chk-all-07-now`
   - Two lines.
 
@@ -167,8 +167,10 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - It says what opens it.
 - **The end of the page** · `chk-one-04-now` `ar-chk-one-04-now`
   - Everything else in the order of the stages.
-- **More** · `chk-one-05-was` `chk-one-05-now` `chk-one-05-better` `ar-chk-one-05-was` `ar-chk-one-05-now` `ar-chk-one-05-better` · PTH-01, PTH-03
+- **More** · `chk-one-05-was` `chk-one-05-now` `ar-chk-one-05-was` `ar-chk-one-05-now` · PTH-01, PTH-03
   - PTH-03 here: One window. The only thing the old one had alone, the plan day by day, folds out below the sentence “It fits”. Gain: One place, one answer. How it was: “Exam & Re-plan” stands directly under the button “Exam & schedule” and opens another window for the same date.
+- **Another name** · `chk-one-09-now` `ar-chk-one-09-now`
+  - In its place, with the pencil beside the name or “Rename” in the menu. An empty name is refused.
 - **Saved as a template** · `chk-one-06-now` `ar-chk-one-06-now`
   - One line, and it can be chosen for the next pathway.
 - **After “Mark as done”** · `chk-one-08-now` `ar-chk-one-08-now`
@@ -182,9 +184,9 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
 
 ### Steps
 
-- **The menu of a step** · `chk-step-01-now` `ar-chk-step-01-now` · PTH-05
-  - PTH-05 here: It comes only with the right button of the mouse.
+- **The menu of a step** · `chk-step-01-was` `chk-step-01-now` `ar-chk-step-01-was` `ar-chk-step-01-now` · PTH-05
   - All that you need.
+  - PTH-05 here: Three points at the end of each stage and each step, faint until the mouse is near. Stages can also be moved. Gain: You find by looking what you can do. How it was: It comes only with the right button of the mouse.
 - **One step** · `chk-step-02-now` `ar-chk-step-02-now`
   - Its material and one button.
 - **Adding a source** · `chk-step-03-now` `ar-chk-step-03-now`
@@ -197,7 +199,7 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - Two fields.
 - **Two books in a step** · `chk-step-06-now` `ar-chk-step-06-now`
   - Each with its own pages, or whole chapters.
-- **A note, an ayah or a hadith** · `chk-step-08-now` `chk-step-08-better` `ar-chk-step-08-now` `ar-chk-step-08-better` · PTH-13
+- **A note, an ayah or a hadith** · `chk-step-08-was` `chk-step-08-now` `ar-chk-step-08-was` `ar-chk-step-08-now` · PTH-13
 - **What is done already** · `chk-step-09-now` `ar-chk-step-09-now`
   - A finished stage unfolds with one press.
 - **A new step** · `chk-step-10-now` `ar-chk-step-10-now`
@@ -207,7 +209,7 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
 
 ### Stages
 
-- **The menu of a stage** · `chk-stage-01-now` `chk-stage-01-better` `ar-chk-stage-01-now` `ar-chk-stage-01-better` · PTH-05
+- **The menu of a stage** · `chk-stage-01-was` `chk-stage-01-now` `ar-chk-stage-01-was` `ar-chk-stage-01-now` · PTH-05
 - **What must be done before** · `chk-stage-02-now` `ar-chk-stage-02-now`
   - Boxes with the other stages. It cannot be made to wait for itself.
 - **Another name** · `chk-stage-03-now` `ar-chk-stage-03-now`
@@ -242,7 +244,9 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
   - The same window, called “Deadline”.
 - **The exam is tomorrow** · `chk-late-01-now` `ar-chk-late-01-now`
   - It says so in one line.
-- **The exam has passed** · `chk-late-02-now` `chk-late-02-better` `ar-chk-late-02-now` `ar-chk-late-02-better` · PTH-09
+- **Finished after its exam** · `chk-late-03-now` `ar-chk-late-03-now`
+  - It no longer stands on top.
+- **The exam has passed** · `chk-late-02-was` `chk-late-02-now` `ar-chk-late-02-was` `ar-chk-late-02-now` · PTH-09
 - **In the list** · `chk-late-03-now` `ar-chk-late-03-now`
   - It no longer stands on top.
 

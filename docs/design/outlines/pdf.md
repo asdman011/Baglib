@@ -6,7 +6,6 @@ Editing, organising, converting, recognising text, signing and protecting.
 
 - **State:** drawn; suggestions wait · Jira KEY-890
 - **Design:** https://claude.ai/artifact/MYPcXFj6A55D2prRMY2ose (private to the user) · saved 2026-12-29, version 1798513556-5759
-- **The app has changed since; not shown here yet:** KEY-956: reading a whole scanned book shows the page, the time left and Stop; KEY-956: a tool stays open, with save and undo at its foot
 - **Pictures:** 176. A name in `this form` is a picture: `docs/design/previews/pdf/<name>.webp`. Its page is `docs/design/canvases/pdf/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A real answer of the AI, a watched folder, a foreign signature, the check for long-term storage, a real web page as PDF, cloud, the reply, filter and export of comments, signing on paper devices, each single choice inside a tool.

@@ -6,8 +6,7 @@ All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-29, version 1798513463-60a9
-- **The app has changed since; not shown here yet:** main buttons are evergreen, Delete is deep red (KEY-948, Claude Code); the list of shortcuts (press ?) shows this screen's keys first and real key names, and there are new keys (KEY-952, Claude Code); small suggestions built (KEY-953, KEY-954)
-- **Pictures:** 138. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 140. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
 
@@ -23,7 +22,7 @@ Broken · Small work · **Repaired on 28 December 2026** · `lib-many-02-was` `l
 
 ### LIB-02 · A loan without a date shows Arabic words in the English app
 
-Broken · Small work · **Repaired on 28 December 2026** · `lib-book-12-now` `ar-lib-book-12-now`
+Broken · Small work · **Repaired on 28 December 2026** · `lib-book-12-was` `lib-book-12-now` `ar-lib-book-12-was` `ar-lib-book-12-now`
 
 - How it was: Without a return date the history says “غير محدد” in the English app: the words are stored in the book’s data.
 - Now: An empty date stays empty, and the screen says “No return date” in your language.
@@ -258,7 +257,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-04-wa
 - **Edit the details** · `lib-book-05-now` `lib-book-05-better` `ar-lib-book-05-now` `ar-lib-book-05-better` · LIB-11
 - **Tags and people** · `ar-lib-book-07-now` · LIB-11
   - LIB-11 here: Part of the same window: it becomes the tab “People and subjects”. Adding and removing tags worked.
-- **Lend a book** · `lib-book-12-now` `ar-lib-book-12-now` · LIB-02, LIB-10
+- **Lend a book** · `lib-book-12-was` `lib-book-12-now` `ar-lib-book-12-was` `ar-lib-book-12-now` · LIB-02, LIB-10
   - LIB-10 here: The panel says who has it and since when, with “It is back” beside it. The card says “With Khalid”. The large button offers what is possible: add its pages with the phone. Gain: You find out before you search your shelves. How it was: The form for a new loan stays open although the book is already away. In the drawing the present loan comes first.
 - **Add to a series** · `lib-book-06-now`
   - Short and clear: choose a series, or make a new one from this book.

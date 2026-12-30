@@ -6,8 +6,8 @@ The list of all places, tabs, messages, the assistant, small windows.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RUNwdGsD8wLeoJrppEBDBh (private to the user) · saved 2026-12-29, version 1798510991-7311
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); the list of shortcuts (press ?) shows this screen's keys first and real key names, and there are new keys (KEY-952, Claude Code)
-- **Pictures:** 87. A name in `this form` is a picture: `docs/design/previews/top/<name>.webp`. Its page is `docs/design/canvases/top/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Right here, but not in the artifact online yet:** KEY-966
+- **Pictures:** 91. A name in `this form` is a picture: `docs/design/previews/top/<name>.webp`. Its page is `docs/design/canvases/top/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A real answer from an AI, dragging a tab out of the window or onto another.
 
@@ -39,42 +39,42 @@ Broken · Small work · **Repaired on 28 December 2026** · `top-ai-02-now` `ar-
 
 ### TOP-04 · Before you type, the search shows four keyboard shortcuts first
 
-Confusing · Small work · **Waiting for the user** · `top-find-01-now` `top-find-01-better` `ar-top-find-01-now` `ar-top-find-01-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-966)** · `top-find-01-was` `top-find-01-now` `ar-top-find-01-was` `ar-top-find-01-now`
 
-- Now: The first four lines are keyboard shortcuts under the name “Reader shortcuts”, one with the Arabic letter لا as a key.
-- Change: First where you were last, then what you can make, then the places. The shortcuts are one line at the end.
+- How it was: The first four lines are keyboard shortcuts under the name “Reader shortcuts”, one with the Arabic letter لا as a key.
+- Now: First where you were last, then what you can make, then the places. The shortcuts are one line at the end.
 - Gain: Ctrl+K and Enter bring you back to your book.
 
 ### TOP-05 · Searching “quran” shows four settings first and the Quran itself fifth
 
-Confusing · Small work · **Waiting for the user** · `top-find-02-now` `top-find-02-better` `ar-top-find-02-now` `ar-top-find-02-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-966)** · `top-find-02-was` `top-find-02-now` `ar-top-find-02-was` `ar-top-find-02-now`
 
-- Now: Four settings stand first. The Quran itself comes fifth, under “Commands”.
-- Change: A place with exactly this name stands first and says where you left off. Then texts, then settings.
+- How it was: Four settings stand first. The Quran itself comes fifth, under “Commands”.
+- Now: A place with exactly this name stands first and says where you left off. Then texts, then settings.
 - Gain: You type a word, press Enter, and you are there.
 
 ### TOP-08 · Messages are sorted by kind, so an old finished task stands above the newest message
 
-Confusing · Medium work · **Waiting for the user** · `top-msg-02-now` `top-msg-02-better` `ar-top-msg-02-now` `ar-top-msg-02-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-966)** · `top-msg-02-was` `top-msg-02-now` `ar-top-msg-02-was` `ar-top-msg-02-now`
 
-- Now: A task finished five hours ago stands first, with two buttons that cannot be pressed. The prayer that came 12 minutes ago stands below it. Each message has a heavy green button.
-- Change: The newest stands first, under “Today” and “Yesterday”. Finished ones become one quiet line. Only messages you can act on have buttons, and the buttons say what they do.
+- How it was: A task finished five hours ago stands first, with two buttons that cannot be pressed. The prayer that came 12 minutes ago stands below it. Each message has a heavy green button.
+- Now: The newest stands first, under “Today” and “Yesterday”. Finished ones become one quiet line. Only messages you can act on have buttons, and the buttons say what they do.
 - Gain: One look tells you what is new.
 
 ### TOP-09 · In the study tools the same long sentence stands twice and the field does not say what to write
 
-Confusing · Small work · **Waiting for the user** · `top-ai-05-now` `top-ai-05-better` `ar-top-ai-05-now` `ar-top-ai-05-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-966)** · `top-ai-05-was` `top-ai-05-now` `ar-top-ai-05-was` `ar-top-ai-05-now`
 
-- Now: The long sentence under the title stands again inside the field for your question. All tasks are grey and nothing says why.
-- Change: Two numbered steps: choose sources, then a task or a question. The field gives an example.
+- How it was: The long sentence under the title stands again inside the field for your question. All tasks are grey and nothing says why.
+- Now: Two numbered steps: choose sources, then a task or a question. The field gives an example.
 - Gain: You see where to begin.
 
 ### TOP-10 · In full screen the bar is gone and nothing says how to get it back
 
-Confusing · Small work · **Waiting for the user** · `top-size-04-now` `top-size-04-better` `ar-top-size-04-now` `ar-top-size-04-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-966)** · `top-size-04-was` `top-size-04-now` `ar-top-size-04-was` `ar-top-size-04-now`
 
-- Now: The whole bar disappears. Nothing says that it comes back at the top edge.
-- Change: One line for a few seconds, the first three times.
+- How it was: The whole bar disappears. Nothing says that it comes back at the top edge.
+- Now: One line for a few seconds, the first three times.
 - Gain: Nobody feels locked in.
 
 ### TOP-06 · In the list of all places two places stand alone on a row, and one name stands twice
@@ -139,7 +139,9 @@ Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04
 
 - **No messages** · `top-msg-01-now` `ar-top-msg-01-now`
   - One calm sentence, the quiet mode, and the way to the settings.
-- **Several messages** · `top-msg-02-now` `top-msg-02-better` `ar-top-msg-02-now` `ar-top-msg-02-better` · TOP-08
+- **Several messages** · `top-msg-02-was` `top-msg-02-now` `ar-top-msg-02-was` `ar-top-msg-02-now` · TOP-08
+- **The menu of the messages** · `top-msg-05-now` `ar-top-msg-05-now`
+  - Shows only one kind, or clears the messages after one more question.
 
 ### The assistant
 
@@ -151,15 +153,15 @@ Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04
   - One press gives the conversation the full height, one more brings it back.
 - **Add a source** · `top-ai-04-now` `ar-top-ai-04-now`
   - Books, notes, ayahs and hadiths in one list with a search.
-- **The study tools** · `top-ai-05-now` `top-ai-05-better` `ar-top-ai-05-now` `ar-top-ai-05-better` · TOP-09
+- **The study tools** · `top-ai-05-was` `top-ai-05-now` `ar-top-ai-05-was` `ar-top-ai-05-now` · TOP-09
 - **Hide its button** · `top-ai-06-now` `ar-top-ai-06-now`
   - Right-click hides the round button. It can be shown again in the settings.
 
 ### Search and small windows
 
-- **Search everything, before you type** · `top-find-01-now` `top-find-01-better` `ar-top-find-01-now` `ar-top-find-01-better` · TOP-04
-- **Search for “quran”** · `top-find-02-now` `top-find-02-better` `ar-top-find-02-now` `ar-top-find-02-better` · TOP-05
-- **Look up a word** · `top-find-03-now` `ar-top-find-03-now` · FND-04
+- **Search everything, before you type** · `top-find-01-was` `top-find-01-now` `ar-top-find-01-was` `ar-top-find-01-now` · TOP-04
+- **Search for “quran”** · `top-find-02-was` `top-find-02-now` `ar-top-find-02-was` `ar-top-find-02-now` · TOP-05
+- **Look up a word** · `top-find-03-was` `top-find-03-now` `ar-top-find-03-was` `ar-top-find-03-now` · FND-04
   - Opens over the page you are on and keeps your last words. This profile has no dictionaries yet, and the window offers to add them.
   - FND-04 here: How it was: The blue “Close” is one of the five colours of main buttons.
 - **The search in its own window** · `top-win-01-now` `ar-top-win-01-now`
@@ -175,7 +177,7 @@ Untidy · Small work · **Waiting for the user** · `top-tab-04-now` `top-tab-04
   - Everything stays reachable.
 - **The smallest window with ten tabs** · `top-size-03-now` `ar-top-size-03-now`
   - The row of tabs scrolls, and the open tab stays in view.
-- **Full screen** · `top-size-04-now` `top-size-04-better` `ar-top-size-04-now` `ar-top-size-04-better` · TOP-10
+- **Full screen** · `top-size-04-was` `top-size-04-now` `ar-top-size-04-was` `ar-top-size-04-now` · TOP-10
 - **Full screen, at the top edge** · `top-size-05-now` `ar-top-size-05-now`
   - The bar and the tabs slide in over the page and leave again by themselves.
 

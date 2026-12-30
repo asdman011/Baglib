@@ -6,8 +6,7 @@ The prayer times and their place, the athan and its messages, the lock at prayer
 
 - **State:** drawn; suggestions wait · Jira KEY-934
 - **Design:** https://claude.ai/artifact/RsT5XGnnjyQdKBaGqAF4fz (private to the user) · saved 2026-12-29, version 1798507907-c086
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code)
-- **Pictures:** 95. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 101. A name in `this form` is a picture: `docs/design/previews/prayer/<name>.webp`. Its page is `docs/design/canvases/prayer/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** How the athan sounds, a message while BagLib is closed, finding the place through the internet, a touch screen, everything with the keyboard alone
 
@@ -55,26 +54,26 @@ Confusing · Medium work · **Waiting for the user** · `pra-alert-02-now` `pra-
 
 ### PRA-07 · “Custom angles” can be chosen, but not written
 
-Confusing · Small work · **Waiting for the user** · `pra-city-06-now` `pra-city-06-better` `ar-pra-city-06-now` `ar-pra-city-06-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-city-06-was` `pra-city-06-now` `ar-pra-city-06-was` `ar-pra-city-06-now`
 
-- Now: There is no field for the angles anywhere. BagLib then quietly uses 18.5 and 17 degrees.
-- Change: Two fields appear, and below them the times they give today.
+- How it was: There is no field for the angles anywhere. BagLib then quietly uses 18.5 and 17 degrees.
+- Now: Two fields appear, and below them the times they give today.
 - Gain: Who follows a special calendar can set it.
 
 ### PRA-08 · Your wird stands here twice, or stands here without existing
 
-Confusing · Medium work · **Waiting for the user** · `pra-isl-01-now` `pra-isl-01-better` `ar-pra-isl-01-now` `ar-pra-isl-01-better`
+Confusing · Medium work · **Built on 29 December 2026 (KEY-962)** · `pra-isl-01-was` `pra-isl-01-now` `ar-pra-isl-01-was` `ar-pra-isl-01-now`
 
-- Now: Before you set a wird it already says “Surah 1 · Ayah 1, daily reading and revision cycle”. After you set one, the same wird is in two boxes with different words, and only the lower one is right.
-- Change: One box: first “Set my wird”, later today’s pages, how far you are, and one button.
+- How it was: Before you set a wird it already says “Surah 1 · Ayah 1, daily reading and revision cycle”. After you set one, the same wird is in two boxes with different words, and only the lower one is right.
+- Now: One box: first “Set my wird”, later today’s pages, how far you are, and one button.
 - Gain: You see what to read today.
 
 ### PRA-11 · The button that stops the athan is hard to find
 
-Confusing · Small work · **Waiting for the user** · `pra-al-lib-now` `pra-al-lib-better` `ar-pra-al-lib-now` `ar-pra-al-lib-better`
+Confusing · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-al-lib-was` `pra-al-lib-now` `ar-pra-al-lib-was` `ar-pra-al-lib-now`
 
-- Now: A bare underlined “Stop audio” lies in the other corner, on top of the button of the assistant.
-- Change: “Stop the athan” stands in the message itself.
+- How it was: A bare underlined “Stop audio” lies in the other corner, on top of the button of the assistant.
+- Now: “Stop the athan” stands in the message itself.
 - Gain: One look, one press.
 
 ### PRA-04 · Question marks where a sign was lost
@@ -87,18 +86,18 @@ Untidy · Small work · **Repaired on 29 December 2026 (KEY-939)** · `pra-set-0
 
 ### PRA-09 · A grey bar, and digits of two kinds
 
-Untidy · Small work · **Waiting for the user** · `pra-wird-04-now` `pra-wird-04-better` `ar-pra-wird-04-now` `ar-pra-wird-04-better`
+Untidy · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-wird-04-was` `pra-wird-04-now` `ar-pra-wird-04-was` `ar-pra-wird-04-now`
 
-- Now: The bar of your progress looks like part of another program. In Arabic it says «0 / ٦٠٤».
-- Change: The bar in the colours of BagLib, one kind of digits.
+- How it was: The bar of your progress looks like part of another program. In Arabic it says «0 / ٦٠٤».
+- Now: The bar in the colours of BagLib, one kind of digits.
 - Gain: Easier to read.
 
 ### PRA-10 · The same day in two ways of writing the hour
 
-Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lock-03-now`
+Untidy · Small work · **Built on 29 December 2026 (KEY-958)** · `pra-lock-03-was` `pra-lock-03-now` `ar-pra-lock-03-was` `ar-pra-lock-03-now`
 
-- Now: Here the lock ends at “01:48”, on Home the prayer is at “1:13 AM”. In Arabic the digits are mixed as well.
-- Change: One way of writing the hour everywhere.
+- How it was: Here the lock ends at “01:48”, on Home the prayer is at “1:13 AM”. In Arabic the digits are mixed as well.
+- Now: One way of writing the hour everywhere.
 - Gain: No doubt whether it is morning or afternoon.
 
 ## Scenarios
@@ -123,7 +122,9 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
   - A plain sentence with an example.
 - **Home** · `pra-city-05-now` `ar-pra-city-05-now` · PRA-05
   - Your place and its times.
-- **Your own angles** · `pra-city-06-now` `pra-city-06-better` `ar-pra-city-06-now` `ar-pra-city-06-better` · PRA-07
+- **Your own angles** · `pra-city-06-was` `pra-city-06-now` `ar-pra-city-06-was` `ar-pra-city-06-now` · PRA-07
+- **Angles that cannot be** · `pra-city-06-wrong-now` `ar-pra-city-06-wrong-now`
+  - New since 29 December 2026: it says at once which angles are possible, and keeps the last good ones.
 
 ### Athan and reminders
 
@@ -137,7 +138,7 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
   - You name it and choose a prayer or an hour.
 - **Saved** · `pra-cus-02-now` `ar-pra-cus-02-now`
   - It takes your name and says that it is saved.
-- **The athan sounds** · `pra-al-lib-now` `pra-al-lib-better` `ar-pra-al-lib-now` `ar-pra-al-lib-better` · PRA-11
+- **The athan sounds** · `pra-al-lib-was` `pra-al-lib-now` `ar-pra-al-lib-was` `ar-pra-al-lib-now` · PRA-11
   - The message comes on every screen, with the name and the time of the prayer.
 - **Stopped** · `pra-al-stop-now` `ar-pra-al-stop-now`
   - It is silent at once and the button is gone.
@@ -154,14 +155,14 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
   - Off until you want it, and well explained.
 - **Switched on** · `pra-lock-02-now` `ar-pra-lock-02-now`
   - You choose from when, until when, and for which prayers.
-- **The time has come** · `pra-lock-03-now` `ar-pra-lock-03-now` · PRA-10
+- **The time has come** · `pra-lock-03-was` `pra-lock-03-now` `ar-pra-lock-03-was` `ar-pra-lock-03-now` · PRA-10
   - Calm and clear: which prayer, until when, how many minutes. The athan can be stopped here.
 - **Opened early** · `pra-lock-04-now` `ar-pra-lock-04-now`
   - It opens, and tells you kindly that you can make the lock firm.
 
 ### Islamic studies
 
-- **The first time** · `pra-isl-01-now` `pra-isl-01-better` `ar-pra-isl-01-now` `ar-pra-isl-01-better` · PRA-08
+- **The first time** · `pra-isl-01-was` `pra-isl-01-now` `ar-pra-isl-01-was` `ar-pra-isl-01-now` · PRA-08
   - Quran, Sunnah and poetry with one search above them.
 - **Setting the wird** · `pra-isl-02-now` `ar-pra-isl-02-now`
   - Three plain questions. It says at once how many pages a day this means.
@@ -169,16 +170,16 @@ Untidy · Small work · **Waiting for the user** · `pra-lock-03-now` `ar-pra-lo
   - Four or five pages with each prayer, and a reminder for each if you like.
 - **Your own number of days** · `pra-wird-02-now` `ar-pra-wird-02-now`
   - The pages are calculated while you type.
-- **With a wird** · `pra-wird-04-now` `pra-wird-04-better` `ar-pra-wird-04-now` `ar-pra-wird-04-better` · PRA-08, PRA-09
-  - PRA-08 here: The upper box still says “Surah 1 · Ayah 1”, the lower one “Pages 1–21”.
+- **With a wird** · `pra-wird-04-was` `pra-wird-04-now` `ar-pra-wird-04-was` `ar-pra-wird-04-now` · PRA-08, PRA-09
+  - PRA-08 here: One box: first “Set my wird”, later today’s pages, how far you are, and one button. Gain: You see what to read today. How it was: The upper box still says “Surah 1 · Ayah 1”, the lower one “Pages 1–21”.
 - **Today’s pages** · `pra-wird-05-now` `ar-pra-wird-05-now`
   - The Quran opens at the right page, and the bar says how much is left today.
 - **Did you finish?** · `pra-wird-06-now` `ar-pra-wird-06-now`
   - One question, one press.
 - **Finished** · `pra-wird-07-now` `ar-pra-wird-07-now`
   - The bar turns green.
-- **Back here** · `pra-wird-08-now` `ar-pra-wird-08-now` · PRA-08
-  - PRA-08 here: It says that today is complete, twice, and still offers “Read today’s target”. The lower box offers it too.
+- **Back here** · `pra-wird-08-was` `pra-wird-08-now` `ar-pra-wird-08-was` `ar-pra-wird-08-now` · PRA-08
+  - PRA-08 here: One box: first “Set my wird”, later today’s pages, how far you are, and one button. Gain: You see what to read today. How it was: It says that today is complete, twice, and still offers “Read today’s target”. The lower box offers it too.
 - **Going on where you were** · `pra-isl-06-now` `ar-pra-isl-06-now`
   - Each opens at the place where you stopped.
 - **Searching** · `pra-isl-04-now` `ar-pra-isl-04-now` · SEA-02

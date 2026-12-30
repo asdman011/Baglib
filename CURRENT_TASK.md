@@ -1,3 +1,11 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-868: the designs brought up to date
+
+**Screens:** none in the app. In the designs: every design whose app changed on 29 and 30 December; new page BagLib 11 · Notes › The window about a person (`not-person-01`).
+
+- Built suggestions: the old "Now" is "How it was", the new picture of the running app is "Now", the note has a change log. The rule stands in `AGENTS.md` and `docs/design/README.md`.
+- 104 suggestions wait. The user's own private set of the 28 designs is kept in step (`docs/design/tools/own-set.mjs`). The first account's artifacts were not touched: Top bar (KEY-966) and Pathways (KEY-965) are still marked "to send" for them.
+- Pictures not taken again: three of Add that need the internet (a page saved, a video chosen, a page that fails) and the words of one scanned page in PDF.
+- `design.mjs check`: 28 designs, all up to date.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-968: five small improvements of Settings (built by Antigravity on Neon high, checked by Claude)
 
 **Screens:** BagLib 20 · Settings › Searching for “dark” (`set-srch-0`), SET-08; › The files of your books, A file is gone (`set-stor-miss`), SET-10; › Checking the library (`set-adv-1`), SET-13; › Putting it back (`set-snap-4`, new `set-snap-ask` and `set-snap-ask-del`), SET-14; › the lock, the assistant and the copies (`set-p-lock`, `set-lock-1` to `set-lock-8`, `set-p-ai`, `set-p-sync`, `set-snap-1`, `set-snap-3`), SET-06.

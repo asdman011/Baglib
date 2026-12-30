@@ -7,7 +7,6 @@ Links, searching online, files, the Feed; the approved drawings, and the same sc
 - **State:** approved and built; new suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/7R6yMCY9A6jiXSdYfHAJUC (private to the user) · saved 2026-12-28, version 1798424053-d835
 - **Plan:** [feature - Add Material and Document Scanner](../../../docs/features/feature%20-%20Add%20Material%20and%20Document%20Scanner.md)
-- **The app has changed since; not shown here yet:** a few main buttons are evergreen (KEY-948, Claude Code); small suggestions built (KEY-953, KEY-954)
 - **Pictures:** 143. A name in `this form` is a picture: `docs/design/previews/add/<name>.webp`. Its page is `docs/design/canvases/add/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The phone camera on a real phone, reading the titles of covers and the text of scans, adding a whole playlist.

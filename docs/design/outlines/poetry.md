@@ -6,8 +6,7 @@ The library of Arabic poems: finding, reading, reciting and learning them by hea
 
 - **State:** drawn; suggestions wait · Jira KEY-904
 - **Design:** https://claude.ai/artifact/WQAvZy3VGx5t3PqWAB7bmN (private to the user) · saved 2026-12-29, version 1798511144-ffe1
-- **The app has changed since; not shown here yet:** small suggestions built (KEY-954)
-- **Pictures:** 163. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 171. A name in `this form` is a picture: `docs/design/previews/poetry/<name>.webp`. Its page is `docs/design/canvases/poetry/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A poetry file of your own, a real microphone and sound file, players from the web, the share window of Windows, dragging a verse into a note, adding a verse to a note, answers of an AI, choosing several verses by dragging, a touch screen, everything with the keyboard alone, the copy buttons.
 
@@ -47,10 +46,10 @@ Confusing · Medium work · **Waiting for the user** · `byn-read-04-now` `byn-r
 
 ### BYN-05 · Looking for al-Mutanabbi brings poems of others first
 
-Confusing · Medium work · **Waiting for the user** · `byn-find-02-now` `byn-find-02-better` `ar-byn-find-02-now` `ar-byn-find-02-better`
+Confusing · Medium work · **Built on 30 December 2026 (KEY-969)** · `byn-find-02-was` `byn-find-02-now` `ar-byn-find-02-was` `ar-byn-find-02-now`
 
-- Now: For «المتنبي» the first seven results only mention him. His own 322 poems come later, and the poet himself does not come at all, although the field says “Search poems and poets”.
-- Change: The poet first, then his poems, then the poems in which he is named.
+- How it was: For «المتنبي» the first seven results only mention him. His own 322 poems come later, and the poet himself does not come at all, although the field says “Search poems and poets”.
+- Now: The poet first, then his poems, then the poems in which he is named.
 - Gain: One search for everything.
 
 ### BYN-06 · The first part of the panel says “Unavailable”
@@ -188,13 +187,13 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 
 ### Searching
 
-- **Looking for words** · `byn-find-01-now` `ar-byn-find-01-now` · BYN-05
-  - BYN-05 here: The famous verse «الخيل والليل والبيداء تعرفني» comes only at place 36 for «الخيل والليل». With one word more it is the first.
+- **Looking for words** · `byn-find-01-was` `byn-find-01-now` `ar-byn-find-01-was` `ar-byn-find-01-now` · BYN-05
   - Answers in a fifth of a second, also without the vowel marks, and shows the verse with the word marked.
-- **Looking for a poet** · `byn-find-02-now` `byn-find-02-better` `ar-byn-find-02-now` `ar-byn-find-02-better` · BYN-05
-- **Nothing found** · `byn-find-03-now` `ar-byn-find-03-now` · BYN-11
+  - BYN-05 here: The poet first, then his poems, then the poems in which he is named. Gain: One search for everything. How it was: The famous verse «الخيل والليل والبيداء تعرفني» comes only at place 36 for «الخيل والليل». With one word more it is the first.
+- **Looking for a poet** · `byn-find-02-was` `byn-find-02-now` `ar-byn-find-02-was` `ar-byn-find-02-now` · BYN-05
+- **Nothing found** · `byn-find-03-was` `byn-find-03-now` `ar-byn-find-03-was` `ar-byn-find-03-now` · BYN-11
   - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: One small line, and the two paging words under it.
-- **In English letters** · `byn-find-04-now` `ar-byn-find-04-now` · BYN-11
+- **In English letters** · `byn-find-04-was` `byn-find-04-now` `ar-byn-find-04-was` `ar-byn-find-04-now` · BYN-11
   - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: “Mutanabbi” finds nothing, and nothing says that Arabic letters are needed.
 - **Opened from a result** · `byn-find-05-now` `ar-byn-find-05-now` · BYN-04
   - BYN-04 here: The bar over it covers the verses above.
@@ -289,7 +288,7 @@ Untidy · Small work · **Built on 29 December 2026 (KEY-954)** · `byn-state-09
 ### Waiting, faults, sizes and settings
 
 - **When the poems take very long** · `byn-state-01-now` `ar-byn-state-01-now` · BYN-01
-- **Loading** · `byn-state-02-now` `ar-byn-state-02-now` · BYN-11
+- **Loading** · `byn-state-02-was` `byn-state-02-now` `ar-byn-state-02-was` `ar-byn-state-02-now` · BYN-11
   - After six seconds it says that the poems take longer than usual.
   - BYN-11 here: One sentence, and two buttons: look in the poems, or clear the search. Gain: You know that it looked, and what to do. How it was: The paging words stand here although there is nothing to turn.
 - **A smaller window** · `byn-state-03-now`
