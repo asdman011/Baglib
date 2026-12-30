@@ -51,7 +51,7 @@ async function run(lang, port) {
     const { ev, until, shot } = app;
     await until('!!window.electronAPI?.settings && !!document.querySelector("[data-app-shell], [data-welcome]")', 'the app');
     await check('welcome', async () => { await until('!!document.querySelector("[data-welcome]")', 'the first start', 15); await shot('00-welcome'); });
-    await ev(`localStorage.setItem('baglib-lang','${lang}'); window.electronAPI.settings.set('onboarding.v1', { seen: true, introDone: true, guides: { library: true, reader: true, notes: true, cards: true, sunnah: true } })`);
+    await ev(`localStorage.setItem('baglib-lang','${lang}'); localStorage.setItem('baglib-theme','${lang === 'ar' ? 'dark' : 'light'}'); window.electronAPI.settings.set('onboarding.v1', { seen: true, introDone: true, guides: { library: true, reader: true, notes: true, cards: true, sunnah: true } })`);
     await ev(`window.electronAPI.feed.completeOnboarding({ interests: [], enableRaqaiqWird: false, lang: '${lang}' }).catch(() => undefined)`);
     await ev('location.reload()').catch(() => undefined); await pause(1500);
     await until(`document.documentElement.lang === '${lang}' && !!document.querySelector('[data-app-launcher]')`, 'the window');
@@ -143,6 +143,7 @@ async function run(lang, port) {
       for (let i = 0; i < 40 && !await say(`!!document.querySelector('[data-addon-card]')`); i++) await pause(250);
       await say(`document.querySelector('[data-addon-state="soon"]')?.scrollIntoView({ block: 'center' })`); await pause(500);
       const picture = await ask('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, `${lang}-32-addons.png`), Buffer.from(picture.data, 'base64'));
+      if (fs.existsSync('docs/design/tools/controls.js')) fs.writeFileSync(path.join(out, `${lang}-32-addons.controls.json`), await say(fs.readFileSync('docs/design/tools/controls.js', 'utf8')));
       const said = await say(`[...document.querySelectorAll('[data-addon-card]')].map(c => c.dataset.addonCard + ':' + (c.querySelector('[data-addon-state]') ?? c).dataset.addonState).join(' ')`); ws.close(); return said || false;
     });
     result.errors = [...new Set(app.errors)];

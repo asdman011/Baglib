@@ -1,0 +1,106 @@
+[
+ {
+  "id": "set-soon-01",
+  "name": "Add-ons in the setup: speech to text is coming soon",
+  "does": "what the installed version one shows (KEY-981): Transcription is grey and says Coming soon, with no switch and no download. The same words stand beside the other hadith books, the other eras of poetry, and the transcribe buttons of lectures and voice notes. A development run shows everything",
+  "task": "KEY-981",
+  "en": {
+   "picture": ".baglib-data/setup-evidence/a/en-32-addons.png",
+   "window": [
+    944,
+    661
+   ],
+   "links": [
+    {
+     "at": [
+      759,
+      54,
+      28,
+      28
+     ],
+     "name": "Close",
+     "to": "set-p-features"
+    },
+    {
+     "at": [
+      718,
+      233,
+      44,
+      24
+     ],
+     "name": "Turn off Text recognition (OCR)",
+     "say": "Turns this part off. Nothing that you made is deleted."
+    },
+    {
+     "at": [
+      718,
+      492,
+      44,
+      24
+     ],
+     "name": "Turn off Note editor",
+     "say": "Turns this part off. Nothing that you made is deleted."
+    },
+    {
+     "at": [
+      718,
+      650,
+      44,
+      11
+     ],
+     "name": "Turn off Feed",
+     "say": "Turns this part off. Nothing that you made is deleted."
+    }
+   ]
+  },
+  "ar": {
+   "picture": ".baglib-data/setup-evidence/a/ar-32-addons.png",
+   "window": [
+    944,
+    661
+   ],
+   "links": [
+    {
+     "at": [
+      157,
+      54,
+      28,
+      28
+     ],
+     "name": "إغلاق",
+     "to": "set-p-features"
+    },
+    {
+     "at": [
+      182,
+      233,
+      44,
+      24
+     ],
+     "name": "إيقاف التعرف الضوئي على النصوص",
+     "say": "يوقف هذا الجزء، ولا يُحذف شيء مما صنعته."
+    },
+    {
+     "at": [
+      182,
+      492,
+      44,
+      24
+     ],
+     "name": "إيقاف محرر الملاحظات",
+     "say": "يوقف هذا الجزء، ولا يُحذف شيء مما صنعته."
+    },
+    {
+     "at": [
+      182,
+      650,
+      44,
+      11
+     ],
+     "name": "إيقاف الرافد (الخلاصات)",
+     "say": "يوقف هذا الجزء، ولا يُحذف شيء مما صنعته."
+    }
+   ]
+  }
+ }
+]
