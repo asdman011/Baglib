@@ -1,3 +1,9 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-986 Five logo ideas, waiting for the user's choice
+
+- `docs/design/logo-ideas/`: five marks as vector files (light and dark) and `make.cjs`, which draws two sheets: the ideas beside today's logo at large and small sizes, and nine layouts of 1.0.0. The sheets stay local (pictures never go into Git).
+- Only ideas: the icon, the splash and the setup keep today's logo. Not checked yet: whether a known logo is too close to one of them.
+
+**Screens:** none (the app did not change).
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-985 Tidying up after version 1.0.0
 
 - `docs/plan/Baglib 1.0.0 - release.md`: what the setup holds, how to build it again, what was and was not checked, what is known and what is open before a public release.
