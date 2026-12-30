@@ -6,7 +6,7 @@ All books, series, lists and categories.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/Lv4hca9Dg4AtY5sLoYY6iC (private to the user) · saved 2026-12-29, version 1798513463-60a9
-- **Pictures:** 140. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 141. A name in `this form` is a picture: `docs/design/previews/library/<name>.webp`. Its page is `docs/design/canvases/library/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Asking catalogues online, a real cloud copy and a real server (the test copy has no internet); renaming, adding parts and deleting inside the panel of a series.
 
@@ -286,7 +286,7 @@ Idea · Small work · **Built on 29 December 2026 (KEY-953)** · `lib-find-04-wa
   - Changed on 28 December (KEY-927): only what makes sense for a whole series.
 - **Add a book to a list** · `lib-group-03-now`
   - Your lists with a tick each, and “New list…” at the end.
-- **Make a new list** · `ar-lib-group-04-now` · FND-04
+- **Make a new list** · `ar-lib-group-04-was` `ar-lib-group-04-now` · FND-04
   - One field and two buttons.
   - FND-04 here: How it was: The main button is orange here. The Foundation makes all main buttons green.
 - **The categories** · `lib-cat-01-now` `lib-cat-01-better` `ar-lib-cat-01-now` `ar-lib-cat-01-better` · LIB-19, FND-03

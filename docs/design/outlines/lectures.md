@@ -6,7 +6,7 @@ Films and recordings: series, the player, what is said, notes at a moment, writi
 
 - **State:** drawn; suggestions wait · Jira KEY-917
 - **Design:** https://claude.ai/artifact/HgMGJpLWoHv7mZge11vavo (private to the user) · saved 2026-12-28, version 1798477065-b17a
-- **Pictures:** 198. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 204. A name in `this form` is a picture: `docs/design/previews/lectures/<name>.webp`. Its page is `docs/design/canvases/lectures/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** Choosing files in the windows of Windows, the small film above other windows, the blurring of faces, looking for new videos, a lecture of many hours, a touch screen.
 
@@ -78,18 +78,18 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-963)** · `lec-all-0
 
 ### LEC-05 · Small windows from another time
 
-Untidy · Small work · **Waiting for the user** · `lec-tool-04-now` `lec-tool-04-better` `ar-lec-tool-04-now` `ar-lec-tool-04-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `lec-tool-04-was` `lec-tool-04-now` `ar-lec-tool-04-was` `ar-lec-tool-04-now`
 
-- Now: This one has orange letters, no cross, and stands beside the middle. The one for the picture of a series is a whole window for one button. Deleting a series asks in a grey window of the system.
-- Change: The one kind of window that the rest of BagLib has.
+- How it was: This one has orange letters, no cross, and stands beside the middle. The one for the picture of a series is a whole window for one button. Deleting a series asks in a grey window of the system.
+- Now: The one kind of window that the rest of BagLib has.
 - Gain: One hand made it all.
 
 ### LEC-06 · A section cannot be changed
 
-Untidy · Small work · **Waiting for the user** · `lec-tool-01-now` `lec-tool-01-better` `ar-lec-tool-01-now` `ar-lec-tool-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `lec-tool-01-was` `lec-tool-01-now` `ar-lec-tool-01-was` `ar-lec-tool-01-now`
 
-- Now: A wrong word in its name? You have to delete the section, go back to its moment and make it again. Deleting asks nothing and cannot be undone.
-- Change: A pencil beside each name, and “Undo” after deleting.
+- How it was: A wrong word in its name? You have to delete the section, go back to its moment and make it again. Deleting asks nothing and cannot be undone.
+- Now: A pencil beside each name, and “Undo” after deleting.
 - Gain: A quick correction.
 
 ### LEC-08 · Sound recordings all look the same
@@ -102,10 +102,10 @@ Untidy · Medium work · **Waiting for the user** · `lec-all-01-now` `lec-all-0
 
 ### LEC-12 · It opens at its last second
 
-Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-state-06-better` `ar-lec-state-06-now` `ar-lec-state-06-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `lec-state-06-was` `lec-state-06-now` `ar-lec-state-06-was` `ar-lec-state-06-now`
 
-- Now: Open a lecture that you have heard, and it stands at 10:40 of 10:40. You have to go back to the beginning yourself.
-- Change: It stands at the beginning, and offers the next one too.
+- How it was: Open a lecture that you have heard, and it stands at 10:40 of 10:40. You have to go back to the beginning yourself.
+- Now: It stands at the beginning, and offers the next one too.
 - Gain: Listening again is one press.
 
 ## Scenarios
@@ -167,10 +167,10 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
   - One line says so.
 - **Another name** · `lec-ser-04-now` `ar-lec-ser-04-now`
   - The old name is there, ready to change.
-- **A picture for it** · `lec-ser-03-now` `ar-lec-ser-03-now` · LEC-05
-  - LEC-05 here: A whole window for one small button. The window for choosing a file could open at once.
-- **Deleting it** · `lec-ser-05-now` `ar-lec-ser-05-now` · LEC-05
-  - LEC-05 here: “Delete this series and keep its lectures?” The question is good, but it comes in a grey window of the system. The picture here shows the page behind it.
+- **A picture for it** · `lec-ser-03-was` `lec-ser-03-now` `ar-lec-ser-03-was` `ar-lec-ser-03-now` · LEC-05
+  - LEC-05 here: The one kind of window that the rest of BagLib has. Gain: One hand made it all. How it was: A whole window for one small button. The window for choosing a file could open at once.
+- **Deleting it** · `lec-ser-05-was` `lec-ser-05-now` `ar-lec-ser-05-was` `ar-lec-ser-05-now` · LEC-05
+  - LEC-05 here: The one kind of window that the rest of BagLib has. Gain: One hand made it all. How it was: “Delete this series and keep its lectures?” The question is good, but it comes in a grey window of the system. The picture here shows the page behind it.
 
 ### One lecture
 
@@ -239,20 +239,20 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
 
 ### Tools of a lecture
 
-- **Sections** · `lec-tool-01-now` `lec-tool-01-better` `ar-lec-tool-01-now` `ar-lec-tool-01-better` · LEC-06
+- **Sections** · `lec-tool-01-was` `lec-tool-01-now` `ar-lec-tool-01-was` `ar-lec-tool-01-now` · LEC-06
   - They divide the text and the line under the film.
 - **A new section** · `lec-tool-08-now` `ar-lec-tool-08-now`
   - Begins at the moment where the film stands.
 - **The book it belongs to** · `lec-tool-02-now` `ar-lec-tool-02-now`
   - Notes of this lecture then also belong to the book.
-- **Into a list** · `lec-tool-04-now` `lec-tool-04-better` `ar-lec-tool-04-now` `ar-lec-tool-04-better` · LEC-05
+- **Into a list** · `lec-tool-04-was` `lec-tool-04-now` `ar-lec-tool-04-was` `ar-lec-tool-04-now` · LEC-05
 - **Into a pathway** · `lec-tool-05-now` `ar-lec-tool-05-now`
   - A lecture can be a step of a pathway.
 - **Settings** · `lec-tool-06-now` `ar-lec-tool-06-now`
   - Opens the right page of the settings.
-- **Removing a lecture** · `lec-tool-07-now` `ar-lec-tool-07-now` · LEC-05
-  - LEC-05 here: It comes in a grey window of the system, which cannot be photographed here.
+- **Removing a lecture** · `lec-tool-07-was` `lec-tool-07-now` `ar-lec-tool-07-was` `ar-lec-tool-07-now` · LEC-05
   - It asks: “Remove this lecture from the list? The file and your notes stay.” That is a very good question.
+  - LEC-05 here: The one kind of window that the rest of BagLib has. Gain: One hand made it all. How it was: It comes in a grey window of the system, which cannot be photographed here.
 
 ### From YouTube
 
@@ -282,7 +282,7 @@ Untidy · Small work · **Waiting for the user** · `lec-state-06-now` `lec-stat
   - By itself, if you want it.
 - **Back in the list** · `lec-end-03-now` `ar-lec-end-03-now`
   - The list knows where you are.
-- **A lecture you have heard** · `lec-state-06-now` `lec-state-06-better` `ar-lec-state-06-now` `ar-lec-state-06-better` · LEC-12
+- **A lecture you have heard** · `lec-state-06-was` `lec-state-06-now` `ar-lec-state-06-was` `ar-lec-state-06-now` · LEC-12
 - **Only sound** · `lec-state-01-now` `ar-lec-state-01-now`
   - The sentence that is said now stands large in the middle. A good use of the free space.
 - **A file is missing** · `lec-state-02-now` `ar-lec-state-02-now`

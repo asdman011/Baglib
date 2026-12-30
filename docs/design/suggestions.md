@@ -2,9 +2,9 @@
 
 <!-- Written by docs/design/tools/design.mjs. Do not edit by hand: answers go into designs.json. -->
 
-104 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
+95 suggestions wait for the user. None is built before the user says yes. The full words and the pictures of each are in the outline behind its link.
 
-## Confusing (53)
+## Confusing (52)
 
 - **FND-08** · Small · Review and the assistant have the same sparkles. [Foundation](outlines/foundation.md)
 - **FND-09** · Small · Without internet this window says “Error invoking remote method…”, in English, also in the Arabic app. [Foundation](outlines/foundation.md)
@@ -45,7 +45,6 @@
 - **NOT-07** · Medium · Details: a small window full of technical words. [Notes](outlines/notes.md)
 - **REV-07** · Large · Making a card needs knowledge you cannot have. [Review](outlines/review.md)
 - **LEC-02** · Small · Two windows for the same thing, one of them for experts. [Lectures](outlines/lectures.md)
-- **PTH-02** · Small · Without internet there is only a white page. [Pathways](outlines/path.md)
 - **TSK-06** · Large · The calendar is a small window with empty boxes. [Tasks](outlines/tasks.md)
 - **STA-03** · Large · One page, five screens long. [Statistics](outlines/stats.md)
 - **STA-05** · Medium · The same success, told twice, in the words of specialists. [Statistics](outlines/stats.md)
@@ -60,7 +59,7 @@
 - **SET-04** · Medium · Seven pages with one single row. [Settings](outlines/settings.md)
 - **SET-05** · Medium · Words only programmers know. [Settings](outlines/settings.md)
 
-## Untidy (46)
+## Untidy (38)
 
 - **FND-03** · Medium · Five screens have a heading of their own. [Foundation](outlines/foundation.md)
 - **FND-06** · Medium · Eleven windows have 3 kinds of corners, 4 sizes of title, 2 kinds of letters, 4 sizes of the closing button (one of them framed), and 5 strengths of shade behind them. [Foundation](outlines/foundation.md)
@@ -75,8 +74,6 @@
 - **TOP-06** · Small · In the list of all places two places stand alone on a row, and one name stands twice. [Top bar, tabs and menus](outlines/top.md)
 - **TOP-07** · Small · Some lines of the tab menu have no picture, so the words do not line up. [Top bar, tabs and menus](outlines/top.md)
 - **HOM-10** · Small · The page of the Quran is too small to read, and on a large screen its end fades out. [Home](outlines/home.md)
-- **HOM-11** · Small · The small day view has three names and shows “0 p”. [Home](outlines/home.md)
-- **HOM-12** · Small · In a small window the names of the prayers are cut off. [Home](outlines/home.md)
 - **RDR-14** · Medium · With the panel open, an empty block stands above it and the words in the bar are cut. [Reader](outlines/reader.md)
 - **RDR-19** · Small · The bar stays behind the card window. [Reader](outlines/reader.md)
 - **RDR-21** · Small · The player has colours and names of its own. [Reader](outlines/reader.md)
@@ -94,14 +91,8 @@
 - **NOT-14** · Small · The recorder is a box in a box. [Notes](outlines/notes.md)
 - **NOT-15** · Medium · The canvas looks like another program. [Notes](outlines/notes.md)
 - **REV-13** · Small · A whole screen squeezed into a window. [Review](outlines/review.md)
-- **LEC-05** · Small · Small windows from another time. [Lectures](outlines/lectures.md)
-- **LEC-06** · Small · A section cannot be changed. [Lectures](outlines/lectures.md)
 - **LEC-08** · Medium · Sound recordings all look the same. [Lectures](outlines/lectures.md)
-- **LEC-12** · Small · It opens at its last second. [Lectures](outlines/lectures.md)
 - **PTH-06** · Medium · “Account and import” opens a grey block below the edge. [Pathways](outlines/path.md)
-- **PTH-07** · Small · “Create pathway” slips out of sight. [Pathways](outlines/path.md)
-- **PTH-08** · Small · The name of an Arabic book stands far from its step. [Pathways](outlines/path.md)
-- **PTH-11** · Small · Fourteen things in one bar. [Pathways](outlines/path.md)
 - **TSK-10** · Small · A menu as long as the window. [Tasks](outlines/tasks.md)
 - **STA-08** · Medium · Plans hide in the statistics. [Statistics](outlines/stats.md)
 - **STA-09** · Small · A row of boxes for a simple question. [Statistics](outlines/stats.md)
@@ -117,7 +108,7 @@
 - **PTH-10** · Small · An empty pathway speaks of a template, but offers none. [Pathways](outlines/path.md)
 - **STA-06** · Medium · Figures with nothing to compare them with. [Statistics](outlines/stats.md)
 
-## Answered, repaired or recorded as a bug (221)
+## Answered, repaired or recorded as a bug (230)
 
 - **FND-01** · The app’s own green button. FND-01 [Foundation](outlines/foundation.md)
 - **FND-02** · The light green the app already has for words at night, in 33 places in 13 windows. FND-02 [Foundation](outlines/foundation.md)
@@ -163,6 +154,8 @@
 - **HOM-07** · The quick note uses technical words. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-08** · A course you have not begun stands before the one you are in. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-09** · In the English app the name of an Arabic book stands far from its cover. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
+- **HOM-11** · The small day view has three names and shows “0 p”. Built on 30 December 2026 (KEY-971) [Home](outlines/home.md)
+- **HOM-12** · In a small window the names of the prayers are cut off. Built on 30 December 2026 (KEY-971) [Home](outlines/home.md)
 - **HOM-13** · The Arabic Home mixes two kinds of digits. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-14** · Home says “Good evening” until four in the morning. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
 - **HOM-15** · After saving a quick note nothing leads to it. Built on 29 December 2026 (KEY-950) [Home](outlines/home.md)
@@ -271,15 +264,22 @@
 - **LEC-01** · The text has mistakes, and you can neither know nor correct them. Built on 29 December 2026 (KEY-956) [Lectures](outlines/lectures.md)
 - **LEC-03** · The next lecture announces itself in tiny letters. Built on 29 December 2026 (KEY-963) [Lectures](outlines/lectures.md)
 - **LEC-04** · Nothing says how a note is kept. Built on 29 December 2026 (KEY-963) [Lectures](outlines/lectures.md)
+- **LEC-05** · Small windows from another time. Built on 30 December 2026 (KEY-971) [Lectures](outlines/lectures.md)
+- **LEC-06** · A section cannot be changed. Built on 30 December 2026 (KEY-971) [Lectures](outlines/lectures.md)
 - **LEC-07** · Buttons that cannot work. Built on 29 December 2026 (KEY-963) [Lectures](outlines/lectures.md)
 - **LEC-09** · In a small window two good things are gone. Built on 29 December 2026 (KEY-963) [Lectures](outlines/lectures.md)
 - **LEC-10** · A PDF by mistake gives a list of ten formats. Built on 29 December 2026 (KEY-963) [Lectures](outlines/lectures.md)
 - **LEC-11** · A lecture cannot get another name. Built on 29 December 2026 (KEY-963) [Lectures](outlines/lectures.md)
+- **LEC-12** · It opens at its last second. Built on 30 December 2026 (KEY-971) [Lectures](outlines/lectures.md)
 - **PTH-01** · A pathway cannot get another name. Built on 29 December 2026 (KEY-965) [Pathways](outlines/path.md)
+- **PTH-02** · Without internet there is only a white page. Built on 30 December 2026 (KEY-971) [Pathways](outlines/path.md)
 - **PTH-03** · Two windows for the same exam. Built on 29 December 2026 (KEY-956) [Pathways](outlines/path.md)
 - **PTH-04** · Deleting has no way back. Built on 29 December 2026 (KEY-956) [Pathways](outlines/path.md)
 - **PTH-05** · Changing a stage or a step is hidden behind the right button. Built on 29 December 2026 (KEY-965) [Pathways](outlines/path.md)
+- **PTH-07** · “Create pathway” slips out of sight. Built on 30 December 2026 (KEY-971) [Pathways](outlines/path.md)
+- **PTH-08** · The name of an Arabic book stands far from its step. Built on 30 December 2026 (KEY-971) [Pathways](outlines/path.md)
 - **PTH-09** · After the exam nothing changes. Built on 29 December 2026 (KEY-965) [Pathways](outlines/path.md)
+- **PTH-11** · Fourteen things in one bar. Built on 30 December 2026 (KEY-971) [Pathways](outlines/path.md)
 - **PTH-12** · What you search for appears below the edge. Built on 29 December 2026 (KEY-965) [Pathways](outlines/path.md)
 - **PTH-13** · What you search for is cut off in the small window. Built on 29 December 2026 (KEY-965) [Pathways](outlines/path.md)
 - **TSK-01** · The steps of a pathway push your own tasks away. Built on 29 December 2026 (KEY-956) [Tasks](outlines/tasks.md)

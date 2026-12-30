@@ -7,7 +7,7 @@ A plan with its books, lectures and tasks; the sources stand beside the plan; an
 - **State:** approved and built; new suggestions wait · Jira KEY-926
 - **Design:** https://claude.ai/artifact/35JVCrjHrZYZhsCQUwDa4R (private to the user) · saved 2026-12-28, version 1798490479-4156
 - **Right here, but not in the artifact online yet:** KEY-965
-- **Pictures:** 224. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 228. A name in `this form` is a picture: `docs/design/previews/path/<name>.webp`. Its page is `docs/design/canvases/path/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** The draft plan by an AI, an organisation account, writing files, choosing a picture, a touch screen, Coursera with an account (tried earlier)
 
@@ -23,10 +23,10 @@ Confusing · Small work · **Built on 29 December 2026 (KEY-965)** · `chk-one-0
 
 ### PTH-02 · Without internet there is only a white page
 
-Confusing · Small work · **Waiting for the user** · `chk-cour-01-now` `chk-cour-01-better` `ar-chk-cour-01-now` `ar-chk-cour-01-better`
+Confusing · Small work · **Built on 30 December 2026 (KEY-971)** · `chk-cour-01-was` `chk-cour-01-now` `ar-chk-cour-01-was` `ar-chk-cour-01-now`
 
-- Now: Nothing says what is wrong. “Sync progress” then answers “Please sign in first”, which is not the reason.
-- Change: A calm message: Coursera cannot be reached, your notes are still here, “Try again”.
+- How it was: Nothing says what is wrong. “Sync progress” then answers “Please sign in first”, which is not the reason.
+- Now: A calm message: Coursera cannot be reached, your notes are still here, “Try again”.
 - Gain: You know that it is the internet and not BagLib.
 
 ### PTH-03 · Two windows for the same exam
@@ -87,26 +87,26 @@ Untidy · Medium work · **Waiting for the user** · `chk-cour-03-now` `chk-cour
 
 ### PTH-07 · “Create pathway” slips out of sight
 
-Untidy · Small work · **Waiting for the user** · `chk-new-03-now` `chk-new-03-better` `ar-chk-new-03-now` `ar-chk-new-03-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `chk-new-03-was` `chk-new-03-now` `ar-chk-new-03-was` `ar-chk-new-03-now`
 
-- Now: As soon as you write your own plan, take a ready one or choose a date, the window becomes longer than the screen and its button lies below the edge. Nothing shows that you have to scroll.
-- Change: The button keeps its place at the foot of the window. Only the middle scrolls. Beside it stands what will be made: “2 stages, 3 steps”.
+- How it was: As soon as you write your own plan, take a ready one or choose a date, the window becomes longer than the screen and its button lies below the edge. Nothing shows that you have to scroll.
+- Now: The button keeps its place at the foot of the window. Only the middle scrolls. Beside it stands what will be made: “2 stages, 3 steps”.
 - Gain: You always see how to finish.
 
 ### PTH-08 · The name of an Arabic book stands far from its step
 
-Untidy · Small work · **Waiting for the user** · `chk-one-01-now` `chk-one-01-better` `ar-chk-one-01-now` `ar-chk-one-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `chk-one-01-was` `chk-one-01-now` `ar-chk-one-01-was` `ar-chk-one-01-now`
 
-- Now: In the English interface “الورقات” flies to the other side of the line, away from “Consensus and analogy”. In the Arabic interface English names do the same.
-- Change: The name of the source stands directly under the step, in every language.
+- How it was: In the English interface “الورقات” flies to the other side of the line, away from “Consensus and analogy”. In the Arabic interface English names do the same.
+- Now: The name of the source stands directly under the step, in every language.
 - Gain: You read step and book as one thing.
 
 ### PTH-11 · Fourteen things in one bar
 
-Untidy · Small work · **Waiting for the user** · `chk-cour-01-now` `chk-cour-01-better` `ar-chk-cour-01-now` `ar-chk-cour-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `chk-cour-01-was` `chk-cour-01-now` `ar-chk-cour-01-was` `ar-chk-cour-01-now`
 
-- Now: The address stands there twice, and seven buttons follow. At the lower edge runs a grey line about passwords that nobody reads.
-- Change: Back, reload, the address once, “What is left”, “Note”. The rest is behind the three points. The line about passwords moves to the window of your account.
+- How it was: The address stands there twice, and seven buttons follow. At the lower edge runs a grey line about passwords that nobody reads.
+- Now: Back, reload, the address once, “What is left”, “Note”. The rest is behind the three points. The line about passwords moves to the window of your account.
 - Gain: More of the course, less of BagLib.
 
 ### PTH-10 · An empty pathway speaks of a template, but offers none
@@ -139,9 +139,9 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
 
 - **The window** · `chk-new-01-now` `ar-chk-new-01-now`
   - Short, and only the name is needed. As you approved it.
-- **With a ready plan** · `chk-new-02-now` `ar-chk-new-02-now` · PTH-07
-  - PTH-07 here: The button “Create pathway” is cut off at the lower edge.
-- **With your own outline** · `chk-new-03-now` `chk-new-03-better` `ar-chk-new-03-now` `ar-chk-new-03-better` · PTH-07
+- **With a ready plan** · `chk-new-02-was` `chk-new-02-now` `ar-chk-new-02-was` `ar-chk-new-02-now` · PTH-07
+  - PTH-07 here: The button keeps its place at the foot of the window. Only the middle scrolls. Beside it stands what will be made: “2 stages, 3 steps”. Gain: You always see how to finish. How it was: The button “Create pathway” is cut off at the lower edge.
+- **With your own outline** · `chk-new-03-was` `chk-new-03-now` `ar-chk-new-03-was` `ar-chk-new-03-now` · PTH-07
 - **The rest of it** · `chk-new-10-now` `ar-chk-new-10-now`
   - After scrolling everything is there.
 - **With a draft by the assistant** · `chk-new-04-now` `ar-chk-new-04-now`
@@ -151,18 +151,18 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
 - **Material from the library** · `chk-new-06-now` `ar-chk-new-06-now`
   - Covers, a search and four kinds. The number of chosen books stands on the button.
 - **Two books and a month** · `chk-new-07-now` `ar-chk-new-07-now` · PTH-07
-  - PTH-07 here: Again without its button.
   - The Hijri date stands beside the other one.
+  - PTH-07 here: The button keeps its place at the foot of the window. Only the middle scrolls. Beside it stands what will be made: “2 stages, 3 steps”. Gain: You always see how to finish. How it was: Again without its button.
 - **New material** · `chk-new-09-now` `ar-chk-new-09-now`
   - The same window as in the Library.
 - **It is made** · `chk-new-08-now` `chk-new-08-better` `ar-chk-new-08-now` `ar-chk-new-08-better` · PTH-10
 
 ### One pathway
 
-- **The page** · `chk-one-01-now` `chk-one-01-better` `ar-chk-one-01-now` `ar-chk-one-01-better` · PTH-08
+- **The page** · `chk-one-01-was` `chk-one-01-now` `ar-chk-one-01-was` `ar-chk-one-01-now` · PTH-08
   - As you approved it: what comes next in green, the stages below, and the books of this step beside it.
-- **The stage you are in** · `chk-one-02-now` `ar-chk-one-02-now` · PTH-08
-  - PTH-08 here: The same in the list of steps.
+- **The stage you are in** · `chk-one-02-was` `chk-one-02-now` `ar-chk-one-02-was` `ar-chk-one-02-now` · PTH-08
+  - PTH-08 here: The name of the source stands directly under the step, in every language. Gain: You read step and book as one thing. How it was: The same in the list of steps.
 - **A stage that is closed** · `chk-one-03-now` `ar-chk-one-03-now`
   - It says what opens it.
 - **The end of the page** · `chk-one-04-now` `ar-chk-one-04-now`
@@ -252,7 +252,7 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
 
 ### Online courses
 
-- **Coursera without internet** · `chk-cour-01-now` `chk-cour-01-better` `ar-chk-cour-01-now` `ar-chk-cour-01-better` · PTH-02, PTH-11
+- **Coursera without internet** · `chk-cour-01-was` `chk-cour-01-now` `ar-chk-cour-01-was` `ar-chk-cour-01-now` · PTH-02, PTH-11
 - **Your courses in the list** · `chk-cour-02-now` `ar-chk-cour-02-now`
   - Progress, the next lesson and “Resume”.
 - **Account and import** · `chk-cour-03-now` `chk-cour-03-better` `ar-chk-cour-03-now` `ar-chk-cour-03-better` · PTH-06
@@ -267,7 +267,7 @@ Idea · Small work · **Waiting for the user** · `chk-new-08-now` `chk-new-08-b
 - **On Home** · `chk-cour-08-now` `ar-chk-cour-08-now`
   - The course you are in stands there too.
 - **“Sync” without internet** · `chk-cour-09-now` `ar-chk-cour-09-now` · PTH-02
-  - PTH-02 here: “Please sign in” in tiny letters on the empty page.
+  - PTH-02 here: A calm message: Coursera cannot be reached, your notes are still here, “Try again”. Gain: You know that it is the internet and not BagLib. How it was: “Please sign in” in tiny letters on the empty page.
 
 ### Very much, sizes and themes
 

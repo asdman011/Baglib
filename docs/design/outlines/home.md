@@ -6,7 +6,7 @@ What to do today, and where you left off.
 
 - **State:** drawn; suggestions wait · Jira KEY-867
 - **Design:** https://claude.ai/artifact/RBQ3spxRD6fe8GPyhBT78D (private to the user) · saved 2026-12-29, version 1798510871-1c97
-- **Pictures:** 71. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
+- **Pictures:** 77. A name in `this form` is a picture: `docs/design/previews/home/<name>.webp`. Its page is `docs/design/canvases/home/<name>.dc.html`, and online it is `<design>#artboard-<name>`.
 - **Names:** `…-now` is the app as it is, `…-was` how it looked before a suggestion was built, `…-better` the drawn suggestion that is still open, `ar-…` the Arabic interface.
 - **Not tried:** A hadith with a very long text, the Quran or Sunnah add-on switched off, a real Coursera course (a made-up one was used).
 
@@ -94,18 +94,18 @@ Untidy · Small work · **Waiting for the user** · `home-day-05-now` `home-day-
 
 ### HOM-11 · The small day view has three names and shows “0 p”
 
-Untidy · Small work · **Waiting for the user** · `home-menu-01-now` `home-menu-01-better` `ar-home-menu-01-now` `ar-home-menu-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `home-menu-01-was` `home-menu-01-now` `ar-home-menu-01-was` `ar-home-menu-01-now`
 
-- Now: The menu calls it “Companion Widget” and “Desktop Mini-Overlay”, the window itself “Daily Study & Prayer Companion”. It says “0 p” when you have no daily wird. In Arabic the same letter stands for “pages” and for “morning”.
-- Change: One name everywhere: “My day at a glance”, here or in a small window. Without a wird it offers to choose one.
+- How it was: The menu calls it “Companion Widget” and “Desktop Mini-Overlay”, the window itself “Daily Study & Prayer Companion”. It says “0 p” when you have no daily wird. In Arabic the same letter stands for “pages” and for “morning”.
+- Now: One name everywhere: “My day at a glance”, here or in a small window. Without a wird it offers to choose one.
 - Gain: You know what the menu opens and what the numbers mean.
 
 ### HOM-12 · In a small window the names of the prayers are cut off
 
-Untidy · Small work · **Waiting for the user** · `home-size-01-now` `home-size-01-better` `ar-home-size-01-now` `ar-home-size-01-better`
+Untidy · Small work · **Built on 30 December 2026 (KEY-971)** · `home-size-01-was` `home-size-01-now` `ar-home-size-01-was` `ar-home-size-01-now`
 
-- Now: “Maghrib” becomes “Magh…”, in Arabic two names are cut. In the smallest window “Save to Knowledge Base” breaks into two lines, and the next prayer slips below the hadith.
-- Change: In a narrow card the five times stand below each other. The next prayer stays first in every size.
+- How it was: “Maghrib” becomes “Magh…”, in Arabic two names are cut. In the smallest window “Save to Knowledge Base” breaks into two lines, and the next prayer slips below the hadith.
+- Now: In a narrow card the five times stand below each other. The next prayer stays first in every size.
 - Gain: Everything can be read at half a screen.
 
 ### HOM-13 · The Arabic Home mixes two kinds of digits
@@ -150,13 +150,13 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-w
 
 ### The menu of Home
 
-- **Open the menu “…”** · `home-menu-01-now` `home-menu-01-better` `ar-home-menu-01-now` `ar-home-menu-01-better` · HOM-11
+- **Open the menu “…”** · `home-menu-01-was` `home-menu-01-now` `ar-home-menu-01-was` `ar-home-menu-01-now` · HOM-11
 - **Pause for prayer** · `home-menu-02-was` `home-menu-02-now` `ar-home-menu-02-was` `ar-home-menu-02-now` · HOM-03, HOM-05
-- **The small day view in Home** · `home-menu-03-now` `ar-home-menu-03-now` · HOM-11
-  - HOM-11 here: A third name for the same thing, and “0 p” without a word of what is missing.
-- **The small day view in its own window** · `home-menu-04-now` `ar-home-menu-04-now` · HOM-11
-  - HOM-11 here: The same names and numbers, and a wide gap under the title.
+- **The small day view in Home** · `home-menu-03-was` `home-menu-03-now` `ar-home-menu-03-was` `ar-home-menu-03-now` · HOM-11
+  - HOM-11 here: One name everywhere: “My day at a glance”, here or in a small window. Without a wird it offers to choose one. Gain: You know what the menu opens and what the numbers mean. How it was: A third name for the same thing, and “0 p” without a word of what is missing.
+- **The small day view in its own window** · `home-menu-04-was` `home-menu-04-now` `ar-home-menu-04-was` `ar-home-menu-04-now` · HOM-11
   - It stays above your other programs and counts down to the next prayer.
+  - HOM-11 here: One name everywhere: “My day at a glance”, here or in a small window. Without a wird it offers to choose one. Gain: You know what the menu opens and what the numbers mean. How it was: The same names and numbers, and a wide gap under the title.
 
 ### The quick note
 
@@ -186,13 +186,13 @@ Idea · Small work · **Built on 29 December 2026 (KEY-950)** · `home-note-06-w
 
 ### Sizes
 
-- **A small window** · `home-size-01-now` `home-size-01-better` `ar-home-size-01-now` `ar-home-size-01-better` · HOM-12
-- **The smallest window** · `home-size-02-now` `ar-home-size-02-now` · HOM-12
-  - HOM-12 here: The next prayer stands below the hadith here.
+- **A small window** · `home-size-01-was` `home-size-01-now` `ar-home-size-01-was` `ar-home-size-01-now` · HOM-12
+- **The smallest window** · `home-size-02-was` `home-size-02-now` `ar-home-size-02-was` `ar-home-size-02-now` · HOM-12
   - The cards stand in two columns, and nothing is lost.
+  - HOM-12 here: In a narrow card the five times stand below each other. The next prayer stays first in every size. Gain: Everything can be read at half a screen. How it was: The next prayer stands below the hadith here.
 - **The smallest window, at the end** · `home-size-03-now` `ar-home-size-03-now` · HOM-12
-  - HOM-12 here: The words on the main button break into two lines.
   - The page ends a little lower, so nothing lies under the round button.
+  - HOM-12 here: In a narrow card the five times stand below each other. The next prayer stays first in every size. Gain: Everything can be read at half a screen. How it was: The words on the main button break into two lines.
 - **A large screen** · `home-size-04-now` `ar-home-size-04-now` · HOM-10
   - HOM-10 here: The last line of the page fades out, although the card has room below.
   - The cards grow with the window. Nothing is stretched.
