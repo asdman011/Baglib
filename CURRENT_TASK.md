@@ -1,3 +1,10 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-984 Version 1.0.0: the number, a new setup, and an update from 0.2.0 tested
+
+- The user's decision: version one is 1.0.0 (`package.json`, the lock file, both READMEs).
+- `release/version-one/Baglib Setup 1.0.0.exe`: 1,052 MB, installed 2,570 MB; the only setup kept.
+- Checks: a trial 0.2.0 (same code, old number) installed, a book, a note and a setting added, 1.0.0 installed on top: all three stay and the app reports 1.0.0. Then 34 of 34 checks in Arabic and English, PDF reading, a PDF tool, page to PDF and OCR; nothing left in `baglib-updater`; uninstalling leaves no entry. Archive test and installer tests pass. Not checked: the wizard clicked by hand.
+
+**Screens:** none (only the number in About, BagLib 20 · Settings).
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-982 The setup leaves no 1 GB copy of itself on drive C; an update keeps the user's work
 
 - electron-builder's template keeps the setup in `%LOCALAPPDATA%/baglib-updater` for partial updates, also after uninstalling. `installer.nsh` now deletes that one file (and the folder if empty) after installing and when uninstalling. If seamless updates with partial downloads are chosen later, keep it again (KEY-983).

@@ -25,7 +25,7 @@ await api.studyNotes.save({ title: 'ملاحظة قبل التحديث', content
   }
   const library = await ev('window.electronAPI.getAllBooks().then(v => JSON.stringify(v))'), notes = await ev('window.electronAPI.studyNotes.list().then(v => JSON.stringify(v))');
   const said = { book: library.includes('كتاب قبل التحديث') && library.includes('42'), note: notes.includes('ملاحظة قبل التحديث'), setting: (await ev(`window.electronAPI.settings.get('onboarding.v1').then(v => JSON.stringify(v))`)).includes('update') };
-  console.log(mode, JSON.stringify(said)); code = Object.values(said).every(Boolean) ? 0 : 1;
+  console.log(mode, await ev('window.electronAPI.getSystemInfo().then(v => v.version)'), JSON.stringify(said)); code = Object.values(said).every(Boolean) ? 0 : 1;
   void ask('Browser.close'); await Promise.race([new Promise(resolve => child.on('exit', resolve)), pause(8000)]);
 } catch (error) { console.log(mode, String(error?.message || error)); } finally { child.kill(); }
 process.exit(code);

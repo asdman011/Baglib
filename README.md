@@ -14,7 +14,7 @@
 
 ## For reviewers
 
-**Version 0.2.0 (alpha), December 2026.** This branch, `feature/library-domain`, is the working branch; `main` is behind it. BagLib is built by one developer working with AI coding agents (Claude Code, Codex, Antigravity), so the repository also holds the agents' rules and hand-off files.
+**Version 1.0.0, December 2026.** This branch, `feature/library-domain`, is the working branch; `main` is behind it. BagLib is built by one developer working with AI coding agents (Claude Code, Codex, Antigravity), so the repository also holds the agents' rules and hand-off files.
 
 Feedback that helps most: architecture and boundaries, data model, security of the Electron bridge, performance on large libraries, test quality, and the user experience in both Arabic and English.
 
