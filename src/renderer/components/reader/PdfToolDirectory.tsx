@@ -46,6 +46,7 @@ import type { PdfCapability, PdfFeature } from '../../../shared/types/pdf-editor
 import type { PdfAction } from '../../../shared/pdf-actions';
 import type { TranslationKey } from '../../translations';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import type { StirlingWorkstationMode } from './PdfWorkstationTools';
 import { PdfSavedActions } from './PdfSavedActions';
 import { Button } from '../ui/Button';
@@ -167,6 +168,7 @@ export function PdfToolDirectory({
   prefix,
 }: PdfToolDirectoryProps) {
   const { t } = useThemeLanguage();
+  const { ocrLeftOut } = useEdition();
   const [query, setQuery] = useState('');
   const directoryRef = useRef<HTMLElement>(null);
   const [layout, setLayout] = useState<'lines' | 'columns'>('lines');
@@ -245,7 +247,7 @@ export function PdfToolDirectory({
                   <label className="block text-xs leading-relaxed text-text">
                     {t('ocrEngineLabel')}
                     <select value={ocrIntegration.selectedEngine} disabled={ocrIntegration.isOcrRunning} onChange={event => ocrIntegration.onSelectEngine(event.target.value as OcrEngineId)} className="mt-1 w-full rounded-lg border border-border bg-canvas p-2 text-text">
-                      {OCR_ENGINE_ORDER.map(engine => <option key={engine} value={engine}>{ocrEngineName(t, engine)}</option>)}
+                      {OCR_ENGINE_ORDER.filter(engine => !ocrLeftOut.includes(engine)).map(engine => <option key={engine} value={engine}>{ocrEngineName(t, engine)}</option>)}
                     </select>
                   </label>
                   {!ocrEngineBlocker(ocrEngineInfo(ocrIntegration.engines, ocrIntegration.selectedEngine)) && <p data-ocr-engine-hint className="text-[11px] leading-relaxed text-text-muted">{t(ocrEngineHint(ocrIntegration.selectedEngine))}</p>}

@@ -14,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import type { OcrEngineId, OcrEngineInfo, OcrPageResult } from '../../../shared/types/ocr';
 import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineHint, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
 
@@ -50,6 +51,7 @@ export const OcrQuickActionPill: React.FC<OcrQuickActionPillProps> = ({
   className = '',
 }) => {
   const { t, dir } = useThemeLanguage();
+  const { ocrLeftOut } = useEdition();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [layout, setLayout] = useState<'lines' | 'columns'>('lines');
   useEffect(() => { void window.electronAPI?.ocrGetLayout?.().then(setLayout).catch(() => {}); }, []);
@@ -113,7 +115,7 @@ export const OcrQuickActionPill: React.FC<OcrQuickActionPillProps> = ({
             onChange={event => onSelectEngine(event.target.value as OcrEngineId)}
             className={`${level >= 2 ? 'hidden' : ''} max-w-28 bg-transparent font-sans font-bold cursor-pointer outline-none disabled:cursor-wait`}
           >
-            {OCR_ENGINE_ORDER.map(engine => {
+            {OCR_ENGINE_ORDER.filter(engine => !ocrLeftOut.includes(engine)).map(engine => {
               const blocked = ocrEngineBlocker(ocrEngineInfo(engines, engine));
               return (
                 <option key={engine} value={engine} disabled={!!blocked} className="bg-surface text-main">

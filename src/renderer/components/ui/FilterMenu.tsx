@@ -8,7 +8,7 @@ export interface FilterChoice {
   id: string;
   label: string;
   value: string;
-  options: { value: string; label: string; /** Options of one name stand together. */ group?: string }[];
+  options: { value: string; label: string; /** Options of one name stand together. */ group?: string; disabled?: boolean }[];
   onChange: (value: string) => void;
   /** The value that filters nothing; without it the choice is an order or a view, and never counts as a filter. */
   none?: string;
@@ -45,7 +45,7 @@ export function FilterMenu({ mark, choices, checks = [], toggle, onClear, count 
     {open && <div role="dialog" aria-label={t('notesSortAndFilter')} {...{ [`data-${mark}-filters`]: true }} className="absolute end-0 top-full z-40 mt-1 max-h-[min(34rem,75dvh)] w-80 max-w-[calc(100vw-1rem)] space-y-2.5 overflow-y-auto rounded-xl border border-border bg-surface p-3 text-sm text-text shadow-2xl">
       {choices.map(choice => <div key={choice.id} className="flex items-center gap-3"><label htmlFor={`${mark}-filter-${choice.id}`} className="w-24 shrink-0 text-text-muted">{choice.label}</label>
         <select id={`${mark}-filter-${choice.id}`} {...{ [`data-${mark}-filter`]: choice.id }} value={choice.value} onChange={event => choice.onChange(event.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface-raised px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus">
-          {[...new Set(choice.options.map(option => option.group))].map(group => { const list = choice.options.filter(option => option.group === group).map(option => <option key={option.value} value={option.value}>{option.label}</option>); return group ? <optgroup key={group} label={group}>{list}</optgroup> : <React.Fragment key="">{list}</React.Fragment>; })}
+          {[...new Set(choice.options.map(option => option.group))].map(group => { const list = choice.options.filter(option => option.group === group).map(option => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>); return group ? <optgroup key={group} label={group}>{list}</optgroup> : <React.Fragment key="">{list}</React.Fragment>; })}
         </select>{choice.after}</div>)}
       {checks.length > 0 && <div className="border-t border-border pt-1.5">{checks.map(check => <label key={check.id} className={`flex min-h-9 cursor-pointer items-center gap-2.5 ${check.count || check.checked ? '' : 'text-text-muted'}`}><input type="checkbox" {...{ [`data-${mark}-filter-check`]: check.id }} checked={check.checked} disabled={!check.count && !check.checked} onChange={event => check.onChange(event.target.checked)} className="size-4 shrink-0 accent-[var(--color-primary)]" /><span className="min-w-0 flex-1">{check.label}</span><span className="shrink-0 text-xs tabular-nums text-text-muted">{check.count.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span></label>)}</div>}
       {toggle && <label className="flex min-h-9 cursor-pointer items-center gap-2 border-t border-border pt-2.5"><input type="checkbox" {...{ [`data-${mark}-show-empty`]: true }} checked={toggle.checked} onChange={event => toggle.onChange(event.target.checked)} />{toggle.label}</label>}

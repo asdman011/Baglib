@@ -19,7 +19,7 @@ export function FeatureNotice({ id, compact = false }: { id: FeatureId; compact?
     <div className="flex items-start gap-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-pale-sky-500/10"><PackageOpen className="size-5 text-muted" aria-hidden="true" /></span>
       <div className="min-w-0 space-y-1">
-        <h2 className="text-base font-semibold leading-relaxed">{feature.restart ? t(FEATURE_NAMES[id]) : t('featureMissingTitle', { name: t(FEATURE_NAMES[id]) })}</h2>
+        <h2 className="text-base font-semibold leading-relaxed">{feature.soon ? `${t(FEATURE_NAMES[id])} · ${t('comingSoon')}` : feature.restart ? t(FEATURE_NAMES[id]) : t('featureMissingTitle', { name: t(FEATURE_NAMES[id]) })}</h2>
         {!feature.restart && <p className="text-sm leading-relaxed text-muted">{t(FEATURE_HINTS[id])}</p>}
       </div>
     </div>

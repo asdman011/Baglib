@@ -22,6 +22,7 @@ import { SunnahSearch, type SunnahSearchScope, type SunnahSearchTarget } from '.
 import { SunnahInsightsPanel } from './SunnahInsightsPanel';
 import { consumeSunnahReference, isTabEventTarget } from '../../utils/study-navigation';
 
+import { useEdition } from '../../hooks/useEdition';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { validStudyTarget } from '../../../shared/study-notes';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -173,6 +174,8 @@ export function SunnahView() {
     return () => window.removeEventListener('storage', changed);
   }, []);
 
+  const { sunnahSoon } = useEdition();
+  const soon = sunnahSoon.filter(id => !catalog?.collections.some(item => item.id === id));
   const collection = catalog?.collections.find(item => item.id === position.collection);
   const chapterIndex = collection?.chapters.findIndex(item => item.number === position.chapter) ?? -1;
   const hadithIndex = Math.max(0, chapter?.hadiths.findIndex(item => item.id === position.hadith) ?? 0);
@@ -270,7 +273,8 @@ export function SunnahView() {
         const next = catalog.collections.find(item => item.id === event.target.value)!;
         setPosition(previous => ({ ...previous, collection: next.id, chapter: next.chapters[0].number, hadith: '' }));
         setQuery('');
-      }}>{catalog.collections.map(item => <option key={item.id} value={item.id}>{t(collectionKeys[item.id])}</option>)}</select></label>
+      }}>{catalog.collections.map(item => <option key={item.id} value={item.id}>{t(collectionKeys[item.id])}</option>)}
+        {soon.length > 0 && <optgroup label={t('comingSoon')} data-sunnah-soon>{soon.map(id => <option key={id} value={id} disabled>{t(collectionKeys[id])}</option>)}</optgroup>}</select></label>
       <label className="sunnah-chapter-select"><span className="sr-only">{t('sunnahChapter')}</span><select value={position.chapter} disabled={importing} onChange={event => selectChapter(Number(event.target.value))}>
         {collection?.chapters.map(item => <option key={item.number} value={item.number}>{item.number} · {item.title[lang] || item.title.ar || item.title.en}</option>)}
       </select></label>

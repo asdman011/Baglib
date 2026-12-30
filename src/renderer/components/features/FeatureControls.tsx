@@ -88,6 +88,8 @@ export function FeatureControls({ feature }: { feature: FeatureStatus }) {
     })
     .join(listSeparator);
 
+  if (feature.soon) return null;
+
   return <div className="space-y-2 text-start" dir={dir} data-feature-controls={feature.id} data-feature-phase={feature.phase}>
     <div className="flex flex-wrap items-center gap-2">
       {feature.installed && !working && <span className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300"><Check className="size-4" aria-hidden="true" />{t('featureInstalled')}</span>}

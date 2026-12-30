@@ -13,13 +13,14 @@ extraResources:
     to: research-editor
     filter:
       - "**/*"
-  # KEY-265: the merged Sunnah research database (about 1.28 GB raw), without the narrators (2026-12-27: made by scripts/sunnah-lean/build.py), opened read-only from resources/sunnah.
+  # KEY-265: the merged Sunnah research database (about 360 MB), without the narrators (2026-12-27: made by scripts/sunnah-lean/build.py), opened read-only from resources/sunnah.
   # The owners authorized bundling it; it is built locally by tools/hadith-alignment and never committed.
-  - from: tools/hadith-alignment/data/ship/sunnah_merged_quranlab_v1.sqlite
+  # KEY-981: only the books of assets/installer/edition.json, made by scripts/setup-data/build.py; the full file stays as it is.
+  - from: .baglib-data/setup-data/sunnah/sunnah_merged_quranlab_v1.sqlite
     to: sunnah/sunnah_merged_quranlab_v1.sqlite
   # KEY-740: its chapter counts, written by scripts/sunnah-chapters/build.mjs (npm run package runs it), so the first
   # start after installing doesn't read the whole file to count them. Used only when they match the shipped file.
-  - from: .baglib-data/sunnah-chapters
+  - from: .baglib-data/setup-data/sunnah-chapters
     to: sunnah
     filter:
       - "*.chapters.json"
@@ -35,9 +36,15 @@ extraResources:
   # The Mukhtasar tafsir preset sits outside the QUL folder in development; installed builds read it from quran/extra.
   - from: .baglib-data/qul-phase1/arabic-mukhtasar-tafsir-sqlite.zip
     to: quran/extra/arabic-mukhtasar-tafsir-sqlite.zip
-  # The verified Al-Bayan poetry pack (KEY-266, about 529 MB gzip, 254,630 poems). Installed builds unpack it into
+  # KEY-981: the books the user added to the Quran (al-Tabari, al-Jazairi, Shakir, Arberry, scripts, layouts and more).
+  - from: .baglib-data/setup-data/quran-packs
+    to: quran/extra/packs
+  # KEY-981: what this version brings and what it says Coming soon about.
+  - from: assets/installer/edition.json
+    to: edition.json
+  # The Al-Bayan poetry pack (KEY-266) with the eras of edition.json (about 57 MB gzip, 44,061 poems). Installed builds unpack it into
   # the user's profile on request. Built locally by scripts/poetry-pack/build.mjs; never committed.
-  - from: .baglib-data/poetry-pack
+  - from: .baglib-data/setup-data/poetry-pack
     to: poetry-pack
     filter:
       - bayan_poetry-v1.pack.json
@@ -64,6 +71,9 @@ extraResources:
     to: ocr
     filter:
       - "**/*.py"
+      # PaddleOCR-VL is not in this version (KEY-981).
+      - "!paddle_vl_worker.py"
+      - "!download_paddle_vl.py"
       - "!**/__pycache__/**"
   # Engine tools come from scripts/setup-pdf-engine.ps1. Each one runs from any folder.
   - from: .baglib-data/pdf-engine/java/jdk-25.0.5+8-jre
@@ -99,14 +109,7 @@ extraResources:
     to: pdf-engine/weasyprint
   - from: .baglib-data/pdf-engine/python
     to: pdf-engine/python
-  # Optional offline speech-to-text transcription component (KEY-377, whisper.cpp + ggml-small-q8_0.bin).
-  - from: .baglib-data/whisper
-    to: whisper
-    filter:
-      - "bin/**/whisper-cli.exe"
-      - "bin/**/whisper.dll"
-      - "bin/**/ggml*.dll"
-      - "models/ggml-small-q8_0.bin"
+  # Speech to text (KEY-377, .baglib-data/whisper) is coming soon and is not packed (KEY-981).
   - from: resources/feed-registry
     to: feed-registry
 directories:

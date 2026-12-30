@@ -1,5 +1,6 @@
 import { DEFAULT_OCR_ENGINE } from '../../../shared/types/ocr';
 import type { OcrEngineId } from '../../../shared/types/ocr';
+import { edition } from '../edition';
 import type { ISettingsRepository } from '../../database/repositories/settings.repository';
 
 const OCR_ENGINE_SETTING = 'ocr.engine.v1';
@@ -14,7 +15,7 @@ export function isOcrEngine(value: unknown): value is OcrEngineId {
 export function readPreferredEngine(settings: Pick<ISettingsRepository, 'get'>): OcrEngineId {
   try {
     const saved = settings.get<string>(OCR_ENGINE_SETTING);
-    return isOcrEngine(saved) ? saved : DEFAULT_OCR_ENGINE;
+    return isOcrEngine(saved) && !edition().ocrLeftOut.includes(saved) ? saved : DEFAULT_OCR_ENGINE;
   } catch {
     return DEFAULT_OCR_ENGINE;
   }

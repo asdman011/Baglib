@@ -23,6 +23,7 @@ import {
   type AddonStatus,
   type SetAddonEnabledOptions,
 } from '../../shared/addons';
+import { edition } from './edition';
 import { settingsRepository, type ISettingsRepository } from '../database/repositories/settings.repository';
 
 export class AddonStateService {
@@ -31,9 +32,20 @@ export class AddonStateService {
     private readonly onChanged?: () => void
   ) {}
 
+  private stored(): AddonsResolvedState { return parseAddonsState(this.settings.get(ADDONS_STATE_SETTING)); }
+
+  /** KEY-981: what is only coming soon is off here, and the person's own choice is kept for the version that brings it. */
   getState(): AddonsResolvedState {
-    const raw = this.settings.get(ADDONS_STATE_SETTING);
-    return parseAddonsState(raw);
+    const state = { ...this.stored() };
+    for (const id of edition().featuresSoon) state[id] = { enabled: false };
+    return state;
+  }
+
+  private save(next: AddonsResolvedState): void {
+    const stored = this.stored(), kept = { ...next };
+    for (const id of edition().featuresSoon) kept[id] = stored[id];
+    this.settings.set(ADDONS_STATE_SETTING, kept);
+    this.onChanged?.();
   }
 
   list(): AddonStatus[] {
@@ -46,7 +58,7 @@ export class AddonStateService {
 
   setEnabled(id: unknown, enabled: unknown, options?: SetAddonEnabledOptions): AddonStatus[] {
     const current = this.getState();
-    if (!isAddonId(id) || typeof enabled !== 'boolean') {
+    if (!isAddonId(id) || typeof enabled !== 'boolean' || (edition().featuresSoon as string[]).includes(id)) {
       return toAddonStatusList(current);
     }
 
@@ -61,8 +73,7 @@ export class AddonStateService {
         }
       }
       if (changed) {
-        this.settings.set(ADDONS_STATE_SETTING, next);
-        this.onChanged?.();
+        this.save(next);
       }
       return toAddonStatusList(next);
     }
@@ -82,8 +93,7 @@ export class AddonStateService {
       }
     }
     if (changed) {
-      this.settings.set(ADDONS_STATE_SETTING, next);
-      this.onChanged?.();
+      this.save(next);
     }
     return toAddonStatusList(next);
   }

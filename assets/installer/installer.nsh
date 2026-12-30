@@ -16,18 +16,16 @@ LangString baglibOptionAssociations 1033 "Add Baglib to Open with for books (PDF
 LangString baglibOptionAssociations 1025 "إضافة بَغْلِب إلى قائمة الفتح بواسطة للكتب (PDF وEPUB وMOBI وغيرها)"
 LangString baglibOptionOcr 1033 "Install text recognition (OCR) with Arabic and English data, about 180 MB"
 LangString baglibOptionOcr 1025 "تثبيت التعرف الضوئي على النصوص مع بيانات العربية والإنجليزية، نحو 180 ميغابايت"
-LangString baglibOptionTranscribe 1033 "Install Transcription (speech to text) with Arabic and English model, about 260 MB"
-LangString baglibOptionTranscribe 1025 "تثبيت التفريغ الصوتي (تحويل الكلام إلى نص) بالعربية والإنجليزية، نحو 260 ميغابايت"
 LangString baglibOptionEditor 1033 "Install the research and book editor, about 10 MB"
 LangString baglibOptionEditor 1025 "تثبيت محرر البحوث والكتب، نحو 10 ميغابايت"
-LangString baglibPartQuran 1033 "Quran text, translations, tafsirs and word study, about 290 MB"
-LangString baglibPartQuran 1025 "القرآن الكريم: النصوص والترجمات والتفاسير ودراسة الكلمات، نحو 290 ميغابايت"
-LangString baglibPartSunnah 1033 "Sunnah collections with chains and commentaries, about 1.6 GB"
-LangString baglibPartSunnah 1025 "السنة النبوية: الكتب والأسانيد والشروح، نحو 1.6 غيغابايت"
-LangString baglibPartPoetry 1033 "Arabic poetry, more than 250,000 poems, about 530 MB"
-LangString baglibPartPoetry 1025 "الشعر العربي: أكثر من 250 ألف قصيدة، نحو 530 ميغابايت"
-LangString baglibPartPdfTools 1033 "PDF tools, about 1.2 GB"
-LangString baglibPartPdfTools 1025 "أدوات PDF، نحو 1.2 غيغابايت"
+LangString baglibPartQuran 1033 "Quran text, translations, tafsirs and word study, about 230 MB"
+LangString baglibPartQuran 1025 "القرآن الكريم: النصوص والترجمات والتفاسير ودراسة الكلمات، نحو 230 ميغابايت"
+LangString baglibPartSunnah 1033 "Sahih al-Bukhari and Sahih Muslim with their commentaries, about 340 MB"
+LangString baglibPartSunnah 1025 "صحيح البخاري وصحيح مسلم مع الشروح، نحو 340 ميغابايت"
+LangString baglibPartPoetry 1033 "Arabic poetry: the Mu'allaqat, before Islam, Umayyad and Abbasid, about 55 MB"
+LangString baglibPartPoetry 1025 "الشعر العربي: المعلقات والجاهلي والأموي والعباسي، نحو 55 ميغابايت"
+LangString baglibPartPdfTools 1033 "PDF tools, about 1 GB"
+LangString baglibPartPdfTools 1025 "أدوات PDF، نحو 1 غيغابايت"
 LangString baglibPartsTitle 1033 "Parts to install"
 LangString baglibPartsTitle 1025 "الأجزاء المراد تثبيتها"
 LangString baglibPartsSubtitle 1033 "Everything is selected. What you leave out can be added later from inside Baglib."
@@ -94,9 +92,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
     Var baglibOcrBox
     Var baglibOcr
     Var baglibSkipOcr
-    Var baglibTranscribeBox
-    Var baglibTranscribe
-    Var baglibSkipTranscribe
     Var baglibEditorBox
     Var baglibEditor
     Var baglibSkipEditor
@@ -163,7 +158,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
         StrCpy $baglibPoetry ${BST_CHECKED}
         StrCpy $baglibPdf ${BST_CHECKED}
         StrCpy $baglibOcr ${BST_CHECKED}
-        StrCpy $baglibTranscribe ${BST_CHECKED}
         StrCpy $baglibEditor ${BST_CHECKED}
         ${if} $baglibSkipQuran == "1"
           StrCpy $baglibQuran ${BST_UNCHECKED}
@@ -179,9 +173,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
         ${endIf}
         ${if} $baglibSkipOcr == "1"
           StrCpy $baglibOcr ${BST_UNCHECKED}
-        ${endIf}
-        ${if} $baglibSkipTranscribe == "1"
-          StrCpy $baglibTranscribe ${BST_UNCHECKED}
         ${endIf}
         ${if} $baglibSkipEditor == "1"
           StrCpy $baglibEditor ${BST_UNCHECKED}
@@ -205,10 +196,7 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
       ${NSD_CreateCheckbox} 0 80u 100% 14u "$(baglibOptionOcr)"
       Pop $baglibOcrBox
       ${NSD_SetState} $baglibOcrBox $baglibOcr
-      ${NSD_CreateCheckbox} 0 99u 100% 14u "$(baglibOptionTranscribe)"
-      Pop $baglibTranscribeBox
-      ${NSD_SetState} $baglibTranscribeBox $baglibTranscribe
-      ${NSD_CreateCheckbox} 0 118u 100% 14u "$(baglibOptionEditor)"
+      ${NSD_CreateCheckbox} 0 99u 100% 14u "$(baglibOptionEditor)"
       Pop $baglibEditorBox
       ${NSD_SetState} $baglibEditorBox $baglibEditor
       ${if} "$(^RTL)" == "1"
@@ -217,7 +205,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
         ${NSD_AddStyle} $baglibPoetryBox 0x220
         ${NSD_AddStyle} $baglibPdfBox 0x220
         ${NSD_AddStyle} $baglibOcrBox 0x220
-        ${NSD_AddStyle} $baglibTranscribeBox 0x220
         ${NSD_AddStyle} $baglibEditorBox 0x220
       ${endIf}
       nsDialogs::Show
@@ -229,7 +216,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
       ${NSD_GetState} $baglibPoetryBox $baglibPoetry
       ${NSD_GetState} $baglibPdfBox $baglibPdf
       ${NSD_GetState} $baglibOcrBox $baglibOcr
-      ${NSD_GetState} $baglibTranscribeBox $baglibTranscribe
       ${NSD_GetState} $baglibEditorBox $baglibEditor
       StrCpy $baglibPartsShown "1"
     FunctionEnd
@@ -249,7 +235,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
   ; An update removes the old version first, so the saved choice has to be read before that.
   ReadRegStr $baglibSkipTypes HKCU "Software\${APP_GUID}\Setup" "SkipFileAssociations"
   ReadRegStr $baglibSkipOcr HKCU "Software\${APP_GUID}\Setup" "SkipOcr"
-  ReadRegStr $baglibSkipTranscribe HKCU "Software\${APP_GUID}\Setup" "SkipTranscription"
   ReadRegStr $baglibSkipEditor HKCU "Software\${APP_GUID}\Setup" "SkipResearchEditor"
   ReadRegStr $baglibSkipQuran HKCU "Software\${APP_GUID}\Setup" "SkipQuran"
   ReadRegStr $baglibSkipSunnah HKCU "Software\${APP_GUID}\Setup" "SkipSunnah"
@@ -299,11 +284,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
     ${else}
       StrCpy $baglibSkipOcr "1"
     ${endIf}
-    ${if} $baglibTranscribe == ${BST_CHECKED}
-      StrCpy $baglibSkipTranscribe ""
-    ${else}
-      StrCpy $baglibSkipTranscribe "1"
-    ${endIf}
     ${if} $baglibEditor == ${BST_CHECKED}
       StrCpy $baglibSkipEditor ""
     ${else}
@@ -327,13 +307,6 @@ LangString baglibPartsSubtitle 1025 "كل الأجزاء محددة. وما تت
     WriteRegStr HKCU "Software\${APP_GUID}\Setup" "SkipOcr" "1"
   ${else}
     DeleteRegValue HKCU "Software\${APP_GUID}\Setup" "SkipOcr"
-  ${endIf}
-  ; Skipped Transcription is removed after copying. Running the installer again with the box ticked restores it.
-  ${if} $baglibSkipTranscribe == "1"
-    RMDir /r "$INSTDIR\resources\whisper"
-    WriteRegStr HKCU "Software\${APP_GUID}\Setup" "SkipTranscription" "1"
-  ${else}
-    DeleteRegValue HKCU "Software\${APP_GUID}\Setup" "SkipTranscription"
   ${endIf}
   ; Skipped Research Editor is removed after copying. Running the installer again with the box ticked restores it.
   ${if} $baglibSkipEditor == "1"

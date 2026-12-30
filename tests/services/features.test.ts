@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { load } from 'js-yaml';
+import { parseEdition } from '../../src/shared/edition';
 import { FEATURES, FEATURE_IDS, featureSpec } from '../../src/shared/features';
 import { parseFeedEnvelope, validFeedPayload } from '../../src/shared/source-feed';
 import { DEFAULT_SOURCE_URLS } from '../../src/shared/source-urls';
@@ -26,7 +27,13 @@ const json = (text: string, status = 200) => new Response(text, { status, header
 test('KEY-260: the installer, electron-builder and the feature list describe the same parts', () => {
   const script = fs.readFileSync('assets/installer/installer.nsh', 'utf8');
   const shipped = (load(fs.readFileSync('electron-builder.yml', 'utf8')) as { extraResources: { to: string }[] }).extraResources.map(entry => entry.to);
-  for (const feature of FEATURES) {
+  // KEY-981: what is only coming soon is neither packed nor asked about.
+  const soon = parseEdition(fs.readFileSync('assets/installer/edition.json', 'utf8')).featuresSoon;
+  assert.deepEqual(soon, ['transcription']);
+  assert.equal(shipped.includes('whisper'), false);
+  assert.doesNotMatch(script, /SkipTranscription|whisper/u);
+  const packed = FEATURES.filter(feature => !soon.includes(feature.id));
+  for (const feature of packed) {
     for (const part of feature.parts) {
       assert.ok(script.includes(`RMDir /r "$INSTDIR\\resources\\${part.replaceAll('/', '\\')}"`), `${part} can be left out`);
       assert.ok(shipped.some(to => to === part || to.startsWith(`${part}/`)), `${part} is shipped`);
@@ -37,9 +44,9 @@ test('KEY-260: the installer, electron-builder and the feature list describe the
   }
   // Every part is ticked to begin with, has a box on the page, and keeps an earlier choice.
   const page = script.slice(script.indexOf('Function baglibPartsShow'), script.indexOf('Function baglibPartsLeave'));
-  assert.equal(page.match(/NSD_CreateCheckbox/gu)?.length, FEATURES.length);
-  assert.equal(page.match(/StrCpy \$baglib\w+ \$\{BST_CHECKED\}/gu)?.length, FEATURES.length);
-  assert.equal(page.match(/StrCpy \$baglib\w+ \$\{BST_UNCHECKED\}/gu)?.length, FEATURES.length);
+  assert.equal(page.match(/NSD_CreateCheckbox/gu)?.length, packed.length);
+  assert.equal(page.match(/StrCpy \$baglib\w+ \$\{BST_CHECKED\}/gu)?.length, packed.length);
+  assert.equal(page.match(/StrCpy \$baglib\w+ \$\{BST_UNCHECKED\}/gu)?.length, packed.length);
   // Nothing on the page goes below the 140 unit high dialog.
   for (const [, y] of page.matchAll(/NSD_CreateCheckbox\} 0 (\d+)u/gu)) assert.ok(Number(y) + 14 <= 140, y);
   assert.match(script, /Page custom baglibPartsShow baglibPartsLeave/u);

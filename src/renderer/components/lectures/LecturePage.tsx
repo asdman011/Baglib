@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowLeft, BookOpen, Check, CheckCircle2, ExternalLink, EyeOff, FileText, FileX, FolderOpen, Link2, ListOrdered, ListPlus, MoreHorizontal, PenLine, PictureInPicture2, Play, RotateCcw, RotateCw, Search, Settings, SkipForward, Trash2, WandSparkles, X } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import { localizeDigits } from '../dashboard/planner-helpers';
 import { StepCircleOf } from '../steps/StepCircle';
 import { useStepProgress } from '../../hooks/useStepProgress';
@@ -48,6 +49,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
   blur: { available: boolean; on: boolean }; onBack: () => void; onChanged: (lecture: Lecture) => void; onNext: () => void; onProgress: () => Promise<void>; onRemove: () => void;
 }) {
   const { t, dir, lang, books, openBookForReading } = useWorkspace();
+  const transcriptionSoon = useEdition().featuresSoon.includes('transcription');
   const toast = useToastOptional();
   const { notes } = useStudyNotes();
   // A lecture that plays from YouTube is asked the same things as a file, through its own player (KEY-835).
@@ -360,7 +362,7 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
   const pathwayItem = useAddToPathway({ reference: `book:${lecture.id}`, title: lecture.title, by: 'seconds', size: lecture.duration });
   const more = (): MenuItemProps[] => [
     { id: 'load-transcript', label: t('lectureLoadSubtitles'), icon: <FileText className={mark} />, marks: { 'data-load-subtitles': true }, onClick: () => { void loadSubtitles(); } },
-    ...(online || beingWritten || unavailable ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => askTranscription(lecture) }]),
+    ...(online || beingWritten || unavailable ? [] : [{ id: 'transcribe', label: t(cues.length ? 'lectureRetranscribe' : 'lectureTranscribe'), disabled: transcriptionSoon, disabledReason: transcriptionSoon ? t('comingSoon') : undefined, icon: <WandSparkles className={mark} />, marks: { 'data-lecture-transcribe': true }, onClick: () => askTranscription(lecture) }]),
     { id: 'sections', label: `${t('lectureSections')}…`, icon: <ListOrdered className={mark} />, marks: { 'data-lecture-sections-open': true }, onClick: () => setDialog('sections') },
     ...(pathwayItem ? [{ ...pathwayItem, separator: true }] : []),
     { id: 'linked-book', label: linkedBook ? `${t('lectureLinkedBook')}: ${linkedBook.title}` : `${t('lectureLinkedBook')}…`, icon: <Link2 className={mark} />, marks: { 'data-lecture-book-open': true }, onClick: () => setDialog('book') },
@@ -488,8 +490,8 @@ export function LecturePage({ lecture, seek, autoplay, series, next, nextDuratio
         {!unavailable && <LectureNoteLine ref={line} lecture={lecture} media={media} workId={linkedWorkId} onShot={shot} />}
       </div>
       <LectureColumn lectureId={lecture.id} cues={cues} written={written} onHear={hearCue} onCorrect={correctCue} sections={lecture.sections} notes={linked} allNotes={notes} active={active} query={query} tab={tab} onTab={setTab} onSeek={go} onNote={at => line.current?.write(at)} onList={toList}
-        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: localizeDigits(String(beingWritten.percent), lang) }) : t('lectureTranscribeWaits') : t(online || unavailable ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
-          <div className="flex flex-wrap gap-2">{!online && !unavailable && !beingWritten && <button type="button" className={quiet} onClick={() => askTranscription(lecture)}>{t('lectureTranscribe')}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
+        empty={<div data-lecture-no-transcript className="mx-2.5 my-3 space-y-3"><p className="leading-relaxed text-text-muted">{beingWritten ? beingWritten.state === 'working' ? t('transcribeRunning', { percent: localizeDigits(String(beingWritten.percent), lang) }) : t('lectureTranscribeWaits') : t(online || unavailable || transcriptionSoon ? 'lectureOnlineNoTranscript' : 'lectureNoTranscript')}</p>
+          <div className="flex flex-wrap gap-2">{!online && !unavailable && !beingWritten && <button type="button" className={`${quiet} disabled:cursor-not-allowed disabled:opacity-50`} disabled={transcriptionSoon} onClick={() => askTranscription(lecture)}>{t('lectureTranscribe')}{transcriptionSoon && ` · ${t('comingSoon')}`}</button>}<button type="button" className={quiet} onClick={() => void loadSubtitles()}>{t('lectureLoadSubtitles')}</button></div></div>} />
     </div>
     {dialog === 'sections' && <LectureSectionsDialog lecture={lecture} at={now} onClose={() => setDialog(null)} onSave={sections => api.update(lecture.id, { sections }).then(onChanged)} onRemoveSection={removeSection} />}
     {dialog === 'book' && <LectureBookDialog books={attachable} value={linkedWorkId} onPick={id => void linkBook(id)} onClose={() => setDialog(null)} />}

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { AddonStateService } from '../services/addons';
+import { edition } from '../services/edition';
 import { FeatureService, unpackZip } from '../services/features';
 import { SourceFeed } from '../services/source-feed';
 import { sourceUrls } from '../services/source-urls';
@@ -31,6 +32,7 @@ export function registerFeatureIpc(): void {
   });
   const id = (value: unknown): FeatureId => { const spec = featureSpec(value); if (!spec) throw new Error('invalid-request'); return spec.id; };
 
+  ipcMain.handle('features:edition', event => { authorizeAppFrame(event); return edition(); });
   ipcMain.handle('features:list', (event, language: unknown) => { authorizeAppFrame(event); return features.list(language === 'ar' ? 'ar' : 'en'); });
   ipcMain.handle('features:install', (event, value: unknown) => { authorizeAppFrame(event); return features.install(id(value)); });
   ipcMain.handle('features:install-file', async (event, value: unknown) => {

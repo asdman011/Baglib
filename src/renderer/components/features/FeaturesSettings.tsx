@@ -44,10 +44,11 @@ const KIND_HEADING_KEY: Record<AddonKind, TranslationKey> = {
   builtin: 'addonKindBuiltin',
 };
 
-type AddonDisplayState = 'on' | 'off' | 'not-installed' | 'downloading';
+type AddonDisplayState = 'on' | 'off' | 'not-installed' | 'downloading' | 'soon';
 
 function resolveDisplayState(enabled: boolean, feature?: FeatureStatus): AddonDisplayState {
   if (feature) {
+    if (feature.soon) return 'soon';
     if (feature.phase === 'downloading' || feature.phase === 'checking' || feature.phase === 'unpacking') {
       return 'downloading';
     }
@@ -63,12 +64,14 @@ const STATE_LABEL_KEY: Record<AddonDisplayState, TranslationKey> = {
   off: 'addonStateOff',
   'not-installed': 'addonStateNotInstalled',
   downloading: 'addonStateDownloading',
+  soon: 'comingSoon',
 };
 
 const STATE_BADGE_CLASS: Record<AddonDisplayState, string> = {
   on: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   off: 'border-subtle bg-canvas text-muted',
   'not-installed': 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  soon: 'border-subtle bg-canvas text-muted',
   downloading: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
 };
 
@@ -194,7 +197,7 @@ export function FeaturesSettings() {
           >
             {t('addonSummaryActive', {
               enabled: enabledCount.toLocaleString(lang),
-              total: ADDONS.length.toLocaleString(lang),
+              total: (ADDONS.length - features.filter(feature => feature.soon).length).toLocaleString(lang),
             })}
           </span>
           {installedPartBytes > 0 && (
@@ -230,7 +233,7 @@ export function FeaturesSettings() {
                 const name = t(addon.nameKey as TranslationKey);
                 const description = t(addon.descriptionKey as TranslationKey);
                 const dependents = addonDependents(addon.id);
-                const sizeLabel = feature?.bytes
+                const sizeLabel = feature?.soon ? null : feature?.bytes
                   ? formatBytes(feature.bytes, lang)
                   : addon.megabytes
                     ? formatMegabytes(addon.megabytes, lang)
@@ -242,7 +245,7 @@ export function FeaturesSettings() {
                     data-addon-card={addon.id}
                     data-addon-kind={addon.kind}
                     data-addon-enabled={String(enabled)}
-                    className="space-y-3 rounded-xl border border-subtle bg-surface p-3.5 transition-colors"
+                    className={`space-y-3 rounded-xl border border-subtle bg-surface p-3.5 transition-colors ${feature?.soon ? 'opacity-60' : ''}`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
@@ -293,7 +296,7 @@ export function FeaturesSettings() {
                         )}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2 self-center">
+                      {!feature?.soon && <div className="flex shrink-0 items-center gap-2 self-center">
                         <button
                           type="button"
                           role="switch"
@@ -315,7 +318,7 @@ export function FeaturesSettings() {
                             }`}
                           />
                         </button>
-                      </div>
+                      </div>}
                     </div>
 
                     {feature && <FeatureControls feature={feature} />}

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Captions, Check, Pencil, RefreshCw, RotateCcw, Sparkles, Trash2, Volume2, X } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue } from '../../../shared/subtitles';
 import type { WhisperAvailability, WhisperLanguage } from '../../../shared/transcription';
@@ -43,6 +44,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
   onUpdated,
 }) => {
   const { dir, t } = useThemeLanguage();
+  const soon = useEdition().featuresSoon.includes('transcription');
   const [record, setRecord] = useState<VoiceNoteRecord | null>(null);
   const [audioPath, setAudioPath] = useState<string | null>(null);
   const [availability, setAvailability] = useState<WhisperAvailability | null>(null);
@@ -336,7 +338,7 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
             </button>
           )}
 
-          <select
+          {!soon && <select
             aria-label={t('transcribeLanguageLabel')}
             data-voice-block-lang
             value={language}
@@ -346,9 +348,9 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
             <option value="auto">{t('transcribeLangAuto')}</option>
             <option value="ar">{t('transcribeLangAr')}</option>
             <option value="en">{t('transcribeLangEn')}</option>
-          </select>
+          </select>}
 
-          {hasCues && availability?.models && availability.models.length > 0 && (
+          {!soon && hasCues && availability?.models && availability.models.length > 0 && (
             <select
               aria-label={t('transcribeModelLabel')}
               data-voice-block-model
@@ -365,13 +367,14 @@ export const VoiceNoteBlockView: React.FC<VoiceNoteBlockViewProps> = ({
           <button
             type="button"
             data-voice-retranscribe
+            disabled={soon}
             aria-busy={retranscribing}
             title={retranscribing ? t('transcribeCancel') : undefined}
             onClick={() => { if (retranscribing) stopper.current?.abort(); else void handleRetranscribe(); }}
-            className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border border-subtle bg-surface hover:bg-canvas text-main"
+            className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded border border-subtle bg-surface hover:bg-canvas text-main disabled:cursor-not-allowed disabled:opacity-50"
           >
             {retranscribing ? <X className="size-3" /> : hasCues ? <RefreshCw className="size-3" /> : <Captions className="size-3" />}
-            <span>{t(retranscribing ? 'transcribeCancel' : hasCues ? 'voiceRetranscribe' : 'transcribeStart')}</span>
+            <span>{t(retranscribing ? 'transcribeCancel' : hasCues ? 'voiceRetranscribe' : 'transcribeStart')}{soon && ` · ${t('comingSoon')}`}</span>
           </button>
 
           <button

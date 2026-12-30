@@ -1540,6 +1540,7 @@ export const API = {
     },
   } satisfies import('../shared/courses').CoursesAPI,
   features: {
+    edition: () => ipcRenderer.invoke('features:edition'),
     list: language => ipcRenderer.invoke('features:list', language),
     install: id => ipcRenderer.invoke('features:install', id),
     installFile: id => ipcRenderer.invoke('features:install-file', id),

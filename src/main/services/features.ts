@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isLinkedPart } from './added-resources';
+import { edition } from './edition';
 import { developmentData } from './samples';
 import { FeatureRequiredByError, type AddonId } from '../../shared/addons';
 import { FEATURES, featureSpec, type FeatureError, type FeatureId, type FeaturePackage, type FeaturePhase, type FeatureSpec, type FeatureStatus } from '../../shared/features';
@@ -105,9 +106,10 @@ export class FeatureService {
   list(language: 'ar' | 'en'): FeatureStatus[] {
     return FEATURES.map(spec => {
       const job = this.job(spec.id);
-      const offer = this.hooks.offer(spec.id);
+      const soon = edition().featuresSoon.includes(spec.id);
+      const offer = soon ? undefined : this.hooks.offer(spec.id);
       return {
-        id: spec.id, kind: spec.kind, installed: this.installed(spec), offered: Boolean(offer), bytes: offer?.bytes ?? spec.megabytes * 1024 ** 2,
+        ...(soon ? { soon } : {}), id: spec.id, kind: spec.kind, installed: this.installed(spec), offered: Boolean(offer), bytes: offer?.bytes ?? (edition().megabytes[spec.id] ?? spec.megabytes) * 1024 ** 2,
         phase: job.phase, received: job.received, error: job.error, video: this.hooks.video(spec.id, language),
         removable: fs.existsSync(path.join(this.root(), spec.probe)) && !isLinkedPart(path.join(this.root(), spec.parts[spec.parts.length - 1])) && !isLinkedPart(path.join(this.root(), spec.probe)), restart: this.fresh.has(spec.id), removing: this.pending().includes(spec.id),
       };

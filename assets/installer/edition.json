@@ -1,0 +1,14 @@
+{
+  "about": "KEY-981: what the setup of version one brings, and what it says Coming soon about. scripts/setup-data/build.py packs by it, and the installed app reads it from its resources. Development runs have no such file and keep everything.",
+  "sunnah": {
+    "books": ["Bukhari", "Muslim"],
+    "soon": ["AbuDaud", "Tirmizi", "Nesai", "IbnMaja", "MuwattaMalik", "MusnadAhmad", "SunanDarimi", "Nawawi40", "Qudsi40", "Dehlawi40", "HadeethEnc"]
+  },
+  "poetry": {
+    "eras": ["قبل الإسلام", "العصر الجاهلي", "العصر الأموي", "العصر العباسي"],
+    "soon": ["المخضرمين", "العصر الإسلامي", "عصر بين الدولتين", "العصر الفاطمي", "المغرب والأندلس", "العصر الأندلسي", "العصر الأيوبي", "العصر المملوكي", "العصر العثماني", "العصر الحديث"]
+  },
+  "featuresSoon": ["transcription"],
+  "megabytes": { "sunnah": 342, "poetry": 55, "quran": 230 },
+  "ocrLeftOut": ["paddleocr_vl"]
+}

@@ -1,3 +1,4 @@
+import { currentEdition } from '../../hooks/useEdition';
 import { Annotation, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 import { EditorView, ViewPlugin, keymap, showTooltip, type Tooltip, type ViewUpdate } from '@codemirror/view';
 import { closeCompletion } from '@codemirror/autocomplete';
@@ -716,7 +717,7 @@ export function slashSearchExtension(config: () => Config): Extension {
         if (selected.result.scope === 'books') {
           const ocr = getMaterialOcrState(selected.result.material.id);
           materialActionItems = [{ scope: 'books', action: ocr?.status === 'running' ? 'ocr-cancel' : 'ocr', result: selected.result }];
-        } else if (selected.result.scope === 'lectures') {
+        } else if (selected.result.scope === 'lectures' && !currentEdition().featuresSoon.includes('transcription')) {
           materialActionItems = [{ scope: 'lectures', action: 'transcribe', result: selected.result }];
         }
       }

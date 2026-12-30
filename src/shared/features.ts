@@ -55,9 +55,12 @@ export interface FeatureStatus {
   removing: boolean;
   /** Installed now, used after BagLib starts again. */
   restart: boolean;
+  /** Not in this version yet (KEY-981). */
+  soon?: boolean;
 }
 
 export interface FeaturesAPI {
+  edition(): Promise<import('./edition').Edition>;
   list(language: 'ar' | 'en'): Promise<FeatureStatus[]>;
   install(id: FeatureId): Promise<void>;
   installFile(id: FeatureId): Promise<boolean>;

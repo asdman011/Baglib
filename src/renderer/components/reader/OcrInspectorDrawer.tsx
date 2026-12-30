@@ -42,6 +42,7 @@ import {
   type StaleCorrectionInfo,
 } from '../../../shared/ocr-suspects';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import { OcrCompare } from './OcrCompare';
 import type { OcrEngineId, OcrPageResult, OcrWord, OcrEngineInfo } from '../../../shared/types/ocr';
 import { OCR_ENGINE_ORDER, ocrEngineBlocker, ocrEngineHint, ocrEngineInfo, ocrEngineName, ocrFallbackMessage } from './ocr-status';
@@ -93,6 +94,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
   onEmbedTextLayer,
 }) => {
   const { t, dir } = useThemeLanguage();
+  const { ocrLeftOut } = useEdition();
   const [activeTab, setActiveTab] = useState<'markdown' | 'text' | 'tables' | 'bboxes' | 'review'>('markdown');
   const [confidenceThreshold, setConfidenceThreshold] = useState<number>(60);
   const [acceptedIndices, setAcceptedIndices] = useState<Set<number>>(new Set());
@@ -632,7 +634,7 @@ export const OcrInspectorDrawer: React.FC<OcrInspectorDrawerProps> = ({
 
         {/* Engine Choice */}
         <div role="radiogroup" aria-label={t('ocrEngineLabel')} className="grid grid-cols-1 gap-2">
-          {OCR_ENGINE_ORDER.map(engine => {
+          {OCR_ENGINE_ORDER.filter(engine => !ocrLeftOut.includes(engine)).map(engine => {
             const info = ocrEngineInfo(engines, engine);
             const blocked = ocrEngineBlocker(info);
             const isSelected = engine === selectedEngine;

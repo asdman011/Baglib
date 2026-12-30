@@ -40,6 +40,8 @@ export interface WhisperModelInfo {
 
 export interface WhisperAvailability {
   available: boolean;
+  /** Not in this version yet (KEY-981). */
+  soon?: boolean;
   binaryFound: boolean;
   modelFound: boolean;
   root: string;

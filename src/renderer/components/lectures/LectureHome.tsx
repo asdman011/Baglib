@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Captions, Check, CheckCircle2, ChevronDown, Circle, ExternalLink, FileAudio, FolderInput, FolderPlus, Folders, Globe, Image as ImageIcon, MoreHorizontal, Pencil, Play, Plus, RefreshCw, SkipForward, Sparkles, Trash2, Headphones } from 'lucide-react';
 import { useThemeLanguage, useWorkspaceLibrary } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import { BAR_ICON, BarAction, BarName, BarSearch, ScreenBar } from '../ui/ScreenBar';
 import { ContextMenu } from '../ui/ContextMenu';
 import { EmptyState } from '../ui/EmptyState';
@@ -76,6 +77,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
   onRemove: (id: string) => void; onChanged: () => Promise<void>; onUpdated: (lecture: Lecture) => void; onLength: (id: string, seconds: number) => void;
 }) {
   const { t, lang, dir } = useThemeLanguage();
+  const transcriptionSoon = useEdition().featuresSoon.includes('transcription');
   const { books } = useWorkspaceLibrary();
   const { notes } = useStudyNotes();
   const api = window.electronAPI.lectures;
@@ -242,7 +244,7 @@ export function LectureHome({ lectures, series, loaded, menu, onOpen, onAdd, onO
     return [
       { id: 'rename-lecture', label: t('lectureRename'), icon: <Pencil className="size-4" />, marks: { 'data-lecture-rename': true }, onClick: () => setRenamingLecture(lecture) },
       ...(!lecture.online && !lecture.missing ? [
-        { id: 'transcribe-lecture', label: t('lectureWriteDown'), icon: <Captions className="size-4" />, marks: { 'data-lecture-card-transcribe': true }, onClick: () => askTranscription(lecture) },
+        { id: 'transcribe-lecture', label: t('lectureWriteDown'), disabled: transcriptionSoon, disabledReason: transcriptionSoon ? t('comingSoon') : undefined, icon: <Captions className="size-4" />, marks: { 'data-lecture-card-transcribe': true }, onClick: () => askTranscription(lecture) },
       ] : []),
       ...(canMove ? [
         {

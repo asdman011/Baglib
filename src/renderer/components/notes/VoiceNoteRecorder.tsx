@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Captions, Mic, Pause, Play, Settings2, Square } from 'lucide-react';
 import { useThemeLanguage } from '../context/WorkspaceContext';
+import { useEdition } from '../../hooks/useEdition';
 import { Button } from '../ui/Button';
 import { clockTime } from '../../../shared/lectures';
 import { isRtlCue } from '../../../shared/subtitles';
@@ -29,6 +30,7 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
   direct = false,
 }) => {
   const { dir, t } = useThemeLanguage();
+  const soon = useEdition().featuresSoon.includes('transcription');
   const [state, setState] = useState<'idle' | 'recording' | 'paused' | 'finalizing'>('idle');
   const [elapsedMs, setElapsedMs] = useState(0);
   const [level, setLevel] = useState(0);
@@ -216,9 +218,9 @@ export const VoiceNoteRecorder: React.FC<VoiceNoteRecorderProps> = ({
         </span>}
 
         {/* KEY-839: write down what is said. A choice for this recording; the settings have the one for all. */}
-        {!quiet && <button type="button" data-voice-transcribe aria-pressed={transcribing} disabled={state === 'finalizing'} title={t(transcribing ? 'voiceTranscribeOnHint' : 'voiceTranscribeOffHint')} onClick={() => want(!transcribing)}
+        {!quiet && <button type="button" data-voice-transcribe aria-pressed={transcribing} disabled={soon || state === 'finalizing'} title={t(soon ? 'comingSoon' : transcribing ? 'voiceTranscribeOnHint' : 'voiceTranscribeOffHint')} onClick={() => want(!transcribing)}
           className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs disabled:opacity-50 ${transcribing ? 'border-primary-text/40 bg-primary/10 font-semibold text-primary-text' : 'border-subtle text-muted hover:bg-surface hover:text-main'}`}>
-          <Captions className="size-3.5" aria-hidden="true" />{t('transcribeStart')}
+          <Captions className="size-3.5" aria-hidden="true" />{t('transcribeStart')}{soon && ` · ${t('comingSoon')}`}
         </button>}
 
         {/* Input level meter */}

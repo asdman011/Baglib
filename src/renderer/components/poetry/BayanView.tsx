@@ -1,5 +1,6 @@
 'use client';
 import { FeatureNotice } from '../features/FeatureNotice';
+import { useEdition } from '../../hooks/useEdition';
 import React, { useEffect, useState } from 'react';
 import { useOptionalTab, useThemeLanguage } from '../context/WorkspaceContext';
 import { BookOpen, ChevronDown, Feather, Package, RefreshCw, SearchX, UsersRound } from 'lucide-react';
@@ -115,6 +116,7 @@ export function BayanView() {
   const [initialVerse, setInitialVerse] = useState<number | undefined>();
   const [initialTo, setInitialTo] = useState<number | undefined>();
   const [language, setLanguage] = useState<'ar' | 'en'>('ar');
+  const { poetryErasSoon } = useEdition();
   const [facets, setFacets] = useState<PoetryFacets | null>(null);
   const [era, setEra] = useState(''), [meter, setMeter] = useState(''), [theme, setTheme] = useState(''), [variant, setVariant] = useState(''), [location, setLocation] = useState('');
   const [collection, setCollection] = useState<'' | 'muallaqat'>('');
@@ -237,7 +239,7 @@ export function BayanView() {
   const choices: FilterChoice[] = [
     { id: 'language', label: t('bayanLanguage'), value: language, onChange: value => { clear(); setLanguage(value as 'ar' | 'en'); }, options: (['ar', 'en'] as const).map(value => { const count = facets?.languages.find(item => item.language === value)?.count ?? 0; return { value, label: `${t(value === 'ar' ? 'bayanArabic' : 'bayanEnglish')} · ${count ? count.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US') : t('bayanComingSoon')}` }; }) },
     ...(view === 'poems' && language === 'ar' && featured.length > 0 ? [{ id: 'collection', label: t('bayanCollection'), value: collection, none: '', onChange: (value: string) => anew(() => setCollection(value as '' | 'muallaqat')), options: [{ value: '', label: t('bayanAll') }, { value: 'muallaqat', label: t('bayanMuallaqat') }] }] : []),
-    ...facet('era', 'bayanEra', era, setEra, facets?.eras),
+    ...facet('era', 'bayanEra', era, setEra, facets?.eras).map(choice => ({ ...choice, options: [...choice.options, ...(language === 'ar' ? poetryErasSoon.filter(value => !facets?.eras.includes(value)) : []).map(value => ({ value, label: value, group: t('comingSoon'), disabled: true }))] })),
     ...facet('location', 'bayanLocation', location, setLocation, facets?.locations),
     ...(view === 'poems' ? [...facet('meter', 'bayanMeter', meter, setMeter, facets?.meters), ...facet('theme', 'bayanTheme', theme, setTheme, facets?.themes), ...facet('variant', 'bayanLanguageType', variant, setVariant, variants)] : []),
     ...(view === 'poems' && held.length ? [{ id: 'list', label: t('bayanInList'), value: listFilter.chosen[0] ?? '', none: '', onChange: (value: string) => anew(() => { if (value) listFilter.only(value); else listFilter.clear(); }), options: [{ value: '', label: t('bayanAll') }, ...held.map(list => ({ value: list.id, label: `${listName(list, t)} · ${list.counts.poem.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}` }))] }] : []),

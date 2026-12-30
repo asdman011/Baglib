@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { addedResource } from '../added-resources';
 import { missingForTest } from '../features';
@@ -34,6 +34,19 @@ export function qulPresetFile(layout: QulLayout, preset: { relative: string; fil
   if (!root) return null;
   if (layout.packaged && preset.relative.startsWith('..')) return path.join(root, '..', 'extra', preset.filename);
   return path.join(root, preset.relative, preset.filename);
+}
+
+/** KEY-981: the books beside the presets that an installed build brings (`resources/quran/extra/packs`), by resource. */
+export function suppliedPacks(layout: QulLayout): Map<string, string> {
+  const root = layout.packaged ? qulResourceRoot(layout) : null, packs = new Map<string, string>();
+  if (!root) return packs;
+  const folder = path.join(root, '..', 'extra', 'packs');
+  try {
+    for (const { id, file } of JSON.parse(readFileSync(path.join(folder, 'packs.json'), 'utf8')) as { id: string; file: string }[]) {
+      if (/^[\w.-]+$/u.test(file) && existsSync(path.join(folder, file))) packs.set(id, path.join(folder, file));
+    }
+  } catch { /* None came with it. */ }
+  return packs;
 }
 
 /**

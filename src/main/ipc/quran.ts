@@ -20,7 +20,7 @@ import { electronDownloadFetch } from '../services/quran/electron-download-fetch
 import publicCatalog from '../../shared/data/qul-public-catalog.json';
 import { quranResourceDependencies } from '../../shared/quran-resource-guidance';
 import { localResourceCandidates } from '../services/quran/local-resources';
-import { qulPresetFile, qulResourceRoot, suppliedRecitationFile } from '../services/quran/qul-paths';
+import { qulPresetFile, qulResourceRoot, suppliedPacks, suppliedRecitationFile } from '../services/quran/qul-paths';
 import { isMushafSetPart } from '../../shared/quran-mushaf-sets';
 import { khatmahService } from '../services/quran/khatmah-reminders';
 import { JUZ_STARTS, MANZIL_STARTS, RUB_STARTS, partEnds } from '../../shared/quran-divisions';
@@ -198,6 +198,7 @@ export function registerQuranIpc(): void {
         if (!filename) continue;
         if ((await stat(filename).catch(() => null))?.isFile()) files.set(preset.id, filename);
       }
+      for (const [id, filename] of suppliedPacks(qulLayout())) if (!files.has(id) && service.store.resource(id)) files.set(id, filename);
       service.enqueue([...files.keys()], async job => files.get(job.resourceId) || null);
       await service.renew(new Map([...files].filter(([id]) => id.endsWith('/ar-baglib')))).catch(error => console.warn('[baglib/quran] The Arabic files were not renewed:', error));
     }

@@ -39,6 +39,7 @@ const labels = () => isArabic()
       silent: 'لم يُسمع كلام في هذا التسجيل.',
       delete: 'حذف التسجيل',
       confirmDelete: 'هل تريد حذف هذا التسجيل الصوتي وملفه نهائيًا؟',
+      soon: 'قريبًا',
       unavailable: 'مكوّن التفريغ الصوتي غير مثبّت — التفريغ الصوتي المحلي (Whisper) مكوّن اختياري في المثبّت.',
       auto: 'تلقائي',
       ar: 'العربية',
@@ -80,6 +81,7 @@ const labels = () => isArabic()
       silent: 'No speech was heard in this recording.',
       delete: 'Delete recording',
       confirmDelete: 'Delete this voice recording and its audio file?',
+      soon: 'Coming soon',
       unavailable: 'Transcription component is not installed — Local speech-to-text (Whisper) is an optional installer component.',
       auto: 'Auto',
       ar: 'Arabic',
@@ -618,15 +620,15 @@ class VoiceNoteBlock extends CaptionedBlockComponent<VoiceNoteModel> {
         <div class="voice-controls">
           ${hasCues ? html`<button type="button" data-voice-improve-btn @click=${() => void this.openCleanupSetup()}>${l.improveBtn}</button>` : ''}
           ${isCleaned ? html`<button type="button" data-voice-restore-original @click=${() => void this.restoreOriginal()}>${l.restore}</button>` : ''}
-          <select data-voice-block-lang .value=${this.selectedLang} @change=${(e: Event) => { this.selectedLang = (e.target as HTMLSelectElement).value as WhisperLanguage; }}>
+          ${this.availability?.soon ? '' : html`<select data-voice-block-lang .value=${this.selectedLang} @change=${(e: Event) => { this.selectedLang = (e.target as HTMLSelectElement).value as WhisperLanguage; }}>
             <option value="auto">${l.auto}</option>
             <option value="ar">${l.ar}</option>
             <option value="en">${l.en}</option>
-          </select>
+          </select>`}
           ${hasCues && this.availability?.models?.length ? html`<select data-voice-block-model .value=${this.selectedModel} @change=${(e: Event) => { this.selectedModel = (e.target as HTMLSelectElement).value; }}>
             ${this.availability.models.map(m => html`<option value=${m.id}>${m.name}</option>`)}
           </select>` : ''}
-          ${rec ? html`<button type="button" data-voice-retranscribe aria-busy=${this.retranscribing} @click=${() => { if (this.retranscribing) this.stopper?.abort(); else void this.retranscribe(); }}>${this.retranscribing ? l.stopTranscribing : hasCues ? l.retranscribe : l.transcribe}</button>` : ''}
+          ${rec ? html`<button type="button" data-voice-retranscribe ?disabled=${Boolean(this.availability?.soon)} aria-busy=${this.retranscribing} @click=${() => { if (this.retranscribing) this.stopper?.abort(); else void this.retranscribe(); }}>${this.retranscribing ? l.stopTranscribing : hasCues ? l.retranscribe : l.transcribe}${this.availability?.soon ? ` · ${l.soon}` : ''}</button>` : ''}
           <button type="button" class="danger" data-voice-delete @click=${() => void this.removeBlock()}>${l.delete}</button>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { keptPictures } from '../../libs/note-pictures';
 import { MAX_NOTE_FILE_BYTES, MAX_PICTURE_BYTES, PICTURE_TYPES } from '../../../shared/note-pictures';
 import type { ResearchEditorBridge } from '../../../shared/research-editor';
 import { createResearchSourceSearch } from '../../libs/source-search';
+import { currentEdition } from '../../hooks/useEdition';
 import { collectionKeys } from '../../utils/sunnah-collections';
 import { loadedTranslations as translations } from '../../locales/loader';
 import { useOpenStudyLink } from '../../utils/use-study-link';
@@ -126,7 +127,9 @@ export const QuickNoteFrameHost: React.FC = () => {
         cancelCleanup: jobId => window.electronAPI.voiceNotes.cancelCleanup(jobId),
         onCleanupProgress: cb => window.electronAPI.voiceNotes.onCleanupProgress(cb),
         retranscribe: (id, opts) => retranscribeVoiceNote(id, opts.language, opts.model, { signal: opts.signal, onProgress: opts.onProgress }),
-        transcriptionStatus: () => window.electronAPI.transcription.status(),
+        transcriptionStatus: () => currentEdition().featuresSoon.includes('transcription')
+          ? Promise.resolve({ available: false, soon: true, binaryFound: false, modelFound: false, root: '', binaryPath: '', selectedModel: '', modelPath: null, models: [] })
+          : window.electronAPI.transcription.status(),
         // "Voice" in the "/" menu: the note that has the editor opens its recorder.
         requestRecord: () => { window.dispatchEvent(new CustomEvent('baglib:note-record')); },
         // The block asks first ("Delete this voice recording and its audio file?").
