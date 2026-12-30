@@ -12,6 +12,7 @@ import { useOpenStudyLink } from '../../utils/use-study-link';
 import { ContextMenu } from '../ui/ContextMenu';
 import { groupThemeLabels } from './quran-theme-labels';
 import { QuranRichText, quranHtmlText } from './QuranRichText';
+import { QuranTopicPlaces } from './QuranTopicPlaces';
 import { QuranTranslationText } from './QuranTranslationText';
 import { QuranWordCompatibilityNotice, QuranWordOccurrences } from './QuranWordOccurrences';
 
@@ -135,7 +136,7 @@ function RootHadiths({ root, t }: { root: string; t: Props['t'] }) {
 }
 
 /** Without `onOpenTopics`/`onOpenSimilar` (the verse window) topics list their ayahs in place. */
-export function StudyContent({ tool, reference, page, selection, metadata, t, lang, onNavigateAyah, onOpenTopics, onOpenSimilar }: Pick<Props, 'selection' | 'metadata' | 't' | 'lang' | 'onNavigateAyah'> & { page: Pick<QuranMushafPage, 'profile' | 'pageNumber' | 'words'>; tool: Tool; reference: Reference; onOpenTopics?: (topics: QuranTopic[], active: QuranTopic | null) => void; onOpenSimilar?: (reference: Reference, items: QuranSimilarAyah[]) => void }) {
+export function StudyContent({ tool, reference, page, selection, metadata, t, lang, surahName, onNavigateAyah, onOpenTopics, onOpenSimilar }: Pick<Props, 'selection' | 'metadata' | 't' | 'lang' | 'onNavigateAyah'> & { page: Pick<QuranMushafPage, 'profile' | 'pageNumber' | 'words'>; tool: Tool; reference: Reference; surahName?: (surah: number) => string; onOpenTopics?: (topics: QuranTopic[], active: QuranTopic | null) => void; onOpenSimilar?: (reference: Reference, items: QuranSimilarAyah[]) => void }) {
   const [content, setContent] = useState<React.ReactNode>(null);
   const [failed, setFailed] = useState(false);
   const [loadedKey, setLoadedKey] = useState('');
@@ -198,7 +199,9 @@ export function StudyContent({ tool, reference, page, selection, metadata, t, la
         } else if (tool === 'topics') {
           const result = await api.ayahTopics({ ...location, pack: metadata.topics });
           if (!result.ok) throw new Error(result.error);
-          body = <ul>{result.data.map(topic => <li key={topic.topicId} className="mb-3">{onOpenTopics ? <button type="button" dir="auto" className="block w-full text-start underline-offset-2 hover:underline" onClick={() => onOpenTopics(result.data, topic)}><span className="font-semibold">{lang === 'ar' ? topic.arabicName || topic.name : topic.name}</span></button> : <p dir="auto" className="font-semibold">{lang === 'ar' ? topic.arabicName || topic.name : topic.name}</p>}{topic.description && <p dir="auto">{quranHtmlText(topic.description)}</p>}{!onOpenTopics && topic.ayahs.length > 0 && <p dir="ltr" className="flex flex-wrap gap-x-2 text-xs">{topic.ayahs.slice(0, 40).map(item => <button key={`${item.surah}:${item.ayah}`} type="button" className="underline" onClick={() => onNavigateAyah?.(item)}>{item.surah}:{item.ayah}</button>)}</p>}</li>)}</ul>;
+          body = onOpenTopics
+            ? <ul>{result.data.map(topic => <li key={topic.topicId} className="mb-3"><button type="button" dir="auto" className="block w-full text-start underline-offset-2 hover:underline" onClick={() => onOpenTopics(result.data, topic)}><span className="font-semibold">{lang === 'ar' ? topic.arabicName || topic.name : topic.name}</span></button>{topic.description && <p dir="auto">{quranHtmlText(topic.description)}</p>}</li>)}</ul>
+            : <QuranTopicPlaces topics={result.data} script={selection.script} current={location} surahName={surahName} onNavigateAyah={onNavigateAyah} t={t} lang={lang} />;
         } else if (tool === 'similar') {
           const result = await api.similarAyahs(location);
           if (!result.ok) throw new Error(result.error);
@@ -232,6 +235,6 @@ export function StudyContent({ tool, reference, page, selection, metadata, t, la
     };
     void load().catch(() => { if (alive) { setFailed(true); setLoadedKey(key); } });
     return () => { alive = false; };
-  }, [key, tool, reference, page, selection, metadata, t, lang, onNavigateAyah, onOpenTopics, onOpenSimilar]);
+  }, [key, tool, reference, page, selection, metadata, t, lang, surahName, onNavigateAyah, onOpenTopics, onOpenSimilar]);
   return loadedKey !== key ? <p role="status">{t('quranLoading')}</p> : failed ? <p role="alert">{t('quranReaderError')}</p> : <>{content}</>;
 }

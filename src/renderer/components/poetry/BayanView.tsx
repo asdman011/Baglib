@@ -10,6 +10,7 @@ import { CONTINUE_KEY, continueReading } from '../islamic/continue-reading';
 import type { PoetrySummary, PoetryDetail, PoetryFacets, PoetryProvisionStatus } from '../../../shared/types/poetry';
 import { PoetryReader } from './PoetryReader';
 import { PoetBrowser } from './PoetBrowser';
+import { PoetHits, usePoetHit } from './PoetHits';
 import { PoetryExcerpt } from './PoetryExcerpt';
 import { consumePoetryReference, POETRY_OPEN_EVENT } from '../../utils/poetry-navigation';
 import { isTabEventTarget } from '../../utils/study-navigation';
@@ -201,6 +202,10 @@ export function BayanView() {
     return () => { clearTimeout(timer); setWaited(false); };
   }, [loading]);
 
+  // BYN-05: a name that was typed alone may be a poet: that poet and those poems come first.
+  const hit = usePoetHit(view === 'poems' && poetId === undefined && !era && !meter && !theme && !variant && !location && !collection && !listChosen ? query.trim() : '', language);
+  const shownItems = hit.poets.length ? items.filter(item => !hit.poets.some(poet => poet.id === item.poetId)) : items;
+
   const retry = () => { setFault(null); setLoading(true); setRevision(value => value + 1); };
   // KEY-707: before the collection is set up, say so instead of showing an error.
   const notSetUp = !!provision && provision.phase !== 'error' && provision.phase !== 'ready';
@@ -360,7 +365,8 @@ export function BayanView() {
               <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">{featured.map(card)}</div>
               <h2 className="mt-8 font-display text-xl font-bold leading-loose">{t('bayanAllPoems')}</h2>
             </section>}
-            {!items.length && !loading && !listPending ? (
+            {hit.poets.length > 0 && <PoetHits hit={hit} card={card} onPoet={poet => { setPoetName(poet.name); setQuery(''); setPoetId(poet.id); setAfter(0); }} />}
+            {!items.length && !loading && !listPending && !hit.poets.length ? (
               <div role="status" data-bayan-poems-empty className="mx-auto my-12 flex max-w-md flex-col items-center gap-3 p-6 text-center">
                 <span className="grid size-12 place-items-center rounded-2xl border border-subtle bg-surface text-muted">
                   <SearchX size={22} aria-hidden="true" />
@@ -380,8 +386,9 @@ export function BayanView() {
               </div>
             ) : (
               <>
+                {hit.poets.length > 0 && shownItems.length > 0 && <h2 className="mx-auto mb-3 max-w-5xl text-base font-semibold leading-loose">{t('bayanPoemsNaming')}</h2>}
                 <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 xl:grid-cols-2">
-                  {items.map(card)}
+                  {shownItems.map(card)}
                 </div>
                 {items.length > 0 && next !== null && (
                   <div className="my-6 flex flex-col items-center gap-2">

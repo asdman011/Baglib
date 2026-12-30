@@ -191,6 +191,6 @@ export function searchPoets(database: Database.Database, input: PoetQuery) {
   }
   const clause = where.join(' AND ');
   const total = (database.prepare(`SELECT COUNT(*) AS n FROM poets WHERE ${clause}`).get(...values) as { n: number }).n;
-  const items = database.prepare(`SELECT id,name,era,location,poem_count AS poemCount FROM poets WHERE ${clause} ORDER BY name_normalized,id LIMIT 40 OFFSET ?`).all(...values, offset);
+  const items = database.prepare(`SELECT id,name,era,location,poem_count AS poemCount FROM poets WHERE ${clause} ORDER BY (name_normalized = ?) DESC,name_normalized,id LIMIT 40 OFFSET ?`).all(...values, query, offset);
   return { items, total, offset };
 }

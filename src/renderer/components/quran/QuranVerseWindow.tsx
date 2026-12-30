@@ -184,6 +184,7 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
   const text = words.map(item => item.text).join(' ');
   const entry = surahs.find(surah => surah.number === reference.surah);
   const surahName = (surah: QuranPassage['surahs'][number]) => (lang === 'ar' ? surah.arabic : surah.name) || t('quranSurahNumber', { number: surah.number });
+  const surahOf = (value: number) => { const found = surahs.find(surah => surah.number === value); return found ? surahName(found) : t('quranSurahNumber', { number: value }); };
   const number = (value: number) => new Intl.NumberFormat(lang, { useGrouping: false }).format(value);
   const go = (target: VerseReference | null) => { if (target) onReference({ surah: target.surah, ayah: target.ayah, word: 1 }); };
   const previous = adjacentVerse(reference, -1, surahs);
@@ -195,7 +196,7 @@ export function QuranVerseWindow({ reference, tab, onTab, onReference, onClose, 
   const under = (event: React.MouseEvent<HTMLElement>) => { const box = event.currentTarget.getBoundingClientRect(); return { x: dir === 'rtl' ? box.right : box.left, y: box.bottom + 4 }; };
   const page = React.useMemo(() => ({ profile, pageNumber: 0, words: [] }), [profile]);
   const verse = React.useMemo(() => ({ surah: reference.surah, ayah: reference.ayah }), [reference.surah, reference.ayah]);
-  const study = (tool: StudyTool, label: TranslationKey) => <section key={tool} className="mb-4"><h3 className="text-sm font-semibold">{t(label)}</h3><StudyContent tool={tool} reference={verse} page={page} selection={selection} metadata={metadata} t={t} lang={lang} onNavigateAyah={go} /></section>;
+  const study = (tool: StudyTool, label: TranslationKey) => <section key={tool} className="mb-4"><h3 className="text-sm font-semibold">{t(label)}</h3><StudyContent tool={tool} reference={verse} page={page} selection={selection} metadata={metadata} t={t} lang={lang} surahName={surahOf} onNavigateAyah={go} /></section>;
   const compare = comparing && tab === 'tafsir' && tafsirs.length > 1;
   return <>
     <aside ref={panel} dir={dir} data-quran-verse-window={`${reference.surah}:${reference.ayah}`} aria-label={`${t('quranVerseWindow')} ${reference.surah}:${reference.ayah}`} tabIndex={-1} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close.current(); } }}

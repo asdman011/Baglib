@@ -1,3 +1,11 @@
+### 2026-12-30 — Claude Code (Opus 5.6) — KEY-969: read at once in the Quran, the Sunnah and Poetry
+
+**Screens:** BagLib 08 · Quran › Subjects of the ayah (`qrn-win-06`), QRN-06; BagLib 09 · Sunnah › Commentary (`sun-panel-01`), SUN-06; BagLib 10 · Poetry › Looking for a poet (`byn-find-02`), BYN-05.
+
+- QRN-06: `QuranTopicPlaces.tsx`: the subjects as buttons, below them the beginning of each ayah, four at first, then forty at a time (all at once up to forty). The ayah itself is left out of its own list.
+- SUN-06: name, author and page, three small buttons; match score and reference behind the "i". `src/shared/commentary-lead.ts` folds the hadith printed before the explanation («قوله …») only when 70 % of its words stand there; otherwise the text stays whole. Nothing is cut: the folded part opens with one press.
+- BYN-05: `PoetHits.tsx`: poets of that name first (up to three: the collections each have their own entry for one poet), then six poems, then the poems that name them. `searchPoets` puts the exact name first. Left out: a button "His life", because the biography opens only from a poem.
+- Checks: both type checks 0 for these files; Quran, Sunnah and Poetry tests 189 pass; UI 1,088 pass and 3 fail, all three from files of KEY-968 that Antigravity was still editing. Live in English and Arabic with all 254,630 poems.
 ### 2026-12-30 — Claude Code (Opus 5.6) — KEY-967, KEY-948: eight Reader suggestions, the last blue main buttons
 
 **Screens:** BagLib 06 · Reader › A PDF (`read-open-01`), RDR-17; the reading panel (`read-panel-01` to `read-panel-05`), RDR-15; search in the book (`read-find-01` to `read-find-03`), RDR-23; Delete a highlight, Undo (`read-mark-07`, `read-mark-07b`), Earlier versions (`read-more-01`), The menu of the note (`read-note-07`), RDR-16; The keys for reading (`read-mark-11`), RDR-22; A new note, Written (`read-note-01`, `read-note-02`), RDR-20; The extras (`read-look-07`), RDR-10; The file is gone (`read-more-02`), RDR-18. BagLib 01 · Foundation › Main buttons (`fnd-04`), FND-04: every screen with a filled blue button.

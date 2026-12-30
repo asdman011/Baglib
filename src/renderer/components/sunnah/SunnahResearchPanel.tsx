@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Maximize2 } from 'lucide-react';
+import { ExternalLink, Info, Maximize2 } from 'lucide-react';
 import type { SunnahResearch, SunnahResearchQuery, SunnahSearchHit } from '../../../shared/types/sunnah';
 import type { SunnahTranslate } from './SunnahChapterView';
 import { collectionKeys } from '../../utils/sunnah-collections';
@@ -10,6 +10,7 @@ import { Modal } from '../ui/Modal';
 import { useOpenStudyLink } from '../../utils/use-study-link';
 import type { TranslationKey } from '../../translations';
 import { SunnahNarratorCard, tierKeys } from './SunnahNarratorCard';
+import { commentaryStart } from '../../../shared/commentary-lead';
 import { featureEnabled } from '../../../shared/feature-flags';
 import { PersonalCommentary } from '../knowledge/PersonalCommentary';
 import { SunnahGradingList, SunnahSourcesList } from './SunnahGradingPanel';
@@ -26,21 +27,30 @@ function ResultLinks({ hits, t }: { hits: SunnahSearchHit[]; t: SunnahTranslate 
 
 type CommentaryTextProps = { id: number; data: SunnahResearch; matn?: string; startExpanded?: boolean; quietWhenEmpty?: boolean; onFail: () => void; t: SunnahTranslate };
 
-function CommentaryText({ id, data, quietWhenEmpty = false, onFail, t }: CommentaryTextProps) {
+function CommentaryText({ id, data, matn, quietWhenEmpty = false, onFail, t }: CommentaryTextProps) {
   const [largeOpen, setLargeOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const start = data.commentary ? commentaryStart(data.commentary, matn) : 0;
+  const tool = 'grid size-9 cursor-pointer place-items-center rounded-lg text-muted hover:bg-surface-raised hover:text-main focus-visible:outline-2 focus-visible:outline-focus';
   const openSource = async (kind: 'commentary' | 'matn') => {
     try { const result = await window.electronAPI?.sunnah.openSource?.(id, kind); if (!result?.ok) onFail(); }
     catch { onFail(); }
   };
   return <>
     {data.commentary ? <>
-      <div className="sunnah-research-citation"><strong dir="auto">{data.title}</strong><span dir="auto">{data.author}</span><span>{t('sunnahSourcePage', { volume: data.volume, page: data.page })}</span><bdi>{data.reference}</bdi></div>
-      <p className="sunnah-research-caption">{t('sunnahTextMatchScore', { score: Math.round(data.score * 100) })}{matchMethodKeys[data.method] && <> · {t(matchMethodKeys[data.method])}</>}</p>
-      <div className="flex flex-wrap items-center gap-2">
-        {data.sourceUrl && <button type="button" className="sunnah-button" onClick={() => void openSource('commentary')}>{t('sunnahOpenSource')}</button>}
-        <button type="button" data-sunnah-commentary-large className="sunnah-button" onClick={() => setLargeOpen(true)}><Maximize2 size={14} aria-hidden="true" /><span>{t('sunnahCommentaryLargeView')}</span></button>
+      <strong dir="auto" className="block text-lg leading-loose">{data.title}</strong>
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-xs leading-relaxed text-citation"><bdi>{data.author}</bdi> · {t('sunnahSourcePage', { volume: data.volume, page: data.page })}</p>
+        <button type="button" data-sunnah-commentary-about aria-expanded={aboutOpen} title={t('sunnahCommentaryAbout')} aria-label={t('sunnahCommentaryAbout')} className={tool} onClick={() => setAboutOpen(open => !open)}><Info size={16} aria-hidden="true" /></button>
+        {data.sourceUrl && <button type="button" data-sunnah-commentary-source title={t('sunnahOpenSource')} aria-label={t('sunnahOpenSource')} className={tool} onClick={() => void openSource('commentary')}><ExternalLink size={16} aria-hidden="true" /></button>}
+        <button type="button" data-sunnah-commentary-large title={t('sunnahCommentaryLargeView')} aria-label={t('sunnahCommentaryLargeView')} className={tool} onClick={() => setLargeOpen(true)}><Maximize2 size={16} aria-hidden="true" /></button>
       </div>
-      <div className="sunnah-research-text is-expanded" tabIndex={0} dir="rtl" lang="ar">{data.commentary}</div>
+      {aboutOpen && <div data-sunnah-commentary-details className="mt-1 rounded-lg border border-subtle p-3 text-xs leading-loose text-muted">
+        <p>{t('sunnahTextMatchScore', { score: Math.round(data.score * 100) })}{matchMethodKeys[data.method] && <> · {t(matchMethodKeys[data.method])}</>}</p>
+        <bdi className="break-all">{data.reference}</bdi>
+      </div>}
+      {start > 0 && <details data-sunnah-commentary-lead className="mt-2"><summary className="cursor-pointer py-1 text-xs font-medium text-primary-text">{t('sunnahCommentaryLead')}</summary><div className="sunnah-research-text is-expanded" dir="rtl" lang="ar">{data.commentary.slice(0, start).trimEnd()}</div></details>}
+      <div className="sunnah-research-text is-expanded" tabIndex={0} dir="rtl" lang="ar">{data.commentary.slice(start)}</div>
       <Modal
         open={largeOpen}
         onClose={() => setLargeOpen(false)}
